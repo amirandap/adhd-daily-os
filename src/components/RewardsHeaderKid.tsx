@@ -66,7 +66,7 @@ export function RewardsHeaderKid({
             {allRewards.map((reward) => {
           const canAfford = totalCoins >= reward.cost;
           const coinsNeeded = reward.cost - totalCoins;
-          const colors = categoryColors[reward.type] || categoryColors['Actividad'];
+          const colors = categoryColors[reward.type || 'Actividad'] || categoryColors['Actividad'];
           
           return (
             <motion.button

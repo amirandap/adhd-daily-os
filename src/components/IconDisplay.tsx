@@ -9,7 +9,7 @@ interface IconDisplayProps {
   className?: string;
   animate?: boolean;
   animationType?: 'spin' | 'bounce' | 'pulse' | 'shake' | 'celebration';
-  entityType?: 'task' | 'reward' | 'extra_task';
+  entityType?: 'task' | 'reward'; // DEPRECATED: 'extra_task' eliminado (2025-01-13)
 }
 
 export const IconDisplay: FC<IconDisplayProps> = ({ 

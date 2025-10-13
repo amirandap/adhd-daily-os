@@ -4,10 +4,10 @@ import { initDatabase } from './database/database.js';
 
 // Import routes
 import tasksRouter from './routes/tasks.js';
-import extraTasksRouter from './routes/extra-tasks.js';
 import taskCategoriesRouter from './routes/task-categories.js';
 import rewardsRouter from './routes/rewards.js';
 import rewardCategoriesRouter from './routes/reward-categories.js';
+import categoriesRouter from './routes/categories.js';
 import progressRouter from './routes/progress.js';
 import statsRouter from './routes/stats.js';
 import timelineRouter from './routes/timeline.js';
@@ -25,10 +25,10 @@ initDatabase();
 
 // Routes
 app.use('/api/tasks', tasksRouter);
-app.use('/api/extra-tasks', extraTasksRouter);
 app.use('/api/task-categories', taskCategoriesRouter);
 app.use('/api/rewards', rewardsRouter);
 app.use('/api/reward-categories', rewardCategoriesRouter);
+app.use('/api/categories', categoriesRouter);
 app.use('/api/progress', progressRouter);
 app.use('/api/stats', statsRouter);
 app.use('/api/timeline', timelineRouter);
@@ -36,10 +36,10 @@ app.use('/api/papa', papaRouter);
 
 // Legacy routes (without /api prefix) for backward compatibility
 app.use('/tasks', tasksRouter);
-app.use('/extra-tasks', extraTasksRouter);
 app.use('/task-categories', taskCategoriesRouter);
 app.use('/rewards', rewardsRouter);
 app.use('/reward-categories', rewardCategoriesRouter);
+app.use('/categories', categoriesRouter);
 app.use('/progress', progressRouter);
 app.use('/stats', statsRouter);
 app.use('/timeline', timelineRouter);

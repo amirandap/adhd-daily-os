@@ -10,8 +10,13 @@ interface Reward {
   emoji: string;
   name: string;
   cost: number;
-  type: string;
+  
+  // Campos normalizados con fallback a legacy
+  rewardTypeId?: string;
+  type?: string; // Legacy fallback
+  
   categoryId?: string;
+  timeSlotId?: string;
 }
 
 interface ShopModalKidProps {
@@ -257,7 +262,8 @@ export function ShopModalKid({
                 const isFree = reward.cost === 0;
                 const canAfford = isFree || balance >= reward.cost;
                 const coinsNeeded = Math.max(0, reward.cost - balance);
-                const colors = categoryColors[reward.type] || categoryColors['Actividad'];
+                // Usar type con fallback a 'Actividad'
+                const colors = categoryColors[reward.type || 'Actividad'] || categoryColors['Actividad'];
                 
                 return (
                   <motion.button

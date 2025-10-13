@@ -96,8 +96,10 @@ export const MVPView: FC = () => {
         setLoadingIncentivos(true);
         // Obtener todas las tareas
         const allTasks = await ApiService.Tasks.getAll();
-        // Filtrar solo las de categoría "incentivos"
-        const incentivos = allTasks.filter(task => task.categoryId === 'incentivos');
+        // Filtrar solo las de tipo "incentivos" (usando campo normalizado)
+        const incentivos = allTasks.filter(task => 
+          task.taskTypeId === 'incentivos' || task.categoryId === 'incentivos' // Soportar ambos
+        );
         setIncentivoTasks(incentivos);
       } catch (error) {
         console.error('Error cargando tareas de incentivos:', error);
@@ -122,7 +124,8 @@ export const MVPView: FC = () => {
   // Filtrar tareas de RUTINAS para el grid principal (excluir incentivos)
   const rutinaTasks = useMemo(() => {
     return tasksWithCompletionStatus.filter(task => 
-      task.categoryId !== 'incentivos' // Mostrar todas las tareas EXCEPTO incentivos
+      // Usar campo normalizado (taskTypeId) con fallback a legacy (categoryId)
+      (task.taskTypeId || task.categoryId) !== 'incentivos' // Mostrar todas las tareas EXCEPTO incentivos
     );
   }, [tasksWithCompletionStatus]);
 

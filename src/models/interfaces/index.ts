@@ -18,10 +18,17 @@ export interface Task {
   id: string;
   name: string;
   description: string;
-  skill: string;
+  
+  // Campos normalizados (nuevos)
+  skillId?: string; // FK a categories (type='skill')
+  taskTypeId?: string; // FK a categories (type='task_type')
+  
+  // Campos legacy (mantener para compatibilidad temporal)
+  skill?: string;
+  categoryId?: string;
+  
   coins: number;
   emoji: string;
-  categoryId?: string; // FK a task_categories
   startTime?: string;
   endTime?: string;
   bonusTime?: number;
@@ -34,26 +41,45 @@ export interface Task {
   active?: boolean; // Indica si la tarea está activa
 }
 
-// Modelo de tarea extra
+// DEPRECATED: ExtraTask ya no se usa
+// Los "extra tasks" ahora son tasks regulares con taskTypeId = 'incentivos'
+// Usar: tasks.filter(t => t.taskTypeId === 'incentivos')
+// Migrado: 2025-01-13
+/*
 export interface ExtraTask {
   id: string;
   name: string;
   description: string;
-  skill: string;
+  
+  // Campos normalizados (nuevos)
+  skillId?: string; // FK a categories (type='skill')
+  taskTypeId?: string; // FK a categories (type='task_type')
+  
+  // Campos legacy (mantener para compatibilidad)
+  skill?: string;
+  
   coins: number;
   emoji: string;
   icon?: string; // Compatibilidad con UIs antiguas
   points?: number; // Compatibilidad con UIs antiguas
 }
+*/
 
 // Modelo de recompensa
 export interface Reward {
   id: string;
   name: string;
-  type: string;
+  
+  // Campos normalizados (nuevos)
+  rewardTypeId?: string; // FK a categories (type='reward_type')
+  timeSlotId?: string; // FK a categories (type='time_slot')
+  
+  // Campos legacy (mantener para compatibilidad)
+  type?: string;
+  categoryId?: string;
+  
   cost: number;
   emoji: string;
-  categoryId?: string; // FK a reward_categories
   icon?: string; // Compatibilidad con UIs antiguas
   description?: string;
   category?: string; // Campo legacy para compatibilidad
@@ -127,11 +153,14 @@ export interface RedeemRewardDTO {
   rewardId: string;
 }
 
-// DTO para agregar monedas extra
+// DEPRECATED: AddExtraCoinsDTO ya no se usa
+// Ahora usar el mismo endpoint de tasks: POST /api/progress/complete con taskId
+/*
 export interface AddExtraCoinsDTO {
   extraTaskId: string;
   coinsEarned: number;
 }
+*/
 
 // Respuesta genérica de la API
 export interface ApiResponse<T> {

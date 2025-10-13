@@ -31,13 +31,13 @@ export const DEFAULT_ICONS: Record<string, string> = {
  * Normaliza un emoji/icono para garantizar que sea válido
  * @param icon El icono a normalizar
  * @param category La categoría o tipo para determinar el icono por defecto
- * @param entityType El tipo de entidad ('task', 'reward', 'extra_task')
+ * @param entityType El tipo de entidad ('task', 'reward') - DEPRECATED: 'extra_task' eliminado (2025-01-13)
  * @returns Un emoji válido garantizado
  */
 export function normalizeIcon(
   icon?: string, 
   category?: string, 
-  entityType: 'task' | 'reward' | 'extra_task' = 'task'
+  entityType: 'task' | 'reward' = 'task'
 ): string {
   // Si el icono ya es válido, devolverlo tal cual
   if (icon && icon.trim() !== '') {
@@ -55,8 +55,7 @@ export function normalizeIcon(
       return DEFAULT_ICONS.task_default;
     case 'reward':
       return DEFAULT_ICONS.reward_default;
-    case 'extra_task':
-      return DEFAULT_ICONS.extra;
+    // DEPRECATED: case 'extra_task' eliminado (2025-01-13)
     default:
       return DEFAULT_ICONS.default;
   }

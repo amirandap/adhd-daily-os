@@ -16,10 +16,11 @@ const router = Router();
 interface RewardRow {
   id: string;
   name: string;
-  type: string;
+  // NEW: Normalized fields
+  reward_type_id: string | null;
+  time_slot_id: string;
   cost: number;
   emoji: string;
-  category_id: string | null;
 }
 
 // GET /api/rewards - Get all rewards
@@ -30,15 +31,20 @@ router.get('/', async (req: Request, res: Response) => {
     const rewards: Reward[] = rows.map((row: RewardRow) => ({
       id: row.id,
       name: row.name,
-      type: row.type,
+      // NEW: Normalized fields (primary)
+      rewardTypeId: row.reward_type_id || undefined,
+      timeSlotId: row.time_slot_id || 'premios',
+      // LEGACY: For backward compatibility
+      type: row.reward_type_id || undefined,
+      categoryId: row.time_slot_id || 'premios',
+      
       cost: row.cost,
       emoji: row.emoji,
-      categoryId: row.category_id || 'premios',
       
       // Campos compatibles con el frontend
       icon: row.emoji,
-      description: row.type,
-      category: row.category_id || 'premios'
+      description: row.reward_type_id || undefined,
+      category: row.time_slot_id || 'premios'
     }));
 
     res.json(rewards);
@@ -61,15 +67,20 @@ router.get('/:id', async (req: Request, res: Response) => {
     const reward: Reward = {
       id: row.id,
       name: row.name,
-      type: row.type,
+      // NEW: Normalized fields (primary)
+      rewardTypeId: row.reward_type_id || undefined,
+      timeSlotId: row.time_slot_id || 'premios',
+      // LEGACY: For backward compatibility
+      type: row.reward_type_id || undefined,
+      categoryId: row.time_slot_id || 'premios',
+      
       cost: row.cost,
       emoji: row.emoji,
-      categoryId: row.category_id || 'premios',
       
       // Campos compatibles con el frontend
       icon: row.emoji,
-      description: row.type,
-      category: row.category_id || 'premios'
+      description: row.reward_type_id || undefined,
+      category: row.time_slot_id || 'premios'
     };
 
     res.json(reward);

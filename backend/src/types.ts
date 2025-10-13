@@ -1,4 +1,27 @@
-// Task Category type
+// ============================================
+// CATEGORIES - Nueva tabla unificada
+// ============================================
+
+export type CategoryType = 'skill' | 'task_type' | 'reward_type' | 'time_slot';
+export type CategoryApplicableTo = 'tasks' | 'rewards' | 'both';
+
+export interface Category {
+  id: string;
+  name: string;
+  emoji: string;
+  type: CategoryType;
+  applicableTo: CategoryApplicableTo;
+  orderIndex?: number;
+  metadata?: Record<string, unknown>; // JSON flexible (ej: startHour, endHour para time_slots)
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+// ============================================
+// LEGACY INTERFACES - Mantener por compatibilidad
+// ============================================
+
+// DEPRECATED: Usar Category con type='task_type'
 export interface TaskCategory {
   id: string;
   name: string;
@@ -9,62 +32,99 @@ export interface TaskCategory {
   updatedAt?: string;
 }
 
-export interface Task {
-  id: string;
-  name: string;
-  description: string;
-  skill: string;
-  coins: number;
-  completed: boolean;
-  emoji: string;  // Campo obligatorio
-  categoryId?: string; // FK a task_categories
-  startTime?: string;
-  endTime?: string;
-  bonusTime?: number;
-  icon?: string;  // Campo compatible con frontend
-  category?: string; // Campo compatible con frontend
-  points?: number;  // Campo compatible con frontend
-  order?: number; // Orden de visualización
-  daysOfWeek?: string; // Días de la semana en formato "1,2,3" (lun,mar,mié)
-  active?: boolean; // Indica si la tarea está activa
-}
-
-export interface ExtraTask {
-  id: string;
-  name: string;
-  description: string;
-  skill: string;
-  coins: number;
-  emoji: string;  // Campo obligatorio
-  icon?: string;  // Campo compatible con frontend
-  points?: number; // Campo compatible con frontend
-}
-
+// DEPRECATED: Usar Category con type='time_slot'
 export interface RewardCategory {
   id: string;
   name: string;
   emoji: string;
-  orderIndex?: number; // Orden de visualización
-  startHour?: string | null; // Hora de inicio (formato HH:MM)
-  endHour?: string | null; // Hora de fin (formato HH:MM)
+  orderIndex?: number;
+  startHour?: string | null;
+  endHour?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
 
+// ============================================
+// TASKS - Con nueva estructura normalizada
+// ============================================
+
+export interface Task {
+  id: string;
+  name: string;
+  description: string;
+  
+  // Nuevo: FK a categories (type='skill')
+  skillId?: string;
+  // Legacy: mantener por compatibilidad temporal
+  skill?: string;
+  
+  coins: number;
+  completed: boolean;
+  emoji: string;
+  
+  // Renombrado: category_id → task_type_id (FK a categories type='task_type')
+  taskTypeId?: string;
+  // Legacy: mantener por compatibilidad temporal
+  categoryId?: string;
+  
+  startTime?: string;
+  endTime?: string;
+  bonusTime?: number;
+  icon?: string;
+  category?: string; // Legacy
+  points?: number;
+  order?: number;
+  daysOfWeek?: string;
+  active?: boolean;
+}
+
+// DEPRECATED: ExtraTask ya no se usa
+// Los "extra tasks" ahora son tasks regulares con task_type_id = 'incentivos'
+// Migrados exitosamente el 2025-01-13
+/*
+export interface ExtraTask {
+  id: string;
+  name: string;
+  description: string;
+  skill: string; // Legacy: mantener por compatibilidad
+  skillId?: string; // Nuevo: FK a categories (type='skill')
+  coins: number;
+  emoji: string;
+  icon?: string;
+  points?: number;
+}
+*/
+
+// ============================================
+// REWARDS - Con nueva estructura normalizada
+// ============================================
+
 export interface Reward {
   id: string;
   name: string;
-  type: string;
+  
+  // Nuevo: FK a categories (type='reward_type')
+  rewardTypeId?: string;
+  // Legacy: mantener por compatibilidad temporal
+  type?: string;
+  
   cost: number;
-  emoji: string;  // Campo obligatorio
-  categoryId?: string; // FK a reward_categories
-  icon?: string;  // Campo compatible con frontend
-  description?: string; // Campo compatible con frontend
-  category?: string; // Campo legacy - mantener compatibilidad
-  order?: number; // Orden de visualización
+  emoji: string;
+  
+  // Renombrado: category_id → time_slot_id (FK a categories type='time_slot')
+  timeSlotId?: string;
+  // Legacy: mantener por compatibilidad temporal
+  categoryId?: string;
+  
+  icon?: string;
+  description?: string;
+  category?: string; // Legacy
+  order?: number;
 }
 
-// Tipo de feedback de dificultad
+// ============================================
+// PROGRESS & STATS
+// ============================================
 export type DifficultyFeedback = 'angry' | 'neutral' | 'happy';
 
 // Registro de progreso - nuevo formato alineado con el frontend

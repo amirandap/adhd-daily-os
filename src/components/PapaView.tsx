@@ -167,10 +167,10 @@ export const PapaView: React.FC = () => {
     return coins > 0 ? 'text-green-600' : 'text-red-600';
   };
 
-  const calculateNetCoins = (): number => {
-    if (!timeline?.summary) return 0;
-    return timeline.summary.totalCoinsEarned - timeline.summary.totalCoinsSpent;
-  };
+  // const calculateNetCoins = (): number => {
+  //   if (!timeline?.summary) return 0;
+  //   return timeline.summary.totalCoinsEarned - timeline.summary.totalCoinsSpent;
+  // };
 
   // ============================================
   // HANDLER PARA CREAR TAREA

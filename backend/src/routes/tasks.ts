@@ -27,18 +27,23 @@ const convertToTask = async (row: TaskRow): Promise<Task> => {
     id: row.id,
     name: row.name,
     description: row.description,
-    skill: row.skill,
+    // NEW: Normalized fields (primary)
+    skillId: row.skill_id || undefined,
+    taskTypeId: row.task_type_id || undefined,
+    // LEGACY: Old fields for backward compatibility
+    skill: row.skill_id || undefined,
+    categoryId: row.task_type_id || undefined,
+    
     coins: row.coins,
     completed: completedToday,
     emoji: row.emoji,
-    categoryId: row.category_id || undefined,
     startTime: row.start_time || undefined,
     endTime: row.end_time || undefined,
     bonusTime: row.bonus_time || undefined,
 
     // Campos compatibles con el frontend
     icon: row.emoji,
-    category: row.skill,
+    category: row.skill_id || undefined,
     points: row.coins
   };
 };

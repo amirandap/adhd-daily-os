@@ -5,7 +5,7 @@
  */
 import type { 
   Task, 
-  ExtraTask, 
+  // ExtraTask, // DEPRECATED: Ya no se usa (2025-01-13)
   Reward,
   RewardCategory,
   ProgressRecord, 
@@ -13,7 +13,7 @@ import type {
   TimelineEvent,
   CompleteTaskDTO,
   RedeemRewardDTO,
-  AddExtraCoinsDTO,
+  // AddExtraCoinsDTO, // DEPRECATED: Ya no se usa (2025-01-13)
   ApiResponse 
 } from '../../models';
 import { environment } from '../config/environment';
@@ -195,9 +195,9 @@ export const TaskRepository = {
     return response;
   },
   
-  /**
-   * Agrega monedas extra por una tarea extra
-   */
+  /*
+  // DEPRECATED: addExtraCoins ya no se usa (2025-01-13)
+  // Usar: completeTask con un task que tenga taskTypeId = 'incentivos'
   addExtraCoins: async (extraTaskId: string, coinsEarned: number = 1): Promise<ApiResponse<UserStats>> => {
     const response = await ApiClient.post<ApiResponse<UserStats>, AddExtraCoinsDTO>('/api/progress/extra', {
       extraTaskId,
@@ -206,24 +206,29 @@ export const TaskRepository = {
     
     return response;
   },
+  */
 };
 
-// Repositorio de tareas extra
-export const ExtraTaskRepository = {
-  /**
-   * Obtiene todas las tareas extra
-   */
-  getAll: async (): Promise<ExtraTask[]> => {
-    return ApiClient.get<ExtraTask[]>('/api/extra-tasks');
-  },
-  
-  /**
-   * Obtiene una tarea extra por su ID
-   */
-  getById: async (id: string): Promise<ExtraTask> => {
-    return ApiClient.get<ExtraTask>(`/api/extra-tasks/${id}`);
-  },
-};
+/*
+// ============================================================================
+// DEPRECATED: ExtraTaskRepository ya no se usa (2025-01-13)
+// ============================================================================
+// Los extra_tasks ahora son tasks con taskTypeId = 'incentivos'
+// Usar: TaskRepository.getAll() y filtrar por taskTypeId
+// 
+// Código original comentado para referencia:
+//
+// export const ExtraTaskRepository = {
+//   getAll: async (): Promise<ExtraTask[]> => {
+//     return ApiClient.get<ExtraTask[]>('/api/extra-tasks');
+//   },
+//   
+//   getById: async (id: string): Promise<ExtraTask> => {
+//     return ApiClient.get<ExtraTask>(`/api/extra-tasks/${id}`);
+//   },
+// };
+// ============================================================================
+*/
 
 // Repositorio de recompensas
 export const RewardRepository = {
@@ -378,7 +383,7 @@ export const ProgressRepository = {
 // Exportación unificada de todos los repositorios
 export const ApiService = {
   Tasks: TaskRepository,
-  ExtraTasks: ExtraTaskRepository,
+  // ExtraTasks: ExtraTaskRepository, // DEPRECATED: Ya no existe (2025-01-13)
   Rewards: RewardRepository,
   RewardCategories: RewardCategoryRepository,
   Stats: StatsRepository,
