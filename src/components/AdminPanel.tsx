@@ -16,6 +16,10 @@ interface Task {
   startTime?: string;
   endTime?: string;
   bonusTime?: number;
+  // Campos normalizados (nuevos)
+  taskTypeId?: string; // 'rutinas' | 'incentivos'
+  skillId?: string;
+  // Campo legacy (mantener para compatibilidad)
   categoryId?: string;
 }
 
@@ -261,7 +265,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
   // Filtrar tareas por tipo (rutinas/incentivos)
   const typeFilteredTasks = taskTypeFilter === 'all'
     ? tasks
-    : tasks.filter(t => (t.categoryId || 'rutinas') === taskTypeFilter);
+    : tasks.filter(t => (t.taskTypeId || t.categoryId || 'rutinas') === taskTypeFilter);
 
   // Filtrar tareas por skill
   const filteredTasks = taskSkillFilter === 'all' 

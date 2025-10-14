@@ -234,31 +234,38 @@ router.post('/', async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/progress/extra - Add extra coins (for extra tasks)
-router.post('/extra', async (req: Request, res: Response) => {
-  try {
-    const { extraTaskId, coinsEarned } = req.body;
-
-    if (!extraTaskId || typeof coinsEarned !== 'number') {
-      return res.status(400).json({ error: 'Missing required fields: extraTaskId and coinsEarned' });
-    }
-
-    // Incrementar las monedas
-    await incrementTotalCoins(coinsEarned);
-    
-    // Obtener las estadísticas actualizadas
-    const userStats = await getUserStats();
-
-    res.status(201).json({ 
-      message: 'Extra coins added successfully',
-      coinsAdded: coinsEarned,
-      totalCoins: userStats?.total_coins || 0
-    });
-  } catch (error) {
-    console.error('Error adding extra coins:', error);
-    res.status(500).json({ error: 'Failed to add extra coins' });
-  }
-});
+/*
+// ============================================================================
+// DEPRECATED: POST /api/progress/extra (2025-01-13)
+// ============================================================================
+// Los extra_tasks ahora son tasks regulares con taskTypeId = 'incentivos'
+// Usar: POST /api/progress/complete con el taskId de un incentivo
+//
+// Código original comentado para referencia:
+//
+// router.post('/extra', async (req: Request, res: Response) => {
+//   try {
+//     const { extraTaskId, coinsEarned } = req.body;
+// 
+//     if (!extraTaskId || typeof coinsEarned !== 'number') {
+//       return res.status(400).json({ error: 'Missing required fields: extraTaskId and coinsEarned' });
+//     }
+// 
+//     await incrementTotalCoins(coinsEarned);
+//     const userStats = await getUserStats();
+// 
+//     res.status(201).json({ 
+//       message: 'Extra coins added successfully',
+//       coinsAdded: coinsEarned,
+//       totalCoins: userStats?.total_coins || 0
+//     });
+//   } catch (error) {
+//     console.error('Error adding extra coins:', error);
+//     res.status(500).json({ error: 'Failed to add extra coins' });
+//   }
+// });
+// ============================================================================
+*/
 
 // POST /api/progress/redeem - Redeem a reward
 router.post('/redeem', async (req: Request, res: Response) => {
