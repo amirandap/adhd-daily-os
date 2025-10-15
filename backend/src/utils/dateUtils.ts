@@ -6,6 +6,19 @@
  */
 
 /**
+ * Get current date in LOCAL timezone as YYYY-MM-DD string
+ * This should be used for filtering tasks/progress by "today"
+ * @returns Local date string in YYYY-MM-DD format
+ */
+export function getTodayLocal(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
  * Get current date in UTC as YYYY-MM-DD string
  * @returns UTC date string in YYYY-MM-DD format
  */
@@ -23,6 +36,20 @@ export function getTodayUTC(): string {
  */
 export function getNowUTC(): string {
   return new Date().toISOString();
+}
+
+/**
+ * Convert UTC timestamp to LOCAL date string (YYYY-MM-DD)
+ * This is used to determine which local day a UTC timestamp belongs to
+ * @param utcIsoString - UTC ISO 8601 timestamp
+ * @returns Local date string in YYYY-MM-DD format
+ */
+export function utcToLocalDate(utcIsoString: string): string {
+  const date = new Date(utcIsoString);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 /**

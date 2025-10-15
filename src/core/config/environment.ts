@@ -16,7 +16,7 @@ const configs = {
     enableMocks: false,
   },
   production: {
-    apiUrl: '/api', // En producción usamos path relativo, asumiendo que está desplegado en el mismo servidor
+    apiUrl: '', // En producción usamos path relativo, para evitar duplicado /api/api
     logLevel: 'warn',
     enableMocks: false,
   },

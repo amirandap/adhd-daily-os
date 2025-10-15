@@ -13,7 +13,7 @@ import {
   insertTaskActivity
 } from '../database/database.js';
 import type { UserProgress, ProgressRecord, ApiResponse, DifficultyFeedback } from '../types.js';
-import { getTodayUTC, getNowUTC, extractUTCDate } from '../utils/dateUtils.js';
+import { getTodayLocal, getNowUTC, utcToLocalDate } from '../utils/dateUtils.js';
 
 const router = Router();
 
@@ -25,9 +25,9 @@ router.get('/', async (req: Request, res: Response) => {
 
     // If date is provided, filter progress by date
     if (date) {
-      // Get all progress and filter by date client-side using UTC
+      // Get all progress and filter by LOCAL date
       rows = await getAllUserProgress();
-      rows = rows.filter(row => row.completed_at && extractUTCDate(row.completed_at) === date);
+      rows = rows.filter(row => row.completed_at && utcToLocalDate(row.completed_at) === date);
     } else {
       rows = await getAllUserProgress();
     }
@@ -70,9 +70,9 @@ router.get('/task/:taskId', async (req: Request, res: Response) => {
     const date = req.query.date as string | undefined;
     let rows = await getUserProgressByTaskId(taskId);
     
-    // Filter by date if provided using UTC
+    // Filter by LOCAL date if provided
     if (date) {
-      rows = rows.filter(row => row.completed_at && extractUTCDate(row.completed_at) === date);
+      rows = rows.filter(row => row.completed_at && utcToLocalDate(row.completed_at) === date);
     }
 
     // Format as ProgressRecord for the new system
@@ -104,11 +104,11 @@ router.delete('/:taskId', async (req: Request, res: Response) => {
     // Find the most recent progress record for this task
     const progressRecords = await getUserProgressByTaskId(taskId);
     
-    // Filter by date if provided, otherwise use today (using UTC)
-    const filterDate = date || getTodayUTC();
+    // Filter by LOCAL date if provided, otherwise use today
+    const filterDate = date || getTodayLocal();
     
     const filteredProgress = progressRecords
-      .filter((p) => p.completed_at && extractUTCDate(p.completed_at) === filterDate)
+      .filter((p) => p.completed_at && utcToLocalDate(p.completed_at) === filterDate)
       .sort((a, b) => new Date(b.completed_at!).getTime() - new Date(a.completed_at!).getTime());
       
     const progressToDelete = filteredProgress[0];
@@ -169,12 +169,12 @@ router.post('/', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Invalid difficultyFeedback. Must be angry, neutral, or happy' });
     }
 
-    // Check if task is already completed today (using UTC)
-    const today = getTodayUTC();
+    // Check if task is already completed today (using LOCAL date)
+    const today = getTodayLocal();
     const existingProgress = await getUserProgressByTaskId(taskId);
 
     const todayProgress = existingProgress.find((p) =>
-      p.completed_at && extractUTCDate(p.completed_at) === today
+      p.completed_at && utcToLocalDate(p.completed_at) === today
     );
 
     if (todayProgress) {
@@ -302,12 +302,12 @@ router.post('/uncomplete', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Missing required field: taskId' });
     }
 
-    // Find the most recent progress record for this task today (using UTC)
-    const today = getTodayUTC();
+    // Find the most recent progress record for this task today (using LOCAL date)
+    const today = getTodayLocal();
     const progressRecords = await getUserProgressByTaskId(taskId);
 
     const todayProgress = progressRecords
-      .filter((p) => p.completed_at && extractUTCDate(p.completed_at) === today)
+      .filter((p) => p.completed_at && utcToLocalDate(p.completed_at) === today)
       .sort((a, b) => new Date(b.completed_at!).getTime() - new Date(a.completed_at!).getTime())[0];
 
     if (!todayProgress) {

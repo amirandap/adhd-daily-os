@@ -14,7 +14,7 @@ import type { TaskContextType } from './taskTypes';
 import type { DifficultyFeedback, Task, ProgressRecord } from '../../models/interfaces';
 import { ApiService } from '../../core/services';
 import { rewardEvents } from '../../context/rewardEvents';
-import { getTodayUTC } from '../../utils/dateUtils';
+import { getTodayLocal } from '../../utils/dateUtils';
 
 interface TaskProviderProps {
   children: ReactNode;
@@ -53,10 +53,10 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     }
   }, []);
 
-  // Cargar progreso (usando UTC)
+  // Cargar progreso (usando fecha LOCAL)
   const fetchProgress = useCallback(async () => {
     try {
-      const today = getTodayUTC(); // Get today's date in UTC
+      const today = getTodayLocal(); // Get today's date in LOCAL timezone
       const progress = await ApiService.Progress.getByDate(today);
       
       // Convertir array a objeto mapeado por taskId
@@ -134,7 +134,7 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     }
   }, [tasks, todayProgress, fetchProgress]);
 
-  // Descompletar una tarea (usando UTC)
+  // Descompletar una tarea (usando fecha LOCAL)
   const uncompleteTask = useCallback(async (taskId: string) => {
     // Actualización optimista: eliminar de todayProgress
     setTodayProgress(prev => {
@@ -144,7 +144,7 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     });
     
     try {
-      const today = getTodayUTC(); // Get today's date in UTC
+      const today = getTodayLocal(); // Get today's date in LOCAL timezone
       await ApiService.Progress.uncompleteTask(taskId, today);
       
       // Notificar a otros contextos

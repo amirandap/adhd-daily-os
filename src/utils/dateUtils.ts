@@ -7,6 +7,19 @@
  */
 
 /**
+ * Get current date in LOCAL timezone as YYYY-MM-DD string
+ * This should be used for filtering tasks/progress by "today"
+ * @returns Local date string in YYYY-MM-DD format
+ */
+export function getTodayLocal(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
  * Get current date in UTC as YYYY-MM-DD string
  * @returns UTC date string in YYYY-MM-DD format
  */
