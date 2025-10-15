@@ -159,8 +159,8 @@ export const TaskRepository = {
    */
   complete: async (
     taskId: string, 
-    difficultyFeedback?: 'angry' | 'neutral' | 'happy',
-    coinsEarned: number = 1
+    coinsEarned: number,
+    difficultyFeedback?: 'angry' | 'neutral' | 'happy'
   ): Promise<ApiResponse<ProgressRecord>> => {
     const response = await ApiClient.post<ApiResponse<ProgressRecord>, CompleteTaskDTO>('/api/progress', {
       taskId,

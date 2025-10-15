@@ -428,9 +428,9 @@ export const MVPView: FC = () => {
             </div>
           </motion.div>
 
-          {/* Recompensas versión Kid */}
+          {/* Recompensas versión Kid - Solo premios con costo */}
           <RewardsHeaderKid
-            rewards={rewards}
+            rewards={rewards.filter(reward => reward.cost > 0)}
             totalCoins={totalCoins}
             onRewardClick={handleRewardClick}
             onShopClick={() => setShowShopKid(true)}

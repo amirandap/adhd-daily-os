@@ -90,7 +90,9 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     }));
     
     try {
-      const result = await ApiService.Tasks.complete(taskId, difficultyFeedback);
+      // Obtener las monedas que debería ganar por esta tarea
+      const taskCoins = tasks.find(t => t.id === taskId)?.coins || 1;
+      const result = await ApiService.Tasks.complete(taskId, taskCoins, difficultyFeedback);
       
       if (result.error) {
         throw new Error(result.error);

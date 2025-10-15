@@ -1,0 +1,33 @@
+{
+  "name": "Chichi Rutinas - Rutinas Divertidas para Niños",
+  "short_name": "Chichi Rutinas",
+  "description": "App divertida de rutinas diarias para niños con ADHD. ¡Gana monedas completando tareas!",
+  "theme_color": "#8B5CF6",
+  "background_color": "#F8FAFC",
+  "display": "standalone",
+  "orientation": "portrait",
+  "scope": "/",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "/icons/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/favicon-32x32.svg",
+      "sizes": "32x32",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icons/apple-touch-icon.svg",
+      "sizes": "180x180",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["education", "kids", "productivity"],
+  "lang": "es",
+  "dir": "ltr"
+}
