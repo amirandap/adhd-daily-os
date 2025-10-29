@@ -1,5 +1,5 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { MVPView, TimelineView } from './components';
+import { MVPView, TimelineView, IncidentReportForm } from './components';
 import { PapaView } from './components';
 import { AppProvider } from './context/AppContext';
 import './App.css';
@@ -21,6 +21,9 @@ function App() {
           
           {/* Ruta para papá/mamá - timeline */}
           <Route path="/papa" element={<PapaView />} />
+          
+          {/* Ruta para registro de incidentes */}
+          <Route path="/incidentes" element={<IncidentReportForm />} />
           
           {/* Fallback a la ruta principal */}
           <Route path="*" element={<MVPView />} />

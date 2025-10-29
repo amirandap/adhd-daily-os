@@ -25,9 +25,11 @@
     "add-difficulty-feedback": "tsx src/scripts/add-difficulty-feedback.ts",
     "update-pokemon-icon": "tsx src/scripts/update-pokemon-icon.ts",
     "update-icon-fields": "tsx src/scripts/update-icon-fields.ts",
-    "reset-today-tasks": "tsx src/scripts/reset-today-tasks.ts"
+    "reset-today-tasks": "tsx src/scripts/reset-today-tasks.ts",
+    "migrate-to-airtable": "tsx src/scripts/run-migration.ts"
   },
   "dependencies": {
+    "airtable": "^0.12.2",
     "better-sqlite3": "^12.4.1",
     "cors": "^2.8.5",
     "express": "^4.18.2",

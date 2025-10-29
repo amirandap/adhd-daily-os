@@ -1,17 +1,16 @@
 import express from 'express';
 import cors from 'cors';
-import { initDatabase } from './database/database.js';
 
-// Import routes
-import tasksRouter from './routes/tasks.js';
-import taskCategoriesRouter from './routes/task-categories.js';
-import rewardsRouter from './routes/rewards.js';
-import rewardCategoriesRouter from './routes/reward-categories.js';
-import categoriesRouter from './routes/categories.js';
-import progressRouter from './routes/progress.js';
-import statsRouter from './routes/stats.js';
-import timelineRouter from './routes/timeline.js';
-import papaRouter from './routes/papa.js';
+// Import AIRTABLE routes (new)
+import tasksRouter from './routes/tasks.airtable.js';
+import rewardsRouter from './routes/rewards.airtable.js';
+import progressRouter from './routes/progress.airtable.js';
+import statsRouter from './routes/stats.airtable.js';
+import timelineRouter from './routes/timeline.airtable.js';
+import categoriesRouter from './routes/categories.airtable.js';
+import rewardCategoriesRouter from './routes/reward-categories.airtable.js';
+import taskCategoriesRouter from './routes/task-categories.airtable.js';
+import papaRouter from './routes/papa.airtable.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -20,8 +19,8 @@ const PORT = process.env.PORT || 3001;
 app.use(cors());
 app.use(express.json());
 
-// Initialize database
-initDatabase();
+// NOTE: Database initialization commented out - using Airtable now
+// initDatabase();
 
 // Routes
 app.use('/api/tasks', tasksRouter);
