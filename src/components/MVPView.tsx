@@ -1,6 +1,6 @@
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Map } from 'lucide-react';
+import { Sparkles, Map, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
@@ -445,6 +445,17 @@ export const MVPView: FC = () => {
             title="Ver como Ruta"
           >
             <Map size={24} className="text-purple-600" />
+          </motion.button>
+
+          {/* Botón para Reporte de Incidentes */}
+          <motion.button
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            onClick={() => navigate('/incidentes')}
+            className="p-3 bg-red-500 rounded-full shadow-lg hover:shadow-xl transition-shadow"
+            title="Reportar Incidente"
+          >
+            <AlertTriangle size={24} className="text-white" />
           </motion.button>
 
           {/* Profile Picture Placeholder */}

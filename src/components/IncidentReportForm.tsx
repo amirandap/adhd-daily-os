@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { X, Save, AlertCircle, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Save, AlertCircle, CheckCircle2, FileText, ArrowLeft } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 interface IncidentFormData {
   id: string;
@@ -82,13 +83,43 @@ const ACCIONES = [
 ];
 
 export const IncidentReportForm: React.FC = () => {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState<IncidentFormData>(INITIAL_FORM_DATA);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
+  const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error' | 'draft'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
+  const [showDraftsList, setShowDraftsList] = useState(false);
+  const [savedDrafts, setSavedDrafts] = useState<Array<{id: string, fecha: string, preview: string}>>([]);
+  const [showFullForm, setShowFullForm] = useState(false);
+
+  // Cargar borradores guardados y último borrador al iniciar
+  useEffect(() => {
+    // Cargar lista de borradores
+    const draftsJson = localStorage.getItem('incident_drafts_list');
+    if (draftsJson) {
+      setSavedDrafts(JSON.parse(draftsJson));
+    }
+
+    // Cargar último borrador si existe
+    const lastDraft = localStorage.getItem('incident_current_draft');
+    if (lastDraft) {
+      setFormData(JSON.parse(lastDraft));
+    }
+  }, []);
+
+  // Auto-guardar borrador cada 30 segundos
+  useEffect(() => {
+    const autoSaveInterval = setInterval(() => {
+      if (formData.descripcionComportamiento || formData.fecha !== INITIAL_FORM_DATA.fecha) {
+        localStorage.setItem('incident_current_draft', JSON.stringify(formData));
+      }
+    }, 30000); // 30 segundos
+
+    return () => clearInterval(autoSaveInterval);
+  }, [formData]);
 
   // Permitir scroll en esta vista
-  React.useEffect(() => {
+  useEffect(() => {
     document.body.style.overflow = 'auto';
     return () => {
       document.body.style.overflow = 'hidden';
@@ -164,6 +195,8 @@ export const IncidentReportForm: React.FC = () => {
       }
 
       setSubmitStatus('success');
+      // Limpiar borrador guardado
+      localStorage.removeItem('incident_current_draft');
       // Resetear formulario después de 2 segundos
       setTimeout(() => {
         setFormData(INITIAL_FORM_DATA);
@@ -179,30 +212,159 @@ export const IncidentReportForm: React.FC = () => {
     }
   };
 
+  const handleSaveDraft = () => {
+    try {
+      const draftId = formData.id || `DRAFT-${Date.now()}`;
+      const preview = formData.descripcionComportamiento 
+        ? formData.descripcionComportamiento.substring(0, 50) + '...' 
+        : `Incidente del ${formData.fecha}`;
+
+      // Guardar borrador actual
+      const draftData = { ...formData, id: draftId };
+      localStorage.setItem(`incident_draft_${draftId}`, JSON.stringify(draftData));
+      localStorage.setItem('incident_current_draft', JSON.stringify(draftData));
+
+      // Actualizar lista de borradores
+      const draftsJson = localStorage.getItem('incident_drafts_list');
+      const existingDrafts = draftsJson ? JSON.parse(draftsJson) : [];
+      
+      const newDraft = { id: draftId, fecha: formData.fecha, preview };
+      const updatedDrafts = [newDraft, ...existingDrafts.filter((d: {id: string}) => d.id !== draftId)];
+      
+      localStorage.setItem('incident_drafts_list', JSON.stringify(updatedDrafts));
+      setSavedDrafts(updatedDrafts);
+
+      setSubmitStatus('draft');
+      setTimeout(() => setSubmitStatus('idle'), 2000);
+    } catch (error) {
+      console.error('Error guardando borrador:', error);
+      setErrorMessage('Error al guardar borrador');
+      setSubmitStatus('error');
+    }
+  };
+
+  const handleLoadDraft = (draftId: string) => {
+    try {
+      const draftJson = localStorage.getItem(`incident_draft_${draftId}`);
+      if (draftJson) {
+        setFormData(JSON.parse(draftJson));
+        setShowDraftsList(false);
+        setSubmitStatus('idle');
+      }
+    } catch (error) {
+      console.error('Error cargando borrador:', error);
+    }
+  };
+
+  const handleDeleteDraft = (draftId: string) => {
+    try {
+      localStorage.removeItem(`incident_draft_${draftId}`);
+      const updatedDrafts = savedDrafts.filter(d => d.id !== draftId);
+      localStorage.setItem('incident_drafts_list', JSON.stringify(updatedDrafts));
+      setSavedDrafts(updatedDrafts);
+    } catch (error) {
+      console.error('Error eliminando borrador:', error);
+    }
+  };
+
   const handleReset = () => {
-    setFormData(INITIAL_FORM_DATA);
-    setSubmitStatus('idle');
-    setErrorMessage('');
+    if (window.confirm('¿Estás seguro de limpiar el formulario? Se perderán los datos no guardados.')) {
+      setFormData(INITIAL_FORM_DATA);
+      setSubmitStatus('idle');
+      setErrorMessage('');
+      localStorage.removeItem('incident_current_draft');
+    }
   };
 
   return (
     <div className="w-full min-h-screen bg-gradient-to-br from-purple-50 via-blue-50 to-pink-50 p-4 md:p-8">
       <div className="max-w-4xl mx-auto pb-20">
-        {/* Header */}
+        {/* Header con navegación */}
         <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
-          <h1 className="text-3xl font-bold text-gray-800 mb-2">
-            📋 Registro de Incidentes
-          </h1>
-          <p className="text-gray-600">
-            Formulario para documentar incidentes de comportamiento de Chichi
-          </p>
+          <div className="flex items-start justify-between mb-4">
+            <div className="flex-1">
+              <h1 className="text-3xl font-bold text-gray-800 mb-2">
+                📋 Registro de Incidentes
+              </h1>
+              <p className="text-gray-600">
+                Formulario para documentar incidentes de comportamiento de Chichi
+              </p>
+            </div>
+            <button
+              onClick={() => navigate('/')}
+              className="p-3 bg-gray-100 rounded-full hover:bg-gray-200 transition-colors"
+              title="Volver al inicio"
+            >
+              <ArrowLeft size={24} className="text-gray-700" />
+            </button>
+          </div>
+          
+          {/* Botones de acción rápida */}
+          <div className="flex gap-3 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setShowDraftsList(!showDraftsList)}
+              className="px-4 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors flex items-center gap-2"
+            >
+              <FileText size={18} />
+              Ver borradores ({savedDrafts.length})
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveDraft}
+              className="px-4 py-2 bg-amber-100 text-amber-700 rounded-lg hover:bg-amber-200 transition-colors flex items-center gap-2"
+            >
+              <Save size={18} />
+              Guardar borrador
+            </button>
+          </div>
         </div>
+
+        {/* Lista de borradores guardados */}
+        {showDraftsList && savedDrafts.length > 0 && (
+          <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
+            <h2 className="text-xl font-bold text-gray-800 mb-4">📝 Borradores Guardados</h2>
+            <div className="space-y-3">
+              {savedDrafts.map(draft => (
+                <div key={draft.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                  <div className="flex-1">
+                    <p className="font-semibold text-gray-800">{draft.fecha}</p>
+                    <p className="text-sm text-gray-600">{draft.preview}</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleLoadDraft(draft.id)}
+                      className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm"
+                    >
+                      Cargar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteDraft(draft.id)}
+                      className="px-3 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Status Messages */}
         {submitStatus === 'success' && (
           <div className="bg-green-50 border-2 border-green-200 rounded-xl p-4 mb-6 flex items-center gap-3">
             <CheckCircle2 className="text-green-600" size={24} />
             <p className="text-green-800 font-medium">✅ Incidente registrado exitosamente</p>
+          </div>
+        )}
+
+        {submitStatus === 'draft' && (
+          <div className="bg-blue-50 border-2 border-blue-200 rounded-xl p-4 mb-6 flex items-center gap-3">
+            <Save className="text-blue-600" size={24} />
+            <p className="text-blue-800 font-medium">💾 Borrador guardado exitosamente</p>
           </div>
         )}
 
@@ -330,10 +492,62 @@ export const IncidentReportForm: React.FC = () => {
             </div>
           </div>
 
-          {/* Sección 2: Contexto del Incidente */}
+          {/* Sección 2: Contexto del Incidente - VERSIÓN CORTA */}
           <div className="mb-8">
             <h2 className="text-xl font-bold text-blue-700 mb-4 pb-2 border-b-2 border-blue-200">
               🔍 Contexto del Incidente
+            </h2>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Descripción objetiva del comportamiento *
+                </label>
+                <textarea
+                  value={formData.descripcionComportamiento}
+                  onChange={(e) => handleInputChange('descripcionComportamiento', e.target.value)}
+                  required
+                  rows={4}
+                  placeholder="Qué hizo: gritos, golpes, tirar objetos, cierres, correr, etc."
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-none resize-none"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Intensidad (1-10)
+                </label>
+                <input
+                  type="number"
+                  value={formData.intensidad}
+                  onChange={(e) => handleInputChange('intensidad', e.target.value ? parseInt(e.target.value) : '')}
+                  min="1"
+                  max="10"
+                  placeholder="1-10"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Botón para expandir/contraer formulario completo */}
+            <div className="mt-6 text-center">
+              <button
+                type="button"
+                onClick={() => setShowFullForm(!showFullForm)}
+                className="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-500 text-white rounded-xl font-semibold hover:from-blue-600 hover:to-purple-600 transition-all shadow-lg flex items-center gap-2 mx-auto"
+              >
+                {showFullForm ? '📝 Ocultar detalles adicionales' : '📋 Completar todos los detalles'}
+              </button>
+            </div>
+          </div>
+
+          {/* SECCIONES ADICIONALES - Solo si showFullForm es true */}
+          {showFullForm && (
+            <>
+          {/* Sección 2B: Más Contexto del Incidente */}
+          <div className="mb-8">
+            <h2 className="text-xl font-bold text-blue-700 mb-4 pb-2 border-b-2 border-blue-200">
+              🔍 Más Contexto del Incidente
             </h2>
 
             <div className="space-y-4">
@@ -651,6 +865,8 @@ export const IncidentReportForm: React.FC = () => {
               </div>
             </div>
           </div>
+          </>
+          )}
 
           {/* Botones de Acción */}
           <div className="flex flex-col sm:flex-row gap-4 pt-6 border-t-2 border-gray-200">

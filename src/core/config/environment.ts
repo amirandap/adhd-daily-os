@@ -20,14 +20,14 @@ const NODE_ENV = process.env.NODE_ENV as Environment || 'development';
 // Configuraciones por entorno
 const configs = {
   development: {
-    apiUrl: 'http://localhost:3001',
+    apiUrl: 'https://chichirutinas-api.chichi2026.workers.dev', // Cloudflare Worker
     logLevel: 'debug',
     enableMocks: false,
     airtableBaseId: 'appXXXXXXXXXXXXXX',
     airtableToken: 'REMOVED_TOKEN',
   },
   production: {
-    apiUrl: '', // En producción usamos path relativo, para evitar duplicado /api/api
+    apiUrl: 'https://chichirutinas-api.chichi2026.workers.dev', // Cloudflare Worker
     logLevel: 'warn',
     enableMocks: false,
     airtableBaseId: 'appXXXXXXXXXXXXXX',
