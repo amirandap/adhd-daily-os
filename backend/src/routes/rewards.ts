@@ -1,55 +1,52 @@
 import { Router, Request, Response } from 'express';
 import {
-  getAllRewards,
-  getRewardById,
-  insertReward,
-  updateReward,
-  deleteReward,
-  insertRewardRedemption,
-  getUserStats,
-  incrementTotalCoins
-} from '../database/database.js';
+  TABLES,
+  getAllRecords,
+  findRecordsByField,
+  createRecord,
+  updateRecord,
+  deleteRecord,
+  type AirtableReward
+} from '../services/airtable.js';
 import type { Reward } from '../types.js';
 
 const router = Router();
 
-interface RewardRow {
-  id: string;
-  name: string;
-  // NEW: Normalized fields
-  reward_type_id: string | null;
-  time_slot_id: string;
-  cost: number;
-  emoji: string;
-}
+// Convert Airtable record to Reward interface
+const convertToReward = (record: { id: string; fields: AirtableReward }): Reward => {
+  const fields = record.fields;
+  
+  return {
+    id: fields.reward_id,
+    name: fields.name,
+    type: fields.reward_type_id || '',
+    cost: fields.cost,
+    emoji: fields.emoji,
+    categoryId: fields.time_slot_id,
+    
+    // Campos compatibles con frontend
+    icon: fields.emoji,
+    category: fields.time_slot_id
+  };
+};
 
 // GET /api/rewards - Get all rewards
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const rows = await getAllRewards();
+    console.log('Fetching rewards from Airtable...');
+    const records = await getAllRecords<AirtableReward>(TABLES.REWARDS, {
+      sort: [
+        { field: 'time_slot_id', direction: 'asc' },
+        { field: 'cost', direction: 'asc' }
+      ]
+    });
 
-    const rewards: Reward[] = rows.map((row: RewardRow) => ({
-      id: row.id,
-      name: row.name,
-      // NEW: Normalized fields (primary)
-      rewardTypeId: row.reward_type_id || undefined,
-      timeSlotId: row.time_slot_id || 'premios',
-      // LEGACY: For backward compatibility
-      type: row.reward_type_id || undefined,
-      categoryId: row.time_slot_id || 'premios',
-      
-      cost: row.cost,
-      emoji: row.emoji,
-      
-      // Campos compatibles con el frontend
-      icon: row.emoji,
-      description: row.reward_type_id || undefined,
-      category: row.time_slot_id || 'premios'
-    }));
+    const rewards: Reward[] = records.map(convertToReward);
 
+    console.log('Mapped rewards:', rewards.length);
     res.json(rewards);
   } catch (error) {
-    console.error('Error fetching rewards:', error);
+    console.error('Error fetching rewards from Airtable:', error);
     res.status(500).json({ error: 'Failed to fetch rewards' });
   }
 });
@@ -58,34 +55,18 @@ router.get('/', async (req: Request, res: Response) => {
 router.get('/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const row = await getRewardById(id);
+    
+    const records = await findRecordsByField<AirtableReward>(TABLES.REWARDS, 'reward_id', id);
 
-    if (!row) {
+    if (records.length === 0) {
       return res.status(404).json({ error: 'Reward not found' });
     }
 
-    const reward: Reward = {
-      id: row.id,
-      name: row.name,
-      // NEW: Normalized fields (primary)
-      rewardTypeId: row.reward_type_id || undefined,
-      timeSlotId: row.time_slot_id || 'premios',
-      // LEGACY: For backward compatibility
-      type: row.reward_type_id || undefined,
-      categoryId: row.time_slot_id || 'premios',
-      
-      cost: row.cost,
-      emoji: row.emoji,
-      
-      // Campos compatibles con el frontend
-      icon: row.emoji,
-      description: row.reward_type_id || undefined,
-      category: row.time_slot_id || 'premios'
-    };
+    const reward: Reward = convertToReward(records[0]);
 
     res.json(reward);
   } catch (error) {
-    console.error('Error fetching reward:', error);
+    console.error('Error fetching reward from Airtable:', error);
     res.status(500).json({ error: 'Failed to fetch reward' });
   }
 });
@@ -99,15 +80,29 @@ router.post('/', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
-    await insertReward(id, name, type, cost, emoji, categoryId);
+    // Verificar si ya existe
+    const existing = await findRecordsByField<AirtableReward>(TABLES.REWARDS, 'reward_id', id);
+    if (existing.length > 0) {
+      return res.status(409).json({ error: 'Reward with this ID already exists' });
+    }
+
+    const now = new Date().toISOString();
+    
+    await createRecord<AirtableReward>(TABLES.REWARDS, {
+      reward_id: id,
+      name,
+      reward_type_id: type,
+      time_slot_id: categoryId || 'premios',
+      cost,
+      emoji,
+      created_at: now,
+      updated_at: now
+    });
+
     res.status(201).json({ message: 'Reward created successfully' });
   } catch (error) {
-    console.error('Error creating reward:', error);
-    if ((error as { code?: string }).code === 'SQLITE_CONSTRAINT_PRIMARYKEY') {
-      res.status(409).json({ error: 'Reward with this ID already exists' });
-    } else {
-      res.status(500).json({ error: 'Failed to create reward' });
-    }
+    console.error('Error creating reward in Airtable:', error);
+    res.status(500).json({ error: 'Failed to create reward' });
   }
 });
 
@@ -121,17 +116,26 @@ router.put('/:id', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
-    // Check if reward exists first
-    const existingReward = await getRewardById(id);
-    if (!existingReward) {
+    const existing = await findRecordsByField<AirtableReward>(TABLES.REWARDS, 'reward_id', id);
+    if (existing.length === 0) {
       return res.status(404).json({ error: 'Reward not found' });
     }
 
-    await updateReward(name, type, cost, emoji, categoryId || 'premios', id);
+    const recordId = existing[0].id;
+    const now = new Date().toISOString();
+
+    await updateRecord<AirtableReward>(TABLES.REWARDS, recordId, {
+      name,
+      reward_type_id: type,
+      time_slot_id: categoryId || 'premios',
+      cost,
+      emoji,
+      updated_at: now
+    });
 
     res.json({ message: 'Reward updated successfully' });
   } catch (error) {
-    console.error('Error updating reward:', error);
+    console.error('Error updating reward in Airtable:', error);
     res.status(500).json({ error: 'Failed to update reward' });
   }
 });
@@ -141,65 +145,19 @@ router.delete('/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
-    // Check if reward exists first
-    const existingReward = await getRewardById(id);
-    if (!existingReward) {
+    const existing = await findRecordsByField<AirtableReward>(TABLES.REWARDS, 'reward_id', id);
+    if (existing.length === 0) {
       return res.status(404).json({ error: 'Reward not found' });
     }
 
-    await deleteReward(id);
+    const recordId = existing[0].id;
+
+    await deleteRecord(TABLES.REWARDS, recordId);
 
     res.json({ message: 'Reward deleted successfully' });
   } catch (error) {
-    console.error('Error deleting reward:', error);
+    console.error('Error deleting reward from Airtable:', error);
     res.status(500).json({ error: 'Failed to delete reward' });
-  }
-});
-
-// POST /api/rewards/:id/redeem - Redeem a reward
-router.post('/:id/redeem', async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-
-    // Check if reward exists
-    const reward = await getRewardById(id);
-    if (!reward) {
-      return res.status(404).json({ error: 'Reward not found' });
-    }
-
-    // Check user's current coins
-    const userStats = await getUserStats();
-    if (!userStats) {
-      return res.status(500).json({ error: 'User stats not found' });
-    }
-
-    if (userStats.total_coins < reward.cost) {
-      return res.status(400).json({ 
-        error: 'Insufficient coins',
-        required: reward.cost,
-        available: userStats.total_coins
-      });
-    }
-
-    // Deduct coins from user
-    await incrementTotalCoins(-reward.cost);
-
-    // Record the redemption
-    await insertRewardRedemption(reward.id, reward.name, reward.emoji, reward.cost);
-
-    res.json({ 
-      message: 'Reward redeemed successfully',
-      reward: {
-        id: reward.id,
-        name: reward.name,
-        emoji: reward.emoji,
-        cost: reward.cost
-      },
-      coinsRemaining: userStats.total_coins - reward.cost
-    });
-  } catch (error) {
-    console.error('Error redeeming reward:', error);
-    res.status(500).json({ error: 'Failed to redeem reward' });
   }
 });
 

@@ -19,9 +19,6 @@ const PORT = process.env.PORT || 3001;
 app.use(cors());
 app.use(express.json());
 
-// NOTE: Database initialization commented out - using Airtable now
-// initDatabase();
-
 // Routes
 app.use('/api/tasks', tasksRouter);
 app.use('/api/task-categories', taskCategoriesRouter);

@@ -1,167 +1,72 @@
 import { Router, Request, Response } from 'express';
 import {
-  getAllTaskLogs,
-  getTaskLogsByDate,
-  getTaskLogsByDateRange,
-  getTaskLogsByTaskId,
-  type TaskLogRow
-} from '../database/database.js';
-import type { TaskLog } from '../types.js';
-import { getTodayUTC } from '../utils/dateUtils.js';
+  TABLES,
+  getAllRecords,
+  type AirtableTaskActivity,
+  type AirtableRewardRedemption
+} from '../services/airtable.js';
+import { extractUTCDate } from '../utils/dateUtils.js';
 
 const router = Router();
 
-// Convert database row to TaskLog interface
-const convertToTaskLog = (row: TaskLogRow): TaskLog => ({
-  id: row.id,
-  taskId: row.task_id,
-  action: row.action as 'complete' | 'uncomplete',
-  timestamp: row.timestamp,
-  coinsChange: row.coins_change,
-  taskName: row.task_name,
-  createdAt: row.created_at
-});
-
-// GET /api/timeline - Get all task logs (for full timeline)
+// GET /api/timeline - Get timeline events (tasks + rewards)
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const rows = await getAllTaskLogs();
-    const timeline: TaskLog[] = rows.map(convertToTaskLog);
+    const { date } = req.query;
+
+    let filterFormula: string | undefined;
+    if (date && typeof date === 'string') {
+      // Filter by specific date
+      filterFormula = `IS_SAME({timestamp}, '${date}', 'day')`;
+    }
+
+    // Fetch task activities
+    const taskActivities = await getAllRecords<AirtableTaskActivity>(
+      TABLES.TASK_ACTIVITIES,
+      {
+        filterByFormula: filterFormula,
+        sort: [{ field: 'timestamp', direction: 'desc' }]
+      }
+    );
+
+    // Fetch reward redemptions
+    const rewardRedemptions = await getAllRecords<AirtableRewardRedemption>(
+      TABLES.REWARD_REDEMPTIONS,
+      {
+        filterByFormula: filterFormula,
+        sort: [{ field: 'timestamp', direction: 'desc' }]
+      }
+    );
+
+    // Combine and sort by timestamp
+    const timeline = [
+      ...taskActivities.map(r => ({
+        id: `task-${r.fields.activity_id}`,
+        type: 'task' as const,
+        action: r.fields.action,
+        taskId: r.fields.task_id,
+        taskName: r.fields.task_name,
+        coins: r.fields.coins_change,
+        difficultyFeedback: r.fields.difficulty_feedback,
+        timestamp: r.fields.timestamp,
+        date: extractUTCDate(r.fields.timestamp)
+      })),
+      ...rewardRedemptions.map(r => ({
+        id: `reward-${r.fields.redemption_id}`,
+        type: 'reward' as const,
+        rewardId: r.fields.reward_id,
+        rewardName: r.fields.reward_name,
+        rewardEmoji: r.fields.reward_emoji,
+        cost: r.fields.cost,
+        timestamp: r.fields.timestamp,
+        date: extractUTCDate(r.fields.timestamp)
+      }))
+    ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
     res.json(timeline);
   } catch (error) {
-    console.error('Error fetching timeline:', error);
+    console.error('Error fetching timeline from Airtable:', error);
     res.status(500).json({ error: 'Failed to fetch timeline' });
-  }
-});
-
-// GET /api/timeline/date/:date - Get task logs for specific date (YYYY-MM-DD)
-router.get('/date/:date', async (req: Request, res: Response) => {
-  try {
-    const { date } = req.params;
-    
-    // Validate date format
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return res.status(400).json({ error: 'Invalid date format. Use YYYY-MM-DD' });
-    }
-    
-    const rows = await getTaskLogsByDate(date);
-    const timeline: TaskLog[] = rows.map(convertToTaskLog);
-    res.json(timeline);
-  } catch (error) {
-    console.error('Error fetching timeline for date:', error);
-    res.status(500).json({ error: 'Failed to fetch timeline for date' });
-  }
-});
-
-// GET /api/timeline/range - Get task logs for date range
-router.get('/range', async (req: Request, res: Response) => {
-  try {
-    const { startDate, endDate } = req.query;
-    
-    if (!startDate || !endDate) {
-      return res.status(400).json({ error: 'Both startDate and endDate are required' });
-    }
-    
-    // Validate date formats
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate as string) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate as string)) {
-      return res.status(400).json({ error: 'Invalid date format. Use YYYY-MM-DD' });
-    }
-    
-    const rows = await getTaskLogsByDateRange(startDate as string, endDate as string);
-    const timeline: TaskLog[] = rows.map(convertToTaskLog);
-    res.json(timeline);
-  } catch (error) {
-    console.error('Error fetching timeline for date range:', error);
-    res.status(500).json({ error: 'Failed to fetch timeline for date range' });
-  }
-});
-
-// GET /api/timeline/task/:taskId - Get task logs for specific task
-router.get('/task/:taskId', async (req: Request, res: Response) => {
-  try {
-    const { taskId } = req.params;
-    const rows = await getTaskLogsByTaskId(taskId);
-    const timeline: TaskLog[] = rows.map(convertToTaskLog);
-    res.json(timeline);
-  } catch (error) {
-    console.error('Error fetching timeline for task:', error);
-    res.status(500).json({ error: 'Failed to fetch timeline for task' });
-  }
-});
-
-// GET /api/timeline/today - Get today's task logs
-router.get('/today', async (req: Request, res: Response) => {
-  try {
-    const today = getTodayUTC();
-    const rows = await getTaskLogsByDate(today);
-    const timeline: TaskLog[] = rows.map(convertToTaskLog);
-    res.json(timeline);
-  } catch (error) {
-    console.error('Error fetching today\'s timeline:', error);
-    res.status(500).json({ error: 'Failed to fetch today\'s timeline' });
-  }
-});
-
-// GET /api/timeline/stats - Get timeline statistics
-router.get('/stats', async (req: Request, res: Response) => {
-  try {
-    const rows = await getAllTaskLogs();
-    const timeline: TaskLog[] = rows.map(convertToTaskLog);
-    
-    // Calculate various statistics
-    const totalActions = timeline.length;
-    const completions = timeline.filter(log => log.action === 'complete').length;
-    const uncompletions = timeline.filter(log => log.action === 'uncomplete').length;
-    const totalCoinsEarned = timeline
-      .filter(log => log.action === 'complete')
-      .reduce((sum, log) => sum + log.coinsChange, 0);
-    const totalCoinsLost = timeline
-      .filter(log => log.action === 'uncomplete')
-      .reduce((sum, log) => sum + Math.abs(log.coinsChange), 0);
-    
-    // Get unique dates and tasks
-    const uniqueDates = [...new Set(timeline.map(log => log.timestamp.split('T')[0]))];
-    const uniqueTasks = [...new Set(timeline.map(log => log.taskId))];
-    
-    // Most active day
-    const dateActivity = timeline.reduce((acc, log) => {
-      const date = log.timestamp.split('T')[0];
-      acc[date] = (acc[date] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>);
-    
-    const mostActiveDate = Object.entries(dateActivity)
-      .sort(([,a], [,b]) => b - a)[0];
-    
-    // Most completed task
-    const taskCompletions = timeline
-      .filter(log => log.action === 'complete')
-      .reduce((acc, log) => {
-        acc[log.taskName] = (acc[log.taskName] || 0) + 1;
-        return acc;
-      }, {} as Record<string, number>);
-    
-    const mostCompletedTask = Object.entries(taskCompletions)
-      .sort(([,a], [,b]) => b - a)[0];
-    
-    const stats = {
-      totalActions,
-      completions,
-      uncompletions,
-      totalCoinsEarned,
-      totalCoinsLost,
-      netCoins: totalCoinsEarned - totalCoinsLost,
-      uniqueDates: uniqueDates.length,
-      uniqueTasks: uniqueTasks.length,
-      mostActiveDate: mostActiveDate ? { date: mostActiveDate[0], actions: mostActiveDate[1] } : null,
-      mostCompletedTask: mostCompletedTask ? { task: mostCompletedTask[0], completions: mostCompletedTask[1] } : null,
-      averageActionsPerDay: uniqueDates.length > 0 ? totalActions / uniqueDates.length : 0
-    };
-    
-    res.json(stats);
-  } catch (error) {
-    console.error('Error fetching timeline stats:', error);
-    res.status(500).json({ error: 'Failed to fetch timeline stats' });
   }
 });
 

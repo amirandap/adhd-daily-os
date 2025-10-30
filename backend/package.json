@@ -7,33 +7,12 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js",
-    "init-db": "tsx src/scripts/init-db.ts",
-    "migrate-db": "tsx src/scripts/migrate-db.ts",
-    "migrate-unified-categories": "tsx src/scripts/migrate-to-unified-categories.ts",
-    "migrate-extra-tasks-skill-id": "tsx src/scripts/migrate-extra-tasks-skill-id.ts",
-    "migrate-extratasks-to-tasks": "tsx src/scripts/migrate-extratasks-to-tasks.ts",
-    "cleanup-legacy-db": "tsx src/scripts/cleanup-legacy-db.ts",
-    "migrate-reward-categories": "tsx src/scripts/migrate-reward-categories.ts",
-    "migrate-task-categories": "tsx src/scripts/migrate-task-categories.ts",
-    "create-incentivo-tasks": "tsx src/scripts/create-incentivo-tasks.ts",
-    "migrate-extra-tasks": "tsx src/scripts/migrate-extra-tasks-to-tasks.ts",
-    "create-reward-categories": "tsx src/scripts/create-reward-categories.ts",
-    "reorganize-reward-categories": "tsx src/scripts/reorganize-reward-categories.ts",
-    "create-daily-activities": "tsx src/scripts/create-daily-activities.ts",
-    "update-rewards": "tsx src/scripts/update-rewards.ts",
-    "add-difficulty-feedback": "tsx src/scripts/add-difficulty-feedback.ts",
-    "update-pokemon-icon": "tsx src/scripts/update-pokemon-icon.ts",
-    "update-icon-fields": "tsx src/scripts/update-icon-fields.ts",
-    "reset-today-tasks": "tsx src/scripts/reset-today-tasks.ts",
-    "migrate-to-airtable": "tsx src/scripts/run-migration.ts"
+    "start": "node dist/server.js"
   },
   "dependencies": {
     "airtable": "^0.12.2",
-    "better-sqlite3": "^12.4.1",
     "cors": "^2.8.5",
     "express": "^4.18.2",
-    "sqlite3": "^5.1.7",
     "zod": "^3.22.4"
   },
   "devDependencies": {
