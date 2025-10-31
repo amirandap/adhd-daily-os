@@ -1,16 +1,16 @@
 import express from 'express';
 import cors from 'cors';
 
-// Import AIRTABLE routes (new)
-import tasksRouter from './routes/tasks.airtable.js';
-import rewardsRouter from './routes/rewards.airtable.js';
-import progressRouter from './routes/progress.airtable.js';
-import statsRouter from './routes/stats.airtable.js';
-import timelineRouter from './routes/timeline.airtable.js';
-import categoriesRouter from './routes/categories.airtable.js';
-import rewardCategoriesRouter from './routes/reward-categories.airtable.js';
-import taskCategoriesRouter from './routes/task-categories.airtable.js';
-import papaRouter from './routes/papa.airtable.js';
+// Import AIRTABLE routes
+import tasksRouter from './routes/tasks.js';
+import rewardsRouter from './routes/rewards.js';
+import progressRouter from './routes/progress.js';
+import statsRouter from './routes/stats.js';
+import timelineRouter from './routes/timeline.js';
+import categoriesRouter from './routes/categories.js';
+import rewardCategoriesRouter from './routes/reward-categories.js';
+import taskCategoriesRouter from './routes/task-categories.js';
+import papaRouter from './routes/papa.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;

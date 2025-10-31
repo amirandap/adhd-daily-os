@@ -21,7 +21,6 @@ export interface Category {
 // LEGACY INTERFACES - Mantener por compatibilidad
 // ============================================
 
-// DEPRECATED: Usar Category con type='task_type'
 export interface TaskCategory {
   id: string;
   name: string;
@@ -32,7 +31,6 @@ export interface TaskCategory {
   updatedAt?: string;
 }
 
-// DEPRECATED: Usar Category con type='time_slot'
 export interface RewardCategory {
   id: string;
   name: string;
@@ -77,23 +75,6 @@ export interface Task {
   daysOfWeek?: string;
   active?: boolean;
 }
-
-// DEPRECATED: ExtraTask ya no se usa
-// Los "extra tasks" ahora son tasks regulares con task_type_id = 'incentivos'
-// Migrados exitosamente el 2025-01-13
-/*
-export interface ExtraTask {
-  id: string;
-  name: string;
-  description: string;
-  skill: string; // Legacy: mantener por compatibilidad
-  skillId?: string; // Nuevo: FK a categories (type='skill')
-  coins: number;
-  emoji: string;
-  icon?: string;
-  points?: number;
-}
-*/
 
 // ============================================
 // REWARDS - Con nueva estructura normalizada

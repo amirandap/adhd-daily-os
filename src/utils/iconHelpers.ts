@@ -31,7 +31,7 @@ export const DEFAULT_ICONS: Record<string, string> = {
  * Normaliza un emoji/icono para garantizar que sea válido
  * @param icon El icono a normalizar
  * @param category La categoría o tipo para determinar el icono por defecto
- * @param entityType El tipo de entidad ('task', 'reward') - DEPRECATED: 'extra_task' eliminado (2025-01-13)
+ * @param entityType El tipo de entidad ('task', 'reward')
  * @returns Un emoji válido garantizado
  */
 export function normalizeIcon(
@@ -55,7 +55,6 @@ export function normalizeIcon(
       return DEFAULT_ICONS.task_default;
     case 'reward':
       return DEFAULT_ICONS.reward_default;
-    // DEPRECATED: case 'extra_task' eliminado (2025-01-13)
     default:
       return DEFAULT_ICONS.default;
   }

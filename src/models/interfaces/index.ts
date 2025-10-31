@@ -41,30 +41,6 @@ export interface Task {
   active?: boolean; // Indica si la tarea está activa
 }
 
-// DEPRECATED: ExtraTask ya no se usa
-// Los "extra tasks" ahora son tasks regulares con taskTypeId = 'incentivos'
-// Usar: tasks.filter(t => t.taskTypeId === 'incentivos')
-// Migrado: 2025-01-13
-/*
-export interface ExtraTask {
-  id: string;
-  name: string;
-  description: string;
-  
-  // Campos normalizados (nuevos)
-  skillId?: string; // FK a categories (type='skill')
-  taskTypeId?: string; // FK a categories (type='task_type')
-  
-  // Campos legacy (mantener para compatibilidad)
-  skill?: string;
-  
-  coins: number;
-  emoji: string;
-  icon?: string; // Compatibilidad con UIs antiguas
-  points?: number; // Compatibilidad con UIs antiguas
-}
-*/
-
 // Modelo de recompensa
 export interface Reward {
   id: string;
@@ -152,15 +128,6 @@ export interface CompleteTaskDTO {
 export interface RedeemRewardDTO {
   rewardId: string;
 }
-
-// DEPRECATED: AddExtraCoinsDTO ya no se usa
-// Ahora usar el mismo endpoint de tasks: POST /api/progress/complete con taskId
-/*
-export interface AddExtraCoinsDTO {
-  extraTaskId: string;
-  coinsEarned: number;
-}
-*/
 
 // Respuesta genérica de la API
 export interface ApiResponse<T> {
