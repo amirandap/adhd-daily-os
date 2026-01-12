@@ -85,42 +85,17 @@ export const MVPView: FC = () => {
   const { loading } = taskState;
   const totalCoins = userStats?.availableCoins || userStats?.totalCoins || 0;
   
-  // Estado para tareas de incentivos (categoría "incentivos")
-  const [incentivoTasks, setIncentivoTasks] = useState<Task[]>([]);
-  const [loadingIncentivos, setLoadingIncentivos] = useState(true);
+  // OPTIMIZED: Reutilizar tareas del contexto en lugar de hacer request duplicado
+  // Filtrar tareas de incentivos directamente desde el contexto
+  const incentivoTasks = useMemo(() => {
+    return taskState.filteredTasks.filter(task => {
+      const taskType = (task as any).task_type_id || task.taskTypeId || task.categoryId;
+      return taskType === 'incentivos';
+    });
+  }, [taskState.filteredTasks]);
 
-  // Cargar tareas de categoría "incentivos" al montar el componente
-  useEffect(() => {
-    const loadIncentivoTasks = async () => {
-      try {
-        setLoadingIncentivos(true);
-        // Obtener todas las tareas
-        const allTasks = await ApiService.Tasks.getAll();
-        
-        // Validar que allTasks sea un array
-        if (!Array.isArray(allTasks)) {
-          console.error('API response is not an array:', allTasks);
-          setIncentivoTasks([]);
-          return;
-        }
-        
-        // Filtrar solo las de tipo "incentivos" (usando campo normalizado)
-        const incentivos = allTasks.filter(task => {
-          // El API devuelve task_type_id (snake_case), pero la interfaz usa taskTypeId (camelCase)
-          const taskType = (task as any).task_type_id || task.taskTypeId || task.categoryId;
-          return taskType === 'incentivos';
-        });
-        setIncentivoTasks(incentivos);
-      } catch (error) {
-        console.error('Error cargando tareas de incentivos:', error);
-        setIncentivoTasks([]);
-      } finally {
-        setLoadingIncentivos(false);
-      }
-    };
-
-    loadIncentivoTasks();
-  }, []);
+  // Estado de loading removido - ya no necesitamos cargar tareas separadamente
+  const loadingIncentivos = loading;
 
   // Precalcular tareas con estado de completado usando useMemo
   // Esto asegura que React re-renderice cuando cambie todayProgress

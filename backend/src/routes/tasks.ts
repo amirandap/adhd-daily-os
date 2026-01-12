@@ -14,21 +14,13 @@ import { getTodayUTC, extractUTCDate } from '../utils/dateUtils.js';
 
 const router = Router();
 
-// Convert Airtable record to Task interface
-const convertToTask = async (record: { id: string; fields: AirtableTask }): Promise<Task> => {
+// Convert Airtable record to Task interface (optimized version without query)
+const convertToTask = (
+  record: { id: string; fields: AirtableTask },
+  progressMap: Map<string, boolean>
+): Task => {
   const fields = record.fields;
-  
-  // Check if task was completed today (using UTC)
-  const today = getTodayUTC();
-  const progressRecords = await findRecordsByField<AirtableUserProgress>(
-    TABLES.USER_PROGRESS,
-    'task_id',
-    fields.task_id
-  );
-  
-  const completedToday = progressRecords.some(p => 
-    p.fields.completed_at && extractUTCDate(p.fields.completed_at) === today && p.fields.completed
-  );
+  const completedToday = progressMap.get(fields.task_id) || false;
 
   return {
     id: fields.task_id,
@@ -55,16 +47,53 @@ const convertToTask = async (record: { id: string; fields: AirtableTask }): Prom
   };
 };
 
-// GET /api/tasks - Get all tasks
+// Legacy version for single task lookup (still async for backwards compatibility)
+const convertToTaskLegacy = async (record: { id: string; fields: AirtableTask }): Promise<Task> => {
+  const today = getTodayUTC();
+  const progressRecords = await findRecordsByField<AirtableUserProgress>(
+    TABLES.USER_PROGRESS,
+    'task_id',
+    record.fields.task_id
+  );
+  
+  const completedToday = progressRecords.some(p => 
+    p.fields.completed_at && extractUTCDate(p.fields.completed_at) === today && p.fields.completed
+  );
+
+  const progressMap = new Map([[record.fields.task_id, completedToday]]);
+  return convertToTask(record, progressMap);
+};
+
+// GET /api/tasks - Get all tasks (OPTIMIZED: single query for progress)
 router.get('/', async (req: Request, res: Response) => {
   try {
     console.log('Fetching tasks from Airtable...');
+    
+    // 1. Fetch all tasks (1 request)
     const records = await getAllRecords<AirtableTask>(TABLES.TASKS);
     console.log('Raw records from Airtable:', records.length);
 
-    const tasks: Task[] = await Promise.all(records.map(convertToTask));
+    // 2. Fetch ALL today's progress in a single query (1 request instead of N)
+    const today = getTodayUTC();
+    const allProgress = await getAllRecords<AirtableUserProgress>(
+      TABLES.USER_PROGRESS,
+      { 
+        filterByFormula: `AND({completed_at} >= '${today}', {completed} = TRUE())`,
+        useCache: true
+      }
+    );
+    console.log('Today progress records:', allProgress.length);
+
+    // 3. Create lookup map for O(1) access
+    const progressMap = new Map<string, boolean>(
+      allProgress.map(p => [p.fields.task_id, p.fields.completed])
+    );
+
+    // 4. Map tasks without additional queries
+    const tasks: Task[] = records.map(record => convertToTask(record, progressMap));
 
     console.log('Mapped tasks:', tasks.length);
+    console.log('✅ Optimization: 2 requestLegacys instead of', records.length + 1);
     res.json(tasks);
   } catch (error) {
     console.error('Error fetching tasks from Airtable:', error);
@@ -84,7 +113,7 @@ router.get('/:id', async (req: Request, res: Response) => {
       return res.status(404).json({ error: 'Task not found' });
     }
 
-    const task: Task = await convertToTask(records[0]);
+    const task: Task = await convertToTaskLegacy(records[0]);
 
     res.json(task);
   } catch (error) {
