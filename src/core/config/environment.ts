@@ -24,7 +24,7 @@ const NODE_ENV = process.env.NODE_ENV as Environment || 'development';
 // Configuraciones por entorno
 const configs = {
   development: {
-    apiUrl: 'https://chichirutinas-api.chichi2026.workers.dev', // Cloudflare Worker
+    apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:3001',
     logLevel: 'debug',
     enableMocks: false,
     airtableBaseId: 'appXXXXXXXXXXXXXX',
@@ -35,7 +35,7 @@ const configs = {
     }
   },
   production: {
-    apiUrl: 'https://chichirutinas-api.chichi2026.workers.dev', // Cloudflare Worker
+    apiUrl: import.meta.env.VITE_API_URL || 'https://app.example.com',
     logLevel: 'warn',
     enableMocks: false,
     airtableBaseId: 'appXXXXXXXXXXXXXX',
@@ -46,7 +46,7 @@ const configs = {
     }
   },
   test: {
-    apiUrl: 'http://localhost:3001',
+    apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:3001',
     logLevel: 'debug',
     enableMocks: true,
     airtableBaseId: 'appXXXXXXXXXXXXXX',
