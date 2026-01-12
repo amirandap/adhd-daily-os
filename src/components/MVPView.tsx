@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, useEffect } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Map, Calendar, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -18,9 +18,8 @@ import { getTaskCompletionPhrase, getExtraCoinsPhrase, type MotivationalPhrase }
 import { useTaskContext } from '../state/tasks';
 import { useRewardContext } from '../context/useRewardContext';
 import { SoundService, TaskActivationService } from '../services';
-import { ApiService } from '../core/services/api.service';
 // Import the necessary types from models
-import type { Reward, Task } from '../models/interfaces';
+import type { Reward } from '../models/interfaces';
 import type { FC } from 'react';
 
 export const MVPView: FC = () => {
