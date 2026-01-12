@@ -22,11 +22,11 @@ const convertToReward = (record: { id: string; fields: AirtableReward }): Reward
     type: fields.reward_type_id || '',
     cost: fields.cost,
     emoji: fields.emoji,
-    categoryId: fields.time_slot_id,
+    categoryId: fields.time_slot_id || '',
     
     // Campos compatibles con frontend
     icon: fields.emoji,
-    category: fields.time_slot_id
+    category: fields.time_slot_id || ''
   };
 };
 
@@ -36,7 +36,6 @@ router.get('/', async (req: Request, res: Response) => {
     console.log('Fetching rewards from Airtable...');
     const records = await getAllRecords<AirtableReward>(TABLES.REWARDS, {
       sort: [
-        { field: 'time_slot_id', direction: 'asc' },
         { field: 'cost', direction: 'asc' }
       ]
     });
