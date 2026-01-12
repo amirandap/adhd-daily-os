@@ -16,24 +16,32 @@ const router = Router();
 const convertToReward = (record: { id: string; fields: AirtableReward }): Reward => {
   const fields = record.fields;
   
-  // Usar campos reales de Airtable con fallback a legacy
-  const rewardType = fields.reward_type || fields.reward_type_id || '';
-  const timeSlot = fields.time_slot || fields.time_slot_id || '';
+  // Airtable retorna arrays para campos de tipo "Link to another record"
+  // Extraer el primer elemento o usar string vacío
+  const getFirstOrEmpty = (value: string | string[] | undefined): string => {
+    if (!value) return '';
+    if (Array.isArray(value)) return value[0] || '';
+    return value;
+  };
+  
+  // Obtener record IDs de Airtable y extraer si son arrays
+  const rewardTypeRecordId = getFirstOrEmpty(fields.reward_type) || getFirstOrEmpty(fields.reward_type_id);
+  const timeSlotRecordId = getFirstOrEmpty(fields.time_slot) || getFirstOrEmpty(fields.time_slot_id);
   
   return {
     id: fields.reward_id,
     name: fields.name,
-    type: rewardType,
+    type: rewardTypeRecordId,
     cost: fields.cost,
     emoji: fields.emoji,
-    categoryId: timeSlot,
+    categoryId: timeSlotRecordId,
     
     // Campos compatibles con frontend
     icon: fields.emoji,
-    category: timeSlot,
+    category: timeSlotRecordId,
     
     // Agregar timeSlotId para ShopModalKid
-    timeSlotId: timeSlot
+    timeSlotId: timeSlotRecordId
   };
 };
 

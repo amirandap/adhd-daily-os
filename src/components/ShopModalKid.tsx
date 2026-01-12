@@ -62,18 +62,32 @@ const categoryColors: Record<string, { bg: string; border: string; glow: string 
 };
 
 // Mapear IDs de time_slot a nombres y emojis legibles
+// Ahora Airtable devuelve record IDs, no category_ids
 function getCategoryInfo(timeSlotId: string): { name: string; emoji: string } {
-  const categoryMap: Record<string, { name: string; emoji: string }> = {
-    'cerebro-enfocado': { name: 'Cerebro Enfocado', emoji: '🧠' },
-    'cuerpo-en-marcha': { name: 'Cuerpo en Marcha', emoji: '🏃' },
-    'corazon-tranquilo': { name: 'Corazón Tranquilo', emoji: '💙' },
-    'manos-que-piensan': { name: 'Manos que Piensan', emoji: '✋' },
-    'modo-sueno': { name: 'Modo Sueño', emoji: '😴' },
-    'soy-responsable': { name: 'Soy Responsable', emoji: '⭐' },
-    'premios': { name: 'Premios', emoji: '🎁' },
+  // Mapeo de record IDs de Airtable a categorías legibles
+  const airtableRecordIdMap: Record<string, { name: string; emoji: string }> = {
+    'recy3cJVwQEh3AuqC': { name: 'Cerebro Enfocado', emoji: '🎯' },
+    'recwTMiQUtcZkJHEZ': { name: 'Cuerpo en Marcha', emoji: '☀️' },
+    'reck41V9FbUYJuSvE': { name: 'Corazón Tranquilo', emoji: '🌙' },
+    'recMfa2P9H1C4mxqZ': { name: 'Manos que Piensan', emoji: '🌈' },
+    'recIZ5leagYtQDogu': { name: 'Modo Sueño', emoji: '💛' },
+    'recJzTP3WgsWqLyh6': { name: 'Soy Responsable', emoji: '🏠' },
+    'recdi1ndoJ1IdEB6s': { name: 'Premios', emoji: '💎' },
   };
   
-  return categoryMap[timeSlotId] || { name: timeSlotId, emoji: '🎯' };
+  // Mapeo legacy para category_ids (compatibilidad hacia atrás)
+  const categoryIdMap: Record<string, { name: string; emoji: string }> = {
+    'cerebro-enfocado': { name: 'Cerebro Enfocado', emoji: '🎯' },
+    'cuerpo-en-marcha': { name: 'Cuerpo en Marcha', emoji: '☀️' },
+    'corazon-tranquilo': { name: 'Corazón Tranquilo', emoji: '🌙' },
+    'manos-que-piensan': { name: 'Manos que Piensan', emoji: '🌈' },
+    'modo-sueno': { name: 'Modo Sueño', emoji: '💛' },
+    'soy-responsable': { name: 'Soy Responsable', emoji: '🏠' },
+    'premios': { name: 'Premios', emoji: '💎' },
+  };
+  
+  // Intentar primero con record ID de Airtable, luego con category_id
+  return airtableRecordIdMap[timeSlotId] || categoryIdMap[timeSlotId] || { name: timeSlotId, emoji: '🎯' };
 }
 
 // Verificar si un time slot está activo ahora
