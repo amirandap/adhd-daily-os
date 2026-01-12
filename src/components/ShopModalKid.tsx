@@ -162,9 +162,22 @@ export function ShopModalKid({
 
   // Filtrar rewards según categoría seleccionada
   const filteredRewards = useMemo(() => {
-    const filtered = selectedCategory
-      ? rewards.filter(r => r.timeSlotId === selectedCategory)
-      : rewards.filter(r => r.timeSlotId && activeCategoryIds.has(r.timeSlotId));
+    let filtered: Reward[];
+    
+    if (selectedCategory) {
+      // Si hay categoría seleccionada, filtrar por ella
+      filtered = rewards.filter(r => r.timeSlotId === selectedCategory);
+    } else {
+      // Si no hay categoría o no hay timeSlotIds, mostrar todos
+      filtered = rewards.filter(r => {
+        // Si tiene timeSlotId, verificar que esté en categorías activas
+        if (r.timeSlotId && activeCategoryIds.size > 0) {
+          return activeCategoryIds.has(r.timeSlotId);
+        }
+        // Si no tiene timeSlotId, mostrar siempre (fallback para rewards sin categoría)
+        return true;
+      });
+    }
     
     // Ordenar de más caros a más baratos
     return filtered.sort((a, b) => b.cost - a.cost);
