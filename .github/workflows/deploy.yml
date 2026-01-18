@@ -1,0 +1,59 @@
+name: Deploy to Digital Ocean
+
+on:
+  push:
+    branches:
+      - airtable-version
+
+jobs:
+  deploy:
+    name: Deploy Application
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Deploy to Server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            echo "🚀 Starting deployment..."
+            
+            # Navigate to project directory
+            cd /opt/chichirutinas
+            
+            # Pull latest changes
+            echo "📥 Pulling latest changes..."
+            git pull origin airtable-version
+            
+            # Install frontend dependencies if package.json changed
+            echo "📦 Installing frontend dependencies..."
+            npm ci --production=false
+            
+            # Build frontend
+            echo "🏗️ Building frontend..."
+            NODE_ENV=production npm run build
+            
+            # Install backend dependencies if package.json changed
+            echo "📦 Installing backend dependencies..."
+            cd backend
+            npm ci --production=false
+            
+            # Build backend
+            echo "🔨 Building backend..."
+            npm run build
+            
+            # Restart backend with PM2
+            echo "🔄 Restarting backend..."
+            sudo pm2 restart chichirutinas-backend
+            
+            # Check PM2 status
+            sudo pm2 list
+            
+            # Clear PM2 logs (optional)
+            pm2 flush
+            
+            echo "✅ Deployment completed successfully!"
+            echo "🌐 Frontend: https://app.example.com"
+            echo "🔌 Backend API: https://app.example.com/api"

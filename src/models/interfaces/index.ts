@@ -46,19 +46,14 @@ export interface Reward {
   id: string;
   name: string;
   
-  // Campos normalizados (nuevos)
+  // Campos normalizados
   rewardTypeId?: string; // FK a categories (type='reward_type')
   timeSlotId?: string; // FK a categories (type='time_slot')
-  
-  // Campos legacy (mantener para compatibilidad)
-  type?: string;
-  categoryId?: string;
   
   cost: number;
   emoji: string;
   icon?: string; // Compatibilidad con UIs antiguas
   description?: string;
-  category?: string; // Campo legacy para compatibilidad
   order?: number; // Orden de visualización
 }
 

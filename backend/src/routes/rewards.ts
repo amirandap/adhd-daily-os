@@ -16,17 +16,32 @@ const router = Router();
 const convertToReward = (record: { id: string; fields: AirtableReward }): Reward => {
   const fields = record.fields;
   
+  // Airtable retorna arrays para campos de tipo "Link to another record"
+  // Extraer el primer elemento o usar string vacío
+  const getFirstOrEmpty = (value: string | string[] | undefined): string => {
+    if (!value) return '';
+    if (Array.isArray(value)) return value[0] || '';
+    return value;
+  };
+  
+  // Obtener record IDs de Airtable y extraer si son arrays
+  const rewardTypeRecordId = getFirstOrEmpty(fields.reward_type) || getFirstOrEmpty(fields.reward_type_id);
+  const timeSlotRecordId = getFirstOrEmpty(fields.time_slot) || getFirstOrEmpty(fields.time_slot_id);
+  
   return {
     id: fields.reward_id,
     name: fields.name,
-    type: fields.reward_type_id || '',
+    type: rewardTypeRecordId,
     cost: fields.cost,
     emoji: fields.emoji,
-    categoryId: fields.time_slot_id,
+    categoryId: timeSlotRecordId,
     
     // Campos compatibles con frontend
     icon: fields.emoji,
-    category: fields.time_slot_id
+    category: timeSlotRecordId,
+    
+    // Agregar timeSlotId para ShopModalKid
+    timeSlotId: timeSlotRecordId
   };
 };
 
@@ -36,7 +51,6 @@ router.get('/', async (req: Request, res: Response) => {
     console.log('Fetching rewards from Airtable...');
     const records = await getAllRecords<AirtableReward>(TABLES.REWARDS, {
       sort: [
-        { field: 'time_slot_id', direction: 'asc' },
         { field: 'cost', direction: 'asc' }
       ]
     });

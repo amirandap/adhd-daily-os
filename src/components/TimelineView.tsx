@@ -52,18 +52,20 @@ interface TimelineTaskCardProps {
   task: Task;
   isAvailable: boolean;
   isCompleted: boolean;
+  isNextTask?: boolean;
   onClick: () => void;
   position: 'left' | 'right';
   index: number;
 }
 
-const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
-  task,
-  isAvailable,
-  isCompleted,
-  onClick,
-  position,
-  index,
+const TimelineTaskCard: FC<TimelineTaskCardProps> = ({ 
+  task, 
+  isAvailable, 
+  isCompleted, 
+  isNextTask = false,
+  onClick, 
+  position, 
+  index 
 }) => {
   // Colores por categoría
   const categoryColors = {
@@ -107,9 +109,10 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
           flex items-center justify-center
           shadow-2xl cursor-pointer
           bg-gradient-to-br ${isCompleted ? 'from-gray-200 to-gray-300 completed-character' : colors.bg}
-          border-8 border-white
+          border-8 ${isNextTask ? 'border-yellow-400' : 'border-white'}
           ${!isCompleted && !isLocked ? colors.shadow : ''}
           ${isAvailable && !isCompleted ? 'task-available-pulse' : ''}
+          ${isNextTask ? 'ring-4 ring-yellow-300 ring-opacity-75' : ''}
           no-select timeline-interactive
         `}
         onClick={isAvailable && !isCompleted ? onClick : undefined}
@@ -130,6 +133,18 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
             className="absolute -top-3 -right-3 w-14 h-14 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center text-white shadow-xl border-4 border-white"
           >
             <span className="text-3xl">✓</span>
+          </motion.div>
+        )}
+        
+        {/* Badge de "Próxima actividad" */}
+        {isNextTask && !isCompleted && (
+          <motion.div 
+            initial={{ scale: 0, rotate: -20 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ delay: 0.3 }}
+            className="absolute -top-2 -left-2 px-3 py-1 bg-gradient-to-r from-yellow-400 to-orange-500 rounded-full text-white text-xs font-bold shadow-xl border-2 border-white"
+          >
+            ⏰ PRÓXIMA
           </motion.div>
         )}
         
@@ -162,6 +177,20 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
             }`}>
               {task.name}
             </div>
+
+            {/* Información de horario */}
+            {(task.startTime || task.endTime) && (
+              <div className={`text-sm mt-1 ${
+                isNextTask ? 'text-orange-600 font-semibold' : 'text-gray-500'
+              }`}>
+                {task.startTime && task.endTime ? 
+                  `${task.startTime} - ${task.endTime}` :
+                  task.startTime ? 
+                    `Desde ${task.startTime}` :
+                    `Hasta ${task.endTime}`
+                }
+              </div>
+            )}
 
             {/* Estrellas de dificultad */}
             {task.coins && (
@@ -233,13 +262,48 @@ export const TimelineView: FC = () => {
     }));
   }, [taskState.filteredTasks, taskState.todayProgress]);
 
-  // Encontrar la próxima tarea disponible
+  // Encontrar la próxima actividad según la hora del día
   const findNextAvailableTask = useMemo(() => {
-    return tasksWithCompletionStatus.find(task => {
-      const isAvailable = TaskActivationService.canCompleteTask(task);
-      const isCompleted = task.completed;
-      return isAvailable && !isCompleted;
+    const now = new Date();
+    const currentTimeString = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+    
+    // Filtrar tareas que tienen horario definido
+    const tasksWithTime = tasksWithCompletionStatus.filter(task => 
+      task.startTime || task.endTime
+    );
+    
+    // Ordenar por tiempo de inicio
+    const sortedTasks = tasksWithTime.sort((a, b) => {
+      const timeA = a.startTime || a.endTime || '00:00';
+      const timeB = b.startTime || b.endTime || '00:00';
+      return timeA.localeCompare(timeB);
     });
+    
+    // Encontrar la próxima actividad (la primera que aún no ha empezado o está activa)
+    const nextTask = sortedTasks.find(task => {
+      const taskTime = task.endTime || task.startTime;
+      if (!taskTime) return false;
+      
+      // Si la tarea tiene hora de fin, usar esa como referencia
+      // Si solo tiene hora de inicio, asumir que está disponible después de esa hora
+      if (task.endTime) {
+        return currentTimeString <= task.endTime;
+      } else if (task.startTime) {
+        return currentTimeString >= task.startTime;
+      }
+      
+      return false;
+    });
+    
+    // Si no hay tareas con horario específico o todas han pasado,
+    // buscar la primera tarea no completada
+    if (!nextTask) {
+      return tasksWithCompletionStatus.find(task => 
+        !task.completed && TaskActivationService.canCompleteTask(task)
+      );
+    }
+    
+    return nextTask;
   }, [tasksWithCompletionStatus]);
 
   // Auto-scroll a la próxima tarea disponible
@@ -265,6 +329,17 @@ export const TimelineView: FC = () => {
     }, 500); // Delay para que el componente se renderice completamente
     
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Auto-actualizar el timeline cada minuto para reflejar cambios de tiempo
+  useEffect(() => {
+    const interval = setInterval(() => {
+      // Forzar re-cálculo de la próxima tarea
+      scrollToNextTask();
+    }, 60000); // Cada minuto
+    
+    return () => clearInterval(interval);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -392,6 +467,7 @@ export const TimelineView: FC = () => {
             const position = index % 2 === 0 ? 'left' : 'right';
             const isAvailable = TaskActivationService.canCompleteTask(task);
             const isCompleted = task.completed;
+            const isNextTask = findNextAvailableTask?.id === task.id;
             const showCurve = index < tasksWithCompletionStatus.length - 1;
 
             return (
@@ -405,6 +481,7 @@ export const TimelineView: FC = () => {
                   task={task}
                   isAvailable={isAvailable}
                   isCompleted={isCompleted}
+                  isNextTask={isNextTask}
                   onClick={() => handleTaskClick(task.id)}
                   position={position}
                   index={index}

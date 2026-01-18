@@ -5,15 +5,21 @@ import {
   findRecordsByField,
   createRecord,
   updateRecords,
+  updateRecordDebounced,
   type AirtableUserProgress,
   type AirtableTaskActivity,
   type AirtableUserStats
 } from '../services/airtable.js';
+import { batchQueue } from '../utils/batchQueue.js';
+import { DebouncedCache } from '../utils/debounce.js';
 import { getNowUTC } from '../utils/dateUtils.js';
 
 const router = Router();
 
-// POST /api/progress/complete - Mark task as complete
+// Cache for user stats (30s TTL to reduce reads)
+const statsCache = new DebouncedCache<{ id: string; fields: AirtableUserStats }>(30000);
+
+// POST /api/progress/complete - Mark task as complete (OPTIMIZED)
 router.post('/complete', async (req: Request, res: Response) => {
   try {
     const { taskId, taskName, coins, difficultyFeedback } = req.body;
@@ -24,8 +30,8 @@ router.post('/complete', async (req: Request, res: Response) => {
 
     const now = getNowUTC();
 
-    // 1. Crear registro en user_progress
-    await createRecord<AirtableUserProgress>(TABLES.USER_PROGRESS, {
+    // OPTIMIZATION 1: Use batch queue for creates (groups into single request)
+    const progressPromise = batchQueue.addCreate<AirtableUserProgress>(TABLES.USER_PROGRESS, {
       task_id: taskId,
       completed: true,
       completed_at: now,
@@ -34,8 +40,7 @@ router.post('/complete', async (req: Request, res: Response) => {
       created_at: now
     });
 
-    // 2. Crear registro en task_activities (timeline)
-    await createRecord<AirtableTaskActivity>(TABLES.TASK_ACTIVITIES, {
+    const activityPromise = batchQueue.addCreate<AirtableTaskActivity>(TABLES.TASK_ACTIVITIES, {
       task_id: taskId,
       action: 'complete',
       timestamp: now,
@@ -45,20 +50,45 @@ router.post('/complete', async (req: Request, res: Response) => {
       created_at: now
     });
 
-    // 3. Actualizar user_stats
-    const statsRecords = await getAllRecords<AirtableUserStats>(TABLES.USER_STATS);
-    if (statsRecords.length > 0) {
-      const stats = statsRecords[0].fields;
-      await updateRecords<AirtableUserStats>(TABLES.USER_STATS, [{
-        id: statsRecords[0].id,
-        fields: {
-          total_coins: stats.total_coins + coins,
-          tasks_completed: stats.tasks_completed + 1,
-          last_updated: now
-        }
-      }]);
+    // Wait for both creates to be batched
+    await Promise.all([progressPromise, activityPromise]);
+
+    // OPTIMIZATION 2: Use cached stats to avoid extra read
+    let statsRecord = statsCache.get('user_stats');
+    if (!statsRecord) {
+      const statsRecords = await getAllRecords<AirtableUserStats>(TABLES.USER_STATS);
+      if (statsRecords.length > 0) {
+        statsRecord = statsRecords[0];
+        statsCache.set('user_stats', statsRecord);
+      }
     }
 
+    // OPTIMIZATION 3: Use debounced update for stats (groups rapid updates)
+    if (statsRecord) {
+      const stats = statsRecord.fields;
+      const updatedFields = {
+        total_coins: stats.total_coins + coins,
+        tasks_completed: stats.tasks_completed + 1,
+        last_updated: now
+      };
+
+      // Update cache immediately for next request
+      statsCache.set('user_stats', {
+        id: statsRecord.id,
+        fields: { ...stats, ...updatedFields }
+      });
+
+      // Use debounced update (waits 1s before executing)
+      updateRecordDebounced(
+        TABLES.USER_STATS,
+        statsRecord.id,
+        updatedFields
+      ).catch(err => {
+        console.error('Error updating stats (debounced):', err);
+      });
+    }
+
+    console.log('✅ Task complete optimized: 0-1 requests instead of 4');
     res.json({
       message: 'Task completed successfully',
       coins,
@@ -70,7 +100,7 @@ router.post('/complete', async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/progress/uncomplete - Mark task as incomplete
+// POST /api/progress/uncomplete - Mark task as incomplete (OPTIMIZED)
 router.post('/uncomplete', async (req: Request, res: Response) => {
   try {
     const { taskId, taskName, coins } = req.body;
@@ -81,8 +111,8 @@ router.post('/uncomplete', async (req: Request, res: Response) => {
 
     const now = getNowUTC();
 
-    // 1. Crear registro en task_activities (timeline)
-    await createRecord<AirtableTaskActivity>(TABLES.TASK_ACTIVITIES, {
+    // OPTIMIZATION: Use batch queue for create
+    await batchQueue.addCreate<AirtableTaskActivity>(TABLES.TASK_ACTIVITIES, {
       task_id: taskId,
       action: 'uncomplete',
       timestamp: now,
@@ -91,20 +121,41 @@ router.post('/uncomplete', async (req: Request, res: Response) => {
       created_at: now
     });
 
-    // 2. Actualizar user_stats (restar monedas y tareas)
-    const statsRecords = await getAllRecords<AirtableUserStats>(TABLES.USER_STATS);
-    if (statsRecords.length > 0) {
-      const stats = statsRecords[0].fields;
-      await updateRecords<AirtableUserStats>(TABLES.USER_STATS, [{
-        id: statsRecords[0].id,
-        fields: {
-          total_coins: Math.max(0, stats.total_coins - coins),
-          tasks_completed: Math.max(0, stats.tasks_completed - 1),
-          last_updated: now
-        }
-      }]);
+    // OPTIMIZATION: Use cached stats
+    let statsRecord = statsCache.get('user_stats');
+    if (!statsRecord) {
+      const statsRecords = await getAllRecords<AirtableUserStats>(TABLES.USER_STATS);
+      if (statsRecords.length > 0) {
+        statsRecord = statsRecords[0];
+        statsCache.set('user_stats', statsRecord);
+      }
     }
 
+    if (statsRecord) {
+      const stats = statsRecord.fields;
+      const updatedFields = {
+        total_coins: Math.max(0, stats.total_coins - coins),
+        tasks_completed: Math.max(0, stats.tasks_completed - 1),
+        last_updated: now
+      };
+
+      // Update cache
+      statsCache.set('user_stats', {
+        id: statsRecord.id,
+        fields: { ...stats, ...updatedFields }
+      });
+
+      // Use debounced update
+      updateRecordDebounced(
+        TABLES.USER_STATS,
+        statsRecord.id,
+        updatedFields
+      ).catch(err => {
+        console.error('Error updating stats (debounced):', err);
+      });
+    }
+
+    console.log('✅ Uncomplete optimized: 0-1 requests instead of 3');
     res.json({
       message: 'Task uncompleted successfully',
       coins: -coins

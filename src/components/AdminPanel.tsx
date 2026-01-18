@@ -26,11 +26,10 @@ interface Task {
 interface Reward {
   id: string;
   name: string;
-  type: string;
+  rewardTypeId?: string;
+  timeSlotId?: string;
   cost: number;
   emoji: string;
-  categoryId?: string;
-  category?: string;
 }
 
 interface RewardCategory {
@@ -206,10 +205,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
     setEditingId(reward.id);
     setEditForm({
       name: reward.name,
-      type: reward.type,
+      type: reward.rewardTypeId,
       cost: reward.cost,
       emoji: reward.emoji,
-      categoryId: reward.categoryId || reward.category || 'premios'
+      categoryId: reward.timeSlotId || 'premios'
     });
   };
 
@@ -259,7 +258,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
   };
 
   const getCategoryRewards = (categoryId: string) => {
-    return rewards.filter(r => r.categoryId === categoryId || r.category === categoryId);
+    return rewards.filter(r => r.timeSlotId === categoryId);
   };
 
   // Filtrar tareas por tipo (rutinas/incentivos)
@@ -275,7 +274,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
   // Filtrar recompensas por categoría
   const filteredRewards = rewardCategoryFilter === 'all'
     ? rewards
-    : rewards.filter(r => r.categoryId === rewardCategoryFilter || r.category === rewardCategoryFilter);
+    : rewards.filter(r => r.timeSlotId === rewardCategoryFilter);
 
   // Aplicar búsqueda de texto a tareas
   const searchedTasks = taskSearchText.trim()
@@ -289,7 +288,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
   const searchedRewards = rewardSearchText.trim()
     ? filteredRewards.filter(r =>
         r.name.toLowerCase().includes(rewardSearchText.toLowerCase()) ||
-        r.type.toLowerCase().includes(rewardSearchText.toLowerCase())
+        r.rewardTypeId?.toLowerCase().includes(rewardSearchText.toLowerCase())
       )
     : filteredRewards;
 
@@ -821,11 +820,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">Categoría</label>
                         <select
-                          value={editForm.categoryId || editForm.type || 'premios'}
+                          value={editForm.categoryId || 'premios'}
                           onChange={(e) => setEditForm({ 
                             ...editForm, 
-                            categoryId: e.target.value,
-                            type: e.target.value 
+                            categoryId: e.target.value
                           })}
                           className="w-full border border-gray-300 rounded px-3 py-2"
                         >
@@ -864,14 +862,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
                         <div className="text-4xl">{reward.emoji}</div>
                         <div>
                           <h3 className="font-semibold text-lg text-gray-800">{reward.name}</h3>
-                          <p className="text-sm text-gray-600 mb-2">{reward.type}</p>
+                          <p className="text-sm text-gray-600 mb-2">{reward.rewardTypeId}</p>
                           <div className="flex gap-2 flex-wrap">
                             <span className="px-3 py-1 bg-purple-100 text-purple-800 rounded-full text-xs font-medium">
                               {reward.cost} 🪙
                             </span>
-                            {reward.categoryId && (
+                            {reward.timeSlotId && (
                               <span className="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-xs font-medium">
-                                {reward.categoryId}
+                                {reward.timeSlotId}
                               </span>
                             )}
                           </div>
@@ -1001,7 +999,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
                                 <span className="text-2xl">{reward.emoji}</span>
                                 <div>
                                   <div className="font-medium text-gray-800">{reward.name}</div>
-                                  <div className="text-sm text-gray-600">{reward.type}</div>
+                                  <div className="text-sm text-gray-600">{reward.rewardTypeId}</div>
                                 </div>
                               </div>
                               <span className="px-3 py-1 bg-purple-100 text-purple-800 rounded-full text-sm font-medium">

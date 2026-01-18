@@ -66,7 +66,7 @@ export function RewardsHeaderKid({
             {allRewards.map((reward) => {
           const canAfford = totalCoins >= reward.cost;
           const coinsNeeded = reward.cost - totalCoins;
-          const colors = categoryColors[reward.type || 'Actividad'] || categoryColors['Actividad'];
+          const colors = categoryColors[reward.rewardTypeId || 'Actividad'] || categoryColors['Actividad'];
           
           return (
             <motion.button
@@ -112,7 +112,7 @@ export function RewardsHeaderKid({
               {/* Emoji grande */}
               <div className="flex-1 flex items-center justify-center">
                 <div className="text-2xl sm:text-3xl">
-                  <IconDisplay icon={reward.emoji} category={reward.type} size={28} entityType="reward" />
+                  <IconDisplay icon={reward.emoji} category={reward.rewardTypeId} size={28} entityType="reward" />
                 </div>
               </div>
 

@@ -344,7 +344,7 @@ export const ProgressRepository = {
    */
   uncompleteTask: async (taskId: string, date?: string): Promise<ApiResponse<{ taskId: string }>> => {
     const dateParam = date ? `?date=${date}` : '';
-    return ApiClient.delete<ApiResponse<{ taskId: string }>>(`/api/progress/${taskId}${dateParam}`);
+    return ApiClient.put<ApiResponse<{ taskId: string }>>(`/api/progress/${taskId}${dateParam}`, {});
   }
 };
 

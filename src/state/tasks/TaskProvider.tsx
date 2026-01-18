@@ -53,14 +53,28 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     }
   }, []);
 
-  // Cargar progreso (usando fecha LOCAL)
+  // Cargar progreso (filtrando por fecha local en el cliente)
   const fetchProgress = useCallback(async () => {
     try {
+      // Get ALL progress records (without date filter) to handle timezone properly
+      const progress = await ApiService.Progress.getAll();
       const today = getTodayLocal(); // Get today's date in LOCAL timezone
-      const progress = await ApiService.Progress.getByDate(today);
+      
+      // Filter progress to only include records from today (in local timezone)
+      const todayProgress = progress.filter(record => {
+        if (!record.completedAt) return false;
+        
+        // Convert UTC timestamp to local date
+        const completedDate = new Date(record.completedAt);
+        const localDateStr = completedDate.getFullYear() + '-' + 
+                            String(completedDate.getMonth() + 1).padStart(2, '0') + '-' +
+                            String(completedDate.getDate()).padStart(2, '0');
+        
+        return localDateStr === today;
+      });
       
       // Convertir array a objeto mapeado por taskId
-      const progressMap = progress.reduce((acc, record) => {
+      const progressMap = todayProgress.reduce((acc, record) => {
         acc[record.taskId] = record;
         return acc;
       }, {} as Record<string, ProgressRecord>);
@@ -197,6 +211,12 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
 
   // Tareas filtradas (useMemo para optimización)
   const filteredTasks = useMemo(() => {
+    // Safety check: ensure tasks is an array
+    if (!Array.isArray(tasks)) {
+      console.error('Tasks is not an array:', tasks);
+      return [];
+    }
+    
     return tasks
       // Filtrar por categoría
       .filter(task => !filters.category || task.skill === filters.category)

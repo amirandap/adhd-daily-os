@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 // Importamos el Provider del módulo de estado
 import { TaskProvider } from '../state/tasks/TaskProvider';
 import { RewardProvider } from './RewardContext';
+import { ICSCalendarProvider } from './ICSCalendarProvider';
 
 interface AppProviderProps {
   children: ReactNode;
@@ -19,7 +20,9 @@ export function AppProvider({ children }: AppProviderProps) {
   return (
     <TaskProvider>
       <RewardProvider>
-        {children}
+        <ICSCalendarProvider>
+          {children}
+        </ICSCalendarProvider>
       </RewardProvider>
     </TaskProvider>
   );

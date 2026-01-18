@@ -11,6 +11,7 @@ import categoriesRouter from './routes/categories.js';
 import rewardCategoriesRouter from './routes/reward-categories.js';
 import taskCategoriesRouter from './routes/task-categories.js';
 import papaRouter from './routes/papa.js';
+import monitoringRouter from './routes/monitoring.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -29,6 +30,7 @@ app.use('/api/progress', progressRouter);
 app.use('/api/stats', statsRouter);
 app.use('/api/timeline', timelineRouter);
 app.use('/api/papa', papaRouter);
+app.use('/api/monitoring', monitoringRouter);
 
 // Legacy routes (without /api prefix) for backward compatibility
 app.use('/tasks', tasksRouter);
@@ -40,6 +42,7 @@ app.use('/progress', progressRouter);
 app.use('/stats', statsRouter);
 app.use('/timeline', timelineRouter);
 app.use('/papa', papaRouter);
+app.use('/monitoring', monitoringRouter);
 
 // Health check - both with and without /api prefix
 app.get('/health', (req, res) => {

@@ -8,7 +8,7 @@ interface ConfirmationModalKidProps {
     emoji: string;
     name: string;
     cost: number;
-    type?: string;
+    rewardTypeId?: string;
   } | null;
   onConfirm: () => void;
   onCancel: () => void;
@@ -48,7 +48,7 @@ export function ConfirmationModalKid({
               className="text-center mb-6"
             >
               <div className="text-9xl mb-4 flex justify-center">
-                <IconDisplay icon={reward.emoji} size={144} category={reward.type || 'recompensa'} entityType="reward" />
+                <IconDisplay icon={reward.emoji} size={144} category={reward.rewardTypeId || 'recompensa'} entityType="reward" />
               </div>
             </motion.div>
 

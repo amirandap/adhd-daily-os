@@ -1,9 +1,6 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { IconDisplay } from "./IconDisplay";
-import { ApiService } from "../core/services/api.service";
-import { getCurrentActiveCategory, isTimeInRange } from "../utils/timeHelpers";
-import type { RewardCategory } from "../models";
 
 interface Reward {
   id: string;
@@ -11,12 +8,20 @@ interface Reward {
   name: string;
   cost: number;
   
-  // Campos normalizados con fallback a legacy
+  // Campos normalizados
   rewardTypeId?: string;
-  type?: string; // Legacy fallback
-  
-  categoryId?: string;
   timeSlotId?: string;
+  timeSlotMetadata?: string; // JSON string con startHour y endHour
+}
+
+interface TimeSlotCategory {
+  id: string;
+  name: string;
+  emoji: string;
+  count: number;
+  startHour?: string;
+  endHour?: string;
+  isActive?: boolean;
 }
 
 interface ShopModalKidProps {
@@ -56,6 +61,49 @@ const categoryColors: Record<string, { bg: string; border: string; glow: string 
   },
 };
 
+// Mapear IDs de time_slot a nombres y emojis legibles
+// Ahora Airtable devuelve record IDs, no category_ids
+function getCategoryInfo(timeSlotId: string): { name: string; emoji: string } {
+  // Mapeo de record IDs de Airtable a categorías legibles
+  const airtableRecordIdMap: Record<string, { name: string; emoji: string }> = {
+    'recy3cJVwQEh3AuqC': { name: 'Cerebro Enfocado', emoji: '🎯' },
+    'recwTMiQUtcZkJHEZ': { name: 'Cuerpo en Marcha', emoji: '☀️' },
+    'reck41V9FbUYJuSvE': { name: 'Corazón Tranquilo', emoji: '🌙' },
+    'recMfa2P9H1C4mxqZ': { name: 'Manos que Piensan', emoji: '🌈' },
+    'recIZ5leagYtQDogu': { name: 'Modo Sueño', emoji: '💛' },
+    'recJzTP3WgsWqLyh6': { name: 'Soy Responsable', emoji: '🏠' },
+    'recdi1ndoJ1IdEB6s': { name: 'Premios', emoji: '💎' },
+  };
+  
+  // Mapeo legacy para category_ids (compatibilidad hacia atrás)
+  const categoryIdMap: Record<string, { name: string; emoji: string }> = {
+    'cerebro-enfocado': { name: 'Cerebro Enfocado', emoji: '🎯' },
+    'cuerpo-en-marcha': { name: 'Cuerpo en Marcha', emoji: '☀️' },
+    'corazon-tranquilo': { name: 'Corazón Tranquilo', emoji: '🌙' },
+    'manos-que-piensan': { name: 'Manos que Piensan', emoji: '🌈' },
+    'modo-sueno': { name: 'Modo Sueño', emoji: '💛' },
+    'soy-responsable': { name: 'Soy Responsable', emoji: '🏠' },
+    'premios': { name: 'Premios', emoji: '💎' },
+  };
+  
+  // Intentar primero con record ID de Airtable, luego con category_id
+  return airtableRecordIdMap[timeSlotId] || categoryIdMap[timeSlotId] || { name: timeSlotId, emoji: '🎯' };
+}
+
+// Verificar si un time slot está activo ahora
+function isTimeSlotActive(startHour: string, endHour: string): boolean {
+  const now = new Date();
+  const currentTime = now.getHours() * 60 + now.getMinutes();
+  
+  const [startH, startM] = startHour.split(':').map(Number);
+  const [endH, endM] = endHour.split(':').map(Number);
+  
+  const startMinutes = startH * 60 + startM;
+  const endMinutes = endH * 60 + endM;
+  
+  return currentTime >= startMinutes && currentTime < endMinutes;
+}
+
 export function ShopModalKid({
   open,
   onClose,
@@ -67,27 +115,87 @@ export function ShopModalKid({
   const [isDragging, setIsDragging] = useState(false);
   const [startX, setStartX] = useState(0);
   const [scrollLeft, setScrollLeft] = useState(0);
-  const [categories, setCategories] = useState<RewardCategory[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
-  // Cargar categorías al abrir el modal
-  useEffect(() => {
-    if (open) {
-      ApiService.RewardCategories.getAll()
-        .then(cats => {
-          setCategories(cats);
-          // Detectar categoría según la hora actual
-          const activeCategory = getCurrentActiveCategory(cats);
-          setSelectedCategory(activeCategory?.id || null);
-        })
-        .catch(err => console.error('Error cargando categorías:', err));
-    }
-  }, [open]);
+  // Construir categorías dinámicamente desde los rewards
+  const timeSlotCategories = useMemo(() => {
+    const categoryMap = new Map<string, TimeSlotCategory>();
+    
+    rewards.forEach(reward => {
+      if (reward.timeSlotId) {
+        const existing = categoryMap.get(reward.timeSlotId);
+        if (existing) {
+          existing.count++;
+        } else {
+          // Mapear IDs a nombres y emojis legibles
+          const categoryInfo = getCategoryInfo(reward.timeSlotId);
+          
+          // Parsear metadata para obtener startHour y endHour
+          let startHour: string | undefined;
+          let endHour: string | undefined;
+          let isActive = false;
+          
+          if (reward.timeSlotMetadata) {
+            try {
+              const metadata = JSON.parse(reward.timeSlotMetadata);
+              startHour = metadata.startHour;
+              endHour = metadata.endHour;
+              
+              // Verificar si está activo ahora
+              if (startHour && endHour) {
+                isActive = isTimeSlotActive(startHour, endHour);
+              }
+            } catch (error) {
+              console.error('Error parsing timeSlotMetadata:', error);
+            }
+          }
+          
+          categoryMap.set(reward.timeSlotId, {
+            id: reward.timeSlotId,
+            name: categoryInfo.name,
+            emoji: categoryInfo.emoji,
+            count: 1,
+            startHour,
+            endHour,
+            isActive
+          });
+        }
+      }
+    });
+    
+    // Convertir a array y filtrar solo categorías activas
+    return Array.from(categoryMap.values())
+      .filter(category => category.isActive)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [rewards]);
+
+  // Obtener IDs de categorías activas
+  const activeCategoryIds = useMemo(() => {
+    return new Set(timeSlotCategories.map(c => c.id));
+  }, [timeSlotCategories]);
 
   // Filtrar rewards según categoría seleccionada
-  const filteredRewards = selectedCategory
-    ? rewards.filter(r => r.categoryId === selectedCategory)
-    : rewards;
+  const filteredRewards = useMemo(() => {
+    let filtered: Reward[];
+    
+    if (selectedCategory) {
+      // Si hay categoría seleccionada, filtrar por ella
+      filtered = rewards.filter(r => r.timeSlotId === selectedCategory);
+    } else {
+      // Si no hay categoría o no hay timeSlotIds, mostrar todos
+      filtered = rewards.filter(r => {
+        // Si tiene timeSlotId, verificar que esté en categorías activas
+        if (r.timeSlotId && activeCategoryIds.size > 0) {
+          return activeCategoryIds.has(r.timeSlotId);
+        }
+        // Si no tiene timeSlotId, mostrar siempre (fallback para rewards sin categoría)
+        return true;
+      });
+    }
+    
+    // Ordenar de más caros a más baratos
+    return filtered.sort((a, b) => b.cost - a.cost);
+  }, [selectedCategory, rewards, activeCategoryIds]);
 
   if (!open) return null;
 
@@ -185,18 +293,12 @@ export function ShopModalKid({
                 <span className="text-3xl">✨</span>
                 <span>Todos</span>
                 <span className="bg-white/30 px-2 py-1 rounded-lg text-sm">
-                  {rewards.length}
+                  {rewards.filter(r => r.timeSlotId && activeCategoryIds.has(r.timeSlotId)).length}
                 </span>
               </motion.button>
 
               {/* Botones de categorías */}
-              {categories.map((category) => {
-                const categoryRewards = rewards.filter(r => r.categoryId === category.id);
-                if (categoryRewards.length === 0) return null;
-
-                // Verificar si esta categoría está activa ahora
-                const isActiveNow = isTimeInRange(category.startHour, category.endHour);
-
+              {timeSlotCategories.map((category) => {
                 return (
                   <motion.button
                     key={category.id}
@@ -212,20 +314,10 @@ export function ShopModalKid({
                       }
                     `}
                   >
-                    {/* Badge "AHORA" si está activa */}
-                    {isActiveNow && (
-                      <motion.div
-                        animate={{ scale: [1, 1.1, 1] }}
-                        transition={{ repeat: Infinity, duration: 1.5 }}
-                        className="absolute -top-2 -right-2 bg-green-500 text-white text-xs font-black px-2 py-1 rounded-lg border-2 border-green-700"
-                      >
-                        AHORA
-                      </motion.div>
-                    )}
                     <span className="text-3xl">{category.emoji}</span>
                     <span>{category.name}</span>
                     <span className="bg-white/30 px-2 py-1 rounded-lg text-sm">
-                      {categoryRewards.length}
+                      {category.count}
                     </span>
                   </motion.button>
                 );
@@ -262,8 +354,8 @@ export function ShopModalKid({
                 const isFree = reward.cost === 0;
                 const canAfford = isFree || balance >= reward.cost;
                 const coinsNeeded = Math.max(0, reward.cost - balance);
-                // Usar type con fallback a 'Actividad'
-                const colors = categoryColors[reward.type || 'Actividad'] || categoryColors['Actividad'];
+                // Usar rewardTypeId con fallback a 'Actividad'
+                const colors = categoryColors[reward.rewardTypeId || 'Actividad'] || categoryColors['Actividad'];
                 
                 return (
                   <motion.button
@@ -310,7 +402,7 @@ export function ShopModalKid({
                     {/* Ícono principal GRANDE */}
                     <div className="flex-1 flex items-center justify-center mb-4">
                       <div className="text-8xl">
-                        <IconDisplay icon={reward.emoji} category={reward.type} size={96} entityType="reward" />
+                        <IconDisplay icon={reward.emoji} category={reward.rewardTypeId} size={96} entityType="reward" />
                       </div>
                     </div>
 

@@ -1,12 +1,12 @@
-import { useState, useRef, useMemo, useEffect } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Map, AlertTriangle } from 'lucide-react';
+import { Sparkles, Map, Calendar, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
 import { RewardAnimation } from './RewardAnimation';
 import { IconDisplay } from './IconDisplay';
-import { OptimizedTaskCard } from './OptimizedTaskCard';
+import { UniversalTaskCard } from './UniversalTaskCard';
 import { ShopModal } from './ShopModal';
 import { ConfirmationSheet } from './ConfirmationSheet';
 import { RedemptionReceipt } from './RedemptionReceipt';
@@ -18,9 +18,8 @@ import { getTaskCompletionPhrase, getExtraCoinsPhrase, type MotivationalPhrase }
 import { useTaskContext } from '../state/tasks';
 import { useRewardContext } from '../context/useRewardContext';
 import { SoundService, TaskActivationService } from '../services';
-import { ApiService } from '../core/services/api.service';
 // Import the necessary types from models
-import type { Reward, Task } from '../models/interfaces';
+import type { Reward } from '../models/interfaces';
 import type { FC } from 'react';
 
 export const MVPView: FC = () => {
@@ -85,32 +84,17 @@ export const MVPView: FC = () => {
   const { loading } = taskState;
   const totalCoins = userStats?.availableCoins || userStats?.totalCoins || 0;
   
-  // Estado para tareas de incentivos (categoría "incentivos")
-  const [incentivoTasks, setIncentivoTasks] = useState<Task[]>([]);
-  const [loadingIncentivos, setLoadingIncentivos] = useState(true);
+  // OPTIMIZED: Reutilizar tareas del contexto en lugar de hacer request duplicado
+  // Filtrar tareas de incentivos directamente desde el contexto
+  const incentivoTasks = useMemo(() => {
+    return taskState.filteredTasks.filter(task => {
+      const taskType = (task as any).task_type_id || task.taskTypeId || task.categoryId;
+      return taskType === 'incentivos';
+    });
+  }, [taskState.filteredTasks]);
 
-  // Cargar tareas de categoría "incentivos" al montar el componente
-  useEffect(() => {
-    const loadIncentivoTasks = async () => {
-      try {
-        setLoadingIncentivos(true);
-        // Obtener todas las tareas
-        const allTasks = await ApiService.Tasks.getAll();
-        // Filtrar solo las de tipo "incentivos" (usando campo normalizado)
-        const incentivos = allTasks.filter(task => 
-          task.taskTypeId === 'incentivos' || task.categoryId === 'incentivos' // Soportar ambos
-        );
-        setIncentivoTasks(incentivos);
-      } catch (error) {
-        console.error('Error cargando tareas de incentivos:', error);
-        setIncentivoTasks([]);
-      } finally {
-        setLoadingIncentivos(false);
-      }
-    };
-
-    loadIncentivoTasks();
-  }, []);
+  // Estado de loading removido - ya no necesitamos cargar tareas separadamente
+  const loadingIncentivos = loading;
 
   // Precalcular tareas con estado de completado usando useMemo
   // Esto asegura que React re-renderice cuando cambie todayProgress
@@ -123,18 +107,29 @@ export const MVPView: FC = () => {
 
   // Filtrar tareas de RUTINAS para el grid principal (excluir incentivos)
   const rutinaTasks = useMemo(() => {
-    return tasksWithCompletionStatus.filter(task => 
-      // Usar campo normalizado (taskTypeId) con fallback a legacy (categoryId)
-      (task.taskTypeId || task.categoryId) !== 'incentivos' // Mostrar todas las tareas EXCEPTO incentivos
-    );
+    const rutinas = tasksWithCompletionStatus.filter(task => {
+      // El API devuelve task_type_id (snake_case), pero la interfaz usa taskTypeId (camelCase)
+      const taskType = (task as any).task_type_id || task.taskTypeId || task.categoryId;
+      return taskType !== 'incentivos'; // Mostrar todas las tareas EXCEPTO incentivos
+    });
+    
+    // Ordenar por start_time (hora de inicio)
+    return rutinas.sort((a, b) => {
+      const timeA = (a as any).start_time || a.startTime || '23:59';
+      const timeB = (b as any).start_time || b.startTime || '23:59';
+      return timeA.localeCompare(timeB);
+    });
   }, [tasksWithCompletionStatus]);
 
   // Filtrar tareas de INCENTIVOS para la columna derecha (con estado de completado)
   const incentivoTasksWithStatus = useMemo(() => {
-    return incentivoTasks.map(task => ({
+    const tasksWithStatus = incentivoTasks.map(task => ({
       ...task,
       completed: taskState.todayProgress[task.id]?.completed || false
     }));
+    
+    // Ordenar por coins de mayor a menor
+    return tasksWithStatus.sort((a, b) => b.coins - a.coins);
   }, [incentivoTasks, taskState.todayProgress]);
 
   const handleTaskClick = (taskId: string) => {
@@ -194,16 +189,23 @@ export const MVPView: FC = () => {
         return;
       }
       
+      // Verificar si es un incentivo para usar la frase correcta
+      const task = getTaskById(taskIdToComplete);
+      const taskType = task ? ((task as any).task_type_id || task.taskTypeId) : null;
+      const isIncentivo = taskType === 'incentivos';
+      
       // Llamada al contexto para completar la tarea
       await completeTaskAction(taskIdToComplete, feedback);
       
-      // 🔊 Sonido de tarea completada
-      SoundService.playTaskComplete();
+      // 🔊 Sonido apropiado
+      if (isIncentivo) {
+        SoundService.playCoinsEarned();
+      } else {
+        SoundService.playTaskComplete();
+      }
       
-      // Mostrar celebración con frase personalizada según monedas
-      const phrase = getTaskCompletionPhrase();
-      
-      // Solo usamos la frase básica sin intentar mostrar monedas específicas
+      // Mostrar celebración con frase personalizada
+      const phrase = isIncentivo ? getExtraCoinsPhrase() : getTaskCompletionPhrase();
       setCelebrationPhrase(phrase);
       setShowCelebration(true);
       
@@ -225,22 +227,6 @@ export const MVPView: FC = () => {
   const handleFeedbackCancel = () => {
     setPendingTaskId(null);
     setShowFeedbackModal(false);
-  };
-
-  const addExtraCoins = async (task: Task) => {
-    try {
-      // Completar la tarea de incentivo como una tarea regular
-      await completeTaskAction(task.id, 'happy');
-      
-      // Reproducir sonido de monedas ganadas
-      SoundService.playCoinsEarned();
-      
-      // Mostrar celebración con frase motivacional
-      setCelebrationPhrase(getExtraCoinsPhrase());
-      setShowCelebration(true);
-    } catch (error) {
-      console.error('Error adding extra coins:', error);
-    }
   };
 
   const redeemReward = async (reward: Reward) => {
@@ -447,6 +433,17 @@ export const MVPView: FC = () => {
             <Map size={24} className="text-purple-600" />
           </motion.button>
 
+          {/* Botón para ver Calendario */}
+          <motion.button
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            onClick={() => navigate('/calendario')}
+            className="p-3 bg-blue-500 rounded-full shadow-lg hover:shadow-xl transition-shadow"
+            title="Ver Calendario"
+          >
+            <Calendar size={24} className="text-white" />
+          </motion.button>
+
           {/* Botón para Reporte de Incidentes */}
           <motion.button
             whileHover={{ scale: 1.1 }}
@@ -489,13 +486,14 @@ export const MVPView: FC = () => {
             >
               {rutinaTasks.map((task, index) => {
                 return (
-                  <OptimizedTaskCard
+                  <UniversalTaskCard
                     key={task.id}
                     task={task}
                     isAvailable={TaskActivationService.canCompleteTask(task)}
                     isOverdue={false}
                     onClick={() => handleTaskClick(task.id)}
                     index={index}
+                    variant="routine"
                   />
                 );
               })}
@@ -520,27 +518,17 @@ export const MVPView: FC = () => {
                   No hay tareas de incentivo disponibles
                 </div>
               ) : (
-                <div className="grid grid-cols-2 gap-1 sm:gap-1.5">
-                  {incentivoTasksWithStatus.map((task) => (
-                    <motion.button
+                <div className="grid grid-cols-2 gap-2">
+                  {incentivoTasksWithStatus.map((task, index) => (
+                    <UniversalTaskCard
                       key={task.id}
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      onClick={() => addExtraCoins(task)}
-                      className="p-1.5 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-xl text-center hover:from-purple-600 hover:to-pink-600 transition-all"
-                    >
-                      <div className="flex flex-col items-center">
-                        <div className="mb-0.5">
-                          <IconDisplay icon={task.emoji} size={20} className="sm:text-2xl" />
-                        </div>
-                        <div>
-                          <div className="font-medium text-[10px] sm:text-xs mb-0.5 line-clamp-2">
-                            {task.name}
-                          </div>
-                          <div className="text-xs font-bold">🪙 {task.coins}</div>
-                        </div>
-                      </div>
-                    </motion.button>
+                      task={task}
+                      isAvailable={true} // Los incentivos siempre están disponibles
+                      isOverdue={false}  // Los incentivos no pueden estar vencidos
+                      index={index}
+                      onClick={() => handleTaskClick(task.id)}
+                      variant="incentive"
+                    />
                   ))}
                 </div>
               )}
@@ -574,7 +562,7 @@ export const MVPView: FC = () => {
                   {selectedReward.name}
                 </h3>
                 <div className="text-sm text-blue-600 mb-4">
-                  {selectedReward.type || ''}
+                  {selectedReward.rewardTypeId || ''}
                 </div>
                 <div className="text-lg font-bold text-amber-600 mb-4">
                   🪙 {selectedReward.cost} fichas

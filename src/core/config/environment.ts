@@ -9,6 +9,10 @@ export interface EnvironmentConfig {
   enableMocks: boolean;
   airtableBaseId: string;
   airtableToken: string;
+  calendar: {
+    defaultIcsUrl: string;
+    refreshInterval: number; // minutos
+  };
 }
 
 // Entornos disponibles
@@ -20,25 +24,37 @@ const NODE_ENV = process.env.NODE_ENV as Environment || 'development';
 // Configuraciones por entorno
 const configs = {
   development: {
-    apiUrl: 'https://chichirutinas-api.chichi2026.workers.dev', // Cloudflare Worker
+    apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:3001',
     logLevel: 'debug',
     enableMocks: false,
     airtableBaseId: 'appXXXXXXXXXXXXXX',
     airtableToken: 'REMOVED_TOKEN',
+    calendar: {
+      defaultIcsUrl: '', // Se configurará en runtime
+      refreshInterval: 15 // 15 minutos
+    }
   },
   production: {
-    apiUrl: 'https://chichirutinas-api.chichi2026.workers.dev', // Cloudflare Worker
+    apiUrl: import.meta.env.VITE_API_URL || 'https://app.example.com',
     logLevel: 'warn',
     enableMocks: false,
     airtableBaseId: 'appXXXXXXXXXXXXXX',
     airtableToken: 'REMOVED_TOKEN',
+    calendar: {
+      defaultIcsUrl: '', // Se configurará en runtime
+      refreshInterval: 30 // 30 minutos en producción
+    }
   },
   test: {
-    apiUrl: 'http://localhost:3001',
+    apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:3001',
     logLevel: 'debug',
     enableMocks: true,
     airtableBaseId: 'appXXXXXXXXXXXXXX',
     airtableToken: 'REMOVED_TOKEN',
+    calendar: {
+      defaultIcsUrl: '', // No configurado en test
+      refreshInterval: 5 // 5 minutos para tests
+    }
   }
 };
 

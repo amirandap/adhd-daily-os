@@ -10,9 +10,18 @@ Bienvenido a la documentación completa de **ChichiRutinas**, una aplicación we
 - **[Arquitectura del Sistema](arquitectura/arquitectura-sistema.md)** - Diseño técnico completo
 
 ### 🛠️ Guías para Desarrolladores
-- **[Configuración del Entorno](guias/configuracion-entorno.md)** - Instalación y setup
+- **[Configuración del Entorno](guias/configuracion.md)** - Instalación y setup
 - **[Guía de Desarrollo](guias/desarrollo.md)** - Convenciones y flujo de trabajo
-- **[Despliegue](guias/despliegue.md)** - Publicación y producción
+- **[Inicio Rápido](guias/inicio-rapido.md)** - Configuración y primeros pasos
+- **[MVP README](guias/MVP-README.md)** - Guía del MVP
+- **[Características UI - Panel Admin](guias/caracteristicas/ADMIN_PANEL_README.md)** - Panel administrativo
+- **[Características UI - Vista Móvil Padre](guias/caracteristicas/PAPA_MOBILE_README.md)** - Interfaz móvil
+- **[Características UI - Animaciones](guias/caracteristicas/LIQUID_ANIMATION_README.md)** - Animaciones líquidas
+- **[Características UI - Barras de Progreso](guias/caracteristicas/PROGRESS_BARS_README.md)** - Sistema de progreso
+- **[Características UI - Auto Scroll](guias/caracteristicas/AUTO_SCROLL_GUIDE.md)** - Navegación automática
+- **[Características UI - Timeline](guias/caracteristicas/TIMELINE_VIEW_README.md)** - Vista de timeline
+- **[Características UI - Timeline vs Cards](guias/caracteristicas/TIMELINE_VS_CARDS_GUIDE.md)** - Comparación de vistas
+- **[Características UI - Ejemplos Timeline](guias/caracteristicas/TIMELINE_EXAMPLES.md)** - Ejemplos prácticos
 
 ### 🏗️ Arquitectura y Diseño
 - **[Arquitectura Técnica](arquitectura/arquitectura-tecnica.md)** - Componentes y flujo de datos
@@ -21,9 +30,15 @@ Bienvenido a la documentación completa de **ChichiRutinas**, una aplicación we
 
 ### 🎮 Características del Sistema
 - **[Sistema de Tareas](caracteristicas/sistema-tareas.md)** - Gestión de rutinas diarias
-- **[Tienda Gamificada](caracteristicas/tienda-gamificada.md)** - Recompensas y motivación
+- **[Sistema de Recompensas](caracteristicas/sistema-recompensas.md)** - Recompensas y motivación
 - **[Interfaz para Niños](caracteristicas/interfaz-ninos.md)** - UX/UI adaptada para TDAH
 - **[Panel de Padres](caracteristicas/panel-padres.md)** - Control parental y monitoreo
+- **[Categorías de Tareas](caracteristicas/TASK_CATEGORIES_README.md)** - Sistema de categorización
+- **[Categorías de Recompensas](caracteristicas/REWARD_CATEGORIES_README.md)** - Clasificación de premios
+- **[Horarios y Categorías](caracteristicas/HORARIOS_CATEGORIAS.md)** - Programación temporal
+- **[Sistema de Incentivos](caracteristicas/INCENTIVOS_README.md)** - Motivación adicional
+- **[Sistema Completo de Rewards](caracteristicas/SISTEMA_COMPLETO_REWARDS.md)** - Economía de recompensas
+- **[Nueva Tabla de Tareas](caracteristicas/NUEVA_TABLA_TAREAS_README.md)** - Estructura de datos
 
 ### 🔧 Referencias Técnicas
 - **[API Endpoints Completos](api/)** - Documentación detallada de cada endpoint
@@ -34,10 +49,23 @@ Bienvenido a la documentación completa de **ChichiRutinas**, una aplicación we
 ### 📊 Optimizaciones y Refactorizaciones
 - **[Organización de Documentación](optimizaciones/organizacion-documentacion.md)** - Resumen de la reorganización completada
 - **[Progreso de Optimizaciones](optimizaciones/progreso-optimizaciones.md)** - Estado actual de optimizaciones
+- **[TODO Optimizaciones](optimizaciones/TODO_OPTIMIZACIONES.md)** - Optimizaciones pendientes
+- **[Optimización para Tablet](optimizaciones/OPTIMIZACION_TABLET.md)** - Mejoras responsive
+- **[Fix Progress Endpoint](optimizaciones/FIX_PROGRESS_ENDPOINT.md)** - Corrección de endpoint
+- **[Bugfix 409 Conflict](optimizaciones/BUGFIX_409_CONFLICT.md)** - Resolución de conflictos
 - **[Eliminación de Reducers](optimizaciones/reducers/eliminacion-reducers.md)** - Refactorización useReducer → useState
 - **[Análisis Antes/Después](optimizaciones/reducers/antes-despues-reducers.md)** - Comparación detallada
 - **[Optimizaciones de Código](optimizaciones/estado-codigo/optimizaciones-codigo.md)** - Lista completa de mejoras
 - **[Plan Estados MVPView](optimizaciones/estado-codigo/plan-estados-mvpview.md)** - Simplificación de estados
+
+### 🚀 Deployment y Producción
+- **[Cloudflare Workers Deploy](deployment/CLOUDFLARE_WORKERS_DEPLOY.md)** - Guía completa de deployment
+- **[Deploy Summary](deployment/DEPLOY_SUMMARY.md)** - Resumen de deployment
+- **[Worker Deployment Status](deployment/WORKER_DEPLOYMENT_STATUS.md)** - Estado del worker
+- **[Protección API Key](deployment/PROTECCION_API_KEY.md)** - Seguridad de credenciales
+
+### 📦 Documentación Histórica
+- **[Archivo de Documentación](../docs-archive/README.md)** - Migraciones y reportes históricos
 
 ## 🎯 Guías Rápidas
 
