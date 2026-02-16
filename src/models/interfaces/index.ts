@@ -1,15 +1,25 @@
 /**
  * Interfaces principales para modelos de datos
+ * Single source of truth for all type definitions
  */
+
+// ============================================
+// CATEGORIES
+// ============================================
+
+export type CategoryType = 'skill' | 'task_type' | 'reward_type' | 'time_slot';
+export type CategoryApplicableTo = 'tasks' | 'rewards' | 'both';
 
 // Modelo de categoría unificada (base)
 export interface Category {
   id: string;
   name: string;
   emoji: string;
-  type?: 'skill' | 'task_type' | 'reward_type' | 'time_slot';
+  type?: CategoryType;
+  applicableTo?: CategoryApplicableTo;
   description?: string;
   orderIndex?: number;
+  metadata?: Record<string, unknown>;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -50,10 +60,12 @@ export interface Reward {
   name: string;
   rewardTypeId?: string; // FK a categories (type='reward_type')
   timeSlotId?: string; // FK a categories (type='time_slot')
+  timeSlotMetadata?: string; // JSON string con startHour y endHour
   cost: number;
   emoji: string;
   description?: string;
   order?: number;
+  homeAssistantAction?: Record<string, unknown>;
 }
 
 // Modelo de categoría de recompensa
@@ -130,4 +142,35 @@ export interface ApiResponse<T> {
   message?: string;
   error?: string;
   coinsRemaining?: number;
+}
+
+// ============================================
+// FORM INTERFACES (for creating/editing)
+// ============================================
+
+// Interface for creating new tasks
+export interface NewTask {
+  id?: string;
+  name: string;
+  description?: string;
+  skillId?: string;
+  taskTypeId: string;
+  coins: number;
+  emoji: string;
+  startTime?: string;
+  endTime?: string;
+  bonusTime?: number;
+  displayOrder?: number;
+}
+
+// Interface for creating new rewards
+export interface NewReward {
+  id?: string;
+  name: string;
+  rewardTypeId?: string;
+  timeSlotId?: string;
+  categoryId?: string;
+  cost: number;
+  emoji: string;
+  description?: string;
 }

@@ -8,19 +8,7 @@ import { useTaskOverride } from '../hooks/useTaskOverride';
 import { PasswordModal } from './PasswordModal';
 import { IconDisplay } from './IconDisplay';
 import type { FC } from 'react';
-
-interface Task {
-  id: string;
-  name: string;
-  description: string;
-  skillId?: string;
-  coins: number;
-  completed: boolean;
-  emoji?: string;
-  startTime?: string;
-  endTime?: string;
-  bonusTime?: number;
-}
+import type { Task } from '../models';
 
 type CardVariant = 'routine' | 'incentive';
 

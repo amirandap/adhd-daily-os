@@ -4,37 +4,11 @@ import CreateTaskModal from './CreateTaskModal';
 import CreateRewardModal from './CreateRewardModal';
 import CreateCategoryModal from './CreateCategoryModal';
 import { ApiService } from '../core/services/api.service';
-import type { Task as APITask } from '../models/interfaces';
+import type { Task as APITask, Reward, TaskCategory, RewardCategory } from '../models/interfaces';
 
 // Tipos locales basados en la API (extended from API Task)
 interface Task extends APITask {
   // AdminPanel uses skillId and categoryId for legacy compatibility
-}
-
-interface Reward {
-  id: string;
-  name: string;
-  rewardTypeId?: string;
-  timeSlotId?: string;
-  cost: number;
-  emoji: string;
-}
-
-interface RewardCategory {
-  id: string;
-  name: string;
-  emoji: string;
-  orderIndex?: number;
-  startHour?: string | null;
-  endHour?: string | null;
-}
-
-interface TaskCategory {
-  id: string;
-  name: string;
-  emoji: string;
-  description?: string;
-  orderIndex?: number;
 }
 
 interface EditFormState {

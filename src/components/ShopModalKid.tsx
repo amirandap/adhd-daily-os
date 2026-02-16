@@ -1,18 +1,7 @@
 import { useState, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { IconDisplay } from "./IconDisplay";
-
-interface Reward {
-  id: string;
-  emoji: string;
-  name: string;
-  cost: number;
-  
-  // Campos normalizados
-  rewardTypeId?: string;
-  timeSlotId?: string;
-  timeSlotMetadata?: string; // JSON string con startHour y endHour
-}
+import type { Reward } from "../models";
 
 interface TimeSlotCategory {
   id: string;

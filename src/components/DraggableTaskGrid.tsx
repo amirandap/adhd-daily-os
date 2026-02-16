@@ -16,7 +16,7 @@ import {
   rectSortingStrategy,
 } from '@dnd-kit/sortable';
 import { SortableTaskCard } from './SortableTaskCard';
-import type { Task } from '../types';
+import type { Task } from '../models';
 
 interface DraggableTaskGridProps {
   tasks: Task[];

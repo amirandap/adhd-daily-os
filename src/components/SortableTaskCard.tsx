@@ -2,7 +2,7 @@ import type { FC } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { UniversalTaskCard } from './UniversalTaskCard';
-import type { Task } from '../types';
+import type { Task } from '../models';
 
 type CardVariant = 'routine' | 'incentive';
 
