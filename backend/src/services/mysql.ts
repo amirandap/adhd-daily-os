@@ -38,24 +38,19 @@ const pool = mysql.createPool({
   ssl: process.env.MYSQL_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
   timezone: 'Z', // UTC
   charset: 'utf8mb4',
-  // Asegurar que se mantengan los emojis
+  // Ensure proper UTF-8 handling for emojis
   supportBigNumbers: true,
   bigNumberStrings: true,
-  // Configuraciones adicionales para UTF-8
   multipleStatements: false,
-  typeCast: true
+  typeCast: true,
+  // Set charset at connection initialization
+  charsetNumber: 224 // utf8mb4_unicode_ci charset number
 });
 
 // Test connection on startup
 (async () => {
   try {
     const connection = await pool.getConnection();
-    
-    // Asegurar charset UTF-8 desde el inicio
-    await connection.execute('SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci');
-    await connection.execute('SET CHARACTER SET utf8mb4');
-    await connection.execute('SET character_set_connection=utf8mb4');
-    
     console.log('✅ MySQL connection pool established with UTF-8 support');
     connection.release();
   } catch (error) {
@@ -289,9 +284,6 @@ export async function getAllRecords<T extends FieldSet>(
 
   const connection = await pool.getConnection();
   try {
-    // Asegurar charset UTF-8 en la conexión
-    await connection.execute('SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci');
-    
     const safeTableName = escapeTableName(tableName);
     let query = `SELECT * FROM ${safeTableName}`;
     const params: any[] = [];
