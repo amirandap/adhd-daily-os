@@ -2,6 +2,7 @@ import { useState, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { IconDisplay } from "./IconDisplay";
 import type { Reward } from "../models";
+import { CATEGORY_IDS } from "../constants";
 
 interface TimeSlotCategory {
   id: string;
@@ -145,8 +146,8 @@ export function ShopModalKid({
     
     // Hardcode: Premios siempre primero, luego el resto ordenado alfabéticamente
     // Usar category_id en lugar de Airtable record ID
-    const premiosCategory = categories.find(c => c.id === 'premios');
-    const otherCategories = categories.filter(c => c.id !== 'premios')
+    const premiosCategory = categories.find(c => c.id === CATEGORY_IDS.PREMIOS);
+    const otherCategories = categories.filter(c => c.id !== CATEGORY_IDS.PREMIOS)
       .sort((a, b) => a.name.localeCompare(b.name));
     
     return premiosCategory ? [premiosCategory, ...otherCategories] : otherCategories;

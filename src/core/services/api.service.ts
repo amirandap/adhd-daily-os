@@ -16,7 +16,7 @@ import type {
   ApiResponse 
 } from '../../models';
 import { environment } from '../config/environment';
-import { Logger } from '../utils/logger';
+import { Logger } from '../../utils/logger';
 
 class ApiServiceClass {
   private readonly baseUrl: string = environment.apiUrl;
@@ -66,7 +66,10 @@ class ApiServiceClass {
       });
       
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
+        const errorData = await response.json().catch((err) => {
+          Logger.warn('Failed to parse error response', err);
+          return { error: 'Unknown error occurred' };
+        });
         throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
       }
       
@@ -88,7 +91,10 @@ class ApiServiceClass {
       });
       
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
+        const errorData = await response.json().catch((err) => {
+        Logger.warn('Failed to parse error response', err);
+        return { error: 'Unknown error occurred' };
+      });
         throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
       }
       
@@ -110,7 +116,10 @@ class ApiServiceClass {
       });
       
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
+        const errorData = await response.json().catch((err) => {
+        Logger.warn('Failed to parse error response', err);
+        return { error: 'Unknown error occurred' };
+      });
         throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
       }
       
@@ -131,7 +140,10 @@ class ApiServiceClass {
       });
       
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
+        const errorData = await response.json().catch((err) => {
+        Logger.warn('Failed to parse error response', err);
+        return { error: 'Unknown error occurred' };
+      });
         throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
       }
       
@@ -153,7 +165,10 @@ class ApiServiceClass {
       });
       
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
+        const errorData = await response.json().catch((err) => {
+        Logger.warn('Failed to parse error response', err);
+        return { error: 'Unknown error occurred' };
+      });
         throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
       }
       
