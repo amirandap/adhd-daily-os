@@ -1,0 +1,680 @@
+import { useState, useRef, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Sparkles, Map, Calendar, AlertTriangle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
+import { Celebration } from './Celebration';
+import { RewardAnimation } from './RewardAnimation';
+import { IconDisplay } from './IconDisplay';
+import { UniversalTaskCard } from './UniversalTaskCard';
+import { ShopModal } from './ShopModal';
+import { ConfirmationSheet } from './ConfirmationSheet';
+import { RedemptionReceipt } from './RedemptionReceipt';
+import { ShopModalKid } from './ShopModalKid';
+import { ConfirmationModalKid } from './ConfirmationModalKid';
+import { PurchaseToast } from './PurchaseToast';
+import { RewardsHeaderKid } from './RewardsHeaderKid';
+import { getTaskCompletionPhrase, getExtraCoinsPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
+import { useTaskContext } from '../state/tasks';
+import { useRewardContext } from '../context/useRewardContext';
+import { SoundService, TaskActivationService } from '../services';
+// Import the necessary types from models
+import type { Reward } from '../models/interfaces';
+import type { FC } from 'react';
+
+export const MVPView: FC = () => {
+  const navigate = useNavigate();
+  
+  // Contexts - Using new TaskContext structure
+  const { 
+    state: taskState, 
+    completeTask: completeTaskAction, 
+    uncompleteTask: uncompleteTaskAction,
+    getTaskById 
+  } = useTaskContext();
+  const { 
+    rewards, 
+    userStats, 
+    redeemReward: redeemRewardAction 
+  } = useRewardContext();
+
+  // Local UI states
+  const [showCelebration, setShowCelebration] = useState(false);
+  const [celebrationPhrase, setCelebrationPhrase] = useState<MotivationalPhrase | null>(null);
+  const [selectedReward, setSelectedReward] = useState<Reward | null>(null);
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+  const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
+  
+  // Estados para animaciones de recompensas
+  const [showRewardAnimation, setShowRewardAnimation] = useState(false);
+  const [rewardAnimationData, setRewardAnimationData] = useState<{
+    name: string;
+    emoji: string;
+    cost: number;
+  } | null>(null);
+  
+  // Estados para la tienda
+  const [showShop, setShowShop] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [pendingReward, setPendingReward] = useState<Reward | null>(null);
+  const [showReceipt, setShowReceipt] = useState(false);
+  const [receiptData, setReceiptData] = useState<{
+    name: string;
+    emoji: string;
+    cost: number;
+  } | null>(null);
+  
+  // Estados para la tienda KID (versión game-style)
+  const [showShopKid, setShowShopKid] = useState(false);
+  const [showConfirmationKid, setShowConfirmationKid] = useState(false);
+  const [pendingRewardKid, setPendingRewardKid] = useState<Reward | null>(null);
+  const [showToast, setShowToast] = useState(false);
+  const [toastData, setToastData] = useState<{
+    name: string;
+    emoji: string;
+  } | null>(null);
+
+  // 💡 TODO: Refactorizar estos 20 estados a un solo estado tipo enum
+  // Ver: REFACTOR_MODAL_STATES_PLAN.md para el plan detallado
+
+  // Estado para long press en Sparkles
+  const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Extraer datos del context
+  const { loading } = taskState;
+  const totalCoins = userStats?.availableCoins || userStats?.totalCoins || 0;
+  
+  // OPTIMIZED: Reutilizar tareas del contexto en lugar de hacer request duplicado
+  // Filtrar tareas de incentivos directamente desde el contexto
+  const incentivoTasks = useMemo(() => {
+    return taskState.filteredTasks.filter(task => {
+      const taskType = task.taskTypeId;
+      return taskType === 'incentivos';
+    });
+  }, [taskState.filteredTasks]);
+
+  // Estado de loading removido - ya no necesitamos cargar tareas separadamente
+  const loadingIncentivos = loading;
+
+  // Precalcular tareas con estado de completado usando useMemo
+  // Esto asegura que React re-renderice cuando cambie todayProgress
+  const tasksWithCompletionStatus = useMemo(() => {
+    return taskState.filteredTasks.map(task => ({
+      ...task,
+      completed: taskState.todayProgress[task.id]?.completed || false
+    }));
+  }, [taskState.filteredTasks, taskState.todayProgress]);
+
+  // Filtrar tareas de RUTINAS para el grid principal (excluir incentivos)
+  const rutinaTasks = useMemo(() => {
+    const rutinas = tasksWithCompletionStatus.filter(task => {
+      const taskType = task.taskTypeId;
+      return taskType !== 'incentivos'; // Mostrar todas las tareas EXCEPTO incentivos
+    });
+    
+    // Ordenar por start_time (hora de inicio)
+    return rutinas.sort((a, b) => {
+      const timeA = (a as any).start_time || a.startTime || '23:59';
+      const timeB = (b as any).start_time || b.startTime || '23:59';
+      return timeA.localeCompare(timeB);
+    });
+  }, [tasksWithCompletionStatus]);
+
+  // Filtrar tareas de INCENTIVOS para la columna derecha (con estado de completado)
+  const incentivoTasksWithStatus = useMemo(() => {
+    const tasksWithStatus = incentivoTasks.map(task => ({
+      ...task,
+      completed: taskState.todayProgress[task.id]?.completed || false
+    }));
+    
+    // Ordenar por coins de mayor a menor
+    return tasksWithStatus.sort((a, b) => b.coins - a.coins);
+  }, [incentivoTasks, taskState.todayProgress]);
+
+  const handleTaskClick = (taskId: string) => {
+    const task = getTaskById(taskId);
+    if (!task) return;
+    
+    // Evitar procesar múltiples clicks si ya hay un modal abierto
+    if (showFeedbackModal || pendingTaskId) {
+      console.log('⚠️ Ya hay una operación en progreso, ignorando click');
+      return;
+    }
+    
+    // Obtener estado de completado actual
+    const isCompleted = taskState.todayProgress[taskId]?.completed || false;
+    
+    if (isCompleted) {
+      // Si ya está completada, descompletarla directamente
+      console.log('🔄 Tarea completada, descompletando:', taskId);
+      handleUncompleteTask(taskId);
+    } else if (TaskActivationService.canCompleteTask(task)) {
+      // Si no está completada y está disponible, mostrar modal de feedback
+      setPendingTaskId(taskId);
+      setShowFeedbackModal(true);
+    }
+  };
+
+  const handleUncompleteTask = async (taskId: string) => {
+    try {
+      await uncompleteTaskAction(taskId);
+      
+      // 🔊 Sonido de descompletar (opcional - puedes usar un sonido diferente)
+      SoundService.playError(); // O crear un nuevo sonido específico
+    } catch (error) {
+      console.error('❌ Error al descompletar tarea:', error);
+      alert('No se pudo descompletar la tarea. Inténtalo de nuevo.');
+    }
+  };
+
+  const handleFeedbackSelect = async (feedback: 'angry' | 'neutral' | 'happy') => {
+    // IMPORTANTE: Capturar el taskId al inicio del callback para evitar condiciones de carrera
+    const taskIdToComplete = pendingTaskId;
+    
+    if (!taskIdToComplete) {
+      console.warn('⚠️ No hay taskId pendiente');
+      return;
+    }
+    
+    // Cerrar el modal inmediatamente para evitar múltiples clicks
+    setPendingTaskId(null);
+    setShowFeedbackModal(false);
+    
+    try {
+      // Verificar si la tarea ya está completada en el estado actual
+      const alreadyCompleted = taskState.todayProgress[taskIdToComplete]?.completed || false;
+      if (alreadyCompleted) {
+        console.log('⚠️ Tarea ya completada, cancelando operación');
+        return;
+      }
+      
+      // Verificar si es un incentivo para usar la frase correcta
+      const task = getTaskById(taskIdToComplete);
+      const taskType = task ? ((task as any).task_type_id || task.taskTypeId) : null;
+      const isIncentivo = taskType === 'incentivos';
+      
+      // Llamada al contexto para completar la tarea
+      await completeTaskAction(taskIdToComplete, feedback);
+      
+      // 🔊 Sonido apropiado
+      if (isIncentivo) {
+        SoundService.playCoinsEarned();
+      } else {
+        SoundService.playTaskComplete();
+      }
+      
+      // Mostrar celebración con frase personalizada
+      const phrase = isIncentivo ? getExtraCoinsPhrase() : getTaskCompletionPhrase();
+      setCelebrationPhrase(phrase);
+      setShowCelebration(true);
+      
+    } catch (error) {
+      console.error('❌ Error completing task:', error);
+      
+      // Verificar si es un error de "tarea ya completada"
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      if (errorMessage.includes('already completed') || errorMessage.includes('409')) {
+        console.log('⚠️ La tarea ya fue completada, actualizando estado...');
+        // No mostrar error al usuario, solo registrar el evento
+      } else {
+        // Mostrar mensaje de error solo para errores reales
+        alert('No se pudo completar la tarea. Inténtalo de nuevo.');
+      }
+    }
+  };
+
+  const handleFeedbackCancel = () => {
+    setPendingTaskId(null);
+    setShowFeedbackModal(false);
+  };
+
+  const redeemReward = async (reward: Reward) => {
+    try {
+      // Llamada al contexto para redimir la recompensa
+      const updatedStats = await redeemRewardAction(reward.id);
+      
+      if (updatedStats) {
+        // 🔊 Sonido de compra exitosa
+        SoundService.playPurchase();
+        
+        // Activar animación de recompensa
+        setRewardAnimationData({
+          name: reward.name,
+          emoji: reward.emoji || '🎁', // Usar emoji con fallback
+          cost: reward.cost
+        });
+        setShowRewardAnimation(true);
+      }
+    } catch (error) {
+      console.error('Error redeeming reward:', error);
+    }
+  };
+
+  const handleRewardAnimationComplete = () => {
+    setShowRewardAnimation(false);
+    setRewardAnimationData(null);
+  };
+
+  // Funciones para la tienda
+  const handleShopRedeemRequest = (reward: Reward) => {
+    // Establecer directamente la recompensa en estado
+    setPendingReward(reward);
+    setShowConfirmation(true);
+  };
+
+  const handleConfirmPurchase = async () => {
+    if (!pendingReward) return;
+
+    try {
+      // Llamada al contexto para redimir la recompensa
+      const updatedStats = await redeemRewardAction(pendingReward.id);
+      
+      if (updatedStats) {
+        // Cerrar confirmación y tienda
+        setShowConfirmation(false);
+        setShowShop(false);
+        
+        // Mostrar recibo
+        setReceiptData({
+          name: pendingReward.name,
+          emoji: pendingReward.emoji || '🎁', // Con fallback
+          cost: pendingReward.cost,
+        });
+        setShowReceipt(true);
+        
+        // Limpiar recompensa pendiente
+        setPendingReward(null);
+        
+        // 🔊 Sonido de compra exitosa
+        SoundService.playPurchase();
+      }
+    } catch (error) {
+      console.error('Error redeeming reward:', error);
+      setShowConfirmation(false);
+      setPendingReward(null);
+    }
+  };
+
+  const handleCancelPurchase = () => {
+    setShowConfirmation(false);
+    setPendingReward(null);
+  };
+
+  const handleReceiptComplete = () => {
+    setShowReceipt(false);
+    setReceiptData(null);
+  };
+
+  // Funciones para la tienda KID (versión game-style)
+  const handleShopKidRedeemRequest = (reward: Reward) => {
+    // Establecer directamente la recompensa en estado
+    setPendingRewardKid(reward);
+    setShowConfirmationKid(true);
+  };
+
+  const handleConfirmPurchaseKid = async () => {
+    if (!pendingRewardKid) return;
+
+    try {
+      // Llamada al contexto para redimir la recompensa
+      const updatedStats = await redeemRewardAction(pendingRewardKid.id);
+      
+      if (updatedStats) {
+        // Cerrar confirmación y tienda
+        setShowConfirmationKid(false);
+        setShowShopKid(false);
+        
+        // Mostrar toast de éxito con confetti
+        setToastData({
+          name: pendingRewardKid.name,
+          emoji: pendingRewardKid.emoji || '🎁', // Con fallback
+        });
+        setShowToast(true);
+        
+        // Limpiar recompensa pendiente
+        setPendingRewardKid(null);
+        
+        // 🔊 Sonido de compra exitosa
+        SoundService.playPurchase();
+      }
+    } catch (error) {
+      console.error('Error redeeming reward:', error);
+      setShowConfirmationKid(false);
+      setPendingRewardKid(null);
+    }
+  };
+
+  const handleCancelPurchaseKid = () => {
+    setShowConfirmationKid(false);
+    setPendingRewardKid(null);
+  };
+
+  const handleToastComplete = () => {
+    setShowToast(false);
+    setToastData(null);
+  };
+
+  // Funciones para long press en Sparkles (acceso secreto a Timeline Papa)
+  const handleSparklesLongPressStart = () => {
+    longPressTimerRef.current = setTimeout(() => {
+      // Navegar al timeline después de 1.5 segundos
+      window.location.href = '/papa';
+    }, 1500);
+  };
+
+  const handleSparklesLongPressEnd = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const showRewardInfo = (reward: Reward) => {
+    // Establecer directamente la recompensa en estado
+    setSelectedReward(reward);
+  };
+
+  const handleRewardClick = (reward: Reward) => {
+    showRewardInfo(reward);
+  };
+
+  if (loading) {
+    return (
+      <div className="h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-4 flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-6xl mb-4">⏳</div>
+          <div className="text-xl text-gray-600">Cargando rutinas...</div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed-viewport bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-2 sm:p-3 flex flex-col overflow-hidden">
+      {/* Header optimizado en una sola fila */}
+      <motion.div
+        initial={{ opacity: 0, y: -30 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="bg-gradient-to-r from-yellow-400 to-amber-500 rounded-2xl p-2 sm:p-3 text-white shadow-xl mb-2 flex-shrink-0"
+      >
+        <div className="flex items-center justify-between gap-2 sm:gap-4 flex-wrap">
+          {/* Balance de fichas con Sparkles - Long press para Timeline Papa (secreto) */}
+          <motion.div 
+            className="flex items-center gap-2 sm:gap-3 cursor-pointer select-none"
+            onTapStart={handleSparklesLongPressStart}
+            onTap={handleSparklesLongPressEnd}
+            onTapCancel={handleSparklesLongPressEnd}
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+          >
+            <Sparkles size={28} className="sm:w-8 sm:h-8" />
+            <div className="text-left">
+              <div className="text-2xl sm:text-4xl font-black">🪙 {totalCoins}</div>
+            </div>
+          </motion.div>
+
+          {/* Recompensas versión Kid - Solo premios con costo */}
+          <RewardsHeaderKid
+            rewards={rewards.filter(reward => reward.cost > 0)}
+            totalCoins={totalCoins}
+            onRewardClick={handleRewardClick}
+            onShopClick={() => setShowShopKid(true)}
+          />
+
+          {/* Botón para cambiar a Timeline View */}
+          <motion.button
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            onClick={() => navigate('/timeline')}
+            className="p-3 bg-white rounded-full shadow-lg hover:shadow-xl transition-shadow"
+            title="Ver como Ruta"
+          >
+            <Map size={24} className="text-purple-600" />
+          </motion.button>
+
+          {/* Botón para ver Calendario */}
+          <motion.button
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            onClick={() => navigate('/calendario')}
+            className="p-3 bg-blue-500 rounded-full shadow-lg hover:shadow-xl transition-shadow"
+            title="Ver Calendario"
+          >
+            <Calendar size={24} className="text-white" />
+          </motion.button>
+
+          {/* Botón para Reporte de Incidentes */}
+          <motion.button
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            onClick={() => navigate('/incidentes')}
+            className="p-3 bg-red-500 rounded-full shadow-lg hover:shadow-xl transition-shadow"
+            title="Reportar Incidente"
+          >
+            <AlertTriangle size={24} className="text-white" />
+          </motion.button>
+
+          {/* Profile Picture Placeholder */}
+          <div className="flex items-center gap-4">
+            <div 
+              className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-purple-300 to-pink-300 border-4 border-white shadow-lg flex items-center justify-center overflow-hidden"
+              title="Foto de perfil"
+            >
+              <div className="text-2xl sm:text-3xl">👤</div>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-2 flex-1 min-h-0">
+        {/* Tareas Diarias - 3/4 del ancho en tablet landscape+, full width en mobile/portrait */}
+        <div className="md:col-span-3 flex flex-col min-h-0">
+          <motion.div
+            initial={{ opacity: 0, x: -50 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="bg-white rounded-2xl p-1.5 sm:p-2 shadow-xl flex-1 flex flex-col min-h-0"
+          >
+            {/* Grid responsivo: columnas fijas para landscape tablets */}
+            <div 
+              className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 md:gap-3 flex-1 min-h-0 overflow-y-auto smooth-scroll p-1"
+              style={{
+                gridAutoRows: 'minmax(160px, max-content)',
+                alignContent: 'start'
+              }}
+            >
+              {rutinaTasks.map((task, index) => {
+                return (
+                  <UniversalTaskCard
+                    key={task.id}
+                    task={task}
+                    isAvailable={TaskActivationService.canCompleteTask(task)}
+                    isOverdue={false}
+                    onClick={() => handleTaskClick(task.id)}
+                    index={index}
+                    variant="routine"
+                  />
+                );
+              })}
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Puntos Extra / Tareas Incentivo - 1/4 del ancho en desktop, debajo en mobile */}
+        <div className="flex flex-col min-h-0">
+          <motion.div
+            initial={{ opacity: 0, x: 50 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="bg-white rounded-2xl p-1.5 sm:p-2 shadow-xl flex-1 flex flex-col min-h-0"
+          >
+            <div className="flex-1 overflow-y-auto smooth-scroll">
+              {loadingIncentivos ? (
+                <div className="flex items-center justify-center h-20 text-sm text-gray-400">
+                  Cargando...
+                </div>
+              ) : incentivoTasksWithStatus.length === 0 ? (
+                <div className="flex items-center justify-center h-20 text-xs text-gray-400 text-center px-2">
+                  No hay tareas de incentivo disponibles
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {incentivoTasksWithStatus.map((task, index) => (
+                    <UniversalTaskCard
+                      key={task.id}
+                      task={task}
+                      isAvailable={true} // Los incentivos siempre están disponibles
+                      isOverdue={false}  // Los incentivos no pueden estar vencidos
+                      index={index}
+                      onClick={() => handleTaskClick(task.id)}
+                      variant="incentive"
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </div>
+      </div>
+
+      {/* Modal de información de recompensa */}
+      <AnimatePresence>
+        {selectedReward && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+            onClick={() => setSelectedReward(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.8, opacity: 0 }}
+              className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="text-center">
+                <div className="text-6xl mb-4 flex justify-center">
+                  <IconDisplay icon={selectedReward.emoji} size={96} />
+                </div>
+                <h3 className="text-xl font-bold text-gray-800 mb-2">
+                  {selectedReward.name}
+                </h3>
+                <div className="text-sm text-blue-600 mb-4">
+                  {selectedReward.rewardTypeId || ''}
+                </div>
+                <div className="text-lg font-bold text-amber-600 mb-4">
+                  🪙 {selectedReward.cost} fichas
+                </div>
+                
+                {totalCoins < selectedReward.cost && (
+                  <div className="text-sm text-gray-600 mb-4">
+                    Te faltan 🪙 {selectedReward.cost - totalCoins} fichas para esta recompensa
+                  </div>
+                )}
+                
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setSelectedReward(null)}
+                    className="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+                  >
+                    Cerrar
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (totalCoins >= selectedReward.cost) {
+                        redeemReward(selectedReward);
+                        setSelectedReward(null);
+                      }
+                    }}
+                    disabled={totalCoins < selectedReward.cost}
+                    className={`flex-1 px-4 py-2 rounded-lg transition-colors ${
+                      totalCoins >= selectedReward.cost
+                        ? 'bg-green-500 text-white hover:bg-green-600'
+                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                    }`}
+                  >
+                    🛒 Comprar
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Celebración mejorada */}
+      <Celebration 
+        isVisible={showCelebration}
+        onComplete={() => {
+          setShowCelebration(false);
+          setCelebrationPhrase(null);
+        }}
+        customPhrase={celebrationPhrase || undefined}
+      />
+
+      {/* Animación de recompensa canjeada */}
+      <RewardAnimation 
+        isVisible={showRewardAnimation}
+        reward={rewardAnimationData}
+        onComplete={handleRewardAnimationComplete}
+      />
+
+      {/* Modal de feedback de dificultad */}
+      <DifficultyFeedbackModal
+        isOpen={showFeedbackModal}
+        onFeedbackSelect={handleFeedbackSelect}
+        onCancel={handleFeedbackCancel}
+      />
+
+      {/* Nueva tienda */}
+      <ShopModal
+        open={showShop}
+        onClose={() => setShowShop(false)}
+        balance={totalCoins}
+        rewards={rewards}
+        onRedeemRequest={handleShopRedeemRequest}
+      />
+
+      {/* Confirmación de compra */}
+      <ConfirmationSheet
+        isOpen={showConfirmation}
+        reward={pendingReward}
+        onConfirm={handleConfirmPurchase}
+        onCancel={handleCancelPurchase}
+      />
+
+      {/* Recibo de compra */}
+      <RedemptionReceipt
+        isVisible={showReceipt}
+        reward={receiptData}
+        onComplete={handleReceiptComplete}
+      />
+
+      {/* Tienda KID (versión game-style) */}
+      <ShopModalKid
+        open={showShopKid}
+        onClose={() => setShowShopKid(false)}
+        balance={totalCoins}
+        rewards={rewards}
+        onRedeemRequest={handleShopKidRedeemRequest}
+      />
+
+      {/* Confirmación KID */}
+      <ConfirmationModalKid
+        isOpen={showConfirmationKid}
+        reward={pendingRewardKid}
+        onConfirm={handleConfirmPurchaseKid}
+        onCancel={handleCancelPurchaseKid}
+      />
+
+      {/* Toast de compra exitosa con confetti */}
+      <PurchaseToast
+        isVisible={showToast}
+        reward={toastData}
+        onComplete={handleToastComplete}
+      />
+    </div>
+  );
+};
+
+export default MVPView;

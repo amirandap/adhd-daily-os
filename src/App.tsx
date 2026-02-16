@@ -1,0 +1,57 @@
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { AppProvider } from './context/AppContext';
+import './App.css';
+
+// Dynamic imports para code-splitting
+const MVPView = lazy(() => import('./components/MVPView').then(m => ({ default: m.MVPView })));
+const TimelineView = lazy(() => import('./components/TimelineView').then(m => ({ default: m.TimelineView })));
+const CalendarTimelineView = lazy(() => import('./components/CalendarTimelineView').then(m => ({ default: m.CalendarTimelineView })));
+const PapaView = lazy(() => import('./components/PapaView'));
+
+// Loading component simple
+const LoadingScreen = () => (
+  <div style={{ 
+    display: 'flex', 
+    justifyContent: 'center', 
+    alignItems: 'center', 
+    height: '100vh',
+    fontSize: '2rem',
+    fontFamily: 'Comic Sans MS, cursive'
+  }}>
+    ⏳ Cargando...
+  </div>
+);
+
+/**
+ * Componente principal de la aplicación
+ * Arquitectura basada en contextos y servicios
+ */
+function App() {
+  return (
+    <AppProvider>
+      <Router>
+        <Suspense fallback={<LoadingScreen />}>
+          <Routes>
+            {/* Ruta principal para el niño (cards) */}
+            <Route path="/" element={<MVPView />} />
+            
+            {/* Timeline con tareas estáticas */}
+            <Route path="/timeline" element={<TimelineView />} />
+            
+            {/* Nuevo timeline con calendario ICS */}
+            <Route path="/calendario" element={<CalendarTimelineView />} />
+            
+            {/* Ruta para papá/mamá - timeline */}
+            <Route path="/papa" element={<PapaView />} />
+            
+            {/* Fallback a la ruta principal */}
+            <Route path="*" element={<MVPView />} />
+          </Routes>
+        </Suspense>
+      </Router>
+    </AppProvider>
+  );
+}
+
+export default App;

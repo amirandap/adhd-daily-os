@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180">
+  <!-- Fondo circular con gradiente divertido -->
+  <defs>
+    <radialGradient id="bgLarge" cx="50%" cy="30%" r="70%">
+      <stop offset="0%" style="stop-color:#FFE066;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#8B5CF6;stop-opacity:1" />
+    </radialGradient>
+  </defs>
+  
+  <!-- Círculo de fondo -->
+  <circle cx="90" cy="90" r="86" fill="url(#bgLarge)" stroke="#6366F1" stroke-width="8"/>
+  
+  <!-- Emoji principal - cara sonriente con estrella -->
+  <text x="90" y="120" font-size="80" text-anchor="middle" dominant-baseline="middle">🌟</text>
+  
+  <!-- Ojos y sonrisa superpuestos -->
+  <circle cx="70" cy="75" r="6" fill="#2D1B69"/>
+  <circle cx="110" cy="75" r="6" fill="#2D1B69"/>
+  <path d="M70 105 Q90 125 110 105" stroke="#2D1B69" stroke-width="6" fill="none" stroke-linecap="round"/>
+  
+  <!-- Sparkles decorativos -->
+  <text x="45" y="50" font-size="20" text-anchor="middle">✨</text>
+  <text x="135" y="50" font-size="20" text-anchor="middle">✨</text>
+  <text x="140" y="130" font-size="20" text-anchor="middle">✨</text>
+  <text x="40" y="140" font-size="20" text-anchor="middle">✨</text>
+</svg>

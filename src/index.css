@@ -1,0 +1,94 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    /* Prevenir scroll en el body cuando usamos h-screen */
+    overflow: hidden;
+  }
+  
+  /* Asegurar que el root también use toda la altura */
+  html, body, #root {
+    height: 100%;
+  }
+}
+
+@layer utilities {
+  .animate-float {
+    animation: float 3s ease-in-out infinite;
+  }
+  
+  .animate-wiggle {
+    animation: wiggle 1s ease-in-out infinite;
+  }
+  
+  /* Altura fija para viewport en todos los dispositivos */
+  .fixed-viewport {
+    height: 100vh;
+    height: 100dvh; /* Dynamic viewport height para móviles */
+  }
+  
+  /* Scroll suave para contenido que excede la altura */
+  .smooth-scroll {
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+  }
+  
+  /* Ocultar scrollbar pero mantener funcionalidad */
+  .scrollbar-hide {
+    -ms-overflow-style: none;  /* IE and Edge */
+    scrollbar-width: none;  /* Firefox */
+  }
+  
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;  /* Chrome, Safari and Opera */
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes wiggle {
+  0%, 100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  10%, 30%, 50%, 70%, 90% {
+    transform: translateX(-8px);
+  }
+  20%, 40%, 60%, 80% {
+    transform: translateX(8px);
+  }
+}
+
+/* Media queries específicas para tablet y móvil */
+@media (max-width: 1024px) and (orientation: landscape) {
+  /* Tablet en landscape - compactar más */
+  .task-grid-tablet {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.25rem;
+  }
+}
+
+@media (max-height: 600px) {
+  /* Pantallas muy bajas - compactar header */
+  .compact-header {
+    padding: 0.5rem;
+  }
+}
