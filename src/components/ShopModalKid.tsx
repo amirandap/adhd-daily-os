@@ -155,8 +155,9 @@ export function ShopModalKid({
     const categories = Array.from(categoryMap.values());
     
     // Hardcode: Premios siempre primero, luego el resto ordenado alfabéticamente
-    const premiosCategory = categories.find(c => c.id === 'recdi1ndoJ1IdEB6s');
-    const otherCategories = categories.filter(c => c.id !== 'recdi1ndoJ1IdEB6s')
+    // Usar category_id en lugar de Airtable record ID
+    const premiosCategory = categories.find(c => c.id === 'premios');
+    const otherCategories = categories.filter(c => c.id !== 'premios')
       .sort((a, b) => a.name.localeCompare(b.name));
     
     return premiosCategory ? [premiosCategory, ...otherCategories] : otherCategories;
@@ -186,8 +187,8 @@ export function ShopModalKid({
       });
     }
     
-    // Ordenar de más baratos a más caros
-    return filtered.sort((a, b) => a.cost - b.cost);
+    // Ordenar de más caros a más baratos (como solicitó el usuario)
+    return filtered.sort((a, b) => b.cost - a.cost);
   }, [selectedCategory, rewards, activeCategoryIds]);
 
   if (!open) return null;
