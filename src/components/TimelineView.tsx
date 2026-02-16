@@ -13,6 +13,7 @@ import { SoundService, TaskActivationService } from '../services';
 import type { Task } from '../models/interfaces';
 import type { FC } from 'react';
 import './TimelineView.css';
+import { Logger } from '../utils/logger';
 
 // Componente de curva SVG punteada
 const DashedCurve: FC<{ reverse?: boolean; height?: number }> = ({ reverse = false, height = 120 }) => {
@@ -361,7 +362,7 @@ export const TimelineView: FC = () => {
     if (!task) return;
 
     if (showFeedbackModal || pendingTaskId) {
-      console.log('⚠️ Ya hay una operación en progreso');
+      Logger.debug('⚠️ Ya hay una operación en progreso');
       return;
     }
 
@@ -394,7 +395,7 @@ export const TimelineView: FC = () => {
         scrollToNextTask();
       }, 2000); // Esperar que termine la celebración
     } catch (error) {
-      console.error('❌ Error completing task:', error);
+      Logger.error('❌ Error completing task:', error);
     }
   };
 

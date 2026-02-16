@@ -9,6 +9,7 @@ import { PasswordModal } from './PasswordModal';
 import { IconDisplay } from './IconDisplay';
 import type { FC } from 'react';
 import type { Task } from '../models';
+import { Logger } from '../utils/logger';
 
 type CardVariant = 'routine' | 'incentive';
 
@@ -143,7 +144,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
   // Hook personalizado para manejar override de manera consistente
   const override = useTaskOverride({
     onOverrideSuccess: () => {
-      console.log('📞 onOverrideSuccess llamado, forzando click...');
+      Logger.debug('📞 onOverrideSuccess llamado, forzando click...');
       // Forzar el click cuando el override esté activo
       onClick();
     }
@@ -191,7 +192,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
   
   // Manejar click de tarjeta con lógica simplificada
   const handleCardClick = () => {
-    console.log('🖱️ handleCardClick - Estado:', {
+    Logger.debug('🖱️ handleCardClick - Estado:', {
       completed: task.completed,
       isAvailable,
       isInTimeWindow,
@@ -201,19 +202,19 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
     
     // Si está completada, permitir descompleta directamente
     if (task.completed) {
-      console.log('✅ Tarea completada, permitiendo descompleta vía onClick');
+      Logger.debug('✅ Tarea completada, permitiendo descompleta vía onClick');
       onClick();
       return;
     }
     
     // Si está disponible y en ventana de tiempo O tiene override
     if (isAvailable && (isInTimeWindow || override.isOverridden)) {
-      console.log('🎯 Tarea disponible y en ventana/override, ejecutando onClick');
+      Logger.debug('🎯 Tarea disponible y en ventana/override, ejecutando onClick');
       onClick();
       return;
     }
     
-    console.log('🚫 No se puede hacer click en la tarea');
+    Logger.debug('🚫 No se puede hacer click en la tarea');
     // Para otros casos, no hacer nada (el long press manejará el override)
   };
   

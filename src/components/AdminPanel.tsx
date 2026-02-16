@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Edit2, Trash2, Save, X, ChevronDown, ChevronRight, Search } from 'lucide-react';
+import { Logger } from '../utils/logger';
 import CreateTaskModal from './CreateTaskModal';
 import CreateRewardModal from './CreateRewardModal';
 import CreateCategoryModal from './CreateCategoryModal';
@@ -104,9 +105,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
       setTasks(tasks);
       setRewards(rewards);
       setCategories(categories);
-      setTaskCategories(taskCategories);
+      setTaskCategories(taskCategories as TaskCategory[]);
     } catch (error) {
-      console.error('Error loading data:', error);
+      Logger.error('Error loading data:', error);
     } finally {
       setLoading(false);
     }
@@ -135,7 +136,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
       setEditingId(null);
       setEditForm({});
     } catch (error) {
-      console.error('Error saving task:', error);
+      Logger.error('Error saving task:', error);
     }
   };
 
@@ -146,7 +147,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
       await ApiService.Tasks.delete(taskId);
       await loadAllData();
     } catch (error) {
-      console.error('Error deleting task:', error);
+      Logger.error('Error deleting task:', error);
     }
   };
 
@@ -169,7 +170,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
       setEditingId(null);
       setEditForm({});
     } catch (error) {
-      console.error('Error saving reward:', error);
+      Logger.error('Error saving reward:', error);
     }
   };
 
@@ -180,7 +181,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
       await ApiService.Rewards.delete(rewardId);
       await loadAllData();
     } catch (error) {
-      console.error('Error deleting reward:', error);
+      Logger.error('Error deleting reward:', error);
     }
   };
 

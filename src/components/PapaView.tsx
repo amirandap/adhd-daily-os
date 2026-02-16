@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Settings, Plus, ThumbsUp, ThumbsDown, Grid3x3 } from 'lucide-react';
+import { Logger } from '../utils/logger';
 import { IconDisplay } from './IconDisplay';
 import AdminPanel from './AdminPanel';
 import CreateTaskModal from './CreateTaskModal';
@@ -89,7 +90,7 @@ export const PapaView: React.FC = () => {
       const stats = await ApiService.Stats.getUserStats();
       setTotalUserCoins(stats.availableCoins || stats.totalCoins || 0);
     } catch (err) {
-      console.error('Error fetching user stats:', err);
+      Logger.error('Error fetching user stats:', err);
     }
   };
 
@@ -105,7 +106,7 @@ export const PapaView: React.FC = () => {
       setTimeline(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error desconocido');
-      console.error('Error fetching timeline:', err);
+      Logger.error('Error fetching timeline:', err);
     } finally {
       setLoading(false);
     }
@@ -171,7 +172,7 @@ export const PapaView: React.FC = () => {
       await fetchTimeline(selectedDate);
       await fetchUserStats();
     } catch (error) {
-      console.error('Error creando tarea:', error);
+      Logger.error('Error creando tarea:', error);
       throw error;
     }
   };

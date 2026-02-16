@@ -13,6 +13,7 @@ import { useRewardContext } from '../context/useRewardContext';
 import type { ChichiCalendarEvent } from '../types/icsCalendar';
 import type { FC } from 'react';
 import './TimelineView.css';
+import { Logger } from '../utils/logger';
 
 // Componente de curva SVG punteada
 const DashedCurve: FC<{ reverse?: boolean; height?: number }> = ({ reverse = false, height = 120 }) => {
@@ -304,7 +305,7 @@ export const CalendarTimelineView: FC = () => {
     ));
 
     // TODO: Agregar sonido de celebración y animación
-    console.log(`¡Actividad "${event.name}" completada! +${event.coins || 0} monedas`);
+    Logger.debug(`¡Actividad "${event.name}" completada! +${event.coins || 0} monedas`);
   };
 
   // Si no está configurado, mostrar mensaje
