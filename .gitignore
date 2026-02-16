@@ -35,3 +35,8 @@ backup/database/*.db
 backup/database/*.sqlite
 backup/database/*.sql
 
+# Temporary check/test scripts
+check-*.js
+check-*.mjs
+check-*.cjs
+test-emoji*.js
