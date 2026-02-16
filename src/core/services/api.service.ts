@@ -140,6 +140,28 @@ class ApiServiceClass {
       return this.handleError(error, endpoint);
     }
   }
+
+  /**
+   * Método genérico para peticiones PATCH
+   */
+  public async patch<T, R = unknown>(endpoint: string, data: R): Promise<T> {
+    try {
+      const response = await fetch(`${this.baseUrl}${endpoint}`, {
+        method: 'PATCH',
+        headers: this.getHeaders(),
+        body: JSON.stringify(data),
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
+      }
+      
+      return await response.json() as T;
+    } catch (error) {
+      return this.handleError(error, endpoint);
+    }
+  }
 }
 
 // Instancia del servicio API (singleton)
@@ -229,7 +251,17 @@ export const TaskRepository = {
     
     return response;
   },
-  
+
+  /**
+   * Reordena las tareas actualizando su displayOrder
+   */
+  reorder: async (tasks: { id: string; displayOrder: number }[]): Promise<{ message: string }> => {
+    return ApiClient.patch<{ message: string }, { tasks: { id: string; displayOrder: number }[] }>(
+      '/api/tasks/reorder',
+      { tasks }
+    );
+  },
+
   };
 
 export const ApiRepository = {

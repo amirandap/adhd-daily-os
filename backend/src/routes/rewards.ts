@@ -56,13 +56,13 @@ const convertToReward = (record: { id: string; fields: any }): Reward => {
   };
 };
 
-// GET /api/rewards - Get all rewards
+// GET /api/rewards - Get all rewards (ordenados por precio: mayor a menor)
 router.get('/', async (req: Request, res: Response) => {
   try {
     console.log('Fetching rewards from database...');
     const records = await getAllRecords<Reward>(TABLES.REWARDS, {
       sort: [
-        { field: 'cost', direction: 'asc' }
+        { field: 'cost', direction: 'desc' }
       ]
     });
 

@@ -227,10 +227,6 @@ function convertFormulaToWhere(
 /**
  * Convierte campos de texto que pueden contener emojis desde latin1 a utf8mb4
  */
-function convertEmojiField(fieldName: string): string {
-  return `CONVERT(CAST(CONVERT(${fieldName} USING latin1) AS BINARY) USING utf8mb4) as ${fieldName}`;
-}
-
 /**
  * Convierte una fila de MySQL a database format
  */
@@ -292,15 +288,11 @@ export async function getAllRecords<T extends FieldSet>(
 
   const connection = await pool.getConnection();
   try {
+    // Asegurar charset UTF-8 en la conexión
+    await connection.execute('SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci');
+    
     const safeTableName = escapeTableName(tableName);
-    
-    // Construir SELECT con conversión de emojis
-    let selectFields = '*';
-    if (tableName === TABLES.TASKS || tableName === TABLES.REWARDS || tableName === TABLES.CATEGORIES) {
-      selectFields = '*, CONVERT(CAST(CONVERT(emoji USING latin1) AS BINARY) USING utf8mb4) as emoji';
-    }
-    
-    let query = `SELECT ${selectFields} FROM ${safeTableName}`;
+    let query = `SELECT * FROM ${safeTableName}`;
     const params: any[] = [];
 
     // Convertir filterByFormula a WHERE (con child_id inyectado)

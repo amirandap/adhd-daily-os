@@ -39,6 +39,7 @@ export interface Task {
   bonusTime?: number;
   completed?: boolean;
   order?: number;
+  displayOrder?: number;
   daysOfWeek?: string;
   active?: boolean;
 }

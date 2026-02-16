@@ -7,6 +7,7 @@ import { Celebration } from './Celebration';
 import { RewardAnimation } from './RewardAnimation';
 import { IconDisplay } from './IconDisplay';
 import { UniversalTaskCard } from './UniversalTaskCard';
+import { DraggableTaskGrid } from './DraggableTaskGrid';
 import { ShopModal } from './ShopModal';
 import { ConfirmationSheet } from './ConfirmationSheet';
 import { RedemptionReceipt } from './RedemptionReceipt';
@@ -18,6 +19,7 @@ import { getTaskCompletionPhrase, getExtraCoinsPhrase, type MotivationalPhrase }
 import { useTaskContext } from '../state/tasks';
 import { useRewardContext } from '../context/useRewardContext';
 import { SoundService, TaskActivationService } from '../services';
+import { TaskRepository } from '../core/services/api.service';
 // Import the necessary types from models
 import type { Reward } from '../models/interfaces';
 import type { FC } from 'react';
@@ -131,6 +133,15 @@ export const MVPView: FC = () => {
     return tasksWithStatus.sort((a, b) => b.coins - a.coins);
   }, [incentivoTasks, taskState.todayProgress]);
 
+  // Crear map de disponibilidad para las tareas
+  const isAvailableMap = useMemo(() => {
+    const map = new Map<string, boolean>();
+    rutinaTasks.forEach(task => {
+      map.set(task.id, TaskActivationService.canCompleteTask(task));
+    });
+    return map;
+  }, [rutinaTasks]);
+
   const handleTaskClick = (taskId: string) => {
     const task = getTaskById(taskId);
     if (!task) return;
@@ -226,6 +237,24 @@ export const MVPView: FC = () => {
   const handleFeedbackCancel = () => {
     setPendingTaskId(null);
     setShowFeedbackModal(false);
+  };
+
+  const handleTaskReorder = async (reorderedTasks: any[]) => {
+    try {
+      // Preparar datos para el API
+      const tasksToUpdate = reorderedTasks.map(task => ({
+        id: task.id,
+        displayOrder: task.displayOrder
+      }));
+
+      // Llamar al API para guardar el nuevo orden
+      await TaskRepository.reorder(tasksToUpdate);
+      
+      console.log('✅ Tareas reordenadas exitosamente');
+    } catch (error) {
+      console.error('❌ Error al reordenar tareas:', error);
+      alert('No se pudo guardar el nuevo orden. Inténtalo de nuevo.');
+    }
   };
 
   const redeemReward = async (reward: Reward) => {
@@ -474,28 +503,14 @@ export const MVPView: FC = () => {
             animate={{ opacity: 1, x: 0 }}
             className="bg-white rounded-2xl p-1.5 sm:p-2 shadow-xl flex-1 flex flex-col min-h-0"
           >
-            {/* Grid responsivo: columnas fijas para landscape tablets */}
-            <div 
-              className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 md:gap-3 flex-1 min-h-0 overflow-y-auto smooth-scroll p-1"
-              style={{
-                gridAutoRows: 'minmax(160px, max-content)',
-                alignContent: 'start'
-              }}
-            >
-              {rutinaTasks.map((task, index) => {
-                return (
-                  <UniversalTaskCard
-                    key={task.id}
-                    task={task}
-                    isAvailable={TaskActivationService.canCompleteTask(task)}
-                    isOverdue={false}
-                    onClick={() => handleTaskClick(task.id)}
-                    index={index}
-                    variant="routine"
-                  />
-                );
-              })}
-            </div>
+            {/* Draggable Task Grid */}
+            <DraggableTaskGrid
+              tasks={rutinaTasks}
+              onTaskClick={handleTaskClick}
+              onTaskReorder={handleTaskReorder}
+              isAvailableMap={isAvailableMap}
+              variant="routine"
+            />
           </motion.div>
         </div>
 

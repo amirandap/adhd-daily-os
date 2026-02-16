@@ -33,7 +33,8 @@ const convertToTask = (
     emoji: fields.emoji,
     startTime: fields.start_time || undefined,
     endTime: fields.end_time || undefined,
-    bonusTime: fields.bonus_time || undefined
+    bonusTime: fields.bonus_time || undefined,
+    displayOrder: fields.display_order || 0
   };
 };
 
@@ -42,8 +43,10 @@ router.get('/', async (req: Request, res: Response) => {
   try {
     console.log('Fetching tasks from database...');
     
-    // 1. Fetch all tasks (1 request)
-    const records = await getAllRecords<Task>(TABLES.TASKS);
+    // 1. Fetch all tasks ordered by display_order (1 request)
+    const records = await getAllRecords<Task>(TABLES.TASKS, {
+      sort: [{ field: 'display_order', direction: 'asc' }]
+    });
     console.log('Raw records from database:', records.length);
 
     // 2. Fetch ALL today's progress in a single query (1 request instead of N)
@@ -203,6 +206,51 @@ router.delete('/:id', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Error deleting task from database:', error);
     res.status(500).json({ error: 'Failed to delete task' });
+  }
+});
+
+// PATCH /api/tasks/reorder - Reorder tasks (update display_order)
+router.patch('/reorder', async (req: Request, res: Response) => {
+  try {
+    const { tasks } = req.body;
+
+    if (!Array.isArray(tasks) || tasks.length === 0) {
+      return res.status(400).json({ error: 'Tasks array is required' });
+    }
+
+    console.log(`Updating display_order for ${tasks.length} tasks...`);
+
+    // Actualizar cada tarea con su nuevo display_order
+    const updatePromises = tasks.map(async (task: { id: string; displayOrder: number }) => {
+      if (!task.id || typeof task.displayOrder !== 'number') {
+        throw new Error('Invalid task data: id and displayOrder are required');
+      }
+
+      // Buscar el registro existente
+      const existing = await findRecordsByField<Task>(TABLES.TASKS, 'task_id', task.id);
+      if (existing.length === 0) {
+        console.warn(`Task ${task.id} not found, skipping...`);
+        return null;
+      }
+
+      const recordId = existing[0].id;
+      const now = new Date().toISOString();
+
+      await updateRecord<TaskDbRecord>(TABLES.TASKS, recordId, {
+        display_order: task.displayOrder,
+        updated_at: now
+      });
+
+      return task.id;
+    });
+
+    await Promise.all(updatePromises);
+
+    console.log('✅ Tasks reordered successfully');
+    res.json({ message: 'Tasks reordered successfully' });
+  } catch (error) {
+    console.error('Error reordering tasks:', error);
+    res.status(500).json({ error: 'Failed to reorder tasks' });
   }
 });
 
