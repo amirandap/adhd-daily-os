@@ -1,4 +1,5 @@
 import { useState, useRef, useMemo } from 'react';
+import { Logger } from '../utils/logger';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, MapIcon, Calendar, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -148,7 +149,7 @@ export const MVPView: FC = () => {
     
     // Evitar procesar múltiples clicks si ya hay un modal abierto
     if (showFeedbackModal || pendingTaskId) {
-      console.log('⚠️ Ya hay una operación en progreso, ignorando click');
+      Logger.warn(' Ya hay una operación en progreso, ignorando click');
       return;
     }
     
@@ -157,7 +158,7 @@ export const MVPView: FC = () => {
     
     if (isCompleted) {
       // Si ya está completada, descompletarla directamente
-      console.log('🔄 Tarea completada, descompletando:', taskId);
+      Logger.debug(' Tarea completada, descompletando:', taskId);
       handleUncompleteTask(taskId);
     } else if (TaskActivationService.canCompleteTask(task)) {
       // Si no está completada y está disponible, mostrar modal de feedback
@@ -173,7 +174,7 @@ export const MVPView: FC = () => {
       // 🔊 Sonido de descompletar (opcional - puedes usar un sonido diferente)
       SoundService.playError(); // O crear un nuevo sonido específico
     } catch (error) {
-      console.error('❌ Error al descompletar tarea:', error);
+      Logger.error(' Error al descompletar tarea:', error);
       alert('No se pudo descompletar la tarea. Inténtalo de nuevo.');
     }
   };
@@ -183,7 +184,7 @@ export const MVPView: FC = () => {
     const taskIdToComplete = pendingTaskId;
     
     if (!taskIdToComplete) {
-      console.warn('⚠️ No hay taskId pendiente');
+      Logger.warn('⚠️ No hay taskId pendiente');
       return;
     }
     
@@ -195,7 +196,7 @@ export const MVPView: FC = () => {
       // Verificar si la tarea ya está completada en el estado actual
       const alreadyCompleted = taskState.todayProgress[taskIdToComplete]?.completed || false;
       if (alreadyCompleted) {
-        console.log('⚠️ Tarea ya completada, cancelando operación');
+        Logger.warn(' Tarea ya completada, cancelando operación');
         return;
       }
       
@@ -220,12 +221,12 @@ export const MVPView: FC = () => {
       setShowCelebration(true);
       
     } catch (error) {
-      console.error('❌ Error completing task:', error);
+      Logger.error(' Error completing task:', error);
       
       // Verificar si es un error de "tarea ya completada"
       const errorMessage = error instanceof Error ? error.message : String(error);
       if (errorMessage.includes('already completed') || errorMessage.includes('409')) {
-        console.log('⚠️ La tarea ya fue completada, actualizando estado...');
+        Logger.warn(' La tarea ya fue completada, actualizando estado...');
         // No mostrar error al usuario, solo registrar el evento
       } else {
         // Mostrar mensaje de error solo para errores reales
@@ -250,9 +251,9 @@ export const MVPView: FC = () => {
       // Llamar al API para guardar el nuevo orden
       await TaskRepository.reorder(tasksToUpdate);
       
-      console.log('✅ Tareas reordenadas exitosamente');
+      Logger.info(' Tareas reordenadas exitosamente');
     } catch (error) {
-      console.error('❌ Error al reordenar tareas:', error);
+      Logger.error(' Error al reordenar tareas:', error);
       alert('No se pudo guardar el nuevo orden. Inténtalo de nuevo.');
     }
   };
@@ -275,7 +276,7 @@ export const MVPView: FC = () => {
         setShowRewardAnimation(true);
       }
     } catch (error) {
-      console.error('Error redeeming reward:', error);
+      Logger.error('Error redeeming reward:', error);
     }
   };
 
@@ -318,7 +319,7 @@ export const MVPView: FC = () => {
         SoundService.playPurchase();
       }
     } catch (error) {
-      console.error('Error redeeming reward:', error);
+      Logger.error('Error redeeming reward:', error);
       setShowConfirmation(false);
       setPendingReward(null);
     }
@@ -367,7 +368,7 @@ export const MVPView: FC = () => {
         SoundService.playPurchase();
       }
     } catch (error) {
-      console.error('Error redeeming reward:', error);
+      Logger.error('Error redeeming reward:', error);
       setShowConfirmationKid(false);
       setPendingRewardKid(null);
     }
