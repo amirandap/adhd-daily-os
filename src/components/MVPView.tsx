@@ -1,6 +1,6 @@
 import { useState, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Map, Calendar, AlertTriangle } from 'lucide-react';
+import { Sparkles, Map as MapIcon, Calendar, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
@@ -458,7 +458,7 @@ export const MVPView: FC = () => {
             className="p-3 bg-white rounded-full shadow-lg hover:shadow-xl transition-shadow"
             title="Ver como Ruta"
           >
-            <Map size={24} className="text-purple-600" />
+            <MapIcon size={24} className="text-purple-600" />
           </motion.button>
 
           {/* Botón para ver Calendario */}

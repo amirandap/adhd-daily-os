@@ -111,6 +111,7 @@ export interface Task extends FieldSet {
   description: string;
   skill_id?: string;
   task_type_id: string;
+  display_order?: number;
   coins: number;
   emoji: string;
   start_time?: string;

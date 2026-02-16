@@ -226,17 +226,10 @@ router.patch('/reorder', async (req: Request, res: Response) => {
         throw new Error('Invalid task data: id and displayOrder are required');
       }
 
-      // Buscar el registro existente
-      const existing = await findRecordsByField<Task>(TABLES.TASKS, 'task_id', task.id);
-      if (existing.length === 0) {
-        console.warn(`Task ${task.id} not found, skipping...`);
-        return null;
-      }
-
-      const recordId = existing[0].id;
       const now = new Date().toISOString();
 
-      await updateRecord<TaskDbRecord>(TABLES.TASKS, recordId, {
+      // Actualizar directamente usando el ID (no necesitamos buscar el registro)
+      await updateRecord<TaskDbRecord>(TABLES.TASKS, task.id, {
         display_order: task.displayOrder,
         updated_at: now
       });
