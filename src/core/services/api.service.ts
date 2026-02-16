@@ -7,6 +7,7 @@ import type {
   Task, 
   Reward,
   RewardCategory,
+  Category,
   ProgressRecord, 
   UserStats, 
   TimelineEvent,
@@ -15,14 +16,18 @@ import type {
   ApiResponse 
 } from '../../models';
 import { environment } from '../config/environment';
-import { Logger } from '../utils/logger';
+import { Logger } from '../../utils/logger';
 
 class ApiServiceClass {
   private readonly baseUrl: string = environment.apiUrl;
+  private readonly apiKey: string = import.meta.env.VITE_API_KEY || '';
   private static instance: ApiServiceClass;
   
   private constructor() {
     // Constructor privado para asegurar patrón Singleton
+    if (!this.apiKey) {
+      Logger.warn('⚠️ VITE_API_KEY not configured. API calls will fail.');
+    }
   }
   
   public static getInstance(): ApiServiceClass {
@@ -30,6 +35,16 @@ class ApiServiceClass {
       ApiServiceClass.instance = new ApiServiceClass();
     }
     return ApiServiceClass.instance;
+  }
+
+  /**
+   * Obtiene los headers con autenticación
+   */
+  private getHeaders(): HeadersInit {
+    return {
+      'Content-Type': 'application/json',
+      'X-API-Key': this.apiKey
+    };
   }
   
   /**
@@ -46,10 +61,15 @@ class ApiServiceClass {
    */
   public async get<T>(endpoint: string): Promise<T> {
     try {
-      const response = await fetch(`${this.baseUrl}${endpoint}`);
+      const response = await fetch(`${this.baseUrl}${endpoint}`, {
+        headers: this.getHeaders()
+      });
       
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
+        const errorData = await response.json().catch((err) => {
+          Logger.warn('Failed to parse error response', err);
+          return { error: 'Unknown error occurred' };
+        });
         throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
       }
       
@@ -66,14 +86,15 @@ class ApiServiceClass {
     try {
       const response = await fetch(`${this.baseUrl}${endpoint}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: this.getHeaders(),
         body: JSON.stringify(data),
       });
       
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
+        const errorData = await response.json().catch((err) => {
+        Logger.warn('Failed to parse error response', err);
+        return { error: 'Unknown error occurred' };
+      });
         throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
       }
       
@@ -90,14 +111,15 @@ class ApiServiceClass {
     try {
       const response = await fetch(`${this.baseUrl}${endpoint}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: this.getHeaders(),
         body: JSON.stringify(data),
       });
       
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
+        const errorData = await response.json().catch((err) => {
+        Logger.warn('Failed to parse error response', err);
+        return { error: 'Unknown error occurred' };
+      });
         throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
       }
       
@@ -114,10 +136,39 @@ class ApiServiceClass {
     try {
       const response = await fetch(`${this.baseUrl}${endpoint}`, {
         method: 'DELETE',
+        headers: this.getHeaders()
       });
       
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
+        const errorData = await response.json().catch((err) => {
+        Logger.warn('Failed to parse error response', err);
+        return { error: 'Unknown error occurred' };
+      });
+        throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
+      }
+      
+      return await response.json() as T;
+    } catch (error) {
+      return this.handleError(error, endpoint);
+    }
+  }
+
+  /**
+   * Método genérico para peticiones PATCH
+   */
+  public async patch<T, R = unknown>(endpoint: string, data: R): Promise<T> {
+    try {
+      const response = await fetch(`${this.baseUrl}${endpoint}`, {
+        method: 'PATCH',
+        headers: this.getHeaders(),
+        body: JSON.stringify(data),
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch((err) => {
+        Logger.warn('Failed to parse error response', err);
+        return { error: 'Unknown error occurred' };
+      });
         throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
       }
       
@@ -153,16 +204,39 @@ export const TaskRepository = {
   },
   
   /**
+   * Crea una nueva tarea
+   */
+  create: async (task: Partial<Task>): Promise<Task> => {
+    return ApiClient.post<Task, Partial<Task>>('/api/tasks', task);
+  },
+  
+  /**
+   * Actualiza una tarea existente
+   */
+  update: async (id: string, updates: Partial<Task>): Promise<Task> => {
+    return ApiClient.put<Task, Partial<Task>>(`/api/tasks/${id}`, updates);
+  },
+  
+  /**
+   * Elimina una tarea
+   */
+  delete: async (id: string): Promise<{ success: boolean; message: string }> => {
+    return ApiClient.delete<{ success: boolean; message: string }>(`/api/tasks/${id}`);
+  },
+  
+  /**
    * Completa una tarea
    */
   complete: async (
-    taskId: string, 
-    coinsEarned: number,
+    taskId: string,
+    taskName: string,
+    coins: number,
     difficultyFeedback?: 'angry' | 'neutral' | 'happy'
   ): Promise<ApiResponse<ProgressRecord>> => {
-    const response = await ApiClient.post<ApiResponse<ProgressRecord>, CompleteTaskDTO>('/api/progress', {
+    const response = await ApiClient.post<ApiResponse<ProgressRecord>, CompleteTaskDTO>('/api/progress/complete', {
       taskId,
-      coinsEarned,
+      taskName,
+      coins,
       difficultyFeedback
     });
     
@@ -179,7 +253,7 @@ export const TaskRepository = {
           taskId,
           completed: true,
           completedAt: new Date().toISOString(),
-          coinsEarned,
+          coinsEarned: coins,
           difficultyFeedback,
           stats: {
             totalCoins: stats.totalCoins,
@@ -192,7 +266,17 @@ export const TaskRepository = {
     
     return response;
   },
-  
+
+  /**
+   * Reordena las tareas actualizando su displayOrder
+   */
+  reorder: async (tasks: { id: string; displayOrder: number }[]): Promise<{ message: string }> => {
+    return ApiClient.patch<{ message: string }, { tasks: { id: string; displayOrder: number }[] }>(
+      '/api/tasks/reorder',
+      { tasks }
+    );
+  },
+
   };
 
 export const ApiRepository = {
@@ -212,6 +296,27 @@ export const RewardRepository = {
    */
   getById: async (id: string): Promise<Reward> => {
     return ApiClient.get<Reward>(`/api/rewards/${id}`);
+  },
+  
+  /**
+   * Crea una nueva recompensa
+   */
+  create: async (reward: Partial<Reward>): Promise<Reward> => {
+    return ApiClient.post<Reward, Partial<Reward>>('/api/rewards', reward);
+  },
+  
+  /**
+   * Actualiza una recompensa existente
+   */
+  update: async (id: string, updates: Partial<Reward>): Promise<Reward> => {
+    return ApiClient.put<Reward, Partial<Reward>>(`/api/rewards/${id}`, updates);
+  },
+  
+  /**
+   * Elimina una recompensa
+   */
+  delete: async (id: string): Promise<{ success: boolean; message: string }> => {
+    return ApiClient.delete<{ success: boolean; message: string }>(`/api/rewards/${id}`);
   },
   
   /**
@@ -251,17 +356,72 @@ export const RewardCategoryRepository = {
   },
   
   /**
-   * Obtiene una categoría por su ID
+   * Crea una nueva categoría de recompensa
    */
-  getById: async (id: string): Promise<RewardCategory> => {
-    return ApiClient.get<RewardCategory>(`/api/reward-categories/${id}`);
+  create: async (category: Partial<RewardCategory>): Promise<RewardCategory> => {
+    return ApiClient.post<RewardCategory, Partial<RewardCategory>>('/api/reward-categories', category);
+  },
+};
+
+// Repositorio de categorías unificadas
+export const CategoryRepository = {
+  /**
+   * Obtiene todas las categorías
+   */
+  getAll: async (): Promise<Category[]> => {
+    return ApiClient.get<Category[]>('/api/categories');
   },
   
   /**
-   * Obtiene todas las recompensas de una categoría
+   * Obtiene categorías por tipo
    */
-  getRewards: async (categoryId: string): Promise<Reward[]> => {
-    return ApiClient.get<Reward[]>(`/api/reward-categories/${categoryId}/rewards`);
+  getByType: async (type: 'skill' | 'task_type' | 'reward_type' | 'time_slot'): Promise<Category[]> => {
+    return ApiClient.get<Category[]>(`/api/categories/type/${type}`);
+  },
+  
+  /**
+   * Obtiene una categoría por ID
+   */
+  getById: async (id: string): Promise<Category> => {
+    return ApiClient.get<Category>(`/api/categories/${id}`);
+  },
+  
+  /**
+   * Crea una nueva categoría
+   */
+  create: async (category: Partial<Category>): Promise<Category> => {
+    return ApiClient.post<Category, Partial<Category>>('/api/categories', category);
+  },
+  
+  /**
+   * Actualiza una categoría existente
+   */
+  update: async (id: string, updates: Partial<Category>): Promise<Category> => {
+    return ApiClient.put<Category, Partial<Category>>(`/api/categories/${id}`, updates);
+  },
+  
+  /**
+   * Elimina una categoría
+   */
+  delete: async (id: string): Promise<{ success: boolean; message: string }> => {
+    return ApiClient.delete<{ success: boolean; message: string }>(`/api/categories/${id}`);
+  },
+  
+  // Helper methods
+  getSkills: async (): Promise<Category[]> => {
+    return CategoryRepository.getByType('skill');
+  },
+  
+  getTaskTypes: async (): Promise<Category[]> => {
+    return CategoryRepository.getByType('task_type');
+  },
+  
+  getRewardTypes: async (): Promise<Category[]> => {
+    return CategoryRepository.getByType('reward_type');
+  },
+  
+  getTimeSlots: async (): Promise<Category[]> => {
+    return CategoryRepository.getByType('time_slot');
   },
 };
 
@@ -326,25 +486,14 @@ export const ProgressRepository = {
   },
   
   /**
-   * Obtiene el progreso de una tarea específica
-   */
-  getByTaskId: async (taskId: string): Promise<ProgressRecord[]> => {
-    return ApiClient.get<ProgressRecord[]>(`/api/progress/task/${taskId}`);
-  },
-  
-  /**
-   * Obtiene el progreso de una tarea en una fecha específica
-   */
-  getByTaskIdAndDate: async (taskId: string, date: string): Promise<ProgressRecord[]> => {
-    return ApiClient.get<ProgressRecord[]>(`/api/progress/task/${taskId}?date=${date}`);
-  },
-  
-  /**
    * Descompletar una tarea
    */
-  uncompleteTask: async (taskId: string, date?: string): Promise<ApiResponse<{ taskId: string }>> => {
-    const dateParam = date ? `?date=${date}` : '';
-    return ApiClient.put<ApiResponse<{ taskId: string }>>(`/api/progress/${taskId}${dateParam}`, {});
+  uncompleteTask: async (taskId: string, taskName: string, coins: number): Promise<ApiResponse<{ message: string; coins: number }>> => {
+    return ApiClient.post<ApiResponse<{ message: string; coins: number }>>('/api/progress/uncomplete', {
+      taskId,
+      taskName,
+      coins
+    });
   }
 };
 
@@ -354,6 +503,7 @@ export const ApiService = {
   // ExtraTasks: ExtraTaskRepository, // DEPRECATED: Ya no existe (2025-01-13)
   Rewards: RewardRepository,
   RewardCategories: RewardCategoryRepository,
+  Categories: CategoryRepository,
   Stats: StatsRepository,
   Timeline: TimelineRepository,
   Progress: ProgressRepository,

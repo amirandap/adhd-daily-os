@@ -1,52 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Edit2, Trash2, Save, X, ChevronDown, ChevronRight, Search } from 'lucide-react';
+import { Logger } from '../utils/logger';
 import CreateTaskModal from './CreateTaskModal';
 import CreateRewardModal from './CreateRewardModal';
 import CreateCategoryModal from './CreateCategoryModal';
+import { ApiService } from '../core/services/api.service';
+import type { Task as APITask, Reward, TaskCategory, RewardCategory } from '../models/interfaces';
 
-// Tipos locales basados en la API
-interface Task {
-  id: string;
-  name: string;
-  description: string;
-  skill: string;
-  coins: number;
-  completed: boolean;
-  emoji: string;
-  startTime?: string;
-  endTime?: string;
-  bonusTime?: number;
-  // Campos normalizados (nuevos)
-  taskTypeId?: string; // 'rutinas' | 'incentivos'
-  skillId?: string;
-  // Campo legacy (mantener para compatibilidad)
-  categoryId?: string;
-}
-
-interface Reward {
-  id: string;
-  name: string;
-  rewardTypeId?: string;
-  timeSlotId?: string;
-  cost: number;
-  emoji: string;
-}
-
-interface RewardCategory {
-  id: string;
-  name: string;
-  emoji: string;
-  orderIndex?: number;
-  startHour?: string | null;
-  endHour?: string | null;
-}
-
-interface TaskCategory {
-  id: string;
-  name: string;
-  emoji: string;
-  description?: string;
-  orderIndex?: number;
+// Tipos locales basados en la API (extended from API Task)
+interface Task extends APITask {
+  // AdminPanel uses skillId and categoryId for legacy compatibility
 }
 
 interface EditFormState {
@@ -132,19 +95,19 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
   const loadAllData = async () => {
     setLoading(true);
     try {
-      const [tasksRes, rewardsRes, categoriesRes, taskCategoriesRes] = await Promise.all([
-        fetch('/api/tasks'),
-        fetch('/api/rewards'),
-        fetch('/api/reward-categories'),
-        fetch('/api/task-categories')
+      const [tasks, rewards, categories, taskCategories] = await Promise.all([
+        ApiService.Tasks.getAll(),
+        ApiService.Rewards.getAll(),
+        ApiService.RewardCategories.getAll(),
+        ApiService.Categories.getTaskTypes()
       ]);
 
-      if (tasksRes.ok) setTasks(await tasksRes.json());
-      if (rewardsRes.ok) setRewards(await rewardsRes.json());
-      if (categoriesRes.ok) setCategories(await categoriesRes.json());
-      if (taskCategoriesRes.ok) setTaskCategories(await taskCategoriesRes.json());
+      setTasks(tasks);
+      setRewards(rewards);
+      setCategories(categories);
+      setTaskCategories(taskCategories as TaskCategory[]);
     } catch (error) {
-      console.error('Error loading data:', error);
+      Logger.error('Error loading data:', error);
     } finally {
       setLoading(false);
     }
@@ -156,31 +119,24 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
     setEditForm({
       name: task.name,
       description: task.description,
-      skill: task.skill,
+      skill: task.skillId,
       coins: task.coins,
       emoji: task.emoji,
       startTime: task.startTime || '',
       endTime: task.endTime || '',
       bonusTime: task.bonusTime || 0,
-      categoryId: task.categoryId || 'rutinas'
+      categoryId: task.taskTypeId || 'rutinas'
     });
   };
 
   const saveTask = async (taskId: string) => {
     try {
-      const response = await fetch(`/api/tasks/${taskId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editForm)
-      });
-
-      if (response.ok) {
-        await loadAllData();
-        setEditingId(null);
-        setEditForm({});
-      }
+      await ApiService.Tasks.update(taskId, editForm);
+      await loadAllData();
+      setEditingId(null);
+      setEditForm({});
     } catch (error) {
-      console.error('Error saving task:', error);
+      Logger.error('Error saving task:', error);
     }
   };
 
@@ -188,15 +144,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
     if (!confirm('¿Eliminar esta tarea permanentemente?')) return;
 
     try {
-      const response = await fetch(`/api/tasks/${taskId}`, {
-        method: 'DELETE'
-      });
-
-      if (response.ok) {
-        await loadAllData();
-      }
+      await ApiService.Tasks.delete(taskId);
+      await loadAllData();
     } catch (error) {
-      console.error('Error deleting task:', error);
+      Logger.error('Error deleting task:', error);
     }
   };
 
@@ -214,19 +165,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
 
   const saveReward = async (rewardId: string) => {
     try {
-      const response = await fetch(`/api/rewards/${rewardId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editForm)
-      });
-
-      if (response.ok) {
-        await loadAllData();
-        setEditingId(null);
-        setEditForm({});
-      }
+      await ApiService.Rewards.update(rewardId, editForm);
+      await loadAllData();
+      setEditingId(null);
+      setEditForm({});
     } catch (error) {
-      console.error('Error saving reward:', error);
+      Logger.error('Error saving reward:', error);
     }
   };
 
@@ -234,15 +178,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
     if (!confirm('¿Eliminar esta recompensa permanentemente?')) return;
 
     try {
-      const response = await fetch(`/api/rewards/${rewardId}`, {
-        method: 'DELETE'
-      });
-
-      if (response.ok) {
-        await loadAllData();
-      }
+      await ApiService.Rewards.delete(rewardId);
+      await loadAllData();
     } catch (error) {
-      console.error('Error deleting reward:', error);
+      Logger.error('Error deleting reward:', error);
     }
   };
 
@@ -264,12 +203,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
   // Filtrar tareas por tipo (rutinas/incentivos)
   const typeFilteredTasks = taskTypeFilter === 'all'
     ? tasks
-    : tasks.filter(t => (t.taskTypeId || t.categoryId || 'rutinas') === taskTypeFilter);
+    : tasks.filter(t => t.taskTypeId === taskTypeFilter);
 
   // Filtrar tareas por skill
   const filteredTasks = taskSkillFilter === 'all' 
     ? typeFilteredTasks 
-    : typeFilteredTasks.filter(t => t.skill === taskSkillFilter);
+    : typeFilteredTasks.filter(t => t.skillId === taskSkillFilter);
 
   // Filtrar recompensas por categoría
   const filteredRewards = rewardCategoryFilter === 'all'
@@ -293,48 +232,21 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
     : filteredRewards;
 
   // Obtener skills únicos
-  const uniqueSkills = Array.from(new Set(tasks.map(t => t.skill)));
+  const uniqueSkills = Array.from(new Set(tasks.map(t => t.skillId)));
 
   // Handlers para crear nuevos items
   const handleCreateTask = async (task: NewTask) => {
-    const response = await fetch('/api/tasks', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(task)
-    });
-
-    if (!response.ok) {
-      throw new Error('Error al crear la tarea');
-    }
-
+    await ApiService.Tasks.create(task);
     await loadAllData();
   };
 
   const handleCreateReward = async (reward: NewReward) => {
-    const response = await fetch('/api/rewards', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(reward)
-    });
-
-    if (!response.ok) {
-      throw new Error('Error al crear la recompensa');
-    }
-
+    await ApiService.Rewards.create(reward);
     await loadAllData();
   };
 
   const handleCreateCategory = async (category: NewCategory) => {
-    const response = await fetch('/api/reward-categories', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(category)
-    });
-
-    if (!response.ok) {
-      throw new Error('Error al crear la categoría');
-    }
-
+    await ApiService.RewardCategories.create(category);
     await loadAllData();
   };
 
@@ -465,7 +377,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
                       : 'bg-white text-gray-700 border-2 border-gray-200 hover:border-blue-300 hover:shadow-md'
                   }`}
                 >
-                  🌅 Rutinas Diarias ({tasks.filter(t => (t.categoryId || 'rutinas') === 'rutinas').length})
+                  🌅 Rutinas Diarias ({tasks.filter(t => (t.taskTypeId || 'rutinas') === 'rutinas').length})
                 </button>
                 <button
                   onClick={() => setTaskTypeFilter('incentivos')}
@@ -475,7 +387,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
                       : 'bg-white text-gray-700 border-2 border-gray-200 hover:border-amber-300 hover:shadow-md'
                   }`}
                 >
-                  🎯 Tareas Incentivo ({tasks.filter(t => t.categoryId === 'incentivos').length})
+                  🎯 Tareas Incentivo ({tasks.filter(t => t.taskTypeId === 'incentivos').length})
                 </button>
               </div>
 
@@ -492,12 +404,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
                   ✨ Todas ({typeFilteredTasks.length})
                 </button>
                 {uniqueSkills.map((skill) => {
-                  const count = typeFilteredTasks.filter(t => t.skill === skill).length;
-                  const colorClass = getSkillColor(skill).split(' ')[0]; // Extraer solo el bg-color
+                  const count = typeFilteredTasks.filter(t => t.skillId === skill).length;
+                  const colorClass = getSkillColor(skill || '').split(' ')[0]; // Extraer solo el bg-color
                   return (
                     <button
                       key={skill}
-                      onClick={() => setTaskSkillFilter(skill)}
+                      onClick={() => setTaskSkillFilter(skill || '')}
                       className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
                         taskSkillFilter === skill
                           ? colorClass + ' text-gray-900 ring-2 ring-offset-2 ring-indigo-500'
@@ -647,8 +559,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
                           <h3 className="font-semibold text-lg text-gray-800">{task.name}</h3>
                           <p className="text-sm text-gray-600 mb-2">{task.description}</p>
                           <div className="flex gap-2 flex-wrap">
-                            <span className={`px-3 py-1 rounded-full text-xs font-medium ${getSkillColor(task.skill)}`}>
-                              {task.skill}
+                            <span className={`px-3 py-1 rounded-full text-xs font-medium ${getSkillColor(task.skillId || '')}`}>
+                              {task.skillId}
                             </span>
                             <span className="px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-medium">
                               {task.coins} 🪙

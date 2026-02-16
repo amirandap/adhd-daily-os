@@ -1,6 +1,28 @@
 /**
  * Interfaces principales para modelos de datos
+ * Single source of truth for all type definitions
  */
+
+// ============================================
+// CATEGORIES
+// ============================================
+
+export type CategoryType = 'skill' | 'task_type' | 'reward_type' | 'time_slot';
+export type CategoryApplicableTo = 'tasks' | 'rewards' | 'both';
+
+// Modelo de categoría unificada (base)
+export interface Category {
+  id: string;
+  name: string;
+  emoji: string;
+  type?: CategoryType;
+  applicableTo?: CategoryApplicableTo;
+  description?: string;
+  orderIndex?: number;
+  metadata?: Record<string, unknown>;
+  createdAt?: string;
+  updatedAt?: string;
+}
 
 // Modelo de categoría de tarea
 export interface TaskCategory {
@@ -18,43 +40,32 @@ export interface Task {
   id: string;
   name: string;
   description: string;
-  
-  // Campos normalizados (nuevos)
   skillId?: string; // FK a categories (type='skill')
   taskTypeId?: string; // FK a categories (type='task_type')
-  
-  // Campos legacy (mantener para compatibilidad temporal)
-  skill?: string;
-  categoryId?: string;
-  
   coins: number;
   emoji: string;
   startTime?: string;
   endTime?: string;
   bonusTime?: number;
   completed?: boolean;
-  icon?: string; // Compatibilidad con UIs antiguas
-  category?: string; // Compatibilidad con UIs antiguas
-  points?: number; // Compatibilidad con UIs antiguas
-  order?: number; // Orden de visualización
-  daysOfWeek?: string; // Días de la semana en formato "1,2,3" (lun,mar,mié)
-  active?: boolean; // Indica si la tarea está activa
+  order?: number;
+  displayOrder?: number;
+  daysOfWeek?: string;
+  active?: boolean;
 }
 
 // Modelo de recompensa
 export interface Reward {
   id: string;
   name: string;
-  
-  // Campos normalizados
   rewardTypeId?: string; // FK a categories (type='reward_type')
   timeSlotId?: string; // FK a categories (type='time_slot')
-  
+  timeSlotMetadata?: string; // JSON string con startHour y endHour
   cost: number;
   emoji: string;
-  icon?: string; // Compatibilidad con UIs antiguas
   description?: string;
-  order?: number; // Orden de visualización
+  order?: number;
+  homeAssistantAction?: Record<string, unknown>;
 }
 
 // Modelo de categoría de recompensa
@@ -115,7 +126,8 @@ export interface TimelineEvent {
 // DTO para completar tarea
 export interface CompleteTaskDTO {
   taskId: string;
-  coinsEarned: number;
+  taskName: string;
+  coins: number;
   difficultyFeedback?: DifficultyFeedback;
 }
 
@@ -130,4 +142,35 @@ export interface ApiResponse<T> {
   message?: string;
   error?: string;
   coinsRemaining?: number;
+}
+
+// ============================================
+// FORM INTERFACES (for creating/editing)
+// ============================================
+
+// Interface for creating new tasks
+export interface NewTask {
+  id?: string;
+  name: string;
+  description?: string;
+  skillId?: string;
+  taskTypeId: string;
+  coins: number;
+  emoji: string;
+  startTime?: string;
+  endTime?: string;
+  bonusTime?: number;
+  displayOrder?: number;
+}
+
+// Interface for creating new rewards
+export interface NewReward {
+  id?: string;
+  name: string;
+  rewardTypeId?: string;
+  timeSlotId?: string;
+  categoryId?: string;
+  cost: number;
+  emoji: string;
+  description?: string;
 }

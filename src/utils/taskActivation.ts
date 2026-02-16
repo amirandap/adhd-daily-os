@@ -4,19 +4,7 @@
  * Versión simplificada sin manejo de horarios
  */
 
-interface Task {
-  id: string;
-  name: string;
-  description: string;
-  skill: string;
-  coins: number;
-  completed: boolean;
-  emoji?: string;
-  // Se mantienen las propiedades para compatibilidad pero no se utilizan
-  startTime?: string;
-  endTime?: string;
-  bonusTime?: number;
-}
+import type { Task } from '../models';
 
 interface TaskActivationState {
   canActivate: boolean;

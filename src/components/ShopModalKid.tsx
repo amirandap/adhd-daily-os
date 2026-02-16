@@ -1,18 +1,8 @@
 import { useState, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { IconDisplay } from "./IconDisplay";
-
-interface Reward {
-  id: string;
-  emoji: string;
-  name: string;
-  cost: number;
-  
-  // Campos normalizados
-  rewardTypeId?: string;
-  timeSlotId?: string;
-  timeSlotMetadata?: string; // JSON string con startHour y endHour
-}
+import type { Reward } from "../models";
+import { CATEGORY_IDS } from "../constants";
 
 interface TimeSlotCategory {
   id: string;
@@ -62,20 +52,8 @@ const categoryColors: Record<string, { bg: string; border: string; glow: string 
 };
 
 // Mapear IDs de time_slot a nombres y emojis legibles
-// Ahora Airtable devuelve record IDs, no category_ids
 function getCategoryInfo(timeSlotId: string): { name: string; emoji: string } {
-  // Mapeo de record IDs de Airtable a categorías legibles
-  const airtableRecordIdMap: Record<string, { name: string; emoji: string }> = {
-    'recy3cJVwQEh3AuqC': { name: 'Cerebro Enfocado', emoji: '🎯' },
-    'recwTMiQUtcZkJHEZ': { name: 'Cuerpo en Marcha', emoji: '☀️' },
-    'reck41V9FbUYJuSvE': { name: 'Corazón Tranquilo', emoji: '🌙' },
-    'recMfa2P9H1C4mxqZ': { name: 'Manos que Piensan', emoji: '🌈' },
-    'recIZ5leagYtQDogu': { name: 'Modo Sueño', emoji: '💛' },
-    'recJzTP3WgsWqLyh6': { name: 'Soy Responsable', emoji: '🏠' },
-    'recdi1ndoJ1IdEB6s': { name: 'Premios', emoji: '💎' },
-  };
-  
-  // Mapeo legacy para category_ids (compatibilidad hacia atrás)
+  // Mapeo para category_ids (MySQL)
   const categoryIdMap: Record<string, { name: string; emoji: string }> = {
     'cerebro-enfocado': { name: 'Cerebro Enfocado', emoji: '🎯' },
     'cuerpo-en-marcha': { name: 'Cuerpo en Marcha', emoji: '☀️' },
@@ -86,8 +64,7 @@ function getCategoryInfo(timeSlotId: string): { name: string; emoji: string } {
     'premios': { name: 'Premios', emoji: '💎' },
   };
   
-  // Intentar primero con record ID de Airtable, luego con category_id
-  return airtableRecordIdMap[timeSlotId] || categoryIdMap[timeSlotId] || { name: timeSlotId, emoji: '🎯' };
+  return categoryIdMap[timeSlotId] || { name: timeSlotId, emoji: '🎯' };
 }
 
 // Verificar si un time slot está activo ahora
@@ -163,10 +140,17 @@ export function ShopModalKid({
       }
     });
     
-    // Convertir a array y filtrar solo categorías activas
-    return Array.from(categoryMap.values())
-      .filter(category => category.isActive)
+    // Convertir a array y mostrar TODAS las categorías (sin filtrar por hora)
+    // El niño puede ver todos los premios organizados por momento del día
+    const categories = Array.from(categoryMap.values());
+    
+    // Hardcode: Premios siempre primero, luego el resto ordenado alfabéticamente
+    // Usar category_id en lugar de Airtable record ID
+    const premiosCategory = categories.find(c => c.id === CATEGORY_IDS.PREMIOS);
+    const otherCategories = categories.filter(c => c.id !== CATEGORY_IDS.PREMIOS)
       .sort((a, b) => a.name.localeCompare(b.name));
+    
+    return premiosCategory ? [premiosCategory, ...otherCategories] : otherCategories;
   }, [rewards]);
 
   // Obtener IDs de categorías activas
@@ -193,7 +177,7 @@ export function ShopModalKid({
       });
     }
     
-    // Ordenar de más caros a más baratos
+    // Ordenar de más caros a más baratos (como solicitó el usuario)
     return filtered.sort((a, b) => b.cost - a.cost);
   }, [selectedCategory, rewards, activeCategoryIds]);
 
@@ -299,6 +283,7 @@ export function ShopModalKid({
 
               {/* Botones de categorías */}
               {timeSlotCategories.map((category) => {
+                // Todos los premios siempre disponibles - sin restricción de horario
                 return (
                   <motion.button
                     key={category.id}
@@ -354,30 +339,38 @@ export function ShopModalKid({
                 const isFree = reward.cost === 0;
                 const canAfford = isFree || balance >= reward.cost;
                 const coinsNeeded = Math.max(0, reward.cost - balance);
+                
+                // Todos los premios siempre disponibles - solo restricción de monedas
+                const isAvailable = canAfford;
+                
                 // Usar rewardTypeId con fallback a 'Actividad'
                 const colors = categoryColors[reward.rewardTypeId || 'Actividad'] || categoryColors['Actividad'];
                 
                 return (
                   <motion.button
                     key={reward.id}
-                    onClick={() => canAfford && onRedeemRequest(reward)}
-                    disabled={!canAfford}
-                    whileHover={canAfford ? { scale: 1.05, y: -8 } : {}}
-                    whileTap={canAfford ? { scale: 0.95 } : {}}
+                    onClick={() => isAvailable && onRedeemRequest(reward)}
+                    disabled={!isAvailable}
+                    whileHover={isAvailable ? { scale: 1.05, y: -8 } : {}}
+                    whileTap={isAvailable ? { scale: 0.95 } : {}}
                     className={`
                       relative flex flex-col items-center justify-between 
                       w-56 h-80 rounded-3xl p-6 text-center
                       bg-gradient-to-br ${colors.bg}
                       shadow-2xl border-4 ${colors.border}
                       transition-all duration-300
-                      ${canAfford ? `${colors.glow} cursor-pointer` : 'opacity-60 cursor-not-allowed'}
+                      ${isAvailable ? `${colors.glow} cursor-pointer` : 'opacity-60 cursor-not-allowed grayscale'}
                     `}
-                    aria-label={isFree ? `${reward.name}, actividad gratis` : `${reward.name}, cuesta ${reward.cost} fichas${!canAfford ? `, te faltan ${coinsNeeded} fichas` : ''}`}
+                    aria-label={
+                      isFree 
+                        ? `${reward.name}, actividad gratis` 
+                        : `${reward.name}, cuesta ${reward.cost} fichas${!canAfford ? `, te faltan ${coinsNeeded} fichas` : ''}`
+                    }
                   >
-                    {/* Candado si está bloqueado */}
+                    {/* Candado solo si no tiene monedas suficientes */}
                     {!canAfford && (
                       <motion.div 
-                        className="absolute -top-3 -right-3 text-5xl"
+                        className="absolute -top-3 -right-3 text-5xl z-10"
                         animate={{ rotate: [0, -10, 10, -10, 0] }}
                         transition={{ repeat: Infinity, duration: 2 }}
                       >

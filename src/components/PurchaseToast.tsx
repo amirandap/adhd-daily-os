@@ -68,8 +68,8 @@ export function PurchaseToast({
             <motion.div
               initial={{ scale: 0, rotate: -180 }}
               animate={{ 
-                scale: [0, 1.2, 1],
-                rotate: [- 180, 10, 0]
+                scale: 1,
+                rotate: 0
               }}
               exit={{ scale: 0, rotate: 180 }}
               transition={{ 

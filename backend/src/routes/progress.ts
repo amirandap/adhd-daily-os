@@ -6,57 +6,45 @@ import {
   createRecord,
   updateRecords,
   updateRecordDebounced,
-  type AirtableUserProgress,
-  type AirtableTaskActivity,
-  type AirtableUserStats
-} from '../services/airtable.js';
+  type ActivityLog as ActivityLog,
+  type UserStats as UserStats
+} from '../services/database.js';
 import { batchQueue } from '../utils/batchQueue.js';
 import { DebouncedCache } from '../utils/debounce.js';
 import { getNowUTC } from '../utils/dateUtils.js';
+import { validateBody, schemas } from '../middleware/validation.js';
 
 const router = Router();
 
 // Cache for user stats (30s TTL to reduce reads)
-const statsCache = new DebouncedCache<{ id: string; fields: AirtableUserStats }>(30000);
+const statsCache = new DebouncedCache<{ id: string; fields: UserStats }>(30000);
 
-// POST /api/progress/complete - Mark task as complete (OPTIMIZED)
-router.post('/complete', async (req: Request, res: Response) => {
+// Handler function for task completion
+const completeTaskHandler = async (req: Request, res: Response) => {
   try {
     const { taskId, taskName, coins, difficultyFeedback } = req.body;
-
-    if (!taskId || !taskName || typeof coins !== 'number') {
-      return res.status(400).json({ error: 'Missing required fields' });
-    }
 
     const now = getNowUTC();
 
     // OPTIMIZATION 1: Use batch queue for creates (groups into single request)
-    const progressPromise = batchQueue.addCreate<AirtableUserProgress>(TABLES.USER_PROGRESS, {
-      task_id: taskId,
-      completed: true,
-      completed_at: now,
-      coins_earned: coins,
-      difficulty_feedback: difficultyFeedback || undefined,
-      created_at: now
-    });
-
-    const activityPromise = batchQueue.addCreate<AirtableTaskActivity>(TABLES.TASK_ACTIVITIES, {
-      task_id: taskId,
+    const activityPromise = batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, {
+      type: 'task',
       action: 'complete',
-      timestamp: now,
+      task_id: taskId,
       task_name: taskName,
       coins_change: coins,
       difficulty_feedback: difficultyFeedback || undefined,
+      timestamp: now,
       created_at: now
     });
 
-    // Wait for both creates to be batched
-    await Promise.all([progressPromise, activityPromise]);
+    // Wait for activity log creation
+    await activityPromise;
 
     // OPTIMIZATION 2: Use cached stats to avoid extra read
     let statsRecord = statsCache.get('user_stats');
     if (!statsRecord) {
-      const statsRecords = await getAllRecords<AirtableUserStats>(TABLES.USER_STATS);
+      const statsRecords = await getAllRecords<UserStats>(TABLES.USER_STATS);
       if (statsRecords.length > 0) {
         statsRecord = statsRecords[0];
         statsCache.set('user_stats', statsRecord);
@@ -95,36 +83,36 @@ router.post('/complete', async (req: Request, res: Response) => {
       difficultyFeedback
     });
   } catch (error) {
-    console.error('Error completing task in Airtable:', error);
+    console.error('Error completing task in database:', error);
     res.status(500).json({ error: 'Failed to complete task' });
   }
-});
+};
+
+// POST /api/progress/complete - Mark task as complete (OPTIMIZED)
+router.post('/complete', validateBody(schemas.completeTask), completeTaskHandler);
 
 // POST /api/progress/uncomplete - Mark task as incomplete (OPTIMIZED)
-router.post('/uncomplete', async (req: Request, res: Response) => {
+router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Request, res: Response) => {
   try {
     const { taskId, taskName, coins } = req.body;
-
-    if (!taskId || !taskName || typeof coins !== 'number') {
-      return res.status(400).json({ error: 'Missing required fields' });
-    }
 
     const now = getNowUTC();
 
     // OPTIMIZATION: Use batch queue for create
-    await batchQueue.addCreate<AirtableTaskActivity>(TABLES.TASK_ACTIVITIES, {
-      task_id: taskId,
+    await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, {
+      type: 'task',
       action: 'uncomplete',
-      timestamp: now,
+      task_id: taskId,
       task_name: taskName,
       coins_change: -coins,
+      timestamp: now,
       created_at: now
     });
 
     // OPTIMIZATION: Use cached stats
     let statsRecord = statsCache.get('user_stats');
     if (!statsRecord) {
-      const statsRecords = await getAllRecords<AirtableUserStats>(TABLES.USER_STATS);
+      const statsRecords = await getAllRecords<UserStats>(TABLES.USER_STATS);
       if (statsRecords.length > 0) {
         statsRecord = statsRecords[0];
         statsCache.set('user_stats', statsRecord);
@@ -161,30 +149,31 @@ router.post('/uncomplete', async (req: Request, res: Response) => {
       coins: -coins
     });
   } catch (error) {
-    console.error('Error uncompleting task in Airtable:', error);
+    console.error('Error uncompleting task in database:', error);
     res.status(500).json({ error: 'Failed to uncomplete task' });
   }
 });
 
-// GET /api/progress - Get all progress records
+// GET /api/progress - Get all progress records from Activity_Log
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const records = await getAllRecords<AirtableUserProgress>(TABLES.USER_PROGRESS, {
-      sort: [{ field: 'completed_at', direction: 'desc' }]
+    const records = await getAllRecords<ActivityLog>(TABLES.ACTIVITY_LOG, {
+      filterByFormula: "{type} = 'task'",
+      sort: [{ field: 'timestamp', direction: 'desc' }]
     });
 
     const progress = records.map(r => ({
-      id: r.fields.progress_id,
+      id: r.id,
       taskId: r.fields.task_id,
-      completed: r.fields.completed,
-      completedAt: r.fields.completed_at,
-      coinsEarned: r.fields.coins_earned,
+      completed: r.fields.action === 'complete',
+      completedAt: r.fields.timestamp,
+      coinsEarned: r.fields.coins_change || 0,
       difficultyFeedback: r.fields.difficulty_feedback
     }));
 
     res.json(progress);
   } catch (error) {
-    console.error('Error fetching progress from Airtable:', error);
+    console.error('Error fetching progress from database:', error);
     res.status(500).json({ error: 'Failed to fetch progress' });
   }
 });

@@ -7,8 +7,6 @@ export interface EnvironmentConfig {
   apiUrl: string;
   logLevel: string;
   enableMocks: boolean;
-  airtableBaseId: string;
-  airtableToken: string;
   calendar: {
     defaultIcsUrl: string;
     refreshInterval: number; // minutos
@@ -24,11 +22,9 @@ const NODE_ENV = process.env.NODE_ENV as Environment || 'development';
 // Configuraciones por entorno
 const configs = {
   development: {
-    apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:3001',
+    apiUrl: '', // Use relative URLs for Vite proxy in development
     logLevel: 'debug',
     enableMocks: false,
-    airtableBaseId: 'appXXXXXXXXXXXXXX',
-    airtableToken: 'REMOVED_TOKEN',
     calendar: {
       defaultIcsUrl: '', // Se configurará en runtime
       refreshInterval: 15 // 15 minutos
@@ -38,8 +34,6 @@ const configs = {
     apiUrl: import.meta.env.VITE_API_URL || 'https://app.example.com',
     logLevel: 'warn',
     enableMocks: false,
-    airtableBaseId: 'appXXXXXXXXXXXXXX',
-    airtableToken: 'REMOVED_TOKEN',
     calendar: {
       defaultIcsUrl: '', // Se configurará en runtime
       refreshInterval: 30 // 30 minutos en producción
@@ -49,8 +43,6 @@ const configs = {
     apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:3001',
     logLevel: 'debug',
     enableMocks: true,
-    airtableBaseId: 'appXXXXXXXXXXXXXX',
-    airtableToken: 'REMOVED_TOKEN',
     calendar: {
       defaultIcsUrl: '', // No configurado en test
       refreshInterval: 5 // 5 minutos para tests

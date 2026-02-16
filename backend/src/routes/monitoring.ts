@@ -4,7 +4,7 @@
  */
 import express from 'express';
 import { cache } from '../utils/cache.js';
-import { airtableRateLimiter } from '../utils/rateLimiter.js';
+import { databaseRateLimiter } from '../utils/rateLimiter.js';
 import { batchQueue } from '../utils/batchQueue.js';
 
 const router = express.Router();
@@ -18,7 +18,7 @@ router.get('/stats', (req, res) => {
     const stats = {
       timestamp: new Date().toISOString(),
       cache: cache.getStats(),
-      rateLimiter: airtableRateLimiter.getStats(),
+      rateLimiter: databaseRateLimiter.getStats(),
       batchQueue: batchQueue.getStats(),
       optimizations: {
         caching: '✅ Enabled (60s TTL)',
@@ -75,7 +75,7 @@ router.post('/batch/flush', async (req, res) => {
  */
 router.get('/health', (req, res) => {
   const cacheStats = cache.getStats();
-  const rateLimiterStats = airtableRateLimiter.getStats();
+  const rateLimiterStats = databaseRateLimiter.getStats();
   const batchStats = batchQueue.getStats();
 
   const health = {

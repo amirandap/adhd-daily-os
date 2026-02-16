@@ -12,6 +12,13 @@ dist
 dist-ssr
 *.local
 
+# Environment variables
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.local
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
@@ -28,3 +35,8 @@ backup/database/*.db
 backup/database/*.sqlite
 backup/database/*.sql
 
+# Temporary check/test scripts
+check-*.js
+check-*.mjs
+check-*.cjs
+test-emoji*.js

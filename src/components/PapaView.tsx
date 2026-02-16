@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Settings, Plus, ThumbsUp, ThumbsDown, Grid3x3 } from 'lucide-react';
+import { Logger } from '../utils/logger';
 import { IconDisplay } from './IconDisplay';
 import AdminPanel from './AdminPanel';
 import CreateTaskModal from './CreateTaskModal';
+import { ApiService } from '../core/services/api.service';
 
 // ============================================
 // INTERFACES
@@ -85,12 +87,10 @@ export const PapaView: React.FC = () => {
   
   const fetchUserStats = async () => {
     try {
-      const response = await fetch('http://localhost:3001/api/stats');
-      if (!response.ok) throw new Error('Error fetching user stats');
-      const stats = await response.json();
+      const stats = await ApiService.Stats.getUserStats();
       setTotalUserCoins(stats.availableCoins || stats.totalCoins || 0);
     } catch (err) {
-      console.error('Error fetching user stats:', err);
+      Logger.error('Error fetching user stats:', err);
     }
   };
 
@@ -102,18 +102,11 @@ export const PapaView: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const url = `http://localhost:3001/api/papa/timeline/${date}`;
-      const response = await fetch(url);
-      
-      if (!response.ok) {
-        throw new Error('Error al cargar timeline');
-      }
-      
-      const data: TimelineData = await response.json();
+      const data: TimelineData = await ApiService.Timeline.getByDate(date) as unknown as TimelineData;
       setTimeline(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error desconocido');
-      console.error('Error fetching timeline:', err);
+      Logger.error('Error fetching timeline:', err);
     } finally {
       setLoading(false);
     }
@@ -173,19 +166,13 @@ export const PapaView: React.FC = () => {
 
   const handleSaveTask = async (task: NewTask) => {
     try {
-      const response = await fetch('http://localhost:3001/api/tasks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(task)
-      });
-
-      if (!response.ok) throw new Error('Error al crear tarea');
+      await ApiService.Tasks.create(task);
       
       // Recargar datos después de crear
       await fetchTimeline(selectedDate);
       await fetchUserStats();
     } catch (error) {
-      console.error('Error creando tarea:', error);
+      Logger.error('Error creando tarea:', error);
       throw error;
     }
   };

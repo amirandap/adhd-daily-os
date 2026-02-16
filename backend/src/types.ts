@@ -18,7 +18,7 @@ export interface Category {
 }
 
 // ============================================
-// LEGACY INTERFACES - Mantener por compatibilidad
+// CATEGORY INTERFACES - Backward compatibility
 // ============================================
 
 export interface TaskCategory {
@@ -50,27 +50,14 @@ export interface Task {
   id: string;
   name: string;
   description: string;
-  
-  // Nuevo: FK a categories (type='skill')
-  skillId?: string;
-  // Legacy: mantener por compatibilidad temporal
-  skill?: string;
-  
+  skillId?: string; // FK a categories (type='skill')
+  taskTypeId?: string; // FK a categories (type='task_type')
   coins: number;
   completed: boolean;
   emoji: string;
-  
-  // Renombrado: category_id → task_type_id (FK a categories type='task_type')
-  taskTypeId?: string;
-  // Legacy: mantener por compatibilidad temporal
-  categoryId?: string;
-  
   startTime?: string;
   endTime?: string;
   bonusTime?: number;
-  icon?: string;
-  category?: string; // Legacy
-  points?: number;
   order?: number;
   daysOfWeek?: string;
   active?: boolean;
@@ -83,24 +70,24 @@ export interface Task {
 export interface Reward {
   id: string;
   name: string;
-  
-  // Nuevo: FK a categories (type='reward_type')
-  rewardTypeId?: string;
-  // Legacy: mantener por compatibilidad temporal
-  type?: string;
-  
+  rewardTypeId?: string; // FK a categories (type='reward_type')
+  timeSlotId?: string; // FK a categories (type='time_slot')
   cost: number;
   emoji: string;
-  
-  // Renombrado: category_id → time_slot_id (FK a categories type='time_slot')
-  timeSlotId?: string;
-  // Legacy: mantener por compatibilidad temporal
-  categoryId?: string;
-  
-  icon?: string;
   description?: string;
-  category?: string; // Legacy
   order?: number;
+  
+  // Database raw field (for backwards compatibility)
+  ha_action?: string; // Raw JSON string from database
+  
+  // Home Assistant integration (parsed)
+  homeAssistantAction?: {
+    type: 'increment_sensor' | 'call_service' | 'toggle_entity';
+    entity_id: string;
+    value?: number;  // Para increment_sensor
+    service?: string; // Para call_service (ej: "light.turn_on")
+    data?: Record<string, unknown>; // Datos adicionales para el servicio
+  };
 }
 
 // ============================================
@@ -122,7 +109,7 @@ export interface ProgressRecord {
   };
 }
 
-// Formato legacy para mantener compatibilidad
+// Backward compatibility: old progress event format
 export interface UserProgress {
   id: number;
   taskId: string;
@@ -182,4 +169,39 @@ export interface TimelineEvent {
   subtitle?: string;
   coinsChange?: number;
   difficultyFeedback?: 'angry' | 'neutral' | 'happy';
+}
+
+// ============================================
+// DATABASE RECORD TYPES (snake_case for MySQL)
+// ============================================
+
+// Types for database operations (matching actual column names)
+export interface TaskDbRecord {
+  id?: string;
+  task_id: string;
+  name: string;
+  description?: string;
+  skill_id?: string;
+  task_type_id?: string;
+  display_order?: number;
+  coins: number;
+  emoji: string;
+  start_time?: string;
+  end_time?: string;
+  bonus_time?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface RewardDbRecord {
+  id?: string;
+  reward_id: string;
+  name: string;
+  reward_type_id?: string;
+  time_slot_id?: string;
+  cost: number;
+  emoji: string;
+  ha_action?: string;
+  created_at?: string;
+  updated_at?: string;
 }

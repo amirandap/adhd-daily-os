@@ -6,79 +6,55 @@ import {
   createRecord,
   updateRecord,
   deleteRecord,
-  type AirtableTask,
-  type AirtableUserProgress
-} from '../services/airtable.js';
-import type { Task } from '../types.js';
+  type Task as DatabaseTask,
+  type ActivityLog
+} from '../services/database.js';
+import type { Task, TaskDbRecord } from '../types.js';
 import { getTodayUTC, extractUTCDate } from '../utils/dateUtils.js';
 
 const router = Router();
 
-// Convert Airtable record to Task interface (optimized version without query)
+// Convert database record to Task interface (optimized version without query)
 const convertToTask = (
-  record: { id: string; fields: AirtableTask },
+  record: { id: string; fields: any },
   progressMap: Map<string, boolean>
 ): Task => {
   const fields = record.fields;
-  const completedToday = progressMap.get(fields.task_id) || false;
+  const completedToday = progressMap.get(fields.id || record.id) || false;
 
   return {
-    id: fields.task_id,
+    id: record.id,
     name: fields.name,
     description: fields.description,
-    // NEW: Normalized fields (primary)
     skillId: fields.skill_id || undefined,
     taskTypeId: fields.task_type_id || undefined,
-    // LEGACY: Old fields for backward compatibility
-    skill: fields.skill_id || undefined,
-    categoryId: fields.task_type_id || undefined,
-    
     coins: fields.coins,
     completed: completedToday,
     emoji: fields.emoji,
     startTime: fields.start_time || undefined,
     endTime: fields.end_time || undefined,
     bonusTime: fields.bonus_time || undefined,
-
-    // Campos compatibles con el frontend
-    icon: fields.emoji,
-    category: fields.skill_id || undefined,
-    points: fields.coins
+    displayOrder: fields.display_order || 0
   };
-};
-
-// Legacy version for single task lookup (still async for backwards compatibility)
-const convertToTaskLegacy = async (record: { id: string; fields: AirtableTask }): Promise<Task> => {
-  const today = getTodayUTC();
-  const progressRecords = await findRecordsByField<AirtableUserProgress>(
-    TABLES.USER_PROGRESS,
-    'task_id',
-    record.fields.task_id
-  );
-  
-  const completedToday = progressRecords.some(p => 
-    p.fields.completed_at && extractUTCDate(p.fields.completed_at) === today && p.fields.completed
-  );
-
-  const progressMap = new Map([[record.fields.task_id, completedToday]]);
-  return convertToTask(record, progressMap);
 };
 
 // GET /api/tasks - Get all tasks (OPTIMIZED: single query for progress)
 router.get('/', async (req: Request, res: Response) => {
   try {
-    console.log('Fetching tasks from Airtable...');
+    console.log('Fetching tasks from database...');
     
-    // 1. Fetch all tasks (1 request)
-    const records = await getAllRecords<AirtableTask>(TABLES.TASKS);
-    console.log('Raw records from Airtable:', records.length);
+    // 1. Fetch all tasks ordered by display_order (1 request)
+    const records = await getAllRecords<Task>(TABLES.TASKS, {
+      sort: [{ field: 'display_order', direction: 'asc' }]
+    });
+    console.log('Raw records from database:', records.length);
 
     // 2. Fetch ALL today's progress in a single query (1 request instead of N)
     const today = getTodayUTC();
-    const allProgress = await getAllRecords<AirtableUserProgress>(
-      TABLES.USER_PROGRESS,
+    const allProgress = await getAllRecords<ActivityLog>(
+      TABLES.ACTIVITY_LOG,
       { 
-        filterByFormula: `AND({completed_at} >= '${today}', {completed} = TRUE())`,
+        filterByFormula: `AND({timestamp} >= '${today}', {type} = 'task', {action} = 'complete')`,
         useCache: true
       }
     );
@@ -86,38 +62,49 @@ router.get('/', async (req: Request, res: Response) => {
 
     // 3. Create lookup map for O(1) access
     const progressMap = new Map<string, boolean>(
-      allProgress.map(p => [p.fields.task_id, p.fields.completed])
+      allProgress.map(p => [p.fields.task_id || '', true])
     );
 
     // 4. Map tasks without additional queries
     const tasks: Task[] = records.map(record => convertToTask(record, progressMap));
 
     console.log('Mapped tasks:', tasks.length);
-    console.log('✅ Optimization: 2 requestLegacys instead of', records.length + 1);
+    console.log('✅ Optimization: 2 requests instead of', records.length + 1);
     res.json(tasks);
   } catch (error) {
-    console.error('Error fetching tasks from Airtable:', error);
+    console.error('Error fetching tasks from database:', error);
     res.status(500).json({ error: 'Failed to fetch tasks' });
   }
 });
 
-// GET /api/tasks/:id - Get task by ID
+// GET /api/tasks/:id - Get task by ID (OPTIMIZED)
 router.get('/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     
     // Buscar por task_id field
-    const records = await findRecordsByField<AirtableTask>(TABLES.TASKS, 'task_id', id);
+    const records = await findRecordsByField<Task>(TABLES.TASKS, 'task_id', id);
 
     if (records.length === 0) {
       return res.status(404).json({ error: 'Task not found' });
     }
 
-    const task: Task = await convertToTaskLegacy(records[0]);
+    // Obtener progreso de hoy en una sola query
+    const today = getTodayUTC();
+    const progressRecords = await getAllRecords<ActivityLog>(
+      TABLES.ACTIVITY_LOG,
+      { 
+        filterByFormula: `AND({task_id} = '${id}', {timestamp} >= '${today}', {type} = 'task', {action} = 'complete')`,
+        useCache: true
+      }
+    );
+    
+    const progressMap = new Map([[id, progressRecords.length > 0]]);
+    const task = convertToTask(records[0], progressMap);
 
     res.json(task);
   } catch (error) {
-    console.error('Error fetching task from Airtable:', error);
+    console.error('Error fetching task from database:', error);
     res.status(500).json({ error: 'Failed to fetch task' });
   }
 });
@@ -132,14 +119,14 @@ router.post('/', async (req: Request, res: Response) => {
     }
 
     // Verificar si ya existe
-    const existing = await findRecordsByField<AirtableTask>(TABLES.TASKS, 'task_id', id);
+    const existing = await findRecordsByField<Task>(TABLES.TASKS, 'task_id', id);
     if (existing.length > 0) {
       return res.status(409).json({ error: 'Task with this ID already exists' });
     }
 
     const now = new Date().toISOString();
     
-    await createRecord<AirtableTask>(TABLES.TASKS, {
+    await createRecord<TaskDbRecord>(TABLES.TASKS, {
       task_id: id,
       name,
       description,
@@ -156,7 +143,7 @@ router.post('/', async (req: Request, res: Response) => {
 
     res.status(201).json({ message: 'Task created successfully' });
   } catch (error) {
-    console.error('Error creating task in Airtable:', error);
+    console.error('Error creating task in database:', error);
     res.status(500).json({ error: 'Failed to create task' });
   }
 });
@@ -172,7 +159,7 @@ router.put('/:id', async (req: Request, res: Response) => {
     }
 
     // Buscar el registro existente
-    const existing = await findRecordsByField<AirtableTask>(TABLES.TASKS, 'task_id', id);
+    const existing = await findRecordsByField<Task>(TABLES.TASKS, 'task_id', id);
     if (existing.length === 0) {
       return res.status(404).json({ error: 'Task not found' });
     }
@@ -180,7 +167,7 @@ router.put('/:id', async (req: Request, res: Response) => {
     const recordId = existing[0].id;
     const now = new Date().toISOString();
 
-    await updateRecord<AirtableTask>(TABLES.TASKS, recordId, {
+    await updateRecord<TaskDbRecord>(TABLES.TASKS, recordId, {
       name,
       description,
       skill_id: skill,
@@ -195,7 +182,7 @@ router.put('/:id', async (req: Request, res: Response) => {
 
     res.json({ message: 'Task updated successfully' });
   } catch (error) {
-    console.error('Error updating task in Airtable:', error);
+    console.error('Error updating task in database:', error);
     res.status(500).json({ error: 'Failed to update task' });
   }
 });
@@ -206,7 +193,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
     const { id } = req.params;
 
     // Buscar el registro existente
-    const existing = await findRecordsByField<AirtableTask>(TABLES.TASKS, 'task_id', id);
+    const existing = await findRecordsByField<Task>(TABLES.TASKS, 'task_id', id);
     if (existing.length === 0) {
       return res.status(404).json({ error: 'Task not found' });
     }
@@ -217,8 +204,46 @@ router.delete('/:id', async (req: Request, res: Response) => {
 
     res.json({ message: 'Task deleted successfully' });
   } catch (error) {
-    console.error('Error deleting task from Airtable:', error);
+    console.error('Error deleting task from database:', error);
     res.status(500).json({ error: 'Failed to delete task' });
+  }
+});
+
+// PATCH /api/tasks/reorder - Reorder tasks (update display_order)
+router.patch('/reorder', async (req: Request, res: Response) => {
+  try {
+    const { tasks } = req.body;
+
+    if (!Array.isArray(tasks) || tasks.length === 0) {
+      return res.status(400).json({ error: 'Tasks array is required' });
+    }
+
+    console.log(`Updating display_order for ${tasks.length} tasks...`);
+
+    // Actualizar cada tarea con su nuevo display_order
+    const updatePromises = tasks.map(async (task: { id: string; displayOrder: number }) => {
+      if (!task.id || typeof task.displayOrder !== 'number') {
+        throw new Error('Invalid task data: id and displayOrder are required');
+      }
+
+      const now = new Date().toISOString();
+
+      // Actualizar directamente usando el ID (no necesitamos buscar el registro)
+      await updateRecord<TaskDbRecord>(TABLES.TASKS, task.id, {
+        display_order: task.displayOrder,
+        updated_at: now
+      });
+
+      return task.id;
+    });
+
+    await Promise.all(updatePromises);
+
+    console.log('✅ Tasks reordered successfully');
+    res.json({ message: 'Tasks reordered successfully' });
+  } catch (error) {
+    console.error('Error reordering tasks:', error);
+    res.status(500).json({ error: 'Failed to reorder tasks' });
   }
 });
 

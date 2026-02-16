@@ -1,0 +1,181 @@
+# 🔒 Security Implementation Guide
+
+## ✅ Implemented Security Measures
+
+### 1. **API Key Authentication**
+- All API endpoints require `X-API-Key` header
+- Key stored in `.env` files (not in git)
+- Health check endpoint exempted for monitoring
+
+**Usage:**
+```bash
+curl -H "X-API-Key: your-key-here" http://localhost:3001/api/tasks
+```
+
+### 2. **CORS Configuration**
+- Only allows requests from configured origins:
+  - `http://localhost:4010` (development)
+  - `http://192.0.2.126:4010` (local network)
+  - `https://app.example.com` (production)
+
+**Configure in backend/.env:**
+```env
+ALLOWED_ORIGINS=http://localhost:4010,https://app.example.com
+```
+
+### 3. **Input Validation (Zod)**
+- All request bodies validated with strict schemas
+- Type-safe validation prevents injection attacks
+- Returns detailed validation errors
+
+**Protected endpoints:**
+- `/api/progress/complete`
+- `/api/progress/uncomplete`
+- `/api/rewards/:id/redeem`
+- All create/update operations
+
+### 4. **Rate Limiting**
+- **General limit**: 100 requests per 15 minutes (production)
+- **Strict limit**: 20 requests per 15 minutes for sensitive endpoints
+  - Progress updates
+  - Reward redemptions
+
+### 5. **Security Headers (Helmet)**
+- Content Security Policy (CSP)
+- HTTP Strict Transport Security (HSTS)
+- X-Frame-Options
+- X-Content-Type-Options
+- X-XSS-Protection
+
+### 6. **HTTPS Enforcement**
+- Automatic redirect to HTTPS in production
+- Checks `x-forwarded-proto` header
+
+### 7. **Secure Frontend API Client**
+- API key sent in headers (not URL)
+- Credentials included for cookies
+- Error handling with sanitized messages
+
+---
+
+## 🔑 Environment Setup
+
+### Backend (backend/.env)
+```env
+# API Security
+API_SECRET=<your-generated-key>
+NODE_ENV=production
+
+# CORS
+ALLOWED_ORIGINS=https://app.example.com,http://localhost:4010
+
+# Airtable (regenerate these tokens!)
+AIRTABLE_API_KEY=<new-token>
+AIRTABLE_BASE_ID=appXXXXXXXXXXXXXX
+
+# Home Assistant
+HA_URL=http://homeassistant.local:8123
+HA_TOKEN=<new-token>
+
+# Server
+PORT=3001
+```
+
+### Frontend (.env)
+```env
+VITE_API_URL=https://api.app.example.com
+VITE_API_KEY=<same-as-backend-API_SECRET>
+VITE_NODE_ENV=production
+```
+
+---
+
+## 🚀 Deployment Checklist
+
+### Before Deploying:
+
+1. **Regenerate all tokens:**
+   - [ ] Airtable API key (https://airtable.com/create/tokens)
+   - [ ] Home Assistant long-lived token
+   - [ ] Generate new API_SECRET (see below)
+
+2. **Update environment variables:**
+   - [ ] Set `NODE_ENV=production` in backend
+   - [ ] Update `ALLOWED_ORIGINS` with production domain
+   - [ ] Set `VITE_API_URL` to production API URL
+
+3. **Enable HTTPS:**
+   - [ ] Configure SSL certificate
+   - [ ] Ensure reverse proxy passes `x-forwarded-proto`
+
+4. **Test security:**
+   - [ ] Verify API key is required
+   - [ ] Test CORS blocks unauthorized origins
+   - [ ] Confirm rate limiting works
+   - [ ] Check HTTPS redirect
+
+---
+
+## 🔧 Generate New API Secret
+
+```bash
+# Generate secure random key
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Copy output to both:
+- `backend/.env` as `API_SECRET`
+- Frontend `.env` as `VITE_API_KEY`
+
+---
+
+## 📋 Security Audit Results
+
+| Vulnerability | Status | Solution |
+|--------------|--------|----------|
+| Exposed tokens | ⚠️ **REGENERATE** | New Airtable + HA tokens needed |
+| No API authentication | ✅ Fixed | API key required |
+| Open CORS | ✅ Fixed | Whitelisted origins |
+| No input validation | ✅ Fixed | Zod schemas |
+| No rate limiting | ✅ Fixed | express-rate-limit |
+| Missing security headers | ✅ Fixed | Helmet middleware |
+| HTTP only | ✅ Fixed | HTTPS enforcement |
+| Hardcoded passwords | ⚠️ To review | Check frontend auth |
+
+---
+
+## 🛡️ Additional Recommendations
+
+### High Priority:
+1. **Regenerate exposed tokens immediately**
+2. **Set up automated security audits** (`npm audit`)
+3. **Implement logging and monitoring**
+4. **Add CAPTCHA for public endpoints** (if applicable)
+
+### Medium Priority:
+5. **Implement JWT for user sessions** (if multi-user)
+6. **Add request signing** for critical operations
+7. **Set up WAF** (Web Application Firewall)
+8. **Enable 2FA** for admin access
+
+### Low Priority:
+9. **Implement CSP reporting**
+10. **Add security.txt** file
+11. **Set up dependency scanning** (Snyk, Dependabot)
+
+---
+
+## 📞 Support
+
+For security concerns, contact: [security contact here]
+
+**Never commit:**
+- `.env` files
+- API keys
+- Passwords
+- Tokens
+
+**Always use:**
+- `.env.example` for documentation
+- Environment variables for secrets
+- Strong, randomly generated keys

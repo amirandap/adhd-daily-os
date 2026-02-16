@@ -6,7 +6,7 @@
  * La conversión a hora local es solo para display y se hace en los componentes.
  */
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 
 import { TaskContext } from './context';
@@ -29,6 +29,9 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
   const [todayProgress, setTodayProgress] = useState<Record<string, ProgressRecord>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  
+  // Ref para mantener la fecha actual y detectar cambios de día
+  const currentDateRef = useRef<string>(getTodayLocal());
   
   // Filtros (opcionales - si no se usan en MVPView, se pueden eliminar después)
   const [filters, setFilters] = useState({
@@ -85,11 +88,46 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     }
   }, []);
 
+  // Función para detectar cambio de día y resetear progreso
+  const checkForNewDay = useCallback(() => {
+    const todayLocal = getTodayLocal();
+    const storedDate = localStorage.getItem('chichirutinas_current_date');
+    
+    // Verificar si cambió el día desde la última vez
+    if (currentDateRef.current !== todayLocal || storedDate !== todayLocal) {
+      console.log(`🗓️ Nuevo día detectado! Anterior: ${currentDateRef.current}, Actual: ${todayLocal}`);
+      
+      // Actualizar la fecha de referencia
+      currentDateRef.current = todayLocal;
+      localStorage.setItem('chichirutinas_current_date', todayLocal);
+      
+      // Limpiar el progreso de hoy (resetear tareas completadas)
+      console.log('🔄 Reseteando progreso de tareas para el nuevo día...');
+      setTodayProgress({});
+      
+      // Recargar progreso del nuevo día desde el servidor
+      fetchProgress();
+      
+      // También recargar las tareas por si hubo cambios
+      fetchTasks();
+      
+      console.log('✅ Progreso reseteado para el nuevo día');
+    }
+  }, [fetchProgress, fetchTasks]);
+
   // Completar una tarea
   const completeTask = useCallback(async (
     taskId: string,
     difficultyFeedback?: DifficultyFeedback
   ) => {
+    // Obtener información de la tarea primero
+    const task = tasks.find(t => t.id === taskId);
+    if (!task) {
+      throw new Error('Tarea no encontrada');
+    }
+    
+    const coinsToEarn = task.coins || 0;
+    
     // Actualización optimista
     setTodayProgress(prev => ({
       ...prev,
@@ -98,15 +136,24 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
         taskId,
         completed: true,
         completedAt: new Date().toISOString(),
-        coinsEarned: tasks.find(t => t.id === taskId)?.coins || 0,
+        coinsEarned: coinsToEarn,
         difficultyFeedback
       } as ProgressRecord
     }));
     
+    // Notificar inmediatamente con cambio de monedas (optimistic update)
+    rewardEvents.emit({
+      type: 'task_complete',
+      coinsChange: coinsToEarn
+    });
+    
     try {
-      // Obtener las monedas que debería ganar por esta tarea
-      const taskCoins = tasks.find(t => t.id === taskId)?.coins || 1;
-      const result = await ApiService.Tasks.complete(taskId, taskCoins, difficultyFeedback);
+      const result = await ApiService.Tasks.complete(
+        taskId, 
+        task.name,
+        task.coins, 
+        difficultyFeedback
+      );
       
       if (result.error) {
         throw new Error(result.error);
@@ -122,8 +169,13 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
         [taskId]: result.data!
       }));
       
-      // Notificar a otros contextos
-      rewardEvents.emit();
+      // Si el servidor devolvió stats actualizados, usarlos
+      if (result.data.stats?.availableCoins !== undefined) {
+        rewardEvents.emit({
+          type: 'stats_update',
+          availableCoins: result.data.stats.availableCoins
+        });
+      }
       
       return result.data;
     } catch (error) {
@@ -134,6 +186,8 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
       if (errorMessage.includes('already completed')) {
         console.log('⚠️ Tarea ya completada, sincronizando...');
         await fetchProgress();
+        // Forzar recarga de stats desde servidor
+        rewardEvents.emit({ type: 'stats_update', fullRefresh: true });
         return todayProgress[taskId];
       }
       
@@ -144,12 +198,27 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
         return newProgress;
       });
       
+      // Revertir cambio de monedas
+      rewardEvents.emit({
+        type: 'task_complete',
+        coinsChange: -coinsToEarn // Restar las monedas que agregamos
+      });
+      
       throw error;
     }
   }, [tasks, todayProgress, fetchProgress]);
 
   // Descompletar una tarea (usando fecha LOCAL)
   const uncompleteTask = useCallback(async (taskId: string) => {
+    // Obtener la tarea para sacar taskName y coins
+    const task = tasks.find(t => t.id === taskId);
+    if (!task) {
+      console.error(`Task ${taskId} not found`);
+      throw new Error('Task not found');
+    }
+    
+    const coinsToRemove = task.coins || 0;
+    
     // Actualización optimista: eliminar de todayProgress
     setTodayProgress(prev => {
       const newProgress = { ...prev };
@@ -157,20 +226,32 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
       return newProgress;
     });
     
+    // Notificar inmediatamente con cambio de monedas (optimistic update)
+    rewardEvents.emit({
+      type: 'task_uncomplete',
+      coinsChange: -coinsToRemove // Restar monedas
+    });
+    
     try {
-      const today = getTodayLocal(); // Get today's date in LOCAL timezone
-      await ApiService.Progress.uncompleteTask(taskId, today);
+      await ApiService.Progress.uncompleteTask(taskId, task.name, task.coins || 0);
       
-      // Notificar a otros contextos
-      rewardEvents.emit();
+      // Forzar actualización desde servidor para estar seguros
+      rewardEvents.emit({ type: 'stats_update', fullRefresh: true });
     } catch (error) {
       console.error(`Error uncompleting task ${taskId}:`, error);
       
       // Revertir: volver a agregar a todayProgress
       await fetchProgress();
+      
+      // Revertir cambio de monedas
+      rewardEvents.emit({
+        type: 'task_uncomplete',
+        coinsChange: coinsToRemove // Volver a agregar las monedas
+      });
+      
       throw error;
     }
-  }, [fetchProgress]);
+  }, [tasks, fetchProgress]);
 
   // Toggle de tarea: completa si está disponible, descompleta si ya está completada
   const toggleTask = useCallback(async (
@@ -190,7 +271,41 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
   useEffect(() => {
     fetchTasks();
     fetchProgress();
-  }, [fetchTasks, fetchProgress]);
+    
+    // Inicializar fecha en localStorage si no existe
+    const storedDate = localStorage.getItem('chichirutinas_current_date');
+    const todayLocal = getTodayLocal();
+    
+    if (!storedDate) {
+      localStorage.setItem('chichirutinas_current_date', todayLocal);
+      currentDateRef.current = todayLocal;
+    } else if (storedDate !== todayLocal) {
+      // Si ya hay una fecha diferente almacenada, detectar cambio de día inmediatamente
+      checkForNewDay();
+    }
+  }, [fetchTasks, fetchProgress, checkForNewDay]);
+
+  // Verificar cambio de día cada minuto
+  useEffect(() => {
+    const interval = setInterval(() => {
+      checkForNewDay();
+    }, 60000); // Cada minuto
+    
+    return () => clearInterval(interval);
+  }, [checkForNewDay]);
+
+  // También verificar cuando el usuario regresa a la aplicación (fallback adicional)
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        // Usuario regresó a la aplicación, verificar cambio de día
+        checkForNewDay();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [checkForNewDay]);
 
   // Funciones de filtrado (si se usan)
   const setCategoryFilter = useCallback((category?: string) => {
@@ -219,7 +334,7 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     
     return tasks
       // Filtrar por categoría
-      .filter(task => !filters.category || task.skill === filters.category)
+      .filter(task => !filters.category || task.skillId === filters.category)
       
       // Filtrar por búsqueda
       .filter(task => {

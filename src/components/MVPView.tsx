@@ -1,12 +1,14 @@
 import { useState, useRef, useMemo } from 'react';
+import { Logger } from '../utils/logger';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Map, Calendar, AlertTriangle } from 'lucide-react';
+import { Sparkles, MapIcon, Calendar, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
 import { RewardAnimation } from './RewardAnimation';
 import { IconDisplay } from './IconDisplay';
 import { UniversalTaskCard } from './UniversalTaskCard';
+import { DraggableTaskGrid } from './DraggableTaskGrid';
 import { ShopModal } from './ShopModal';
 import { ConfirmationSheet } from './ConfirmationSheet';
 import { RedemptionReceipt } from './RedemptionReceipt';
@@ -18,6 +20,7 @@ import { getTaskCompletionPhrase, getExtraCoinsPhrase, type MotivationalPhrase }
 import { useTaskContext } from '../state/tasks';
 import { useRewardContext } from '../context/useRewardContext';
 import { SoundService, TaskActivationService } from '../services';
+import { TaskRepository } from '../core/services/api.service';
 // Import the necessary types from models
 import type { Reward } from '../models/interfaces';
 import type { FC } from 'react';
@@ -88,7 +91,7 @@ export const MVPView: FC = () => {
   // Filtrar tareas de incentivos directamente desde el contexto
   const incentivoTasks = useMemo(() => {
     return taskState.filteredTasks.filter(task => {
-      const taskType = (task as any).task_type_id || task.taskTypeId || task.categoryId;
+      const taskType = task.taskTypeId;
       return taskType === 'incentivos';
     });
   }, [taskState.filteredTasks]);
@@ -108,8 +111,7 @@ export const MVPView: FC = () => {
   // Filtrar tareas de RUTINAS para el grid principal (excluir incentivos)
   const rutinaTasks = useMemo(() => {
     const rutinas = tasksWithCompletionStatus.filter(task => {
-      // El API devuelve task_type_id (snake_case), pero la interfaz usa taskTypeId (camelCase)
-      const taskType = (task as any).task_type_id || task.taskTypeId || task.categoryId;
+      const taskType = task.taskTypeId;
       return taskType !== 'incentivos'; // Mostrar todas las tareas EXCEPTO incentivos
     });
     
@@ -132,13 +134,22 @@ export const MVPView: FC = () => {
     return tasksWithStatus.sort((a, b) => b.coins - a.coins);
   }, [incentivoTasks, taskState.todayProgress]);
 
+  // Crear map de disponibilidad para las tareas
+  const isAvailableMap = useMemo(() => {
+    const map = new Map<string, boolean>();
+    rutinaTasks.forEach(task => {
+      map.set(task.id, TaskActivationService.canCompleteTask(task));
+    });
+    return map;
+  }, [rutinaTasks]);
+
   const handleTaskClick = (taskId: string) => {
     const task = getTaskById(taskId);
     if (!task) return;
     
     // Evitar procesar múltiples clicks si ya hay un modal abierto
     if (showFeedbackModal || pendingTaskId) {
-      console.log('⚠️ Ya hay una operación en progreso, ignorando click');
+      Logger.warn(' Ya hay una operación en progreso, ignorando click');
       return;
     }
     
@@ -147,7 +158,7 @@ export const MVPView: FC = () => {
     
     if (isCompleted) {
       // Si ya está completada, descompletarla directamente
-      console.log('🔄 Tarea completada, descompletando:', taskId);
+      Logger.debug(' Tarea completada, descompletando:', taskId);
       handleUncompleteTask(taskId);
     } else if (TaskActivationService.canCompleteTask(task)) {
       // Si no está completada y está disponible, mostrar modal de feedback
@@ -163,7 +174,7 @@ export const MVPView: FC = () => {
       // 🔊 Sonido de descompletar (opcional - puedes usar un sonido diferente)
       SoundService.playError(); // O crear un nuevo sonido específico
     } catch (error) {
-      console.error('❌ Error al descompletar tarea:', error);
+      Logger.error(' Error al descompletar tarea:', error);
       alert('No se pudo descompletar la tarea. Inténtalo de nuevo.');
     }
   };
@@ -173,7 +184,7 @@ export const MVPView: FC = () => {
     const taskIdToComplete = pendingTaskId;
     
     if (!taskIdToComplete) {
-      console.warn('⚠️ No hay taskId pendiente');
+      Logger.warn('⚠️ No hay taskId pendiente');
       return;
     }
     
@@ -185,7 +196,7 @@ export const MVPView: FC = () => {
       // Verificar si la tarea ya está completada en el estado actual
       const alreadyCompleted = taskState.todayProgress[taskIdToComplete]?.completed || false;
       if (alreadyCompleted) {
-        console.log('⚠️ Tarea ya completada, cancelando operación');
+        Logger.warn(' Tarea ya completada, cancelando operación');
         return;
       }
       
@@ -210,12 +221,12 @@ export const MVPView: FC = () => {
       setShowCelebration(true);
       
     } catch (error) {
-      console.error('❌ Error completing task:', error);
+      Logger.error(' Error completing task:', error);
       
       // Verificar si es un error de "tarea ya completada"
       const errorMessage = error instanceof Error ? error.message : String(error);
       if (errorMessage.includes('already completed') || errorMessage.includes('409')) {
-        console.log('⚠️ La tarea ya fue completada, actualizando estado...');
+        Logger.warn(' La tarea ya fue completada, actualizando estado...');
         // No mostrar error al usuario, solo registrar el evento
       } else {
         // Mostrar mensaje de error solo para errores reales
@@ -227,6 +238,24 @@ export const MVPView: FC = () => {
   const handleFeedbackCancel = () => {
     setPendingTaskId(null);
     setShowFeedbackModal(false);
+  };
+
+  const handleTaskReorder = async (reorderedTasks: any[]) => {
+    try {
+      // Preparar datos para el API
+      const tasksToUpdate = reorderedTasks.map(task => ({
+        id: task.id,
+        displayOrder: task.displayOrder
+      }));
+
+      // Llamar al API para guardar el nuevo orden
+      await TaskRepository.reorder(tasksToUpdate);
+      
+      Logger.info(' Tareas reordenadas exitosamente');
+    } catch (error) {
+      Logger.error(' Error al reordenar tareas:', error);
+      alert('No se pudo guardar el nuevo orden. Inténtalo de nuevo.');
+    }
   };
 
   const redeemReward = async (reward: Reward) => {
@@ -247,7 +276,7 @@ export const MVPView: FC = () => {
         setShowRewardAnimation(true);
       }
     } catch (error) {
-      console.error('Error redeeming reward:', error);
+      Logger.error('Error redeeming reward:', error);
     }
   };
 
@@ -290,7 +319,7 @@ export const MVPView: FC = () => {
         SoundService.playPurchase();
       }
     } catch (error) {
-      console.error('Error redeeming reward:', error);
+      Logger.error('Error redeeming reward:', error);
       setShowConfirmation(false);
       setPendingReward(null);
     }
@@ -339,7 +368,7 @@ export const MVPView: FC = () => {
         SoundService.playPurchase();
       }
     } catch (error) {
-      console.error('Error redeeming reward:', error);
+      Logger.error('Error redeeming reward:', error);
       setShowConfirmationKid(false);
       setPendingRewardKid(null);
     }
@@ -430,7 +459,7 @@ export const MVPView: FC = () => {
             className="p-3 bg-white rounded-full shadow-lg hover:shadow-xl transition-shadow"
             title="Ver como Ruta"
           >
-            <Map size={24} className="text-purple-600" />
+            <MapIcon size={24} className="text-purple-600" />
           </motion.button>
 
           {/* Botón para ver Calendario */}
@@ -467,37 +496,22 @@ export const MVPView: FC = () => {
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-2 flex-1 min-h-0">
-        {/* Tareas Diarias - 3/4 del ancho en desktop, full width en mobile */}
-        <div className="lg:col-span-3 flex flex-col min-h-0">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-2 flex-1 min-h-0">
+        {/* Tareas Diarias - 3/4 del ancho en tablet landscape+, full width en mobile/portrait */}
+        <div className="md:col-span-3 flex flex-col min-h-0">
           <motion.div
             initial={{ opacity: 0, x: -50 }}
             animate={{ opacity: 1, x: 0 }}
             className="bg-white rounded-2xl p-1.5 sm:p-2 shadow-xl flex-1 flex flex-col min-h-0"
           >
-            {/* Grid responsivo: tarjetas se escalan al viewport */}
-            <div 
-              className="grid gap-1.5 sm:gap-2 flex-1 min-h-0 overflow-y-auto smooth-scroll p-1"
-              style={{
-                gridTemplateColumns: 'repeat(auto-fill, minmax(clamp(150px, 20vw, 220px), 1fr))',
-                gridAutoRows: 'minmax(clamp(140px, 18vh, 200px), max-content)',
-                alignContent: 'start'
-              }}
-            >
-              {rutinaTasks.map((task, index) => {
-                return (
-                  <UniversalTaskCard
-                    key={task.id}
-                    task={task}
-                    isAvailable={TaskActivationService.canCompleteTask(task)}
-                    isOverdue={false}
-                    onClick={() => handleTaskClick(task.id)}
-                    index={index}
-                    variant="routine"
-                  />
-                );
-              })}
-            </div>
+            {/* Draggable Task Grid */}
+            <DraggableTaskGrid
+              tasks={rutinaTasks}
+              onTaskClick={handleTaskClick}
+              onTaskReorder={handleTaskReorder}
+              isAvailableMap={isAvailableMap}
+              variant="routine"
+            />
           </motion.div>
         </div>
 
@@ -518,7 +532,7 @@ export const MVPView: FC = () => {
                   No hay tareas de incentivo disponibles
                 </div>
               ) : (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {incentivoTasksWithStatus.map((task, index) => (
                     <UniversalTaskCard
                       key={task.id}
@@ -584,8 +598,6 @@ export const MVPView: FC = () => {
                   <button
                     onClick={() => {
                       if (totalCoins >= selectedReward.cost) {
-                        // Convertir de LegacyReward a Reward para pasar al método redeemReward
-                        // Use the reward directly since we're already using the new model
                         redeemReward(selectedReward);
                         setSelectedReward(null);
                       }
