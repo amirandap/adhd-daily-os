@@ -5,6 +5,7 @@ import {
   type ActivityLog as ActivityLog
 } from '../services/database.js';
 import { extractUTCDate } from '../utils/dateUtils.js';
+import { mapFields } from '../utils/mappers.js';
 
 const router = Router();
 
@@ -28,31 +29,33 @@ router.get('/', async (req: Request, res: Response) => {
       }
     );
 
-    // Map activities to timeline format
+    // Map activities to timeline format (using mappers)
     const timeline = activities.map(r => {
+      const activity = mapFields<any>(r);
+      
       const baseEvent = {
-        id: r.fields.activity_id || r.id,
-        timestamp: r.fields.timestamp,
-        date: extractUTCDate(r.fields.timestamp),
-        coins: r.fields.coins_change,
-        difficultyFeedback: r.fields.difficulty_feedback
+        id: activity.activityId || activity.id,
+        timestamp: activity.timestamp,
+        date: extractUTCDate(activity.timestamp),
+        coins: activity.coinsChange,
+        difficultyFeedback: activity.difficultyFeedback
       };
 
-      if (r.fields.type === 'reward') {
+      if (activity.type === 'reward') {
         return {
           ...baseEvent,
           type: 'reward' as const,
-          rewardId: r.fields.reward_id,
-          rewardName: r.fields.reward_name,
-          cost: Math.abs(r.fields.coins_change) // cost is always positive
+          rewardId: activity.rewardId,
+          rewardName: activity.rewardName,
+          cost: Math.abs(activity.coinsChange)
         };
       } else {
         return {
           ...baseEvent,
           type: 'task' as const,
-          action: r.fields.action || 'complete',
-          taskId: r.fields.task_id,
-          taskName: r.fields.task_name
+          action: activity.action || 'complete',
+          taskId: activity.taskId,
+          taskName: activity.taskName
         };
       }
     });

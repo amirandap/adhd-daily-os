@@ -9,33 +9,21 @@ import {
   type Task as DatabaseTask,
   type ActivityLog
 } from '../services/database.js';
-import type { Task, TaskDbRecord } from '../types.js';
+import type { Task } from '../types.js';
 import { getTodayUTC, extractUTCDate } from '../utils/dateUtils.js';
+import { mapFields, toSnakeCase } from '../utils/mappers.js';
 
 const router = Router();
 
-// Convert database record to Task interface (optimized version without query)
+// Convert database record to Task interface (using mappers)
 const convertToTask = (
   record: { id: string; fields: any },
   progressMap: Map<string, boolean>
 ): Task => {
-  const fields = record.fields;
-  const completedToday = progressMap.get(fields.id || record.id) || false;
-
-  return {
-    id: record.id,
-    name: fields.name,
-    description: fields.description,
-    skillId: fields.skill_id || undefined,
-    taskTypeId: fields.task_type_id || undefined,
-    coins: fields.coins,
-    completed: completedToday,
-    emoji: fields.emoji,
-    startTime: fields.start_time || undefined,
-    endTime: fields.end_time || undefined,
-    bonusTime: fields.bonus_time || undefined,
-    displayOrder: fields.display_order || 0
-  };
+  const task = mapFields<Task>(record);
+  const completedToday = progressMap.get(task.id) || false;
+  
+  return { ...task, completed: completedToday };
 };
 
 // GET /api/tasks - Get all tasks (OPTIMIZED: single query for progress)
@@ -60,9 +48,12 @@ router.get('/', async (req: Request, res: Response) => {
     );
     console.log('Today progress records:', allProgress.length);
 
-    // 3. Create lookup map for O(1) access
+    // 3. Create lookup map for O(1) access (using mappers)
     const progressMap = new Map<string, boolean>(
-      allProgress.map(p => [p.fields.task_id || '', true])
+      allProgress.map(p => {
+        const log = mapFields<any>(p);
+        return [log.taskId || '', true];
+      })
     );
 
     // 4. Map tasks without additional queries
@@ -126,20 +117,22 @@ router.post('/', async (req: Request, res: Response) => {
 
     const now = new Date().toISOString();
     
-    await createRecord<TaskDbRecord>(TABLES.TASKS, {
-      task_id: id,
+    const dbRecord = toSnakeCase({
+      taskId: id,
       name,
       description,
-      skill_id: skill,
-      task_type_id: categoryId || 'rutinas',
+      skillId: skill,
+      taskTypeId: categoryId || 'rutinas',
       coins,
       emoji,
-      start_time: startTime || undefined,
-      end_time: endTime || undefined,
-      bonus_time: bonusTime || 0,
-      created_at: now,
-      updated_at: now
+      startTime: startTime || undefined,
+      endTime: endTime || undefined,
+      bonusTime: bonusTime || 0,
+      createdAt: now,
+      updatedAt: now
     });
+    
+    await createRecord(TABLES.TASKS, dbRecord);
 
     res.status(201).json({ message: 'Task created successfully' });
   } catch (error) {
@@ -167,18 +160,20 @@ router.put('/:id', async (req: Request, res: Response) => {
     const recordId = existing[0].id;
     const now = new Date().toISOString();
 
-    await updateRecord<TaskDbRecord>(TABLES.TASKS, recordId, {
+    const dbUpdate = toSnakeCase({
       name,
       description,
-      skill_id: skill,
-      task_type_id: categoryId || 'rutinas',
+      skillId: skill,
+      taskTypeId: categoryId || 'rutinas',
       coins,
       emoji,
-      start_time: startTime || undefined,
-      end_time: endTime || undefined,
-      bonus_time: bonusTime || 0,
-      updated_at: now
+      startTime: startTime || undefined,
+      endTime: endTime || undefined,
+      bonusTime: bonusTime || 0,
+      updatedAt: now
     });
+
+    await updateRecord(TABLES.TASKS, recordId, dbUpdate);
 
     res.json({ message: 'Task updated successfully' });
   } catch (error) {
@@ -228,11 +223,12 @@ router.patch('/reorder', async (req: Request, res: Response) => {
 
       const now = new Date().toISOString();
 
-      // Actualizar directamente usando el ID (no necesitamos buscar el registro)
-      await updateRecord<TaskDbRecord>(TABLES.TASKS, task.id, {
-        display_order: task.displayOrder,
-        updated_at: now
+      const dbUpdate = toSnakeCase({
+        displayOrder: task.displayOrder,
+        updatedAt: now
       });
+
+      await updateRecord(TABLES.TASKS, task.id, dbUpdate);
 
       return task.id;
     });

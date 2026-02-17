@@ -75,6 +75,7 @@ export interface TaskContextType {
   getTaskById: (taskId: string) => Task | undefined;
   isTaskCompleted: (taskId: string) => boolean;
   getTaskProgress: (taskId: string) => ProgressRecord | undefined;
+  reorderTasks: (reorderedTasks: Task[]) => void;
   
   // Alias para compatibilidad
   refreshTasks?: () => Promise<void>;

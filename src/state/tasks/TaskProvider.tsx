@@ -357,15 +357,17 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
       .sort((a, b) => {
         switch (filters.sortBy) {
           case 'time':
-            // Ordenar por hora de inicio, luego por orden
-            if (a.startTime && b.startTime) {
+            // Ordenar por displayOrder (orden manual) o por hora de inicio
+            if (a.displayOrder !== undefined && b.displayOrder !== undefined) {
+              return a.displayOrder - b.displayOrder;
+            } else if (a.startTime && b.startTime) {
               return a.startTime.localeCompare(b.startTime);
             } else if (a.startTime) {
               return -1;
             } else if (b.startTime) {
               return 1;
             }
-            return (a.order || 0) - (b.order || 0);
+            return (a.displayOrder || a.order || 0) - (b.displayOrder || b.order || 0);
             
           case 'name':
             return a.name.localeCompare(b.name);
@@ -374,7 +376,7 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
             return (b.coins || 0) - (a.coins || 0);
             
           default:
-            return (a.order || 0) - (b.order || 0);
+            return (a.displayOrder || a.order || 0) - (b.displayOrder || b.order || 0);
         }
       });
   }, [tasks, filters, todayProgress]);
@@ -402,6 +404,14 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     },
     [todayProgress]
   );
+
+  // Reordenar tareas (actualizar estado local)
+  const reorderTasks = useCallback(
+    (reorderedTasks: Task[]) => {
+      setTasks(reorderedTasks);
+    },
+    []
+  );
   
   // Construir el estado para compatibilidad con código existente
   const state = useMemo(() => ({
@@ -426,7 +436,8 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     setSortMethod,
     getTaskById,
     isTaskCompleted,
-    getTaskProgress
+    getTaskProgress,
+    reorderTasks
   }), [
     state, 
     fetchTasks,
@@ -439,7 +450,8 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     setSortMethod,
     getTaskById,
     isTaskCompleted,
-    getTaskProgress
+    getTaskProgress,
+    reorderTasks
   ]);
 
   return (

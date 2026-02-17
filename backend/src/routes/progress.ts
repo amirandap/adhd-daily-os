@@ -13,6 +13,7 @@ import { batchQueue } from '../utils/batchQueue.js';
 import { DebouncedCache } from '../utils/debounce.js';
 import { getNowUTC } from '../utils/dateUtils.js';
 import { validateBody, schemas } from '../middleware/validation.js';
+import { toSnakeCase, mapFields } from '../utils/mappers.js';
 
 const router = Router();
 
@@ -26,17 +27,19 @@ const completeTaskHandler = async (req: Request, res: Response) => {
 
     const now = getNowUTC();
 
-    // OPTIMIZATION 1: Use batch queue for creates (groups into single request)
-    const activityPromise = batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, {
+    // OPTIMIZATION 1: Use batch queue for creates (using mappers)
+    const activityData = toSnakeCase({
       type: 'task',
       action: 'complete',
-      task_id: taskId,
-      task_name: taskName,
-      coins_change: coins,
-      difficulty_feedback: difficultyFeedback || undefined,
+      taskId,
+      taskName,
+      coinsChange: coins,
+      difficultyFeedback: difficultyFeedback || undefined,
       timestamp: now,
-      created_at: now
+      createdAt: now
     });
+
+    const activityPromise = batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
 
     // Wait for activity log creation
     await activityPromise;
@@ -98,16 +101,18 @@ router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Req
 
     const now = getNowUTC();
 
-    // OPTIMIZATION: Use batch queue for create
-    await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, {
+    // OPTIMIZATION: Use batch queue for create (using mappers)
+    const activityData = toSnakeCase({
       type: 'task',
       action: 'uncomplete',
-      task_id: taskId,
-      task_name: taskName,
-      coins_change: -coins,
+      taskId,
+      taskName,
+      coinsChange: -coins,
       timestamp: now,
-      created_at: now
+      createdAt: now
     });
+
+    await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
 
     // OPTIMIZATION: Use cached stats
     let statsRecord = statsCache.get('user_stats');
@@ -162,14 +167,17 @@ router.get('/', async (req: Request, res: Response) => {
       sort: [{ field: 'timestamp', direction: 'desc' }]
     });
 
-    const progress = records.map(r => ({
-      id: r.id,
-      taskId: r.fields.task_id,
-      completed: r.fields.action === 'complete',
-      completedAt: r.fields.timestamp,
-      coinsEarned: r.fields.coins_change || 0,
-      difficultyFeedback: r.fields.difficulty_feedback
-    }));
+    const progress = records.map(r => {
+      const activity = mapFields<any>(r);
+      return {
+        id: activity.id,
+        taskId: activity.taskId,
+        completed: activity.action === 'complete',
+        completedAt: activity.timestamp,
+        coinsEarned: activity.coinsChange || 0,
+        difficultyFeedback: activity.difficultyFeedback
+      };
+    });
 
     res.json(progress);
   } catch (error) {

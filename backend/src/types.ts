@@ -58,7 +58,8 @@ export interface Task {
   startTime?: string;
   endTime?: string;
   bonusTime?: number;
-  order?: number;
+  displayOrder?: number; // Orden manual del usuario (reemplaza order)
+  order?: number; // Deprecated: usar displayOrder
   daysOfWeek?: string;
   active?: boolean;
 }
@@ -172,36 +173,7 @@ export interface TimelineEvent {
 }
 
 // ============================================
-// DATABASE RECORD TYPES (snake_case for MySQL)
+// DEPRECATED: Use mappers instead
+// Las interfaces *DbRecord ya no son necesarias.
+// Usar toCamelCase/toSnakeCase de utils/mappers.ts
 // ============================================
-
-// Types for database operations (matching actual column names)
-export interface TaskDbRecord {
-  id?: string;
-  task_id: string;
-  name: string;
-  description?: string;
-  skill_id?: string;
-  task_type_id?: string;
-  display_order?: number;
-  coins: number;
-  emoji: string;
-  start_time?: string;
-  end_time?: string;
-  bonus_time?: number;
-  created_at?: string;
-  updated_at?: string;
-}
-
-export interface RewardDbRecord {
-  id?: string;
-  reward_id: string;
-  name: string;
-  reward_type_id?: string;
-  time_slot_id?: string;
-  cost: number;
-  emoji: string;
-  ha_action?: string;
-  created_at?: string;
-  updated_at?: string;
-}

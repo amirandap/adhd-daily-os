@@ -8,6 +8,7 @@ import {
   deleteRecord,
   type Category as Category
 } from '../services/database.js';
+import { mapFields } from '../utils/mappers.js';
 
 const router = Router();
 
@@ -21,15 +22,18 @@ router.get('/', async (req: Request, res: Response) => {
       ]
     });
 
-    const categories = records.map(r => ({
-      id: r.fields.category_id,
-      name: r.fields.name,
-      emoji: r.fields.emoji,
-      type: r.fields.type,
-      applicableTo: r.fields.applicable_to,
-      orderIndex: r.fields.order_index,
-      metadata: r.fields.metadata ? JSON.parse(r.fields.metadata) : undefined
-    }));
+    const categories = records.map(r => {
+      const cat = mapFields<any>(r);
+      return {
+        id: cat.categoryId,
+        name: cat.name,
+        emoji: cat.emoji,
+        type: cat.type,
+        applicableTo: cat.applicableTo,
+        orderIndex: cat.orderIndex,
+        metadata: cat.metadata ? JSON.parse(cat.metadata) : undefined
+      };
+    });
 
     res.json(categories);
   } catch (error) {

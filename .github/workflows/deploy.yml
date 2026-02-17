@@ -11,6 +11,15 @@ jobs:
     runs-on: ubuntu-latest
     
     steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      
       - name: Deploy to Server
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -25,7 +34,13 @@ jobs:
             
             # Pull latest changes
             echo "📥 Pulling latest changes..."
-git pull origin main || exit 1
+            git pull origin main || exit 1
+            
+            # Ensure correct Node.js version
+            echo "🔧 Checking Node.js version..."
+            export NVM_DIR="$HOME/.nvm"
+            [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+            nvm use || echo "⚠️ NVM not found, using system Node.js"
             echo "🔐 Checking environment files..."
             if [ ! -f ".env" ]; then
               echo "❌ Error: Frontend .env file not found!"

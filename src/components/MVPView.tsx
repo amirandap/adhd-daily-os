@@ -33,7 +33,9 @@ export const MVPView: FC = () => {
     state: taskState, 
     completeTask: completeTaskAction, 
     uncompleteTask: uncompleteTaskAction,
-    getTaskById 
+    getTaskById,
+    reorderTasks,
+    fetchTasks
   } = useTaskContext();
   const { 
     rewards, 
@@ -115,8 +117,13 @@ export const MVPView: FC = () => {
       return taskType !== 'incentivos'; // Mostrar todas las tareas EXCEPTO incentivos
     });
     
-    // Ordenar por start_time (hora de inicio)
+    // Ordenar por displayOrder (orden manual) si existe, sino por start_time
     return rutinas.sort((a, b) => {
+      // Priorizar displayOrder (orden manual del usuario)
+      if (a.displayOrder !== undefined && b.displayOrder !== undefined) {
+        return a.displayOrder - b.displayOrder;
+      }
+      // Fallback: ordenar por hora de inicio
       const timeA = (a as any).start_time || a.startTime || '23:59';
       const timeB = (b as any).start_time || b.startTime || '23:59';
       return timeA.localeCompare(timeB);
@@ -242,6 +249,11 @@ export const MVPView: FC = () => {
 
   const handleTaskReorder = async (reorderedTasks: any[]) => {
     try {
+      // Actualizar estado local inmediatamente (optimistic update)
+      reorderTasks(reorderedTasks);
+      
+      Logger.debug('🔄 Reordenando tareas:', reorderedTasks.map(t => ({ id: t.id, name: t.name, displayOrder: t.displayOrder })));
+      
       // Preparar datos para el API
       const tasksToUpdate = reorderedTasks.map(task => ({
         id: task.id,
@@ -255,6 +267,8 @@ export const MVPView: FC = () => {
     } catch (error) {
       Logger.error(' Error al reordenar tareas:', error);
       alert('No se pudo guardar el nuevo orden. Inténtalo de nuevo.');
+      // Recargar tareas en caso de error para revertir cambios
+      fetchTasks();
     }
   };
 

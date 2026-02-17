@@ -6,6 +6,7 @@ import {
   type UserStats as UserStats,
   type ActivityLog as ActivityLog
 } from '../services/database.js';
+import { mapFields, toSnakeCase } from '../utils/mappers.js';
 
 const router = Router();
 
@@ -23,18 +24,19 @@ router.get('/', async (req: Request, res: Response) => {
       });
     }
 
-    const stats = records[0].fields;
+    const stats = mapFields<any>(records[0]);
     
     // Calculate availableCoins from Activity_Log (source of truth)
     const activityLogs = await getAllRecords<ActivityLog>(TABLES.ACTIVITY_LOG);
     const availableCoins = activityLogs.reduce((sum, log) => {
-      return sum + (log.fields.coins_change || 0);
+      const activity = mapFields<any>(log);
+      return sum + (activity.coinsChange || 0);
     }, 0);
     
     res.json({
-      totalCoins: Math.max(availableCoins, stats.total_coins), // Use max to handle debounced updates
-      tasksCompleted: stats.tasks_completed,
-      currentStreak: stats.current_streak,
+      totalCoins: Math.max(availableCoins, stats.totalCoins),
+      tasksCompleted: stats.tasksCompleted,
+      currentStreak: stats.currentStreak,
       availableCoins: availableCoins
     });
   } catch (error) {
@@ -70,12 +72,14 @@ router.put('/', async (req: Request, res: Response) => {
     const recordId = records[0].id;
     const now = new Date().toISOString();
 
-    await updateRecord<UserStats>(TABLES.USER_STATS, recordId, {
-      total_coins: totalCoins,
-      tasks_completed: tasksCompleted,
-      current_streak: currentStreak,
-      last_updated: now
+    const dbUpdate = toSnakeCase({
+      totalCoins,
+      tasksCompleted,
+      currentStreak,
+      lastUpdated: now
     });
+
+    await updateRecord<UserStats>(TABLES.USER_STATS, recordId, dbUpdate);
 
     res.json({ message: 'Stats updated successfully' });
   } catch (error) {

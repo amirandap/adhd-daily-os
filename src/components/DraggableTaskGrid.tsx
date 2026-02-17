@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { FC } from 'react';
 import {
   DndContext,
@@ -34,6 +34,7 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
   variant = 'routine',
 }) => {
   const [items, setItems] = useState(tasks);
+  const isReorderingRef = useRef(false);
 
   // Configurar sensores para drag and drop
   const sensors = useSensors(
@@ -54,6 +55,8 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
       return;
     }
 
+    isReorderingRef.current = true;
+
     setItems((items) => {
       const oldIndex = items.findIndex((item) => item.id === active.id);
       const newIndex = items.findIndex((item) => item.id === over.id);
@@ -66,17 +69,37 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
         displayOrder: index + 1,
       }));
 
-      // Notificar al componente padre del nuevo orden
-      onTaskReorder(updatedItems);
+      // Llamar al callback en el próximo tick para evitar actualización durante render
+      setTimeout(() => {
+        onTaskReorder(updatedItems);
+        // Resetear el flag después de un tiempo
+        setTimeout(() => {
+          isReorderingRef.current = false;
+        }, 100);
+      }, 0);
 
       return updatedItems;
     });
   };
 
   // Sincronizar items cuando las tareas cambien desde el padre
-  if (JSON.stringify(items.map(i => i.id)) !== JSON.stringify(tasks.map(t => t.id))) {
-    setItems(tasks);
-  }
+  // Solo si no estamos en medio de un reordenamiento
+  useEffect(() => {
+    if (isReorderingRef.current) {
+      return;
+    }
+
+    // Comparar IDs para detectar si hay tareas nuevas/eliminadas
+    const taskIds = tasks.map(t => t.id).sort().join(',');
+    const itemIds = items.map(i => i.id).sort().join(',');
+    
+    // Solo actualizar si hay cambios en las tareas (nuevas, eliminadas, o completamente diferentes)
+    if (taskIds !== itemIds) {
+      console.log('🔄 Sincronizando tareas desde el padre');
+      setItems(tasks);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks]); // Solo sincronizar cuando tasks cambie, no items
 
   return (
     <DndContext

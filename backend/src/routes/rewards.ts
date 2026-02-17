@@ -10,48 +10,43 @@ import {
   type ActivityLog,
   type UserStats
 } from '../services/database.js';
-import type { Reward, RewardDbRecord } from '../types.js';
+import type { Reward } from '../types.js';
 import { getNowUTC } from '../utils/dateUtils.js';
 import { HomeAssistantService } from '../services/homeassistant.service.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
+import { mapFields, toSnakeCase } from '../utils/mappers.js';
 
 const router = Router();
 
-// Convert database record to Reward interface
+// Convert database record to Reward interface (using mappers)
 const convertToReward = (record: { id: string; fields: any }): Reward => {
-  const fields = record.fields;
+  const reward = mapFields<Reward>(record);
   
-  // database returns arrays para campos de tipo "Link to another record"
-  // Extraer el primer elemento o usar string vacío
+  // Helper for extracting first element from arrays (for Link to another record fields)
   const getFirstOrEmpty = (value: string | string[] | undefined): string => {
     if (!value) return '';
     if (Array.isArray(value)) return value[0] || '';
     return value;
   };
   
-  // Obtener database record IDs y extraer si son arrays
-  const rewardTypeRecordId = getFirstOrEmpty(fields.reward_type) || getFirstOrEmpty(fields.reward_type_id);
-  const timeSlotRecordId = getFirstOrEmpty(fields.time_slot) || getFirstOrEmpty(fields.time_slot_id);
+  // Extract record IDs if they are arrays
+  const rewardTypeRecordId = getFirstOrEmpty(reward.rewardTypeId);
+  const timeSlotRecordId = getFirstOrEmpty(reward.timeSlotId);
   
-  // Parsear Home Assistant action si existe
+  // Parse Home Assistant action if exists
   let homeAssistantAction = undefined;
-  if (fields.ha_action) {
+  if (reward.ha_action) {
     try {
-      homeAssistantAction = JSON.parse(fields.ha_action);
+      homeAssistantAction = JSON.parse(reward.ha_action);
     } catch (error) {
       console.error('Error parsing ha_action JSON:', error);
     }
   }
   
   return {
-    id: record.id,
-    name: fields.name,
+    ...reward,
     rewardTypeId: rewardTypeRecordId,
     timeSlotId: timeSlotRecordId,
-    cost: fields.cost,
-    emoji: fields.emoji,
-    
-    // Home Assistant action si existe
     homeAssistantAction
   };
 };
@@ -113,16 +108,18 @@ router.post('/', async (req: Request, res: Response) => {
 
     const now = new Date().toISOString();
     
-    await createRecord<RewardDbRecord>(TABLES.REWARDS, {
-      reward_id: id,
+    const dbRecord = toSnakeCase({
+      rewardId: id,
       name,
-      reward_type_id: type,
-      time_slot_id: categoryId || 'premios',
+      rewardTypeId: type,
+      timeSlotId: categoryId || 'premios',
       cost,
       emoji,
-      created_at: now,
-      updated_at: now
+      createdAt: now,
+      updatedAt: now
     });
+    
+    await createRecord(TABLES.REWARDS, dbRecord);
 
     res.status(201).json({ message: 'Reward created successfully' });
   } catch (error) {
@@ -149,14 +146,16 @@ router.put('/:id', async (req: Request, res: Response) => {
     const recordId = existing[0].id;
     const now = new Date().toISOString();
 
-    await updateRecord<RewardDbRecord>(TABLES.REWARDS, recordId, {
+    const dbUpdate = toSnakeCase({
       name,
-      reward_type_id: type,
-      time_slot_id: categoryId || 'premios',
+      rewardTypeId: type,
+      timeSlotId: categoryId || 'premios',
       cost,
       emoji,
-      updated_at: now
+      updatedAt: now
     });
+
+    await updateRecord(TABLES.REWARDS, recordId, dbUpdate);
 
     res.json({ message: 'Reward updated successfully' });
   } catch (error) {
@@ -243,15 +242,17 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
 
     const now = getNowUTC();
 
-    // 5. Create activity log entry for reward redemption
-    await createRecord<ActivityLog>(TABLES.ACTIVITY_LOG, {
+    // 5. Create activity log entry for reward redemption (using mappers)
+    const activityData = toSnakeCase({
       type: 'reward',
-      reward_id: rewardId,
-      reward_name: rewardName,
-      coins_change: -cost, // Negative because coins are being spent
+      rewardId,
+      rewardName,
+      coinsChange: -cost,
       timestamp: now,
-      created_at: now
+      createdAt: now
     });
+
+    await createRecord<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
 
     // 6. Update user stats (deduct coins)
     const newCoins = stats.total_coins - cost;
