@@ -471,7 +471,7 @@ export async function deleteRecord(
     
     // Obtener antes de borrar
     let whereClause = 'WHERE id = ?';
-    let params: any[] = [recordId];
+    const params: any[] = [recordId];
     
     // Verificar child_id si es tabla multi-tenant (seguridad)
     if (MULTI_TENANT_TABLES.includes(tableName as any)) {

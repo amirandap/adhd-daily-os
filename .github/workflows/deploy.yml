@@ -4,11 +4,54 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      skip_checks:
+        description: 'Skip CI checks (emergency deploy)'
+        required: false
+        default: 'false'
 
 jobs:
-  deploy:
-    name: Deploy Application
+  # Validación pre-deploy (se puede saltar solo manualmente)
+  pre-deploy-checks:
+    name: 🔍 Pre-Deploy Validations
     runs-on: ubuntu-latest
+    if: github.event.inputs.skip_checks != 'true'
+    
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
+      
+      - name: 🔧 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      
+      - name: 📦 Install frontend dependencies
+        run: npm ci --production=false
+      
+      - name: 🏗️ Test frontend build
+        run: npm run build
+        env:
+          NODE_ENV: production
+      
+      - name: 📦 Install backend dependencies
+        working-directory: ./backend
+        run: npm ci --production=false
+      
+      - name: 🔨 Test backend build
+        working-directory: ./backend
+        run: npm run build
+
+  deploy:
+    name: 🚀 Deploy Application
+    runs-on: ubuntu-latest
+    needs: [pre-deploy-checks]
+    if: |
+      always() && 
+      (needs.pre-deploy-checks.result == 'success' || 
+       needs.pre-deploy-checks.result == 'skipped')
     
     steps:
       - name: Checkout code
@@ -32,15 +75,23 @@ jobs:
             # Navigate to project directory
             cd /opt/chichirutinas
             
+            # Store current commit for potential rollback
+            CURRENT_COMMIT=$(git rev-parse HEAD)
+            echo "📌 Current commit: $CURRENT_COMMIT"
+            
             # Pull latest changes
             echo "📥 Pulling latest changes..."
             git pull origin main || exit 1
+            NEW_COMMIT=$(git rev-parse HEAD)
+            echo "🆕 New commit: $NEW_COMMIT"
             
             # Ensure correct Node.js version
             echo "🔧 Checking Node.js version..."
             export NVM_DIR="$HOME/.nvm"
             [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
             nvm use || echo "⚠️ NVM not found, using system Node.js"
+            
+            # Verify environment files
             echo "🔐 Checking environment files..."
             if [ ! -f ".env" ]; then
               echo "❌ Error: Frontend .env file not found!"
@@ -51,43 +102,108 @@ jobs:
               exit 1
             fi
             
-            # Install frontend dependencies if package.json changed
+            # Function to rollback on failure
+            rollback() {
+              echo "⚠️ Deployment failed, rolling back to $CURRENT_COMMIT..."
+              git reset --hard $CURRENT_COMMIT
+              echo "🔄 Restarting services with previous version..."
+              sudo pm2 restart chichirutinas-backend
+              exit 1
+            }
+            
+            # Install frontend dependencies
             echo "📦 Installing frontend dependencies..."
-            npm ci --production=false || exit 1
+            npm ci --production=false || rollback
             
             # Build frontend
             echo "🏗️ Building frontend..."
-            NODE_ENV=production npm run build || exit 1
-
-            # Reload nginx so new static files are served
-            echo "🔁 Reloading nginx to serve the new build..."
-            sudo systemctl reload nginx || sudo nginx -s reload || echo "⚠️ nginx reload failed"
+            NODE_ENV=production npm run build || rollback
             
-            # Install backend dependencies if package.json changed
+            # Verify frontend build
+            if [ ! -d "dist" ] || [ ! -f "dist/index.html" ]; then
+              echo "❌ Frontend build verification failed!"
+              rollback
+            fi
+            echo "✅ Frontend build verified"
+            
+            # Reload nginx to serve new static files
+            echo "🔁 Reloading nginx..."
+            if command -v systemctl &> /dev/null; then
+              sudo systemctl reload nginx || echo "⚠️ nginx reload failed (non-critical)"
+            else
+              sudo nginx -s reload || echo "⚠️ nginx reload failed (non-critical)"
+            fi
+            
+            # Install backend dependencies
             echo "📦 Installing backend dependencies..."
             cd backend
-            npm ci --production=false || exit 1
+            npm ci --production=false || rollback
             
-            # Build backend (if needed)
+            # Build backend
             echo "🔨 Building backend (TypeScript)..."
-            npm run build || echo "⚠️ No build script, skipping..."
+            npm run build || rollback
+            
+            # Verify backend build
+            if [ ! -d "dist" ] || [ ! -f "dist/server.js" ]; then
+              echo "❌ Backend build verification failed!"
+              cd ..
+              rollback
+            fi
+            echo "✅ Backend build verified"
             
             # Restart backend with PM2
-            echo "🔄 Restarting backend..."
-            sudo pm2 restart chichirutinas-backend || exit 1
+            echo "🔄 Restarting backend with PM2..."
+            sudo pm2 restart chichirutinas-backend || rollback
             
-            # Check PM2 status
+            # Wait for backend to start
+            echo "⏳ Waiting for backend to start..."
+            sleep 5
+            
+            # Health check with retries
+            echo "🏥 Running health check..."
+            HEALTH_CHECK_PASSED=false
+            for i in {1..10}; do
+              if curl -f -s http://localhost:3001/health > /dev/null 2>&1; then
+                echo "✅ Health check passed (attempt $i)"
+                HEALTH_CHECK_PASSED=true
+                break
+              fi
+              echo "⏳ Health check attempt $i/10 failed, retrying..."
+              sleep 2
+            done
+            
+            if [ "$HEALTH_CHECK_PASSED" = false ]; then
+              echo "❌ Backend health check failed after 10 attempts!"
+              cd ..
+              rollback
+            fi
+            
+            # Display PM2 status
+            echo "📊 PM2 Status:"
             sudo pm2 list
             
-            # Verify backend is running
-            sleep 3
-            echo "🏥 Health check..."
-            curl -f http://localhost:3001/health || echo "⚠️ Backend health check failed"
+            # Clear old PM2 logs
+            echo "🧹 Clearing old PM2 logs..."
+            sudo pm2 flush
             
-            # Clear PM2 logs (optional)
-            pm2 flush
-            
+            # Deployment summary
+            echo ""
+            echo "✨ ═══════════════════════════════════════════"
             echo "✅ Deployment completed successfully!"
+            echo "═══════════════════════════════════════════"
+            echo "🆕 Deployed commit: $NEW_COMMIT"
             echo "🌐 Frontend: https://app.example.com"
             echo "🔌 Backend API: https://app.example.com/api"
+            echo "🏥 Health: https://app.example.com/api/health"
             echo "🔐 Security: API Key authentication enabled"
+            echo "═══════════════════════════════════════════"
+      
+      - name: 🎉 Notify Success
+        if: success()
+        run: |
+          echo "::notice::Deployment successful to https://app.example.com"
+      
+      - name: ❌ Notify Failure
+        if: failure()
+        run: |
+          echo "::error::Deployment failed - check logs above"
