@@ -8,9 +8,8 @@ import { ApiService } from '../core/services/api.service';
 import type { Task as APITask, Reward, TaskCategory, RewardCategory } from '../models/interfaces';
 
 // Tipos locales basados en la API (extended from API Task)
-interface Task extends APITask {
-  // AdminPanel uses skillId and categoryId for legacy compatibility
-}
+// AdminPanel uses skillId and categoryId for legacy compatibility
+type Task = APITask;
 
 interface EditFormState {
   name?: string;
