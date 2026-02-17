@@ -328,7 +328,12 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
   const filteredTasks = useMemo(() => {
     // Safety check: ensure tasks is an array
     if (!Array.isArray(tasks)) {
-      console.error('Tasks is not an array:', tasks);
+      console.error('❌ Tasks is not an array:', tasks);
+      return [];
+    }
+    
+    if (tasks.length === 0) {
+      console.log('ℹ️ No hay tareas cargadas todavía');
       return [];
     }
     

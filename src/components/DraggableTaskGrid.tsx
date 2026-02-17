@@ -86,6 +86,7 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
   // Solo si no estamos en medio de un reordenamiento
   useEffect(() => {
     if (isReorderingRef.current) {
+      console.log('⏸️ DraggableTaskGrid: Skipping sync, reordering in progress');
       return;
     }
 
@@ -95,7 +96,10 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
     
     // Solo actualizar si hay cambios en las tareas (nuevas, eliminadas, o completamente diferentes)
     if (taskIds !== itemIds) {
-      console.log('🔄 Sincronizando tareas desde el padre');
+      console.log('🔄 DraggableTaskGrid: Sincronizando tareas desde el padre', {
+        tasks: tasks.length,
+        items: items.length
+      });
       setItems(tasks);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -249,12 +249,22 @@ export const MVPView: FC = () => {
 
   const handleTaskReorder = async (reorderedTasks: any[]) => {
     try {
+      // IMPORTANTE: Mantener las tareas que NO fueron reordenadas (ej: incentivos)
+      // Solo actualizar las tareas que están en reorderedTasks
+      const reorderedIds = new Set(reorderedTasks.map(t => t.id));
+      const unchangedTasks = taskState.tasks.filter(t => !reorderedIds.has(t.id));
+      const allTasks = [...reorderedTasks, ...unchangedTasks];
+      
+      Logger.debug('🔄 Reordenando tareas:', {
+        reordenadas: reorderedTasks.length,
+        sinCambios: unchangedTasks.length,
+        total: allTasks.length
+      });
+      
       // Actualizar estado local inmediatamente (optimistic update)
-      reorderTasks(reorderedTasks);
+      reorderTasks(allTasks);
       
-      Logger.debug('🔄 Reordenando tareas:', reorderedTasks.map(t => ({ id: t.id, name: t.name, displayOrder: t.displayOrder })));
-      
-      // Preparar datos para el API
+      // Preparar datos para el API (solo las reordenadas)
       const tasksToUpdate = reorderedTasks.map(task => ({
         id: task.id,
         displayOrder: task.displayOrder
@@ -263,9 +273,9 @@ export const MVPView: FC = () => {
       // Llamar al API para guardar el nuevo orden
       await TaskRepository.reorder(tasksToUpdate);
       
-      Logger.info(' Tareas reordenadas exitosamente');
+      Logger.info('✅ Tareas reordenadas exitosamente');
     } catch (error) {
-      Logger.error(' Error al reordenar tareas:', error);
+      Logger.error('❌ Error al reordenar tareas:', error);
       alert('No se pudo guardar el nuevo orden. Inténtalo de nuevo.');
       // Recargar tareas en caso de error para revertir cambios
       fetchTasks();
