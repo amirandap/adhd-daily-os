@@ -43,6 +43,10 @@ git pull origin main || exit 1
             # Build frontend
             echo "🏗️ Building frontend..."
             NODE_ENV=production npm run build || exit 1
+
+            # Reload nginx so new static files are served
+            echo "🔁 Reloading nginx to serve the new build..."
+            sudo systemctl reload nginx || sudo nginx -s reload || echo "⚠️ nginx reload failed"
             
             # Install backend dependencies if package.json changed
             echo "📦 Installing backend dependencies..."
