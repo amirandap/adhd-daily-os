@@ -1,0 +1,110 @@
+/**
+ * React Query Configuration
+ * Configuración centralizada del QueryClient con mejores prácticas
+ */
+import { QueryClient } from '@tanstack/react-query';
+import { Logger } from '../utils/logger';
+
+/**
+ * Configuración por defecto para todas las queries
+ */
+const defaultQueryConfig = {
+  queries: {
+    // Tiempo que los datos se consideran "fresh" (sin re-fetch automático)
+    staleTime: 1000 * 60 * 2, // 2 minutos
+    
+    // Tiempo que los datos se mantienen en cache antes de ser garbage collected
+    gcTime: 1000 * 60 * 10, // 10 minutos (anteriormente cacheTime)
+    
+    // Re-intentos en caso de error
+    retry: 2,
+    retryDelay: (attemptIndex: number) => Math.min(1000 * 2 ** attemptIndex, 30000),
+    
+    // Refetch automático en diferentes situaciones
+    refetchOnWindowFocus: true, // Refetch cuando el usuario regresa a la app
+    refetchOnMount: true, // Refetch al montar el componente si los datos están stale
+    refetchOnReconnect: true, // Refetch cuando se recupera la conexión
+    
+    // No refetch en intervalo por defecto (lo configuraremos por query cuando sea necesario)
+    refetchInterval: undefined,
+  },
+  mutations: {
+    // Re-intentos para mutaciones (más conservador)
+    retry: 1,
+    onError: (error: Error) => {
+      Logger.error('❌ Mutation error:', error);
+    },
+  },
+};
+
+/**
+ * Instancia del QueryClient para toda la aplicación
+ */
+export const queryClient = new QueryClient({
+  defaultOptions: defaultQueryConfig,
+});
+
+/**
+ * Query Keys centralizados
+ * Usar estos keys asegura consistencia y facilita invalidaciones
+ */
+export const queryKeys = {
+  // Tasks
+  tasks: ['tasks'] as const,
+  task: (id: string) => ['tasks', id] as const,
+  
+  // Progress
+  progress: ['progress'] as const,
+  todayProgress: ['progress', 'today'] as const,
+  progressByDate: (date: string) => ['progress', date] as const,
+  
+  // Rewards
+  rewards: ['rewards'] as const,
+  reward: (id: string) => ['rewards', id] as const,
+  rewardCategories: ['reward-categories'] as const,
+  
+  // User Stats
+  userStats: ['user-stats'] as const,
+  
+  // Categories
+  categories: ['categories'] as const,
+  
+  // Timeline
+  timeline: ['timeline'] as const,
+  timelineByDate: (date: string) => ['timeline', date] as const,
+  
+  // Calendar
+  calendar: ['calendar'] as const,
+  calendarEvents: ['calendar', 'events'] as const,
+  calendarTodayEvents: ['calendar', 'events', 'today'] as const,
+  calendarEventsByDate: (date: string) => ['calendar', 'events', date] as const,
+} as const;
+
+/**
+ * Helper para invalidar múltiples queries relacionadas
+ */
+export const invalidateRelatedQueries = async (type: 'task' | 'reward' | 'all') => {
+  switch (type) {
+    case 'task':
+      // Cuando se completa/descompleta una tarea, invalidar:
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.progress }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.userStats }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.timeline }),
+      ]);
+      break;
+      
+    case 'reward':
+      // Cuando se redime una recompensa, invalidar:
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.userStats }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.timeline }),
+      ]);
+      break;
+      
+    case 'all':
+      // Invalidar todo (útil en cambio de día o sync completo)
+      await queryClient.invalidateQueries();
+      break;
+  }
+};

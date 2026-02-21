@@ -61,9 +61,9 @@ export interface TaskContextType {
   
   // Acciones para gestionar tareas
   fetchTasks: () => Promise<void>;
-  completeTask: (taskId: string, difficultyFeedback?: DifficultyFeedback) => Promise<ProgressRecord>;
+  completeTask: (taskId: string, difficultyFeedback?: DifficultyFeedback) => Promise<ProgressRecord | undefined>;
   uncompleteTask: (taskId: string) => Promise<void>;
-  toggleTask: (taskId: string, difficultyFeedback?: DifficultyFeedback) => Promise<void | ProgressRecord>;
+  toggleTask: (taskId: string, difficultyFeedback?: DifficultyFeedback) => Promise<ProgressRecord | undefined>;
   
   // Acciones para filtrado
   setCategoryFilter: (category?: string) => void;

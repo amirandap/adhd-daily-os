@@ -1,13 +1,18 @@
 /**
- * ICS Calendar Provider
- * Proveedor del contexto para el calendario ICS
+ * ICS Calendar Provider - Refactorizado con React Query
+ * Proveedor del contexto para el calendario ICS usando React Query
  */
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { ICSCalendarContext } from './ICSCalendarContext';
 import type { ICSCalendarContextType } from './ICSCalendarContext';
-import type { ChichiCalendarEvent, CalendarState, ICSCalendarConfig } from '../types/icsCalendar';
-import { ICSCalendarService } from '../services/icsCalendar.service';
+import type { ChichiCalendarEvent, CalendarState } from '../types/icsCalendar';
+
+// React Query hooks
+import {
+  useCalendarEvents,
+  useIsCalendarConfigured,
+} from '../hooks/reactQuery';
 import { environment } from '../core/config/environment';
 
 interface ICSCalendarProviderProps {
@@ -15,157 +20,111 @@ interface ICSCalendarProviderProps {
   defaultFeedUrl?: string;
 }
 
-export const ICSCalendarProvider: React.FC<ICSCalendarProviderProps> = ({ 
-  children, 
-  defaultFeedUrl 
+export const ICSCalendarProvider: React.FC<ICSCalendarProviderProps> = ({
+  children,
+  defaultFeedUrl,
 }) => {
-  // Estado del calendario
-  const [state, setState] = useState<CalendarState>({
-    events: [],
-    loading: false,
-    error: null,
-    feedUrl: defaultFeedUrl || environment.calendar.defaultIcsUrl,
-    lastFetchTime: undefined
-  });
+  const feedUrl = defaultFeedUrl || environment.calendar.defaultIcsUrl;
+  const isConfigured = useIsCalendarConfigured();
 
-  // Servicio de calendario (instancia única)
-  const [calendarService, setCalendarService] = useState<ICSCalendarService | null>(null);
+  // React Query hook para eventos del calendario
+  const {
+    data: events = [],
+    isLoading: loading,
+    error: queryError,
+    refetch: refreshEvents,
+  } = useCalendarEvents();
 
-  // Inicializar servicio cuando se configure la URL
-  useEffect(() => {
-    if (state.feedUrl) {
-      const config: ICSCalendarConfig = {
-        feedUrl: state.feedUrl,
-        refreshIntervalMinutes: environment.calendar.refreshInterval,
-        timezone: 'America/Mexico_City'
-      };
-      
-      const service = new ICSCalendarService(config);
-      setCalendarService(service);
-    } else {
-      setCalendarService(null);
-    }
-  }, [state.feedUrl]);
+  // Estado para backward compatibility
+  const state: CalendarState = useMemo(
+    () => ({
+      events,
+      loading,
+      error: queryError?.message || null,
+      feedUrl,
+      lastFetchTime: undefined, // React Query maneja esto internamente
+    }),
+    [events, loading, queryError, feedUrl]
+  );
 
   /**
    * Configura la URL del feed ICS
+   * TODO: Implementar con React Query mutation si se necesita cambiar dinámicamente
    */
-  const setFeedUrl = useCallback((url: string) => {
-    setState(prev => ({
-      ...prev,
-      feedUrl: url,
-      error: null
-    }));
+  const setFeedUrl = useCallback((_url: string) => {
+    console.warn('setFeedUrl no implementado dinámicamente con React Query. Usar variable de entorno.');
   }, []);
 
   /**
-   * Refresca los eventos del calendario
-   */
-  const refreshEvents = useCallback(async () => {
-    if (!calendarService) {
-      setState(prev => ({
-        ...prev,
-        error: 'No se ha configurado el calendario'
-      }));
-      return;
-    }
-
-    setState(prev => ({
-      ...prev,
-      loading: true,
-      error: null
-    }));
-
-    try {
-      const events = await calendarService.fetchEvents();
-      setState(prev => ({
-        ...prev,
-        events,
-        loading: false,
-        lastFetchTime: new Date()
-      }));
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Error desconocido';
-      setState(prev => ({
-        ...prev,
-        loading: false,
-        error: errorMessage
-      }));
-    }
-  }, [calendarService]);
-
-  /**
-   * Obtiene eventos de hoy
+   * Obtiene eventos de hoy desde el cache o hace fetch
+   * Nota: Para usar esto correctamente, los componentes deberían usar useTodayCalendarEvents directamente
    */
   const getTodayEvents = useCallback(async (): Promise<ChichiCalendarEvent[]> => {
-    if (!calendarService) {
-      throw new Error('No se ha configurado el calendario');
-    }
-
-    try {
-      return await calendarService.getTodayEvents();
-    } catch (error) {
-      console.error('Error obteniendo eventos de hoy:', error);
-      throw error;
-    }
-  }, [calendarService]);
+    // Retornar eventos filtrados de hoy desde el cache actual
+    const now = new Date();
+    const today = now.toISOString().split('T')[0];
+    
+    return events.filter(event => {
+      const eventDate = new Date(event.startTime).toISOString().split('T')[0];
+      return eventDate === today;
+    });
+  }, [events]);
 
   /**
-   * Obtiene eventos para una fecha específica
+   * Obtiene eventos para una fecha específica desde el cache
    */
   const getEventsForDate = useCallback(async (date: string): Promise<ChichiCalendarEvent[]> => {
-    if (!calendarService) {
-      throw new Error('No se ha configurado el calendario');
-    }
-
-    try {
-      return await calendarService.fetchEvents({ date });
-    } catch (error) {
-      console.error(`Error obteniendo eventos para ${date}:`, error);
-      throw error;
-    }
-  }, [calendarService]);
+    return events.filter(event => {
+      const eventDate = new Date(event.startTime).toISOString().split('T')[0];
+      return eventDate === date;
+    });
+  }, [events]);
 
   /**
    * Marca un evento como completado
+   * TODO: Implementar mutation si el estado se guarda en el servidor
    */
-  const markEventCompleted = useCallback((eventId: string) => {
-    if (!calendarService) return;
-
-    setState(prev => ({
-      ...prev,
-      events: calendarService.markEventCompleted(eventId, prev.events)
-    }));
-  }, [calendarService]);
+  const markEventCompleted = useCallback((_eventId: string) => {
+    console.warn('markEventCompleted no implementado con React Query. Considerar mutation.');
+  }, []);
 
   /**
    * Marca un evento como no completado
    */
-  const markEventIncomplete = useCallback((eventId: string) => {
-    if (!calendarService) return;
+  const markEventIncomplete = useCallback((_eventId: string) => {
+    console.warn('markEventIncomplete no implementado con React Query. Considerar mutation.');
+  }, []);
 
-    setState(prev => ({
-      ...prev,
-      events: calendarService.markEventIncomplete(eventId, prev.events)
-    }));
-  }, [calendarService]);
+  // Adapter para refreshEvents
+  const handleRefreshEvents = useCallback(async () => {
+    await refreshEvents();
+  }, [refreshEvents]);
 
   // Valor del contexto
-  const contextValue: ICSCalendarContextType = {
-    state,
-    setFeedUrl,
-    refreshEvents,
-    getTodayEvents,
-    getEventsForDate,
-    markEventCompleted,
-    markEventIncomplete,
-    isConfigured: !!state.feedUrl && !!calendarService,
-    feedUrl: state.feedUrl
-  };
-
-  return (
-    <ICSCalendarContext.Provider value={contextValue}>
-      {children}
-    </ICSCalendarContext.Provider>
+  const contextValue: ICSCalendarContextType = useMemo(
+    () => ({
+      state,
+      setFeedUrl,
+      refreshEvents: handleRefreshEvents,
+      getTodayEvents,
+      getEventsForDate,
+      markEventCompleted,
+      markEventIncomplete,
+      isConfigured,
+      feedUrl,
+    }),
+    [
+      state,
+      setFeedUrl,
+      handleRefreshEvents,
+      getTodayEvents,
+      getEventsForDate,
+      markEventCompleted,
+      markEventIncomplete,
+      isConfigured,
+      feedUrl,
+    ]
   );
+
+  return <ICSCalendarContext.Provider value={contextValue}>{children}</ICSCalendarContext.Provider>;
 };
