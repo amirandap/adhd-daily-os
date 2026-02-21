@@ -76,7 +76,7 @@ router.get('/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     
-    const records = await findRecordsByField<Reward>(TABLES.REWARDS, 'reward_id', id);
+    const records = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id);
 
     if (records.length === 0) {
       return res.status(404).json({ error: 'Reward not found' });
@@ -101,7 +101,7 @@ router.post('/', async (req: Request, res: Response) => {
     }
 
     // Verificar si ya existe
-    const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'reward_id', id);
+    const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id);
     if (existing.length > 0) {
       return res.status(409).json({ error: 'Reward with this ID already exists' });
     }
@@ -138,7 +138,7 @@ router.put('/:id', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
-    const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'reward_id', id);
+    const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id);
     if (existing.length === 0) {
       return res.status(404).json({ error: 'Reward not found' });
     }
@@ -169,7 +169,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
-    const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'reward_id', id);
+    const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id);
     if (existing.length === 0) {
       return res.status(404).json({ error: 'Reward not found' });
     }
@@ -191,7 +191,7 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     const { id: rewardId } = req.params;
 
     // 1. Get reward info
-    const rewardRecords = await findRecordsByField<Reward>(TABLES.REWARDS, 'reward_id', rewardId);
+    const rewardRecords = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', rewardId);
     if (rewardRecords.length === 0) {
       return res.status(404).json({ error: 'Reward not found' });
     }
