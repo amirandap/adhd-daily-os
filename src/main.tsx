@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Logger } from './utils/logger'
+import './utils/strictMode' // Import para logging de StrictMode
 
 // Global error handler for unhandled promise rejections
 window.addEventListener('unhandledrejection', (event) => {
@@ -12,10 +13,16 @@ window.addEventListener('unhandledrejection', (event) => {
   event.preventDefault();
 });
 
+// Solo usar StrictMode en desarrollo para detectar side effects
+// En producción, deshabilitarlo para evitar el overhead
+const AppWrapper = import.meta.env.DEV 
+  ? ({ children }: { children: React.ReactNode }) => <StrictMode>{children}</StrictMode>
+  : ({ children }: { children: React.ReactNode }) => <>{children}</>;
+
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>
+  <AppWrapper>
     <ErrorBoundary>
       <App />
     </ErrorBoundary>
-  </StrictMode>,
+  </AppWrapper>,
 )

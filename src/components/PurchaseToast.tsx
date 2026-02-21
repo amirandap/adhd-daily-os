@@ -1,7 +1,8 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useId } from "react";
 import Confetti from "react-confetti";
 import { IconDisplay } from "./IconDisplay";
+import { confettiManager } from "../utils/confettiManager";
 
 interface PurchaseToastProps {
   isVisible: boolean;
@@ -19,9 +20,37 @@ export function PurchaseToast({
 }: PurchaseToastProps) {
   const [show, setShow] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
+  
+  // ID único para esta instancia (estable en Strict Mode)
+  const instanceId = useId();
+  const cleanupRef = useRef<(() => void) | null>(null);
+  const isRegisteredRef = useRef(false);
+
+  // Cleanup general en unmount o hot reload
+  useEffect(() => {
+    return () => {
+      if (isRegisteredRef.current) {
+        confettiManager.unregister(`purchase-toast-${instanceId}`);
+        isRegisteredRef.current = false;
+      }
+      
+      if (cleanupRef.current) {
+        cleanupRef.current();
+        cleanupRef.current = null;
+      }
+    };
+  }, [instanceId]);
 
   useEffect(() => {
     if (isVisible && reward) {
+      // Registrar en el manager si no está ya registrado
+      if (!isRegisteredRef.current) {
+        confettiManager.register(`purchase-toast-${instanceId}`, () => {
+          setShowConfetti(false);
+        });
+        isRegisteredRef.current = true;
+      }
+
       setShow(true);
       setShowConfetti(true);
       
@@ -29,12 +58,30 @@ export function PurchaseToast({
       const timer = setTimeout(() => {
         setShow(false);
         setShowConfetti(false);
-        setTimeout(onComplete, 500); // Esperar animación de salida
+        setTimeout(() => {
+          onComplete();
+          
+          // Desregistrar después de completar
+          if (isRegisteredRef.current) {
+            confettiManager.unregister(`purchase-toast-${instanceId}`);
+            isRegisteredRef.current = false;
+          }
+        }, 500); // Esperar animación de salida
       }, 2500);
       
-      return () => clearTimeout(timer);
+      // Guardar cleanup en ref
+      cleanupRef.current = () => {
+        clearTimeout(timer);
+      };
+
+      return () => {
+        if (cleanupRef.current) {
+          cleanupRef.current();
+          cleanupRef.current = null;
+        }
+      };
     }
-  }, [isVisible, reward, onComplete]);
+  }, [isVisible, reward, onComplete, instanceId]);
 
   if (!reward) return null;
 
@@ -48,7 +95,7 @@ export function PurchaseToast({
               width={window.innerWidth}
               height={window.innerHeight}
               recycle={false}
-              numberOfPieces={200}
+              numberOfPieces={100}
               gravity={0.3}
             />
           )}

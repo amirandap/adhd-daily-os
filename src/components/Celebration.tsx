@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef, useId } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Confetti from 'react-confetti';
 import { getRandomMotivationalPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
+import { confettiManager } from '../utils/confettiManager';
 import type { FC } from 'react';
 
 interface CelebrationProps {
@@ -19,10 +20,39 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
     height: window.innerHeight 
   });
 
+  // ID único para esta instancia (estable en Strict Mode)
+  const instanceId = useId();
+  const cleanupRef = useRef<(() => void) | null>(null);
+  const isRegisteredRef = useRef(false);
+
   const celebrationEmojis = ['🎉', '🎊', '⭐', '✨', '🌟', '💫', '🎈', '🎁'];
+
+  // Cleanup general en unmount o hot reload
+  useEffect(() => {
+    return () => {
+      if (isRegisteredRef.current) {
+        confettiManager.unregister(`celebration-${instanceId}`);
+        isRegisteredRef.current = false;
+      }
+      
+      if (cleanupRef.current) {
+        cleanupRef.current();
+        cleanupRef.current = null;
+      }
+    };
+  }, [instanceId]);
 
   useEffect(() => {
     if (isVisible) {
+      // Registrar en el manager si no está ya registrado
+      if (!isRegisteredRef.current) {
+        confettiManager.register(`celebration-${instanceId}`, () => {
+          setShowConfetti(false);
+          setShowEmojis(false);
+        });
+        isRegisteredRef.current = true;
+      }
+
       // Seleccionar frase motivacional
       const phrase = customPhrase || getRandomMotivationalPhrase();
       setMotivationalPhrase(phrase);
@@ -44,15 +74,29 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
       const completeTimer = setTimeout(() => {
         setMotivationalPhrase(null);
         onComplete();
+        
+        // Desregistrar después de completar
+        if (isRegisteredRef.current) {
+          confettiManager.unregister(`celebration-${instanceId}`);
+          isRegisteredRef.current = false;
+        }
       }, 4000);
 
-      return () => {
+      // Guardar cleanup en ref
+      cleanupRef.current = () => {
         clearTimeout(confettiTimer);
         clearTimeout(emojiTimer);
         clearTimeout(completeTimer);
       };
+
+      return () => {
+        if (cleanupRef.current) {
+          cleanupRef.current();
+          cleanupRef.current = null;
+        }
+      };
     }
-  }, [isVisible, onComplete, customPhrase]);
+  }, [isVisible, onComplete, customPhrase, instanceId]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -75,7 +119,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
             <Confetti
               width={windowDimensions.width}
               height={windowDimensions.height}
-              numberOfPieces={200}
+              numberOfPieces={100}
               recycle={false}
               gravity={0.3}
               colors={['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#feca57', '#ff9ff3']}
