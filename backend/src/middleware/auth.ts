@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
 
 /**
  * Middleware de autenticación con API Key
@@ -20,7 +21,19 @@ export const apiKeyAuth = (req: Request, res: Response, next: NextFunction) => {
     });
   }
 
-  if (apiKey !== expectedKey) {
+  if (!expectedKey) {
+    console.error('❌ API_SECRET env var is not configured');
+    return res.status(500).json({ error: 'Server misconfigured' });
+  }
+
+  // Constant-time comparison prevents timing attacks
+  const apiKeyBuf = Buffer.from(apiKey);
+  const expectedKeyBuf = Buffer.from(expectedKey);
+  const keysMatch =
+    apiKeyBuf.length === expectedKeyBuf.length &&
+    crypto.timingSafeEqual(apiKeyBuf, expectedKeyBuf);
+
+  if (!keysMatch) {
     console.warn('⚠️ Invalid API key attempt from:', req.ip);
     return res.status(403).json({ 
       error: 'Forbidden', 

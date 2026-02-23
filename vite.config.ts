@@ -18,10 +18,8 @@ export default defineConfig({
     port: 4010,
     host: '0.0.0.0',
     strictPort: false,
-    allowedHosts: ['app.example.com', 'localhost', '127.0.0.1'],
-    headers: {
-      'Access-Control-Allow-Origin': '*'
-    }
+    allowedHosts: ['app.example.com', 'localhost', '127.0.0.1']
+    // No Access-Control-Allow-Origin header; frontend CORS is managed by the API server
   },
   build: {
     rollupOptions: {

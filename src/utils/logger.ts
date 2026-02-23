@@ -38,10 +38,12 @@ class LoggerService {
   }
 
   /**
-   * Info logs - general information
+   * Info logs - general information (only in development)
    */
   info(message: string, ...args: unknown[]): void {
-    console.log(`${this.config.prefix} [INFO]`, message, ...args);
+    if (this.config.isDevelopment) {
+      console.log(`${this.config.prefix} [INFO]`, message, ...args);
+    }
   }
 
   /**

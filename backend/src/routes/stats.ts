@@ -3,8 +3,8 @@ import {
   TABLES,
   getAllRecords,
   updateRecord,
-  type UserStats as UserStats,
-  type ActivityLog as ActivityLog
+  sumField,
+  type UserStats as UserStats
 } from '../services/database.js';
 import { mapFields, toSnakeCase } from '../utils/mappers.js';
 
@@ -26,12 +26,8 @@ router.get('/', async (req: Request, res: Response) => {
 
     const stats = mapFields<any>(records[0]);
     
-    // Calculate availableCoins from Activity_Log (source of truth)
-    const activityLogs = await getAllRecords<ActivityLog>(TABLES.ACTIVITY_LOG);
-    const availableCoins = activityLogs.reduce((sum, log) => {
-      const activity = mapFields<any>(log);
-      return sum + (activity.coinsChange || 0);
-    }, 0);
+    // Use SQL SUM aggregation instead of loading the full table into memory
+    const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change');
     
     res.json({
       totalCoins: Math.max(availableCoins, stats.totalCoins),

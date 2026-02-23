@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from 'react';
+import { useRef, useMemo, useReducer } from 'react';
 import { Logger } from '../utils/logger';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, MapIcon, Calendar, AlertTriangle } from 'lucide-react';
@@ -43,47 +43,104 @@ export const MVPView: FC = () => {
     redeemReward: redeemRewardAction 
   } = useRewardContext();
 
-  // Local UI states
-  const [showCelebration, setShowCelebration] = useState(false);
-  const [celebrationPhrase, setCelebrationPhrase] = useState<MotivationalPhrase | null>(null);
-  const [selectedReward, setSelectedReward] = useState<Reward | null>(null);
-  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
-  const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
-  
-  // Estados para animaciones de recompensas
-  const [showRewardAnimation, setShowRewardAnimation] = useState(false);
-  const [rewardAnimationData, setRewardAnimationData] = useState<{
-    name: string;
-    emoji: string;
-    cost: number;
-  } | null>(null);
-  
-  // Estados para la tienda
-  const [showShop, setShowShop] = useState(false);
-  const [showConfirmation, setShowConfirmation] = useState(false);
-  const [pendingReward, setPendingReward] = useState<Reward | null>(null);
-  const [showReceipt, setShowReceipt] = useState(false);
-  const [receiptData, setReceiptData] = useState<{
-    name: string;
-    emoji: string;
-    cost: number;
-  } | null>(null);
-  
-  // Estados para la tienda KID (versión game-style)
-  const [showShopKid, setShowShopKid] = useState(false);
-  const [showConfirmationKid, setShowConfirmationKid] = useState(false);
-  const [pendingRewardKid, setPendingRewardKid] = useState<Reward | null>(null);
-  const [showToast, setShowToast] = useState(false);
-  const [toastData, setToastData] = useState<{
-    name: string;
-    emoji: string;
-  } | null>(null);
+  // Local UI state consolidated via reducer
+  type UIState = {
+    showCelebration: boolean;
+    celebrationPhrase: MotivationalPhrase | null;
+    selectedReward: Reward | null;
+    showFeedbackModal: boolean;
+    pendingTaskId: string | null;
+    showRewardAnimation: boolean;
+    rewardAnimationData: { name: string; emoji: string; cost: number } | null;
+    showShop: boolean;
+    showConfirmation: boolean;
+    pendingReward: Reward | null;
+    showReceipt: boolean;
+    receiptData: { name: string; emoji: string; cost: number } | null;
+    showShopKid: boolean;
+    showConfirmationKid: boolean;
+    pendingRewardKid: Reward | null;
+    showToast: boolean;
+    toastData: { name: string; emoji: string } | null;
+  };
+
+  type UIAction =
+    | { type: 'SET'; key: keyof UIState; value: any };
+
+  const uiReducer = (state: UIState, action: UIAction): UIState => {
+    switch (action.type) {
+      case 'SET':
+        return { ...state, [action.key]: action.value };
+      default:
+        return state;
+    }
+  };
+
+  const [uiState, dispatchUI] = useReducer(uiReducer, {
+    showCelebration: false,
+    celebrationPhrase: null,
+    selectedReward: null,
+    showFeedbackModal: false,
+    pendingTaskId: null,
+    showRewardAnimation: false,
+    rewardAnimationData: null,
+    showShop: false,
+    showConfirmation: false,
+    pendingReward: null,
+    showReceipt: false,
+    receiptData: null,
+    showShopKid: false,
+    showConfirmationKid: false,
+    pendingRewardKid: null,
+    showToast: false,
+    toastData: null
+  });
+
+  const {
+    showCelebration,
+    celebrationPhrase,
+    selectedReward,
+    showFeedbackModal,
+    pendingTaskId,
+    showRewardAnimation,
+    rewardAnimationData,
+    showShop,
+    showConfirmation,
+    pendingReward,
+    showReceipt,
+    receiptData,
+    showShopKid,
+    showConfirmationKid,
+    pendingRewardKid,
+    showToast,
+    toastData
+  } = uiState;
+
+  // Helper setters keeping previous API
+  const setShowCelebration = (v: boolean) => dispatchUI({ type: 'SET', key: 'showCelebration', value: v });
+  const setCelebrationPhrase = (v: MotivationalPhrase | null) => dispatchUI({ type: 'SET', key: 'celebrationPhrase', value: v });
+  const setSelectedReward = (v: Reward | null) => dispatchUI({ type: 'SET', key: 'selectedReward', value: v });
+  const setShowFeedbackModal = (v: boolean) => dispatchUI({ type: 'SET', key: 'showFeedbackModal', value: v });
+  const setPendingTaskId = (v: string | null) => dispatchUI({ type: 'SET', key: 'pendingTaskId', value: v });
+  const setShowRewardAnimation = (v: boolean) => dispatchUI({ type: 'SET', key: 'showRewardAnimation', value: v });
+  const setRewardAnimationData = (v: { name: string; emoji: string; cost: number } | null) => dispatchUI({ type: 'SET', key: 'rewardAnimationData', value: v });
+  const setShowShop = (v: boolean) => dispatchUI({ type: 'SET', key: 'showShop', value: v });
+  const setShowConfirmation = (v: boolean) => dispatchUI({ type: 'SET', key: 'showConfirmation', value: v });
+  const setPendingReward = (v: Reward | null) => dispatchUI({ type: 'SET', key: 'pendingReward', value: v });
+  const setShowReceipt = (v: boolean) => dispatchUI({ type: 'SET', key: 'showReceipt', value: v });
+  const setReceiptData = (v: { name: string; emoji: string; cost: number } | null) => dispatchUI({ type: 'SET', key: 'receiptData', value: v });
+  const setShowShopKid = (v: boolean) => dispatchUI({ type: 'SET', key: 'showShopKid', value: v });
+  const setShowConfirmationKid = (v: boolean) => dispatchUI({ type: 'SET', key: 'showConfirmationKid', value: v });
+  const setPendingRewardKid = (v: Reward | null) => dispatchUI({ type: 'SET', key: 'pendingRewardKid', value: v });
+  const setShowToast = (v: boolean) => dispatchUI({ type: 'SET', key: 'showToast', value: v });
+  const setToastData = (v: { name: string; emoji: string } | null) => dispatchUI({ type: 'SET', key: 'toastData', value: v });
 
   // 💡 TODO: Refactorizar estos 20 estados a un solo estado tipo enum
   // Ver: REFACTOR_MODAL_STATES_PLAN.md para el plan detallado
 
   // Estado para long press en Sparkles
-  const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
+  // Timeout ID type is number in browsers
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Extraer datos del context
   const { loading } = taskState;

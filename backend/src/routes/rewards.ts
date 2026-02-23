@@ -72,7 +72,7 @@ router.get('/', async (req: Request, res: Response) => {
 });
 
 // GET /api/rewards/:id - Get reward by ID
-router.get('/:id', async (req: Request, res: Response) => {
+router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     
@@ -92,7 +92,7 @@ router.get('/:id', async (req: Request, res: Response) => {
 });
 
 // POST /api/rewards - Create new reward
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Response) => {
   try {
     const { id, name, type, cost, emoji, categoryId } = req.body;
 
@@ -129,7 +129,7 @@ router.post('/', async (req: Request, res: Response) => {
 });
 
 // PUT /api/rewards/:id - Update reward
-router.put('/:id', async (req: Request, res: Response) => {
+router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardData), async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { name, type, cost, emoji, categoryId } = req.body;
@@ -165,7 +165,7 @@ router.put('/:id', async (req: Request, res: Response) => {
 });
 
 // DELETE /api/rewards/:id - Delete reward
-router.delete('/:id', async (req: Request, res: Response) => {
+router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 

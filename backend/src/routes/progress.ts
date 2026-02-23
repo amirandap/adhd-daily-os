@@ -2,9 +2,8 @@ import { Router, Request, Response } from 'express';
 import {
   TABLES,
   getAllRecords,
-  updateRecord,
-  type ActivityLog as ActivityLog,
-  type UserStats as UserStats
+  atomicIncrementFields,
+  type ActivityLog as ActivityLog
 } from '../services/database.js';
 import { batchQueue } from '../utils/batchQueue.js';
 import { getNowUTC } from '../utils/dateUtils.js';
@@ -34,18 +33,11 @@ const completeTaskHandler = async (req: Request, res: Response) => {
 
     await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
 
-    // Update stats directly (no cache, no debounce)
-    const statsRecords = await getAllRecords<UserStats>(TABLES.USER_STATS);
-    if (statsRecords.length > 0) {
-      const statsRecord = statsRecords[0];
-      const stats = statsRecord.fields;
-
-      await updateRecord(TABLES.USER_STATS, statsRecord.id, {
-        total_coins: stats.total_coins + coins,
-        tasks_completed: stats.tasks_completed + 1,
-        last_updated: now
-      });
-    }
+    // Atomic increment — avoids read-modify-write race condition
+    await atomicIncrementFields(TABLES.USER_STATS, null, {
+      total_coins: coins,
+      tasks_completed: 1
+    });
 
     console.log('✅ Task completed');
     res.json({
@@ -82,18 +74,11 @@ router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Req
 
     await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
 
-    // Update stats directly (no cache, no debounce)
-    const statsRecords = await getAllRecords<UserStats>(TABLES.USER_STATS);
-    if (statsRecords.length > 0) {
-      const statsRecord = statsRecords[0];
-      const stats = statsRecord.fields;
-
-      await updateRecord(TABLES.USER_STATS, statsRecord.id, {
-        total_coins: Math.max(0, stats.total_coins - coins),
-        tasks_completed: Math.max(0, stats.tasks_completed - 1),
-        last_updated: now
-      });
-    }
+    // Atomic decrement — avoids read-modify-write race condition
+    await atomicIncrementFields(TABLES.USER_STATS, null, {
+      total_coins: -coins,
+      tasks_completed: -1
+    });
 
     console.log('✅ Task uncompleted');
     res.json({

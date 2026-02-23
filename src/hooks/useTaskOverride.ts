@@ -11,7 +11,7 @@ interface UseTaskOverrideReturn {
   showPasswordModal: boolean;
   password: string;
   passwordError: boolean;
-  longPressTimerRef: React.MutableRefObject<NodeJS.Timeout | null>;
+  longPressTimerRef: React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
   
   // Funciones
   handleLongPressStart: () => void;
@@ -38,7 +38,7 @@ export const useTaskOverride = (options: UseTaskOverrideOptions = {}): UseTaskOv
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [password, setPassword] = useState('');
   const [passwordError, setPasswordError] = useState(false);
-  const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Función para iniciar el long press
   const handleLongPressStart = useCallback(() => {

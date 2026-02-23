@@ -16,8 +16,8 @@ export interface EnvironmentConfig {
 // Entornos disponibles
 type Environment = 'development' | 'production' | 'test';
 
-// Obtener el entorno actual
-const NODE_ENV = process.env.NODE_ENV as Environment || 'development';
+// Obtener el entorno actual usando Vite env flags
+const NODE_ENV = (import.meta.env.DEV ? 'development' : import.meta.env.PROD ? 'production' : 'test') as Environment;
 
 // Configuraciones por entorno
 const configs = {

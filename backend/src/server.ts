@@ -7,6 +7,10 @@ import cookieParser from 'cookie-parser';
 
 // Import security middleware
 import { apiKeyAuth } from './middleware/auth.js';
+// @ts-expect-error - no bundled types
+import hpp from 'hpp';
+// @ts-expect-error - no bundled types
+import xssClean from 'xss-clean';
 
 // Import database routes
 import tasksRouter from './routes/tasks.js';
@@ -98,6 +102,10 @@ const strictLimiter = rateLimit({
 app.use(express.json({ limit: '1mb' })); // Limit payload size
 app.use(cookieParser());
 
+// 5b. XSS sanitization and HTTP Parameter Pollution protection
+app.use(xssClean());
+app.use(hpp());
+
 // 6. HTTPS redirect in production
 if (NODE_ENV === 'production') {
   app.use((req, res, next) => {
@@ -122,6 +130,7 @@ app.use(apiKeyAuth);
 // Apply strict rate limiting to write operations
 app.use('/api/progress', strictLimiter);
 app.use('/api/rewards/:id/redeem', strictLimiter);
+app.use('/api/papa', strictLimiter);
 
 app.use('/api/tasks', tasksRouter);
 app.use('/api/task-categories', taskCategoriesRouter);

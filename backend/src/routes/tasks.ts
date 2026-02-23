@@ -12,6 +12,10 @@ import {
 import type { Task } from '../types.js';
 import { getTodayUTC, extractUTCDate } from '../utils/dateUtils.js';
 import { mapFields, toSnakeCase } from '../utils/mappers.js';
+import { validateBody, validateParams, schemas } from '../middleware/validation.js';
+
+// Helper to escape single quotes in SQL strings (used when building filterByFormula)
+import { escapeSqlString } from '../services/mysql.js';
 
 const router = Router();
 
@@ -69,7 +73,7 @@ router.get('/', async (req: Request, res: Response) => {
 });
 
 // GET /api/tasks/:id - Get task by ID (OPTIMIZED)
-router.get('/:id', async (req: Request, res: Response) => {
+router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     
@@ -82,10 +86,13 @@ router.get('/:id', async (req: Request, res: Response) => {
 
     // Obtener progreso de hoy en una sola query
     const today = getTodayUTC();
+    // escape values to eliminate quotes
+    const safeId = escapeSqlString(id);
+    const safeToday = escapeSqlString(today);
     const progressRecords = await getAllRecords<ActivityLog>(
       TABLES.ACTIVITY_LOG,
       { 
-        filterByFormula: `AND({task_id} = '${id}', {timestamp} >= '${today}', {type} = 'task', {action} = 'complete')`,
+        filterByFormula: `AND({task_id} = '${safeId}', {timestamp} >= ${safeToday}, {type} = 'task', {action} = 'complete')`,
         useCache: true
       }
     );
@@ -101,7 +108,7 @@ router.get('/:id', async (req: Request, res: Response) => {
 });
 
 // POST /api/tasks - Create new task
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', validateBody(schemas.taskData), async (req: Request, res: Response) => {
   try {
     const { id, name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime } = req.body;
 
@@ -142,7 +149,7 @@ router.post('/', async (req: Request, res: Response) => {
 });
 
 // PUT /api/tasks/:id - Update task
-router.put('/:id', async (req: Request, res: Response) => {
+router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.taskData), async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime } = req.body;
@@ -183,7 +190,7 @@ router.put('/:id', async (req: Request, res: Response) => {
 });
 
 // DELETE /api/tasks/:id - Delete task
-router.delete('/:id', async (req: Request, res: Response) => {
+router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 

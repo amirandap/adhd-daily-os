@@ -3,17 +3,17 @@ module.exports = {
     {
       name: 'chichirutinas-backend',
       script: 'dist/server.js',
-      cwd: '/opt/chichirutinas/backend',
+      cwd: process.env.APP_ROOT || '/opt/chichirutinas/backend',
       env: {
         NODE_ENV: 'production',
         PORT: 3001
       },
-      error_file: '/opt/chichirutinas/logs/backend-error.log',
-      out_file: '/opt/chichirutinas/logs/backend-output.log',
-      log_file: '/opt/chichirutinas/logs/backend-combined.log',
+      error_file: process.env.LOG_DIR ? `${process.env.LOG_DIR}/backend-error.log` : '/opt/chichirutinas/logs/backend-error.log',
+      out_file: process.env.LOG_DIR ? `${process.env.LOG_DIR}/backend-output.log` : '/opt/chichirutinas/logs/backend-output.log',
+      log_file: process.env.LOG_DIR ? `${process.env.LOG_DIR}/backend-combined.log` : '/opt/chichirutinas/logs/backend-combined.log',
       time: true,
-      instances: 1,
-      exec_mode: 'fork',
+      instances: process.env.PM2_INSTANCES || 'max',
+      exec_mode: 'cluster',
       watch: false,
       autorestart: true,
       max_restarts: 10,

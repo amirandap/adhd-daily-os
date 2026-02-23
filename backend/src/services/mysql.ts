@@ -87,6 +87,11 @@ const MULTI_TENANT_TABLES = [
 
 // =====================================================
 // TIPOS COMPATIBLE WITH DATABASE INTERFACE
+// NOTE: These interfaces mirror the types defined in ../types.ts but use
+// snake_case field names to match the database schema. They are duplicated
+// intentionally for clarity at the data layer; keep them in sync or consider
+// refactoring to a single source once the mapper layer is stabilized.
+
 // =====================================================
 
 // Estructura que simulates a database record
@@ -249,6 +254,21 @@ function escapeTableName(tableName: string): string {
   }
   return tableName;
 }
+
+/**
+ * Escapes a string value for safe insertion into SQL queries.
+ * Only simple quoting is required since we never interpolate untrusted
+ * values directly into table/column names; the strings themselves
+ * go inside single quotes.
+ */
+export function escapeSqlString(value: string): string {
+  return "'" + value.replace(/'/g, "''") + "'";
+}
+
+// =====================================================
+// FUNCIONES PÚBLICAS - COMPATIBLE WITH DATABASE INTERFACE
+// =====================================================
+
 
 // =====================================================
 // FUNCIONES PÚBLICAS - COMPATIBLE WITH DATABASE INTERFACE
@@ -559,6 +579,78 @@ export async function createRecords<T extends FieldSet>(
   } catch (error) {
     await connection.rollback();
     throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+/**
+ * Atomically increment/decrement numeric fields using SQL arithmetic.
+ * Avoids read-modify-write race conditions.
+ * @param tableName - Table to update
+ * @param recordId  - Row ID, or null to update all rows (safe for single-row tables)
+ * @param deltas    - Map of columnName → numeric delta (can be negative)
+ */
+export async function atomicIncrementFields(
+  tableName: string,
+  recordId: string | null,
+  deltas: Record<string, number>
+): Promise<void> {
+  if (Object.keys(deltas).length === 0) return;
+
+  const connection = await pool.getConnection();
+  try {
+    const safeTableName = escapeTableName(tableName);
+    const setClauses = Object.keys(deltas)
+      .map(field => `${field} = ${field} + ?`)
+      .join(', ');
+
+    let sql: string;
+    let values: any[];
+
+    if (recordId !== null) {
+      sql = `UPDATE ${safeTableName} SET ${setClauses} WHERE id = ?`;
+      values = [...Object.values(deltas), recordId];
+    } else {
+      // No WHERE: safe only for guaranteed single-row tables (e.g. user_stats)
+      sql = `UPDATE ${safeTableName} SET ${setClauses} LIMIT 1`;
+      values = Object.values(deltas);
+    }
+
+    await connection.execute(sql, values);
+    invalidateTableCache(tableName);
+  } finally {
+    connection.release();
+  }
+}
+
+/**
+ * Aggregate SUM of a numeric column with optional equality filters.
+ * Much more efficient than getAllRecords + JS reduce for large tables.
+ * @param tableName - Table to aggregate
+ * @param field     - Column to sum
+ * @param where     - Optional equality conditions { column: value }
+ * @returns         - Sum as a number (0 if no rows)
+ */
+export async function sumField(
+  tableName: string,
+  field: string,
+  where: Record<string, any> = {}
+): Promise<number> {
+  const connection = await pool.getConnection();
+  try {
+    const safeTableName = escapeTableName(tableName);
+    const safeField = field.replace(/[^a-zA-Z0-9_]/g, '');
+
+    const conditions = Object.keys(where).map(k => `${k} = ?`).join(' AND ');
+    const values = Object.values(where);
+    const whereClause = conditions ? `WHERE ${conditions}` : '';
+
+    const [rows] = await connection.execute(
+      `SELECT COALESCE(SUM(${safeField}), 0) AS total FROM ${safeTableName} ${whereClause}`,
+      values
+    );
+    return Number((rows as any[])[0].total);
   } finally {
     connection.release();
   }

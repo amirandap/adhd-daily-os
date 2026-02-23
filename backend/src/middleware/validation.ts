@@ -66,9 +66,17 @@ export const schemas = {
     coins: z.number().int().min(0, 'Coins must be a positive integer')
   }),
 
-  // Reward redemption
+  // Reward redemption (rewards router: /rewards/:id/redeem)
   redeemReward: z.object({
     id: z.string().min(1, 'Reward ID is required')
+  }),
+
+  // Papa reward redemption (/api/papa/redeem)
+  papaRedeem: z.object({
+    rewardId: z.string().min(1, 'Reward ID is required'),
+    rewardName: z.string().min(1, 'Reward name is required').max(200),
+    rewardEmoji: z.string().max(10).optional(),
+    cost: z.number().int().min(0, 'Cost must be a non-negative integer')
   }),
 
   // Create/Update Task
