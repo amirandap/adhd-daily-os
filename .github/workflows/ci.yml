@@ -34,6 +34,7 @@ jobs:
       
       - name: 📝 TypeScript Check
         run: npx tsc -b --noEmit
+        continue-on-error: false
       
       - name: 🏗️ Build Frontend
         run: npm run build

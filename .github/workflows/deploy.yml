@@ -57,12 +57,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
       
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-      
       - name: Deploy to Server
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -105,9 +99,10 @@ jobs:
             # Function to rollback on failure
             rollback() {
               echo "⚠️ Deployment failed, rolling back to $CURRENT_COMMIT..."
+              cd /opt/chichirutinas
               git reset --hard $CURRENT_COMMIT
               echo "🔄 Restarting services with previous version..."
-              sudo pm2 restart chichirutinas-backend
+              sudo pm2 startOrRestart /opt/chichirutinas/ecosystem.config.cjs --update-env || true
               exit 1
             }
             
@@ -151,9 +146,10 @@ jobs:
             fi
             echo "✅ Backend build verified"
             
-            # Restart backend with PM2
+            # Restart backend with PM2 (startOrRestart handles first-time deploy)
             echo "🔄 Restarting backend with PM2..."
-            sudo pm2 restart chichirutinas-backend || rollback
+            cd /opt/chichirutinas
+            sudo pm2 startOrRestart /opt/chichirutinas/ecosystem.config.cjs --update-env || rollback
             
             # Wait for backend to start
             echo "⏳ Waiting for backend to start..."
@@ -174,7 +170,6 @@ jobs:
             
             if [ "$HEALTH_CHECK_PASSED" = false ]; then
               echo "❌ Backend health check failed after 10 attempts!"
-              cd ..
               rollback
             fi
             

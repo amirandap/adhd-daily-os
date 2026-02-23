@@ -211,16 +211,27 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     const stats = statsRecords[0].fields;
     const statsRecordId = statsRecords[0].id;
 
-    // 3. Check if user has enough coins
-    if (stats.total_coins < cost) {
+    // 3. Calculate available coins from activity_log (source of truth)
+    // user_stats.total_coins may be stale due to debounced writes in progress route
+    const activityLogs = await getAllRecords<ActivityLog>(TABLES.ACTIVITY_LOG);
+    const availableCoins = activityLogs.reduce((sum, log) => {
+      const activity = mapFields<any>(log);
+      return sum + (activity.coinsChange || 0);
+    }, 0);
+
+    // Use the higher of the two values (same logic as GET /api/stats)
+    const currentCoins = Math.max(availableCoins, stats.total_coins);
+
+    // 4. Check if user has enough coins
+    if (currentCoins < cost) {
       return res.status(400).json({ 
         error: 'Not enough coins',
         required: cost,
-        available: stats.total_coins
+        available: currentCoins
       });
     }
 
-    // 4. Execute Home Assistant action if exists
+    // 5. Execute Home Assistant action if exists
     let haActionExecuted = false;
     
     if (rewardFields.ha_action) {
@@ -242,7 +253,7 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
 
     const now = getNowUTC();
 
-    // 5. Create activity log entry for reward redemption (using mappers)
+    // 6. Create activity log entry for reward redemption (using mappers)
     const activityData = toSnakeCase({
       type: 'reward',
       rewardId,
@@ -254,8 +265,8 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
 
     await createRecord<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
 
-    // 6. Update user stats (deduct coins)
-    const newCoins = stats.total_coins - cost;
+    // 7. Update user stats (deduct coins using source-of-truth balance)
+    const newCoins = currentCoins - cost;
 
     await updateRecord<Partial<UserStats>>(TABLES.USER_STATS, statsRecordId, {
       total_coins: newCoins,

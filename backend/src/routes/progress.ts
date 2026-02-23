@@ -2,23 +2,16 @@ import { Router, Request, Response } from 'express';
 import {
   TABLES,
   getAllRecords,
-  findRecordsByField,
-  createRecord,
-  updateRecords,
-  updateRecordDebounced,
+  updateRecord,
   type ActivityLog as ActivityLog,
   type UserStats as UserStats
 } from '../services/database.js';
 import { batchQueue } from '../utils/batchQueue.js';
-import { DebouncedCache } from '../utils/debounce.js';
 import { getNowUTC } from '../utils/dateUtils.js';
 import { validateBody, schemas } from '../middleware/validation.js';
 import { toSnakeCase, mapFields } from '../utils/mappers.js';
 
 const router = Router();
-
-// Cache for user stats (30s TTL to reduce reads)
-const statsCache = new DebouncedCache<{ id: string; fields: UserStats }>(30000);
 
 // Handler function for task completion
 const completeTaskHandler = async (req: Request, res: Response) => {
@@ -27,7 +20,7 @@ const completeTaskHandler = async (req: Request, res: Response) => {
 
     const now = getNowUTC();
 
-    // OPTIMIZATION 1: Use batch queue for creates (using mappers)
+    // Create activity log entry (using mappers)
     const activityData = toSnakeCase({
       type: 'task',
       action: 'complete',
@@ -39,47 +32,22 @@ const completeTaskHandler = async (req: Request, res: Response) => {
       createdAt: now
     });
 
-    const activityPromise = batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
+    await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
 
-    // Wait for activity log creation
-    await activityPromise;
-
-    // OPTIMIZATION 2: Use cached stats to avoid extra read
-    let statsRecord = statsCache.get('user_stats');
-    if (!statsRecord) {
-      const statsRecords = await getAllRecords<UserStats>(TABLES.USER_STATS);
-      if (statsRecords.length > 0) {
-        statsRecord = statsRecords[0];
-        statsCache.set('user_stats', statsRecord);
-      }
-    }
-
-    // OPTIMIZATION 3: Use debounced update for stats (groups rapid updates)
-    if (statsRecord) {
+    // Update stats directly (no cache, no debounce)
+    const statsRecords = await getAllRecords<UserStats>(TABLES.USER_STATS);
+    if (statsRecords.length > 0) {
+      const statsRecord = statsRecords[0];
       const stats = statsRecord.fields;
-      const updatedFields = {
+
+      await updateRecord(TABLES.USER_STATS, statsRecord.id, {
         total_coins: stats.total_coins + coins,
         tasks_completed: stats.tasks_completed + 1,
         last_updated: now
-      };
-
-      // Update cache immediately for next request
-      statsCache.set('user_stats', {
-        id: statsRecord.id,
-        fields: { ...stats, ...updatedFields }
-      });
-
-      // Use debounced update (waits 1s before executing)
-      updateRecordDebounced(
-        TABLES.USER_STATS,
-        statsRecord.id,
-        updatedFields
-      ).catch(err => {
-        console.error('Error updating stats (debounced):', err);
       });
     }
 
-    console.log('✅ Task complete optimized: 0-1 requests instead of 4');
+    console.log('✅ Task completed');
     res.json({
       message: 'Task completed successfully',
       coins,
@@ -91,17 +59,17 @@ const completeTaskHandler = async (req: Request, res: Response) => {
   }
 };
 
-// POST /api/progress/complete - Mark task as complete (OPTIMIZED)
+// POST /api/progress/complete - Mark task as complete
 router.post('/complete', validateBody(schemas.completeTask), completeTaskHandler);
 
-// POST /api/progress/uncomplete - Mark task as incomplete (OPTIMIZED)
+// POST /api/progress/uncomplete - Mark task as incomplete
 router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Request, res: Response) => {
   try {
     const { taskId, taskName, coins } = req.body;
 
     const now = getNowUTC();
 
-    // OPTIMIZATION: Use batch queue for create (using mappers)
+    // Create activity log entry (using mappers)
     const activityData = toSnakeCase({
       type: 'task',
       action: 'uncomplete',
@@ -114,41 +82,20 @@ router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Req
 
     await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
 
-    // OPTIMIZATION: Use cached stats
-    let statsRecord = statsCache.get('user_stats');
-    if (!statsRecord) {
-      const statsRecords = await getAllRecords<UserStats>(TABLES.USER_STATS);
-      if (statsRecords.length > 0) {
-        statsRecord = statsRecords[0];
-        statsCache.set('user_stats', statsRecord);
-      }
-    }
-
-    if (statsRecord) {
+    // Update stats directly (no cache, no debounce)
+    const statsRecords = await getAllRecords<UserStats>(TABLES.USER_STATS);
+    if (statsRecords.length > 0) {
+      const statsRecord = statsRecords[0];
       const stats = statsRecord.fields;
-      const updatedFields = {
+
+      await updateRecord(TABLES.USER_STATS, statsRecord.id, {
         total_coins: Math.max(0, stats.total_coins - coins),
         tasks_completed: Math.max(0, stats.tasks_completed - 1),
         last_updated: now
-      };
-
-      // Update cache
-      statsCache.set('user_stats', {
-        id: statsRecord.id,
-        fields: { ...stats, ...updatedFields }
-      });
-
-      // Use debounced update
-      updateRecordDebounced(
-        TABLES.USER_STATS,
-        statsRecord.id,
-        updatedFields
-      ).catch(err => {
-        console.error('Error updating stats (debounced):', err);
       });
     }
 
-    console.log('✅ Uncomplete optimized: 0-1 requests instead of 3');
+    console.log('✅ Task uncompleted');
     res.json({
       message: 'Task uncompleted successfully',
       coins: -coins
