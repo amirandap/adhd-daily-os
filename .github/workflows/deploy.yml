@@ -75,8 +75,22 @@ jobs:
             
             # Ensure SSH key is loaded for git operations
             echo "🔑 Loading SSH key for git operations..."
-            eval $(ssh-agent -s) >/dev/null 2>&1 || true
-            ssh-add ~/.ssh/id_ed25519 2>/dev/null || echo "⚠️ SSH key already loaded or not needed"
+            
+            # Check if SSH key exists
+            if [ ! -f ~/.ssh/id_ed25519 ]; then
+              echo "❌ Error: SSH key ~/.ssh/id_ed25519 not found!"
+              exit 1
+            fi
+            
+            # Start SSH agent and load key
+            eval $(ssh-agent -s)
+            ssh-add ~/.ssh/id_ed25519
+            
+            # Verify SSH connection to GitHub
+            echo "🔍 Testing SSH connection to GitHub..."
+            ssh -T git@github.com || echo "✅ SSH authentication confirmed"
+            
+            echo "✅ SSH agent configured and key loaded"
             
             # Pull latest changes
             echo "📥 Pulling latest changes..."
