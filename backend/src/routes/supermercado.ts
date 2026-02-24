@@ -1,0 +1,253 @@
+/**
+ * Supermercado Routes
+ * Módulo de gestión de lista de compras con ciclos por estado.
+ *
+ * Estados: DRAFT → PENDING_ORDER → ORDERED → RECEIVING → CLOSED (→ nuevo DRAFT)
+ */
+import { Router, Request, Response } from 'express';
+import { pool } from '../services/mysql.js';
+
+const router = Router();
+
+// ─────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────
+
+async function getActiveCycle(): Promise<any | null> {
+  const [rows] = await pool.execute(
+    `SELECT * FROM supermercado_cycles WHERE status != 'CLOSED' ORDER BY id DESC LIMIT 1`
+  );
+  const list = rows as any[];
+  return list.length > 0 ? list[0] : null;
+}
+
+async function getPendingProductIds(): Promise<number[]> {
+  const [rows] = await pool.execute(
+    `SELECT id FROM supermercado_products WHERE pending = 1 AND active = 1`
+  );
+  return (rows as any[]).map(r => r.id);
+}
+
+async function createDraftCycle(): Promise<any> {
+  const [result] = await pool.execute(
+    `INSERT INTO supermercado_cycles (status) VALUES ('DRAFT')`
+  ) as any[];
+  const cycleId: number = result.insertId;
+
+  // Pre-populate items for all active products
+  const [products] = await pool.execute(
+    `SELECT id, default_quantity FROM supermercado_products WHERE active = 1`
+  );
+  const productList = products as any[];
+
+  // Get pending product ids
+  const pendingIds = await getPendingProductIds();
+  const pendingSet = new Set(pendingIds);
+
+  if (productList.length > 0) {
+    const placeholders = productList.map(() => '(?, ?, ?, ?)').join(', ');
+    const values: any[] = [];
+    for (const p of productList) {
+      values.push(cycleId, p.id, pendingSet.has(p.id) ? 1 : 0, p.default_quantity);
+    }
+    await pool.execute(
+      `INSERT INTO supermercado_cycle_items (cycle_id, product_id, to_buy, requested_quantity) VALUES ${placeholders}`,
+      values
+    );
+  }
+
+  const [rows] = await pool.execute(`SELECT * FROM supermercado_cycles WHERE id = ?`, [cycleId]);
+  return (rows as any[])[0];
+}
+
+// ─────────────────────────────────────────────
+// GET /api/supermercado/cycle  — ciclo activo (o crear DRAFT)
+// ─────────────────────────────────────────────
+router.get('/cycle', async (_req: Request, res: Response) => {
+  try {
+    let cycle = await getActiveCycle();
+    if (!cycle) {
+      cycle = await createDraftCycle();
+    }
+    res.json(cycle);
+  } catch (error) {
+    console.error('Error fetching supermercado cycle:', error);
+    res.status(500).json({ error: 'Failed to fetch cycle' });
+  }
+});
+
+// ─────────────────────────────────────────────
+// GET /api/supermercado/products  — todos los productos con sección
+// ─────────────────────────────────────────────
+router.get('/products', async (_req: Request, res: Response) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT p.*, s.name AS section_name, s.sort_order AS section_sort_order
+       FROM supermercado_products p
+       JOIN supermercado_sections s ON p.section_id = s.id
+       WHERE p.active = 1
+       ORDER BY s.sort_order, p.sort_order`
+    );
+    res.json(rows);
+  } catch (error) {
+    console.error('Error fetching supermercado products:', error);
+    res.status(500).json({ error: 'Failed to fetch products' });
+  }
+});
+
+// ─────────────────────────────────────────────
+// GET /api/supermercado/cycle/:id/items  — ítems de un ciclo
+// ─────────────────────────────────────────────
+router.get('/cycle/:id/items', async (req: Request, res: Response) => {
+  try {
+    const cycleId = parseInt(req.params.id, 10);
+    if (isNaN(cycleId)) return res.status(400).json({ error: 'Invalid cycle id' });
+
+    const [rows] = await pool.execute(
+      `SELECT ci.*, p.name AS product_name, p.default_quantity,
+              s.name AS section_name, s.sort_order AS section_sort_order, p.sort_order AS product_sort_order
+       FROM supermercado_cycle_items ci
+       JOIN supermercado_products p ON ci.product_id = p.id
+       JOIN supermercado_sections s ON p.section_id = s.id
+       WHERE ci.cycle_id = ?
+       ORDER BY s.sort_order, p.sort_order`,
+      [cycleId]
+    );
+    res.json(rows);
+  } catch (error) {
+    console.error('Error fetching cycle items:', error);
+    res.status(500).json({ error: 'Failed to fetch cycle items' });
+  }
+});
+
+// ─────────────────────────────────────────────
+// PUT /api/supermercado/cycle/:id/items  — actualizar to_buy / requested_quantity
+// Body: [{ product_id, to_buy, requested_quantity }]
+// ─────────────────────────────────────────────
+router.put('/cycle/:id/items', async (req: Request, res: Response) => {
+  try {
+    const cycleId = parseInt(req.params.id, 10);
+    if (isNaN(cycleId)) return res.status(400).json({ error: 'Invalid cycle id' });
+
+    const updates: Array<{ product_id: number; to_buy?: number; requested_quantity?: number }> = req.body;
+    if (!Array.isArray(updates) || updates.length === 0) {
+      return res.status(400).json({ error: 'Body must be a non-empty array' });
+    }
+
+    for (const upd of updates) {
+      const sets: string[] = [];
+      const vals: any[] = [];
+      if (upd.to_buy !== undefined) { sets.push('to_buy = ?'); vals.push(upd.to_buy ? 1 : 0); }
+      if (upd.requested_quantity !== undefined) { sets.push('requested_quantity = ?'); vals.push(upd.requested_quantity); }
+      if (sets.length === 0) continue;
+      vals.push(cycleId, upd.product_id);
+      await pool.execute(
+        `UPDATE supermercado_cycle_items SET ${sets.join(', ')} WHERE cycle_id = ? AND product_id = ?`,
+        vals
+      );
+    }
+
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('Error updating cycle items:', error);
+    res.status(500).json({ error: 'Failed to update cycle items' });
+  }
+});
+
+// ─────────────────────────────────────────────
+// POST /api/supermercado/cycle/:id/transition
+// Body: { action: 'send' | 'order' | 'receive_start' | 'confirm_receipt' }
+// confirm_receipt also requires: { items: [{ product_id, received_quantity }] }
+// ─────────────────────────────────────────────
+router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
+  try {
+    const cycleId = parseInt(req.params.id, 10);
+    if (isNaN(cycleId)) return res.status(400).json({ error: 'Invalid cycle id' });
+
+    const { action, items } = req.body as {
+      action: string;
+      items?: Array<{ product_id: number; received_quantity: number }>;
+    };
+
+    const [cycleRows] = await pool.execute(
+      `SELECT * FROM supermercado_cycles WHERE id = ?`,
+      [cycleId]
+    );
+    const cycle = (cycleRows as any[])[0];
+    if (!cycle) return res.status(404).json({ error: 'Cycle not found' });
+
+    const STATUS_MAP: Record<string, { from: string; to: string }> = {
+      send: { from: 'DRAFT', to: 'PENDING_ORDER' },
+      order: { from: 'PENDING_ORDER', to: 'ORDERED' },
+      receive_start: { from: 'ORDERED', to: 'RECEIVING' },
+    };
+
+    if (action in STATUS_MAP) {
+      const { from, to } = STATUS_MAP[action];
+      if (cycle.status !== from) {
+        return res.status(400).json({ error: `Invalid transition: cycle is ${cycle.status}, expected ${from}` });
+      }
+      await pool.execute(
+        `UPDATE supermercado_cycles SET status = ? WHERE id = ?`,
+        [to, cycleId]
+      );
+      const [updated] = await pool.execute(`SELECT * FROM supermercado_cycles WHERE id = ?`, [cycleId]);
+      return res.json((updated as any[])[0]);
+    }
+
+    if (action === 'confirm_receipt') {
+      if (cycle.status !== 'RECEIVING') {
+        return res.status(400).json({ error: `Invalid transition: cycle is ${cycle.status}, expected RECEIVING` });
+      }
+      if (!Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: 'items required for confirm_receipt' });
+      }
+
+      // 1. Close cycle
+      await pool.execute(
+        `UPDATE supermercado_cycles SET status = 'CLOSED', closed_at = NOW() WHERE id = ?`,
+        [cycleId]
+      );
+
+      // 2. Create receipt
+      const [receiptResult] = await pool.execute(
+        `INSERT INTO supermercado_receipts (cycle_id) VALUES (?)`,
+        [cycleId]
+      ) as any[];
+      const receiptId: number = receiptResult.insertId;
+
+      // 3. Save receipt items + update product.pending
+      for (const item of items) {
+        // Get requested_quantity from cycle_items
+        const [ciRows] = await pool.execute(
+          `SELECT requested_quantity FROM supermercado_cycle_items WHERE cycle_id = ? AND product_id = ?`,
+          [cycleId, item.product_id]
+        );
+        const requestedQty = (ciRows as any[])[0]?.requested_quantity ?? 0;
+
+        await pool.execute(
+          `INSERT INTO supermercado_receipt_items (receipt_id, product_id, requested_quantity, received_quantity) VALUES (?, ?, ?, ?)`,
+          [receiptId, item.product_id, requestedQty, item.received_quantity]
+        );
+
+        // Update pending flag: not received → pending=1, received → pending=0
+        const newPending = item.received_quantity === 0 ? 1 : 0;
+        await pool.execute(
+          `UPDATE supermercado_products SET pending = ? WHERE id = ?`,
+          [newPending, item.product_id]
+        );
+      }
+
+      // 4. Create new DRAFT cycle
+      const newCycle = await createDraftCycle();
+      return res.json({ closed_cycle_id: cycleId, new_cycle: newCycle });
+    }
+
+    return res.status(400).json({ error: `Unknown action: ${action}` });
+  } catch (error) {
+    console.error('Error in supermercado transition:', error);
+    res.status(500).json({ error: 'Failed to transition cycle' });
+  }
+});
+
+export default router;

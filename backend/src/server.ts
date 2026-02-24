@@ -23,6 +23,7 @@ import rewardCategoriesRouter from './routes/reward-categories.js';
 import taskCategoriesRouter from './routes/task-categories.js';
 import papaRouter from './routes/papa.js';
 import monitoringRouter from './routes/monitoring.js';
+import supermercadoRouter from './routes/supermercado.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -142,6 +143,7 @@ app.use('/api/stats', statsRouter);
 app.use('/api/timeline', timelineRouter);
 app.use('/api/papa', papaRouter);
 app.use('/api/monitoring', monitoringRouter);
+app.use('/api/supermercado', supermercadoRouter);
 
 // ============================================
 // HEALTH CHECK & ERROR HANDLING

@@ -565,6 +565,17 @@ export const MVPView: FC = () => {
             <AlertTriangle size={24} className="text-white" />
           </motion.button>
 
+          {/* Botón Supermercado */}
+          <motion.button
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            onClick={() => navigate('/supermercado')}
+            className="p-3 bg-green-500 rounded-full shadow-lg hover:shadow-xl transition-shadow"
+            title="Supermercado"
+          >
+            <span className="text-xl leading-none">🛒</span>
+          </motion.button>
+
           {/* Profile Picture Placeholder */}
           <div className="flex items-center gap-4">
             <div 
