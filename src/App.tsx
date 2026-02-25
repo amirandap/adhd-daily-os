@@ -46,8 +46,11 @@ function App() {
             {/* Ruta para papá/mamá - timeline */}
             <Route path="/papa" element={<PapaView />} />
             
-            {/* Módulo Supermercado */}
+            {/* Módulo Supermercado - Vista Nana */}
             <Route path="/supermercado" element={<SupermercadoView />} />
+
+            {/* Módulo Supermercado - Vista Asistente (copia y hace el pedido) */}
+            <Route path="/asistente" element={<SupermercadoView mode="asistente" />} />
             
             {/* Fallback a la ruta principal */}
             <Route path="*" element={<MVPView />} />

@@ -3,7 +3,7 @@
  * Módulo de lista de compras con flujo por estados.
  * Estados: DRAFT → PENDING_ORDER → RECEIVING → CLOSED (→ nuevo DRAFT)
  */
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ShoppingCart, CheckCircle, Truck, ClipboardList } from 'lucide-react';
@@ -96,7 +96,10 @@ const STATUS_INFO: Record<CycleStatus, { label: string; color: string; icon: Rea
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export function SupermercadoView() {
+/** 'nana' = /supermercado (selecciona y recibe), 'asistente' = /asistente (copia y pide) */
+type ViewMode = 'nana' | 'asistente';
+
+export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
   const navigate = useNavigate();
 
   const [cycle, setCycle] = useState<Cycle | null>(null);
@@ -261,7 +264,117 @@ export function SupermercadoView() {
   const status = cycle.status;
   const statusInfo = STATUS_INFO[status];
 
-  // ── Screen render per status ──
+  // ── Which screen and action per mode + status ──
+
+  let screen: ReactNode;
+  let actionLabel = '';
+  let actionColor = 'bg-gray-400';
+  let actionDisabled = false;
+  let onAction: (() => void) | undefined;
+
+  if (mode === 'nana') {
+    // Nana: selecciona productos → espera que se pida → confirma recepción
+    if (status === 'DRAFT') {
+      screen = <DraftScreen key="draft" items={items} onToggle={toggleToBuy} />;
+      const count = items.filter(it => it.to_buy).length;
+      actionLabel = count > 0 ? `Enviar lista (${count})` : 'Enviar lista';
+      actionColor = 'bg-green-500 hover:bg-green-600';
+      actionDisabled = count === 0;
+      onAction = () => transition('send');
+    } else if (status === 'PENDING_ORDER') {
+      screen = (
+        <WaitingScreen
+          key="waiting-pending"
+          emoji="⏳"
+          title="Lista enviada"
+          body="Estamos esperando que se realice el pedido al proveedor. Te avisaremos cuando llegue la mercancía."
+          color="text-blue-700"
+        />
+      );
+      actionLabel = 'Esperando pedido...';
+      actionColor = 'bg-blue-300';
+      actionDisabled = true;
+    } else if (status === 'RECEIVING') {
+      screen = (
+        <ReceivingScreen
+          key="receiving"
+          items={items.filter(it => it.to_buy)}
+          receivedMap={receivedMap}
+          onReceived={(pid, qty) => setReceivedMap(prev => ({ ...prev, [pid]: qty }))}
+        />
+      );
+      actionLabel = 'Confirmar recepción 🎉';
+      actionColor = 'bg-orange-500 hover:bg-orange-600';
+      onAction = handleConfirmReceipt;
+    } else {
+      screen = (
+        <WaitingScreen
+          key="closed"
+          emoji="✅"
+          title="Ciclo cerrado"
+          body="El ciclo de compras fue completado exitosamente."
+          color="text-gray-600"
+        />
+      );
+      actionLabel = 'Ciclo cerrado';
+      actionDisabled = true;
+    }
+  } else {
+    // Asistente: ve lista con cantidades → marca como pedido
+    if (status === 'DRAFT') {
+      screen = (
+        <WaitingScreen
+          key="waiting-draft"
+          emoji="🛒"
+          title="Lista en preparación"
+          body="La nana todavía está seleccionando los productos. La lista aparecerá aquí cuando sea enviada."
+          color="text-green-700"
+        />
+      );
+      actionLabel = 'Esperando lista...';
+      actionColor = 'bg-green-300';
+      actionDisabled = true;
+    } else if (status === 'PENDING_ORDER') {
+      screen = (
+        <PendingOrderScreen
+          key="pending"
+          items={items.filter(it => it.to_buy)}
+          onQuantityChange={updateQuantity}
+        />
+      );
+      actionLabel = 'Marcar como pedido ✅';
+      actionColor = 'bg-blue-500 hover:bg-blue-600';
+      onAction = () => transition('order');
+    } else if (status === 'RECEIVING') {
+      screen = (
+        <WaitingScreen
+          key="waiting-receiving"
+          emoji="📦"
+          title="Pedido realizado"
+          body="El pedido fue marcado como realizado. La nana confirmará la recepción cuando llegue la mercancía."
+          color="text-orange-700"
+        />
+      );
+      actionLabel = 'Pedido realizado ✅';
+      actionColor = 'bg-orange-300';
+      actionDisabled = true;
+    } else {
+      screen = (
+        <WaitingScreen
+          key="closed"
+          emoji="✅"
+          title="Ciclo cerrado"
+          body="El ciclo de compras fue completado exitosamente."
+          color="text-gray-600"
+        />
+      );
+      actionLabel = 'Ciclo cerrado';
+      actionDisabled = true;
+    }
+  }
+
+  const headerTitle = mode === 'nana' ? 'Supermercado' : 'Asistente';
+  const backPath = mode === 'nana' ? '/' : '/';
 
   return (
     <div
@@ -271,15 +384,15 @@ export function SupermercadoView() {
       {/* Header */}
       <div className="bg-green-600 text-white px-4 py-3 flex items-center gap-3 shadow-md sticky top-0 z-10">
         <button
-          onClick={() => navigate('/')}
+          onClick={() => navigate(backPath)}
           className="p-2 rounded-full bg-green-700 hover:bg-green-800 transition-colors"
           aria-label="Volver"
         >
           <ArrowLeft size={22} />
         </button>
         <div className="flex items-center gap-2 flex-1">
-          <span className="text-3xl">🛒</span>
-          <span className="text-xl font-bold">Supermercado</span>
+          <span className="text-3xl">{mode === 'nana' ? '🛒' : '📋'}</span>
+          <span className="text-xl font-bold">{headerTitle}</span>
         </div>
         <span
           className={`flex items-center gap-1 px-3 py-1 rounded-full border text-sm font-semibold ${statusInfo.color}`}
@@ -292,51 +405,50 @@ export function SupermercadoView() {
       {/* Content */}
       <div className="flex-1 min-h-0 overflow-y-auto pb-28">
         <AnimatePresence mode="wait">
-          {status === 'DRAFT' && (
-            <DraftScreen
-              key="draft"
-              items={items}
-              onToggle={toggleToBuy}
-            />
-          )}
-          {status === 'PENDING_ORDER' && (
-            <PendingOrderScreen
-              key="pending"
-              items={items.filter(it => it.to_buy)}
-              onQuantityChange={updateQuantity}
-            />
-          )}
-          {status === 'RECEIVING' && (
-            <ReceivingScreen
-              key="receiving"
-              items={items.filter(it => it.to_buy)}
-              receivedMap={receivedMap}
-              onReceived={(pid, qty) =>
-                setReceivedMap(prev => ({ ...prev, [pid]: qty }))
-              }
-            />
-          )}
+          {screen}
         </AnimatePresence>
       </div>
 
       {/* Bottom action button */}
       <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-green-200 shadow-lg">
-        <ActionButton
-          status={status}
-          saving={saving}
-          selectedCount={items.filter(it => it.to_buy).length}
-          onAction={() => {
-            if (status === 'DRAFT') transition('send');
-            else if (status === 'PENDING_ORDER') transition('order');
-            else if (status === 'RECEIVING') handleConfirmReceipt();
-          }}
-        />
+        <button
+          onClick={onAction}
+          disabled={saving || actionDisabled || !onAction}
+          className={`w-full py-4 rounded-2xl text-white font-bold text-lg shadow-md transition-all active:scale-95 ${actionColor} disabled:opacity-50 disabled:cursor-not-allowed`}
+        >
+          {saving ? '⏳ Guardando...' : actionLabel}
+        </button>
       </div>
     </div>
   );
 }
 
 // ─── Sub-screens ──────────────────────────────────────────────────────────────
+
+function WaitingScreen({
+  emoji,
+  title,
+  body,
+  color,
+}: {
+  emoji: string;
+  title: string;
+  body: string;
+  color: string;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.95 }}
+      className="flex flex-col items-center justify-center h-full min-h-[60vh] p-8 text-center gap-5"
+    >
+      <span className="text-7xl">{emoji}</span>
+      <h2 className={`text-2xl font-bold ${color}`}>{title}</h2>
+      <p className={`text-base leading-relaxed ${color} opacity-80 max-w-xs`}>{body}</p>
+    </motion.div>
+  );
+}
 
 // ─── Section product grid ─────────────────────────────────────────────────
 
@@ -620,49 +732,3 @@ function ReceivingScreen({
   );
 }
 
-// ─── Action Button ────────────────────────────────────────────────────────────
-
-function ActionButton({
-  status,
-  saving,
-  selectedCount,
-  onAction,
-}: {
-  status: CycleStatus;
-  saving: boolean;
-  selectedCount: number;
-  onAction: () => void;
-}) {
-  const config: Record<CycleStatus, { label: string; color: string; disabled?: boolean }> = {
-    DRAFT: {
-      label: selectedCount > 0 ? `Enviar lista (${selectedCount})` : 'Enviar lista',
-      color: 'bg-green-500 hover:bg-green-600',
-      disabled: selectedCount === 0,
-    },
-    PENDING_ORDER: {
-      label: 'Marcar como pedido ✅',
-      color: 'bg-blue-500 hover:bg-blue-600',
-    },
-    RECEIVING: {
-      label: 'Confirmar recepción 🎉',
-      color: 'bg-orange-500 hover:bg-orange-600',
-    },
-    CLOSED: {
-      label: 'Ciclo cerrado',
-      color: 'bg-gray-400',
-      disabled: true,
-    },
-  };
-
-  const { label, color, disabled } = config[status];
-
-  return (
-    <button
-      onClick={onAction}
-      disabled={saving || disabled}
-      className={`w-full py-4 rounded-2xl text-white font-bold text-lg shadow-md transition-all active:scale-95 ${color} disabled:opacity-50 disabled:cursor-not-allowed`}
-    >
-      {saving ? '⏳ Guardando...' : label}
-    </button>
-  );
-}

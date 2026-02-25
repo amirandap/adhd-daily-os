@@ -169,7 +169,7 @@ export async function sendStateReminder(
 const DEFAULT_MESSAGES: Record<string, string> = {
   // Note: template stored in DB is used if non-null; otherwise these defaults are used.
   // These strings are UTF-8 source — accents are preserved correctly.
-  PENDING_ORDER: '\u{1F6D2} *Lista de compras lista*\nArt\u00EDculos a pedir (ver abajo). \u00A1Hora de hacer el pedido!',
+  PENDING_ORDER: '\u{1F6D2} *Lista de compras lista*\n@15555550101 Art\u00EDculos a pedir (ver abajo). \u00A1Recuerda hacer el pago del pedido!',
   RECEIVING: [
     '\u{1F4E6} *\u00A1Pedido realizado!*',
     'El pedido fue realizado. @15555550102 estate atenta: cuando llegue la mercanc\u00EDa, debes llenar el formulario de recepci\u00F3n.',
