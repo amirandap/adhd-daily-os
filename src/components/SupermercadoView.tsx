@@ -261,7 +261,7 @@ export function SupermercadoView() {
 
   return (
     <div
-      className="min-h-screen bg-green-50 flex flex-col"
+      className="h-screen bg-green-50 flex flex-col"
       style={{ fontFamily: 'Poppins, Comic Sans MS, cursive' }}
     >
       {/* Header */}
@@ -498,52 +498,97 @@ function ReceivingScreen({
       className="p-4 space-y-5"
     >
       <p className="text-orange-700 text-base font-semibold text-center">
-        ¿Qué llegó? Confirma cada producto
+        ¿Qué llegó? Ajusta las cantidades recibidas
       </p>
       {groups.map(({ section, items: sItems }) => (
         <div key={section}>
           <h3 className="text-sm font-bold text-orange-800 uppercase tracking-wide mb-2 border-b border-orange-200 pb-1">
             {section}
           </h3>
-          <div className="space-y-2">
+          <div className="space-y-3">
             {sItems.map(item => {
-              const received = receivedMap[item.product_id] ?? item.requested_quantity;
-              const confirmed = received > 0;
+              const requested = item.requested_quantity;
+              const received = receivedMap[item.product_id] ?? requested;
+              const isComplete = received === requested;
+              const isNone = received === 0;
+              const isPartial = received > 0 && received < requested;
+              
+              let bgColor = 'bg-white';
+              let borderColor = 'border-gray-200';
+              if (isComplete) {
+                bgColor = 'bg-green-50';
+                borderColor = 'border-green-300';
+              } else if (isPartial) {
+                bgColor = 'bg-yellow-50';
+                borderColor = 'border-yellow-300';
+              } else if (isNone) {
+                bgColor = 'bg-red-50';
+                borderColor = 'border-red-300';
+              }
+              
               return (
                 <div
                   key={item.product_id}
-                  className={`flex items-center justify-between rounded-2xl border-2 px-4 py-3 transition-all ${
-                    confirmed
-                      ? 'bg-green-50 border-green-300'
-                      : 'bg-red-50 border-red-300'
-                  }`}
+                  className={`rounded-2xl border-2 p-3 transition-all ${bgColor} ${borderColor}`}
                 >
-                  <div className="flex-1">
-                    <p className="font-semibold text-gray-800">{item.product_name}</p>
-                    <p className="text-xs text-gray-500">Pedido: {item.requested_quantity}</p>
+                  {/* Product name and status */}
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex-1">
+                      <p className="font-semibold text-gray-800 text-sm">{item.product_name}</p>
+                      <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
+                        <span>Pedido: {requested}</span>
+                        <span>•</span>
+                        <span className={`font-semibold ${
+                          isComplete ? 'text-green-600' : 
+                          isPartial ? 'text-yellow-600' : 
+                          isNone ? 'text-red-600' : 'text-gray-600'
+                        }`}>
+                          Recibido: {received}
+                        </span>
+                      </div>
+                    </div>
+                    {isComplete && <span className="text-2xl">✅</span>}
+                    {isPartial && <span className="text-2xl">⚠️</span>}
+                    {isNone && <span className="text-2xl">❌</span>}
                   </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => onReceived(item.product_id, item.requested_quantity)}
-                      className={`w-12 h-12 rounded-2xl text-2xl flex items-center justify-center border-2 transition-all active:scale-90 ${
-                        confirmed
-                          ? 'bg-green-500 border-green-600 shadow-md'
-                          : 'bg-green-100 border-green-200'
-                      }`}
-                      aria-label="Recibido"
-                    >
-                      🟢
-                    </button>
+                  
+                  {/* Controls */}
+                  <div className="flex items-center gap-2">
+                    {/* Quick actions */}
                     <button
                       onClick={() => onReceived(item.product_id, 0)}
-                      className={`w-12 h-12 rounded-2xl text-2xl flex items-center justify-center border-2 transition-all active:scale-90 ${
-                        !confirmed
-                          ? 'bg-red-500 border-red-600 shadow-md'
-                          : 'bg-red-100 border-red-200'
-                      }`}
-                      aria-label="No recibido"
+                      className="flex-1 py-2 rounded-xl bg-red-100 hover:bg-red-200 text-red-700 font-semibold text-xs border border-red-300 transition-all active:scale-95"
+                      title="No llegó nada"
                     >
-                      ❌
+                      ❌ Nada
+                    </button>
+                    
+                    {/* Quantity adjuster */}
+                    <div className="flex items-center gap-1 bg-orange-50 rounded-xl border border-orange-200 px-2">
+                      <button
+                        onClick={() => onReceived(item.product_id, Math.max(0, received - 1))}
+                        disabled={received === 0}
+                        className="w-8 h-8 rounded-lg bg-orange-100 text-orange-700 text-lg font-bold flex items-center justify-center active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        −
+                      </button>
+                      <span className="w-10 text-center font-bold text-base text-gray-800">
+                        {received}
+                      </span>
+                      <button
+                        onClick={() => onReceived(item.product_id, received + 1)}
+                        className="w-8 h-8 rounded-lg bg-orange-100 text-orange-700 text-lg font-bold flex items-center justify-center active:scale-90"
+                      >
+                        +
+                      </button>
+                    </div>
+                    
+                    <button
+                      onClick={() => onReceived(item.product_id, requested)}
+                      className="flex-1 py-2 rounded-xl bg-green-100 hover:bg-green-200 text-green-700 font-semibold text-xs border border-green-300 transition-all active:scale-95"
+                      title="Llegó todo"
+                    >
+                      ✅ Todo
                     </button>
                   </div>
                 </div>
