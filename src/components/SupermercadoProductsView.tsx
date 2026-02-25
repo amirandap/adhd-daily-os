@@ -10,7 +10,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft, Plus, Edit2, Trash2, RefreshCw,
   ToggleLeft, ToggleRight, Search, X, Check,
-  Store, DollarSign, Package,
+  Store, DollarSign, Package, Barcode, PlusCircle,
 } from 'lucide-react';
 import { environment } from '../core/config/environment';
 
@@ -21,11 +21,17 @@ interface Section {
   sort_order: number;
 }
 
+interface BarcodeEntry {
+  code: string;
+  brand: string;
+}
+
 interface Product {
   id: number;
   section_id: number;
   section_name: string;
   name: string;
+  alias: string | null;
   active: number;
   sort_order: number;
   default_quantity: number;
@@ -33,6 +39,7 @@ interface Product {
   pending: number;
   preferred_store: string | null;
   max_price: number | null;
+  barcodes: BarcodeEntry[] | null;
 }
 
 type ProductDraft = Omit<Product, 'id' | 'section_name'>;
@@ -40,6 +47,7 @@ type ProductDraft = Omit<Product, 'id' | 'section_name'>;
 const EMPTY_DRAFT: ProductDraft = {
   section_id: 0,
   name: '',
+  alias: null,
   active: 1,
   sort_order: 0,
   default_quantity: 1,
@@ -47,6 +55,7 @@ const EMPTY_DRAFT: ProductDraft = {
   pending: 0,
   preferred_store: null,
   max_price: null,
+  barcodes: null,
 };
 
 // ─── API helpers ─────────────────────────────────────────────
@@ -86,6 +95,7 @@ function ProductModal({
       ? {
           section_id: product.section_id,
           name: product.name,
+          alias: product.alias,
           active: product.active,
           sort_order: product.sort_order,
           default_quantity: product.default_quantity,
@@ -93,11 +103,29 @@ function ProductModal({
           pending: product.pending,
           preferred_store: product.preferred_store,
           max_price: product.max_price != null ? Number(product.max_price) : null,
+          barcodes: product.barcodes ?? null,
         }
       : { ...EMPTY_DRAFT, section_id: sections[0]?.id ?? 0 }
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Barcode add form state
+  const [bcCode, setBcCode] = useState('');
+  const [bcBrand, setBcBrand] = useState('');
+
+  const addBarcode = () => {
+    if (!bcCode.trim()) return;
+    const entry: BarcodeEntry = { code: bcCode.trim(), brand: bcBrand.trim() };
+    set('barcodes', [...(draft.barcodes ?? []), entry]);
+    setBcCode('');
+    setBcBrand('');
+  };
+
+  const removeBarcode = (idx: number) => {
+    const updated = (draft.barcodes ?? []).filter((_, i) => i !== idx);
+    set('barcodes', updated.length ? updated : null);
+  };
 
   const set = <K extends keyof ProductDraft>(key: K, value: ProductDraft[K]) =>
     setDraft(prev => ({ ...prev, [key]: value }));
@@ -164,6 +192,21 @@ function ProductModal({
               className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
               autoFocus
             />
+          </div>
+
+          {/* Alias */}
+          <div>
+            <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">
+              Alias / nombre alternativo
+            </label>
+            <input
+              type="text"
+              value={draft.alias ?? ''}
+              onChange={e => set('alias', e.target.value || null)}
+              placeholder="ej. Leche entera, La Serenísima"
+              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+            />
+            <p className="text-[11px] text-gray-400 mt-0.5">Nombre con el que el proveedor lo conoce</p>
           </div>
 
           {/* Sección */}
@@ -256,6 +299,64 @@ function ProductModal({
                 className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
               />
             </div>
+          </div>
+
+          {/* Códigos de Barra */}
+          <div>
+            <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1 mb-2">
+              <Barcode size={11} /> Códigos de barra
+            </label>
+
+            {/* Lista */}
+            {(draft.barcodes ?? []).length > 0 && (
+              <div className="flex flex-col gap-1.5 mb-2">
+                {(draft.barcodes ?? []).map((bc, i) => (
+                  <div key={i} className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-1.5">
+                    <span className="font-mono text-sm text-gray-800 flex-1">{bc.code}</span>
+                    {bc.brand && (
+                      <span className="text-xs text-gray-500 italic">{bc.brand}</span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeBarcode(i)}
+                      className="text-red-400 hover:text-red-600 transition-colors"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Agregar nuevo */}
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={bcCode}
+                onChange={e => setBcCode(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && addBarcode()}
+                placeholder="Código (ej. 7501234567890)"
+                className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 font-mono"
+              />
+              <input
+                type="text"
+                value={bcBrand}
+                onChange={e => setBcBrand(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && addBarcode()}
+                placeholder="Marca (opc.)"
+                className="w-28 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+              />
+              <button
+                type="button"
+                onClick={addBarcode}
+                disabled={!bcCode.trim()}
+                className="p-2 rounded-xl bg-blue-500 hover:bg-blue-600 text-white transition-colors disabled:opacity-30"
+                title="Agregar código"
+              >
+                <PlusCircle size={18} />
+              </button>
+            </div>
+            <p className="text-[11px] text-gray-400 mt-1">Un producto puede tener múltiples barcodes (distintas marcas)</p>
           </div>
 
           {/* Toggles: Activo + Pendiente */}
@@ -393,8 +494,16 @@ function ProductRow({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-sm font-semibold text-gray-800 truncate">{product.name}</span>
+          {product.alias && (
+            <span className="text-[11px] text-gray-400 italic truncate">({product.alias})</span>
+          )}
           {product.pending === 1 && (
             <span className="text-[10px] font-bold bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full">pendiente</span>
+          )}
+          {(product.barcodes?.length ?? 0) > 0 && (
+            <span className="text-[10px] font-bold bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
+              📷 {product.barcodes!.length}
+            </span>
           )}
         </div>
         <div className="flex items-center gap-2 flex-wrap mt-0.5">
@@ -534,7 +643,7 @@ export function SupermercadoProductsView() {
   const inactiveCount = products.filter(p => !p.active).length;
 
   return (
-    <div className="min-h-screen bg-gray-50" style={{ fontFamily: 'Poppins, system-ui, sans-serif' }}>
+    <div className="h-screen overflow-y-auto bg-gray-50" style={{ fontFamily: 'Poppins, system-ui, sans-serif' }}>
       {/* Header */}
       <div className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm">
         <div className="max-w-2xl mx-auto flex items-center gap-3 px-4 py-3">

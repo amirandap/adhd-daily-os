@@ -11,12 +11,17 @@ import { notifyStateChange, notifyPendingItems, notifySnooze } from '../services
 const router = Router();
 
 // ─────────────────────────────────────────────
-// Helpers
+// SQL helpers
 // ─────────────────────────────────────────────
+
+/** Shared SELECT fragment: JOIN stages so every result has `status` (stage name) + `stage_display_name` */
+const CYCLE_SELECT = `SELECT c.*, st.name AS status, st.display_name AS stage_display_name
+  FROM supermercado_cycles c
+  JOIN supermercado_stages st ON c.stage_id = st.id`;
 
 async function getActiveCycle(): Promise<any | null> {
   const [rows] = await pool.execute(
-    `SELECT * FROM supermercado_cycles WHERE status != 'CLOSED' ORDER BY id DESC LIMIT 1`
+    `${CYCLE_SELECT} WHERE st.name != 'CLOSED' ORDER BY c.id DESC LIMIT 1`
   );
   const list = rows as any[];
   return list.length > 0 ? list[0] : null;
@@ -31,7 +36,8 @@ async function getPendingProductIds(): Promise<number[]> {
 
 async function createDraftCycle(): Promise<any> {
   const [result] = await pool.execute(
-    `INSERT INTO supermercado_cycles (status, status_changed_at) VALUES ('DRAFT', UTC_TIMESTAMP())`
+    `INSERT INTO supermercado_cycles (stage_id, status_changed_at)
+     VALUES ((SELECT id FROM supermercado_stages WHERE name = 'DRAFT' LIMIT 1), UTC_TIMESTAMP())`
   ) as any[];
   const cycleId: number = result.insertId;
 
@@ -57,7 +63,7 @@ async function createDraftCycle(): Promise<any> {
     );
   }
 
-  const [rows] = await pool.execute(`SELECT * FROM supermercado_cycles WHERE id = ?`, [cycleId]);
+  const [rows] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ?`, [cycleId]);
   return (rows as any[])[0];
 }
 
@@ -172,7 +178,7 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
     };
 
     const [cycleRows] = await pool.execute(
-      `SELECT * FROM supermercado_cycles WHERE id = ?`,
+      `${CYCLE_SELECT} WHERE c.id = ?`,
       [cycleId]
     );
     const cycle = (cycleRows as any[])[0];
@@ -191,10 +197,13 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
         return res.status(400).json({ error: `Invalid transition: cycle is ${cycle.status}, expected ${from}` });
       }
       await pool.execute(
-        `UPDATE supermercado_cycles SET status = ?, status_changed_at = UTC_TIMESTAMP(), last_reminder_at = NULL WHERE id = ?`,
+        `UPDATE supermercado_cycles
+         SET stage_id = (SELECT id FROM supermercado_stages WHERE name = ? LIMIT 1),
+             status_changed_at = UTC_TIMESTAMP(), last_reminder_at = NULL
+         WHERE id = ?`,
         [to, cycleId]
       );
-      const [updated] = await pool.execute(`SELECT * FROM supermercado_cycles WHERE id = ?`, [cycleId]);
+      const [updated] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ?`, [cycleId]);
       // Fire WhatsApp notification (non-blocking)
       notifyStateChange(to, cycleId).catch(err => console.error('[WaliChat] notify error:', err));
       return res.json((updated as any[])[0]);
@@ -210,7 +219,10 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
 
       // 1. Close cycle
       await pool.execute(
-        `UPDATE supermercado_cycles SET status = 'CLOSED', closed_at = UTC_TIMESTAMP(), status_changed_at = UTC_TIMESTAMP(), last_reminder_at = NULL WHERE id = ?`,
+        `UPDATE supermercado_cycles
+         SET stage_id = (SELECT id FROM supermercado_stages WHERE name = 'CLOSED' LIMIT 1),
+             closed_at = UTC_TIMESTAMP(), status_changed_at = UTC_TIMESTAMP(), last_reminder_at = NULL
+         WHERE id = ?`,
         [cycleId]
       );
 
@@ -278,7 +290,7 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
 router.get('/cycles', async (_req: Request, res: Response) => {
   try {
     const [rows] = await pool.execute(
-      `SELECT * FROM supermercado_cycles ORDER BY id DESC LIMIT 50`
+      `${CYCLE_SELECT} ORDER BY c.id DESC LIMIT 50`
     );
     res.json(rows);
   } catch (error) {
@@ -303,7 +315,7 @@ router.post('/cycle/:id/snooze', async (req: Request, res: Response) => {
 
     // Fetch cycle to get current status
     const [cycleRows] = await pool.execute(
-      `SELECT * FROM supermercado_cycles WHERE id = ?`,
+      `${CYCLE_SELECT} WHERE c.id = ?`,
       [cycleId]
     );
     const cycle = (cycleRows as any[])[0];
@@ -326,7 +338,7 @@ router.post('/cycle/:id/snooze', async (req: Request, res: Response) => {
         .catch(err => console.error('[Snooze] notify error:', err));
     }
 
-    const [rows] = await pool.execute(`SELECT * FROM supermercado_cycles WHERE id = ?`, [cycleId]);
+    const [rows] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ?`, [cycleId]);
     res.json((rows as any[])[0]);
   } catch (error) {
     console.error('Error snoozing cycle:', error);
@@ -350,6 +362,36 @@ router.get('/sections', async (_req: Request, res: Response) => {
 });
 
 // ─────────────────────────────────────────────
+// ─────────────────────────────────────────────
+// GET /api/supermercado/products/by-barcode/:code  — lookup por código de barra
+// ─────────────────────────────────────────────
+router.get('/products/by-barcode/:code', async (req: Request, res: Response) => {
+  try {
+    const code = req.params.code?.trim();
+    if (!code) return res.status(400).json({ error: 'code is required' });
+
+    // JSON_CONTAINS busca {"code":"..."}  dentro del array barcodes
+    const [rows] = await pool.execute(
+      `SELECT p.*, s.name AS section_name
+       FROM supermercado_products p
+       JOIN supermercado_sections s ON p.section_id = s.id
+       WHERE JSON_CONTAINS(p.barcodes, JSON_OBJECT('code', ?), '$')
+       LIMIT 1`,
+      [code]
+    );
+    const product = (rows as any[])[0];
+    if (!product) return res.status(404).json({ found: false });
+    // Parsear barcodes si viene como string
+    if (typeof product.barcodes === 'string') {
+      try { product.barcodes = JSON.parse(product.barcodes); } catch { product.barcodes = []; }
+    }
+    res.json({ found: true, product });
+  } catch (error) {
+    console.error('Error lookup by barcode:', error);
+    res.status(500).json({ error: 'Failed to lookup barcode' });
+  }
+});
+
 // GET /api/supermercado/products/all  — todos los productos (incl. inactivos)
 // ─────────────────────────────────────────────
 router.get('/products/all', async (_req: Request, res: Response) => {
@@ -357,8 +399,7 @@ router.get('/products/all', async (_req: Request, res: Response) => {
     const [rows] = await pool.execute(
       `SELECT p.*, s.name AS section_name, s.sort_order AS section_sort_order
        FROM supermercado_products p
-       JOIN supermercado_sections s ON p.section_id = s.id
-       ORDER BY s.sort_order, p.sort_order, p.name`
+       JOIN supermercado_sections s ON p.section_id = s.id       WHERE p.active = 1       ORDER BY s.sort_order, p.sort_order, p.name`
     );
     res.json(rows);
   } catch (error) {
@@ -375,6 +416,7 @@ router.post('/products', async (req: Request, res: Response) => {
     const {
       section_id,
       name,
+      alias = null,
       active = 1,
       sort_order = 0,
       default_quantity = 1,
@@ -382,18 +424,21 @@ router.post('/products', async (req: Request, res: Response) => {
       pending = 0,
       preferred_store = null,
       max_price = null,
+      barcodes = null,
     } = req.body;
 
     if (!section_id || !name?.trim()) {
       return res.status(400).json({ error: 'section_id and name are required' });
     }
 
+    const barcodesJson = barcodes ? JSON.stringify(barcodes) : null;
+
     const [result] = await pool.execute(
       `INSERT INTO supermercado_products
-        (section_id, name, active, sort_order, default_quantity, frequency_days, pending, preferred_store, max_price)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [section_id, name.trim(), active ? 1 : 0, sort_order, default_quantity,
-       frequency_days ?? null, pending ? 1 : 0, preferred_store?.trim() || null, max_price ?? null]
+        (section_id, name, alias, active, sort_order, default_quantity, frequency_days, pending, preferred_store, max_price, barcodes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [section_id, name.trim(), alias?.trim() || null, active ? 1 : 0, sort_order, default_quantity,
+       frequency_days ?? null, pending ? 1 : 0, preferred_store?.trim() || null, max_price ?? null, barcodesJson]
     ) as any[];
 
     const [rows] = await pool.execute(
@@ -419,6 +464,7 @@ router.put('/products/:id', async (req: Request, res: Response) => {
     const {
       section_id,
       name,
+      alias,
       active,
       sort_order,
       default_quantity,
@@ -433,6 +479,7 @@ router.put('/products/:id', async (req: Request, res: Response) => {
 
     if (section_id !== undefined)      { sets.push('section_id = ?');      vals.push(section_id); }
     if (name !== undefined)            { sets.push('name = ?');             vals.push(name.trim()); }
+    if (alias !== undefined)           { sets.push('alias = ?');            vals.push(alias?.trim() || null); }
     if (active !== undefined)          { sets.push('active = ?');           vals.push(active ? 1 : 0); }
     if (sort_order !== undefined)      { sets.push('sort_order = ?');       vals.push(sort_order); }
     if (default_quantity !== undefined){ sets.push('default_quantity = ?'); vals.push(default_quantity); }
@@ -440,6 +487,10 @@ router.put('/products/:id', async (req: Request, res: Response) => {
     if (pending !== undefined)         { sets.push('pending = ?');          vals.push(pending ? 1 : 0); }
     if (preferred_store !== undefined) { sets.push('preferred_store = ?');  vals.push(preferred_store?.trim() || null); }
     if (max_price !== undefined)       { sets.push('max_price = ?');        vals.push(max_price ?? null); }
+    if (req.body.barcodes !== undefined) {
+      sets.push('barcodes = ?');
+      vals.push(req.body.barcodes ? JSON.stringify(req.body.barcodes) : null);
+    }
 
     if (sets.length === 0) return res.status(400).json({ error: 'No fields to update' });
 

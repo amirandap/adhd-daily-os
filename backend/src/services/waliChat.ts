@@ -82,15 +82,17 @@ function buildPayload(recipient: string, message: string): SendMessagePayload {
 
 interface Stage {
   name: string;
+  display_name: string;
   whatsapp_group_id: string;
   phone_tag: string;
   announce_message: string | null;
+  snooze_message: string | null;
   active: number;
 }
 
 async function getStage(name: string): Promise<Stage | null> {
   const [rows] = await pool.execute(
-    `SELECT name, whatsapp_group_id, phone_tag, announce_message, active
+    `SELECT name, display_name, whatsapp_group_id, phone_tag, announce_message, snooze_message, active
      FROM supermercado_stages WHERE name = ? AND active = 1 LIMIT 1`,
     [name]
   );
@@ -211,21 +213,15 @@ export async function notifySnooze(
       hour12: true,
     });
 
-    const STATUS_LABELS: Record<string, string> = {
-      DRAFT: 'borrador',
-      PENDING_ORDER: 'pendiente de pedido',
-      ORDERED: 'pedido realizado',
-      RECEIVING: 'recibiendo',
-    };
-    const statusLabel = STATUS_LABELS[cycleStatus] ?? cycleStatus;
+    // Use DB template if available, otherwise minimal fallback
+    const template = stage.snooze_message
+      ?? '😴 *Recordatorios pausados* — Pedido #{id}\n\nLista ({display_name}) postponida.\n\n⏰ Se reanudarán el *{until}*';
 
-    const message = [
-      `😴 *Recordatorios pausados* — Pedido #${cycleId}`,
-      ``,
-      `Los recordatorios de este ciclo (${statusLabel}) han sido postponidos.`,
-      ``,
-      `⏰ Se reanudarán el *${localTime}*`,
-    ].join('\n');
+    const message = template
+      .replace(/\{id\}/g,           String(cycleId))
+      .replace(/\{display_name\}/g, stage.display_name || cycleStatus)
+      .replace(/\{until\}/g,        localTime)
+      .replace(/\{tag\}/g,          phoneToTag(stage.phone_tag));
 
     await sendWaliMessage(buildPayload(stage.whatsapp_group_id, message));
   } catch (err) {

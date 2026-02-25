@@ -42,11 +42,13 @@ router.get('/:name', async (req: Request, res: Response) => {
 
 // ─── PUT /stages/:name ───────────────────────────────────────
 const ALLOWED_FIELDS = new Set([
+  'display_name',
   'whatsapp_group_id',
   'phone_tag',
   'grace_minutes',
   'remind_frequency_minutes',
   'announce_message',
+  'snooze_message',
   'remind_message',
   'remind_message_alt1',
   'remind_message_alt2',

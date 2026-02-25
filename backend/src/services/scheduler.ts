@@ -165,10 +165,11 @@ function minutesAgo(dt: Date): number {
 
 async function getActiveCycle(): Promise<ActiveCycle | null> {
   const [rows] = await pool.execute(
-    `SELECT id, status, status_changed_at, last_reminder_at, snoozed_until
-     FROM supermercado_cycles
-     WHERE status NOT IN ('CLOSED')
-     ORDER BY id DESC LIMIT 1`
+    `SELECT c.id, st.name AS status, c.status_changed_at, c.last_reminder_at, c.snoozed_until
+     FROM supermercado_cycles c
+     JOIN supermercado_stages st ON c.stage_id = st.id
+     WHERE st.name NOT IN ('CLOSED')
+     ORDER BY c.id DESC LIMIT 1`
   );
   const list = rows as ActiveCycle[];
   return list.length > 0 ? list[0] : null;

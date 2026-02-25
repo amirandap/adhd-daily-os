@@ -19,6 +19,31 @@ interface Cycle {
   created_at: string;
   updated_at: string;
   closed_at: string | null;
+  snoozed_until: string | null;
+}
+
+function isCycleSnoozed(cycle: Cycle): boolean {
+  if (!cycle.snoozed_until) return false;
+  const until = cycle.snoozed_until.endsWith('Z')
+    ? cycle.snoozed_until
+    : cycle.snoozed_until + 'Z';
+  return new Date(until) > new Date();
+}
+
+function snoozedUntilLabel(cycle: Cycle): string {
+  if (!cycle.snoozed_until) return '';
+  const until = new Date(
+    cycle.snoozed_until.endsWith('Z') ? cycle.snoozed_until : cycle.snoozed_until + 'Z'
+  );
+  return until.toLocaleString('es-DO', {
+    timeZone: 'America/Santo_Domingo',
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
 }
 
 interface CycleItem {
@@ -305,18 +330,40 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
       actionDisabled = count === 0;
       onAction = () => transition('send');
     } else if (status === 'PENDING_ORDER') {
-      screen = (
-        <WaitingScreen
-          key="waiting-pending"
-          emoji="⏳"
-          title="Lista enviada"
-          body="Estamos esperando que se realice el pedido al proveedor. Te avisaremos cuando llegue la mercancía."
-          color="text-blue-700"
-        />
-      );
-      actionLabel = 'Esperando pedido...';
-      actionColor = 'bg-blue-300';
-      actionDisabled = true;
+      if (cycle && isCycleSnoozed(cycle)) {
+        // Pedido pausado — mostrar selección de productos para que nana agregue más cosas
+        screen = (
+          <>
+            <div className="mx-4 mt-4 rounded-2xl bg-indigo-50 border border-indigo-200 px-4 py-3 flex items-start gap-3">
+              <span className="text-xl flex-shrink-0">😴</span>
+              <div>
+                <p className="text-sm font-bold text-indigo-800">Pedido pausado</p>
+                <p className="text-xs text-indigo-600 mt-0.5">
+                  Los recordatorios están pausados hasta el <span className="font-semibold">{snoozedUntilLabel(cycle)}</span>.
+                  Puedes agregar o quitar productos mientras tanto.
+                </p>
+              </div>
+            </div>
+            <DraftScreen key="draft-snoozed" items={items} onToggle={toggleToBuy} />
+          </>
+        );
+        actionLabel = 'Pedido pausado 😴';
+        actionColor = 'bg-indigo-300';
+        actionDisabled = true;
+      } else {
+        screen = (
+          <WaitingScreen
+            key="waiting-pending"
+            emoji="⏳"
+            title="Lista enviada"
+            body="Estamos esperando que se realice el pedido al proveedor. Te avisaremos cuando llegue la mercancía."
+            color="text-blue-700"
+          />
+        );
+        actionLabel = 'Esperando pedido...';
+        actionColor = 'bg-blue-300';
+        actionDisabled = true;
+      }
     } else if (status === 'RECEIVING') {
       screen = (
         <ReceivingScreen
