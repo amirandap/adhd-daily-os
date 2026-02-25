@@ -172,9 +172,8 @@ const DEFAULT_MESSAGES: Record<string, string> = {
   PENDING_ORDER: '\u{1F6D2} *Lista de compras lista*\nArt\u00EDculos a pedir (ver abajo). \u00A1Hora de hacer el pedido!',
   RECEIVING: [
     '\u{1F4E6} *\u00A1Pedido realizado!*',
-    'El pedido fue realizado. Estate atenta a las aplicaciones del celular para cuando llegue la mercanc\u00EDa.',
+    'El pedido fue realizado. @15555550102 estate atenta: cuando llegue la mercanc\u00EDa, debes llenar el formulario de recepci\u00F3n.',
     '',
-    'Cuando llegue, recuerda llenar el formulario de recepci\u00F3n:',
     '\u{1F4F1} www.example.com/chichi/supermercado',
   ].join('\n'),
   CLOSED:        '\u2705 *Compras completadas*\nEl ciclo fue cerrado exitosamente.',
