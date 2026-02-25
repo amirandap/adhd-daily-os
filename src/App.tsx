@@ -8,6 +8,7 @@ const MVPView = lazy(() => import('./components/MVPView').then(m => ({ default: 
 const TimelineView = lazy(() => import('./components/TimelineView').then(m => ({ default: m.TimelineView })));
 const CalendarTimelineView = lazy(() => import('./components/CalendarTimelineView').then(m => ({ default: m.CalendarTimelineView })));
 const PapaView = lazy(() => import('./components/PapaView'));
+const SupermercadoView = lazy(() => import('./components/SupermercadoView').then(m => ({ default: m.SupermercadoView })));
 
 // Loading component simple
 const LoadingScreen = () => (
@@ -44,6 +45,9 @@ function App() {
             
             {/* Ruta para papá/mamá - timeline */}
             <Route path="/papa" element={<PapaView />} />
+            
+            {/* Módulo Supermercado */}
+            <Route path="/supermercado" element={<SupermercadoView />} />
             
             {/* Fallback a la ruta principal */}
             <Route path="*" element={<MVPView />} />
