@@ -14,7 +14,7 @@ Una aplicación web moderna y gamificada diseñada específicamente para ayudar 
 - **🎯 Enfoque ADHD-Friendly**: Interfaz clara, paso a paso, sin distracciones cognitivas
 - **🌈 Tareas Siempre Disponibles**: Sin restricciones de tiempo, todas las tareas accesibles en cualquier momento
 - **🗄️ Persistencia Robusta**: Base de datos SQLite con API REST y sincronización cliente-servidor
-- **⚡ Optimizaciones Airtable**: Cache, rate limiting, batching y debouncing (reduce ~75% de requests)
+- **⚡ Optimizaciones React Query**: Caché automático, deduplicación de requests y sincronización eficiente con el servidor
 - **📱 Responsive Design**: Optimizado para tablets y dispositivos móviles con touch targets grandes
 - **👨‍👩‍👧 Control Parental**: Panel separado para configuración y monitoreo con acceso protegido
 - **🔊 Feedback Multisensorial**: Animaciones, sonidos y celebraciones para refuerzo positivo inmediato
@@ -39,7 +39,7 @@ La documentación completa y centralizada del proyecto está organizada en la ca
 - **[🔌 API REST](./docs/api/api-overview.md)** - Documentación completa de endpoints
 
 ### ⚡ Optimizaciones
-- **[🚀 Optimizaciones Airtable](./docs/optimizaciones/AIRTABLE_API_OPTIMIZATIONS.md)** - Cache, rate limiting, batching (reduce ~75% de requests)
+- **[🚀 Optimizaciones React Query](./docs/REACT_QUERY_MIGRATION.md)** - Caché, deduplicación y sincronización eficiente
 - **[📋 Resumen de Implementación](./docs/optimizaciones/IMPLEMENTACION_RESUMEN.md)** - Estado y archivos creados
 - **[💡 Ejemplos de Uso](./docs/optimizaciones/EJEMPLOS_USO.md)** - Patrones y ejemplos prácticos
 

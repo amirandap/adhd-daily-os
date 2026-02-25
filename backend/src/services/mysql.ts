@@ -8,7 +8,7 @@ import mysql from 'mysql2/promise';
 import { cache, getCacheKey, invalidateTableCache } from '../utils/cache.js';
 import { debounceAsync } from '../utils/debounce.js';
 
-// Define our own FieldSet type instead of importing from airtable
+// Base field set type for MySQL records
 export type FieldSet = Record<string, any>;
 
 // =====================================================

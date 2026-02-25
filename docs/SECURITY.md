@@ -69,10 +69,6 @@ NODE_ENV=production
 # CORS
 ALLOWED_ORIGINS=https://app.example.com,http://localhost:4010
 
-# Airtable (regenerate these tokens!)
-AIRTABLE_API_KEY=<new-token>
-AIRTABLE_BASE_ID=appXXXXXXXXXXXXXX
-
 # Home Assistant
 HA_URL=http://homeassistant.local:8123
 HA_TOKEN=<new-token>
@@ -95,7 +91,6 @@ VITE_NODE_ENV=production
 ### Before Deploying:
 
 1. **Regenerate all tokens:**
-   - [ ] Airtable API key (https://airtable.com/create/tokens)
    - [ ] Home Assistant long-lived token
    - [ ] Generate new API_SECRET (see below)
 
@@ -133,7 +128,7 @@ Copy output to both:
 
 | Vulnerability | Status | Solution |
 |--------------|--------|----------|
-| Exposed tokens | ⚠️ **REGENERATE** | New Airtable + HA tokens needed |
+| Exposed tokens | ⚠️ **REGENERATE** | New HA tokens needed |
 | No API authentication | ✅ Fixed | API key required |
 | Open CORS | ✅ Fixed | Whitelisted origins |
 | No input validation | ✅ Fixed | Zod schemas |

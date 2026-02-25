@@ -25,9 +25,9 @@ HA_URL=http://homeassistant.local:8123
 HA_TOKEN=tu_token_largo_aqui
 ```
 
-### 3. Configurar premios en Airtable
+### 3. Configurar premios en la Base de Datos
 
-En la tabla `Rewards`, agrega un campo `ha_action` (tipo `Long text`) con formato JSON:
+En la tabla `rewards` de MySQL, configura el campo `ha_action` con formato JSON:
 
 #### Ejemplo 1: Incrementar sensor (30 min de TV)
 ```json
@@ -135,7 +135,7 @@ Alterna el estado de una entidad (on ↔ off).
 → Revisa los logs del backend con `npm run dev`
 → Verifica conectividad con Home Assistant
 
-## Ejemplo completo en Airtable
+## Ejemplo completo en MySQL
 
 | reward_id | name | cost | emoji | ha_action |
 |-----------|------|------|-------|-----------|

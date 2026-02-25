@@ -113,8 +113,8 @@ async function testConnection() {
     if (missingTables.length === 0 && tableNames.length >= 6) {
       console.log('🎉 MySQL está listo para la migración!\n');
       console.log('Próximos pasos:');
-      console.log('   1. tsx backend/scripts/migrate-airtable-to-mysql.ts');
-      console.log('   2. Cambiar USE_MYSQL=true en .env');
+      console.log('   1. Verificar variables de entorno en backend/.env');
+      console.log('   2. Ejecutar schema-optimized.sql en la base de datos');
       console.log('   3. npm run dev\n');
     } else {
       console.log('⚠️  MySQL necesita configuración adicional\n');

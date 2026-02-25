@@ -145,7 +145,7 @@ export function ShopModalKid({
     const categories = Array.from(categoryMap.values());
     
     // Hardcode: Premios siempre primero, luego el resto ordenado alfabéticamente
-    // Usar category_id en lugar de Airtable record ID
+    // Usar category_id de MySQL
     const premiosCategory = categories.find(c => c.id === CATEGORY_IDS.PREMIOS);
     const otherCategories = categories.filter(c => c.id !== CATEGORY_IDS.PREMIOS)
       .sort((a, b) => a.name.localeCompare(b.name));
