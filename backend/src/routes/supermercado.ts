@@ -6,6 +6,7 @@
  */
 import { Router, Request, Response } from 'express';
 import { pool } from '../services/mysql.js';
+import { notifyStateChange, notifyPendingItems } from '../services/waliChat.js';
 
 const router = Router();
 
@@ -193,6 +194,8 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
         [to, cycleId]
       );
       const [updated] = await pool.execute(`SELECT * FROM supermercado_cycles WHERE id = ?`, [cycleId]);
+      // Fire WhatsApp notification (non-blocking)
+      notifyStateChange(to, cycleId).catch(err => console.error('[WaliChat] notify error:', err));
       return res.json((updated as any[])[0]);
     }
 
@@ -218,6 +221,7 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
       const receiptId: number = receiptResult.insertId;
 
       // 3. Save receipt items + update product.pending
+      const pendingNames: string[] = [];
       for (const item of items) {
         // Get requested_quantity from cycle_items
         const [ciRows] = await pool.execute(
@@ -237,10 +241,26 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
           `UPDATE supermercado_products SET pending = ? WHERE id = ?`,
           [newPending, item.product_id]
         );
+
+        // Collect names of items not received
+        if (item.received_quantity === 0) {
+          const [pRows] = await pool.execute(
+            `SELECT name FROM supermercado_products WHERE id = ?`,
+            [item.product_id]
+          );
+          const pName = (pRows as Array<{ name: string }>)[0]?.name;
+          if (pName) pendingNames.push(pName);
+        }
       }
 
       // 4. Create new DRAFT cycle
       const newCycle = await createDraftCycle();
+      // Fire WhatsApp notification for CLOSED (non-blocking)
+      notifyStateChange('CLOSED', cycleId).catch(err => console.error('[WaliChat] notify error:', err));
+      // If any items were not received, notify the group (non-blocking)
+      if (pendingNames.length > 0) {
+        notifyPendingItems(pendingNames).catch(err => console.error('[WaliChat] pending notify error:', err));
+      }
       return res.json({ closed_cycle_id: cycleId, new_cycle: newCycle });
     }
 
