@@ -10,8 +10,6 @@ import cookieParser from 'cookie-parser';
 import { apiKeyAuth } from './middleware/auth.js';
 // @ts-expect-error - no bundled types
 import hpp from 'hpp';
-// @ts-expect-error - no bundled types
-import xssClean from 'xss-clean';
 
 // Import database routes
 import tasksRouter from './routes/tasks.js';
@@ -105,8 +103,8 @@ const strictLimiter = rateLimit({
 app.use(express.json({ limit: '1mb' })); // Limit payload size
 app.use(cookieParser());
 
-// 5b. XSS sanitization and HTTP Parameter Pollution protection
-app.use(xssClean());
+// 5b. HTTP Parameter Pollution protection
+// Note: XSS sanitization is handled by input validation using DOMPurify and express-validator
 app.use(hpp());
 
 // 6. HTTPS redirect in production

@@ -27,7 +27,6 @@ export default defineConfig({
         manualChunks: {
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],
           'framer-motion': ['framer-motion'],
-          'date-libs': ['date-fns'],
           'ui-vendor': ['lucide-react', 'react-confetti']
         }
       }
