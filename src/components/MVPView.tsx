@@ -1,7 +1,7 @@
-import { useRef, useMemo, useReducer } from 'react';
+import { useRef, useMemo, useReducer, useState } from 'react';
 import { Logger } from '../utils/logger';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, MapIcon, Calendar, AlertTriangle } from 'lucide-react';
+import { Sparkles, MapIcon, Calendar, AlertTriangle, Menu, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
@@ -27,6 +27,7 @@ import type { FC } from 'react';
 
 export const MVPView: FC = () => {
   const navigate = useNavigate();
+  const [showNavMenu, setShowNavMenu] = useState(false);
   
   // Contexts - Using new TaskContext structure
   const { 
@@ -532,57 +533,99 @@ export const MVPView: FC = () => {
             onShopClick={() => setShowShopKid(true)}
           />
 
-          {/* Botón para cambiar a Timeline View */}
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => navigate('/timeline')}
-            className="p-3 bg-white rounded-full shadow-lg hover:shadow-xl transition-shadow"
-            title="Ver como Ruta"
-          >
-            <MapIcon size={24} className="text-purple-600" />
-          </motion.button>
-
-          {/* Botón para ver Calendario */}
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => navigate('/calendario')}
-            className="p-3 bg-blue-500 rounded-full shadow-lg hover:shadow-xl transition-shadow"
-            title="Ver Calendario"
-          >
-            <Calendar size={24} className="text-white" />
-          </motion.button>
-
-          {/* Botón para Reporte de Incidentes */}
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => navigate('/incidentes')}
-            className="p-3 bg-red-500 rounded-full shadow-lg hover:shadow-xl transition-shadow"
-            title="Reportar Incidente"
-          >
-            <AlertTriangle size={24} className="text-white" />
-          </motion.button>
-
-          {/* Botón Supermercado */}
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => navigate('/supermercado')}
-            className="p-3 bg-green-500 rounded-full shadow-lg hover:shadow-xl transition-shadow"
-            title="Supermercado"
-          >
-            <span className="text-xl leading-none">🛒</span>
-          </motion.button>
-
-          {/* Profile Picture Placeholder */}
-          <div className="flex items-center gap-4">
+          {/* Hamburger Menu - Navegación agrupada */}
+          <div className="flex items-center gap-2 sm:gap-3 ml-auto">
+            {/* Profile Picture */}
             <div 
-              className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-purple-300 to-pink-300 border-4 border-white shadow-lg flex items-center justify-center overflow-hidden"
+              className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-purple-300 to-pink-300 border-4 border-white shadow-lg flex items-center justify-center overflow-hidden flex-shrink-0"
               title="Foto de perfil"
             >
-              <div className="text-2xl sm:text-3xl">👤</div>
+              <div className="text-lg sm:text-2xl">👤</div>
+            </div>
+
+            {/* Hamburger button + dropdown */}
+            <div className="relative">
+              <motion.button
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.9 }}
+                onClick={() => setShowNavMenu(!showNavMenu)}
+                className="p-2.5 sm:p-3 bg-white rounded-full shadow-lg hover:shadow-xl transition-shadow"
+                title="Menú de navegación"
+                aria-label="Abrir menú de navegación"
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  {showNavMenu
+                    ? <motion.span key="close" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.15 }}>
+                        <X size={22} className="text-gray-700" />
+                      </motion.span>
+                    : <motion.span key="open" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} transition={{ duration: 0.15 }}>
+                        <Menu size={22} className="text-gray-700" />
+                      </motion.span>
+                  }
+                </AnimatePresence>
+              </motion.button>
+
+              {/* Backdrop para cerrar el menú */}
+              {showNavMenu && (
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setShowNavMenu(false)}
+                />
+              )}
+
+              {/* Dropdown Menu */}
+              <AnimatePresence>
+                {showNavMenu && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.9, y: -8 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.9, y: -8 }}
+                    transition={{ type: 'spring', damping: 20, stiffness: 300 }}
+                    className="absolute right-0 top-full mt-2 bg-white rounded-2xl shadow-2xl p-2 flex flex-col gap-1 z-50 min-w-[180px]"
+                    style={{ fontFamily: 'Comic Sans MS, Poppins, cursive' }}
+                  >
+                    <motion.button
+                      whileHover={{ scale: 1.03, x: 2 }}
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => { navigate('/timeline'); setShowNavMenu(false); }}
+                      className="flex items-center gap-3 px-4 py-3 rounded-xl bg-purple-50 hover:bg-purple-100 transition-colors w-full text-left"
+                    >
+                      <MapIcon size={20} className="text-purple-600 flex-shrink-0" />
+                      <span className="text-sm font-bold text-purple-700">Ver Ruta 🗺️</span>
+                    </motion.button>
+
+                    <motion.button
+                      whileHover={{ scale: 1.03, x: 2 }}
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => { navigate('/calendario'); setShowNavMenu(false); }}
+                      className="flex items-center gap-3 px-4 py-3 rounded-xl bg-blue-50 hover:bg-blue-100 transition-colors w-full text-left"
+                    >
+                      <Calendar size={20} className="text-blue-500 flex-shrink-0" />
+                      <span className="text-sm font-bold text-blue-600">Calendario 📅</span>
+                    </motion.button>
+
+                    <motion.button
+                      whileHover={{ scale: 1.03, x: 2 }}
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => { navigate('/incidentes'); setShowNavMenu(false); }}
+                      className="flex items-center gap-3 px-4 py-3 rounded-xl bg-red-50 hover:bg-red-100 transition-colors w-full text-left"
+                    >
+                      <AlertTriangle size={20} className="text-red-500 flex-shrink-0" />
+                      <span className="text-sm font-bold text-red-600">Incidentes ⚠️</span>
+                    </motion.button>
+
+                    <motion.button
+                      whileHover={{ scale: 1.03, x: 2 }}
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => { navigate('/supermercado'); setShowNavMenu(false); }}
+                      className="flex items-center gap-3 px-4 py-3 rounded-xl bg-green-50 hover:bg-green-100 transition-colors w-full text-left"
+                    >
+                      <span className="text-xl flex-shrink-0">🛒</span>
+                      <span className="text-sm font-bold text-green-600">Supermercado</span>
+                    </motion.button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           </div>
         </div>
