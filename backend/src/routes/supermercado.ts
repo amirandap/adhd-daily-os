@@ -2,7 +2,7 @@
  * Supermercado Routes
  * Módulo de gestión de lista de compras con ciclos por estado.
  *
- * Estados: DRAFT → PENDING_ORDER → ORDERED → RECEIVING → CLOSED (→ nuevo DRAFT)
+ * Estados: DRAFT → PENDING_ORDER → RECEIVING → CLOSED (→ nuevo DRAFT)
  */
 import { Router, Request, Response } from 'express';
 import { pool } from '../services/mysql.js';
@@ -178,7 +178,8 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
 
     const STATUS_MAP: Record<string, { from: string; to: string }> = {
       send: { from: 'DRAFT', to: 'PENDING_ORDER' },
-      order: { from: 'PENDING_ORDER', to: 'ORDERED' },
+      order: { from: 'PENDING_ORDER', to: 'RECEIVING' },
+      // backward-compat: cycles that were previously left in ORDERED state
       receive_start: { from: 'ORDERED', to: 'RECEIVING' },
     };
 
