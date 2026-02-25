@@ -1,17 +1,17 @@
 /**
  * SupermercadoView
  * Módulo de lista de compras con flujo por estados.
- * Estados: DRAFT → PENDING_ORDER → ORDERED → RECEIVING → CLOSED (→ nuevo DRAFT)
+ * Estados: DRAFT → PENDING_ORDER → RECEIVING → CLOSED (→ nuevo DRAFT)
  */
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, ShoppingCart, CheckCircle, Package, Truck, ClipboardList } from 'lucide-react';
+import { ArrowLeft, ShoppingCart, CheckCircle, Truck, ClipboardList } from 'lucide-react';
 import { environment } from '../core/config/environment';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type CycleStatus = 'DRAFT' | 'PENDING_ORDER' | 'ORDERED' | 'RECEIVING' | 'CLOSED';
+type CycleStatus = 'DRAFT' | 'PENDING_ORDER' | 'RECEIVING' | 'CLOSED';
 
 interface Cycle {
   id: number;
@@ -82,11 +82,6 @@ const STATUS_INFO: Record<CycleStatus, { label: string; color: string; icon: Rea
     color: 'bg-blue-100 text-blue-800 border-blue-300',
     icon: <ShoppingCart size={16} />,
   },
-  ORDERED: {
-    label: 'Pedido enviado',
-    color: 'bg-purple-100 text-purple-800 border-purple-300',
-    icon: <Package size={16} />,
-  },
   RECEIVING: {
     label: 'Recibiendo',
     color: 'bg-orange-100 text-orange-800 border-orange-300',
@@ -117,7 +112,16 @@ export function SupermercadoView() {
     setLoading(true);
     setError(null);
     try {
-      const c: Cycle = await apiFetch('/cycle');
+      let c: Cycle = await apiFetch('/cycle');
+
+      // Auto-advance legacy cycles stuck in the removed ORDERED state
+      if ((c.status as string) === 'ORDERED') {
+        c = await apiFetch(`/cycle/${c.id}/transition`, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'receive_start' }),
+        });
+      }
+
       setCycle(c);
       const it: CycleItem[] = await apiFetch(`/cycle/${c.id}/items`);
       setItems(it);
@@ -261,7 +265,7 @@ export function SupermercadoView() {
 
   return (
     <div
-      className="h-screen bg-green-50 flex flex-col"
+      className="h-screen bg-green-50 flex flex-col overflow-hidden"
       style={{ fontFamily: 'Poppins, Comic Sans MS, cursive' }}
     >
       {/* Header */}
@@ -286,7 +290,7 @@ export function SupermercadoView() {
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto pb-28">
+      <div className="flex-1 min-h-0 overflow-y-auto pb-28">
         <AnimatePresence mode="wait">
           {status === 'DRAFT' && (
             <DraftScreen
@@ -300,12 +304,6 @@ export function SupermercadoView() {
               key="pending"
               items={items.filter(it => it.to_buy)}
               onQuantityChange={updateQuantity}
-            />
-          )}
-          {status === 'ORDERED' && (
-            <OrderedScreen
-              key="ordered"
-              items={items.filter(it => it.to_buy)}
             />
           )}
           {status === 'RECEIVING' && (
@@ -330,7 +328,6 @@ export function SupermercadoView() {
           onAction={() => {
             if (status === 'DRAFT') transition('send');
             else if (status === 'PENDING_ORDER') transition('order');
-            else if (status === 'ORDERED') transition('receive_start');
             else if (status === 'RECEIVING') handleConfirmReceipt();
           }}
         />
@@ -341,6 +338,72 @@ export function SupermercadoView() {
 
 // ─── Sub-screens ──────────────────────────────────────────────────────────────
 
+// ─── Section product grid ─────────────────────────────────────────────────
+
+function SectionCarousel({
+  items,
+  onToggle,
+}: {
+  items: CycleItem[];
+  onToggle: (productId: number, current: number) => void;
+}) {
+  const productButtons = items.map(item => (
+    <button
+      key={item.product_id}
+      onClick={() => onToggle(item.product_id, item.to_buy)}
+      className={`
+        flex flex-col items-center justify-center
+        w-full rounded-2xl border-2 px-1 py-3 text-[13px] font-semibold
+        transition-all active:scale-90 select-none touch-manipulation min-h-[60px]
+        ${item.to_buy
+          ? 'bg-green-500 border-green-600 text-white shadow-md'
+          : 'bg-gray-50 border-gray-200 text-gray-800'}
+      `}
+    >
+      <span className="text-center leading-tight line-clamp-2 w-full">
+        {item.product_name}
+      </span>
+    </button>
+  ));
+
+  return (
+    <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-1.5 px-3 pb-3">
+      {productButtons}
+    </div>
+  );
+}
+
+function SectionCard({
+  section,
+  items,
+  onToggle,
+  fullWidth = false,
+}: {
+  section: string;
+  items: CycleItem[];
+  onToggle: (productId: number, current: number) => void;
+  fullWidth?: boolean;
+}) {
+  const selected = items.filter(i => i.to_buy).length;
+  return (
+    <div
+      className={`bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden ${
+        fullWidth ? 'col-span-full' : ''
+      }`}
+    >
+      <div className="flex items-center gap-1.5 px-3 pt-2.5 pb-1">
+        <span className="text-sm font-bold text-green-900 flex-1 uppercase tracking-wide">{section}</span>
+        {selected > 0 && (
+          <span className="bg-green-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+            {selected}
+          </span>
+        )}
+      </div>
+      <SectionCarousel items={items} onToggle={onToggle} />
+    </div>
+  );
+}
+
 function DraftScreen({
   items,
   onToggle,
@@ -349,39 +412,33 @@ function DraftScreen({
   onToggle: (productId: number, current: number) => void;
 }) {
   const groups = groupBySection(items);
+  const despensaGroup = groups.find(g => g.section === 'Despensa');
+  const otherGroups = groups.filter(g => g.section !== 'Despensa');
+
   return (
     <motion.div
       initial={{ opacity: 0, x: 40 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -40 }}
-      className="p-4 space-y-5"
+      className="p-3 pt-4"
     >
-      <p className="text-green-700 text-base font-semibold text-center">
-        ¿Qué necesitamos comprar?
-      </p>
-      {groups.map(({ section, items: sItems }) => (
-        <div key={section}>
-          <h3 className="text-sm font-bold text-green-800 uppercase tracking-wide mb-2 border-b border-green-200 pb-1">
-            {section}
-          </h3>
-          <div className="grid grid-cols-2 gap-2">
-            {sItems.map(item => (
-              <button
-                key={item.product_id}
-                onClick={() => onToggle(item.product_id, item.to_buy)}
-                className={`flex items-center justify-between gap-2 px-3 py-3 rounded-2xl border-2 font-semibold text-sm transition-all active:scale-95 ${
-                  item.to_buy
-                    ? 'bg-green-500 border-green-600 text-white shadow-md'
-                    : 'bg-white border-gray-200 text-gray-700'
-                }`}
-              >
-                <span className="flex-1 text-left truncate">{item.product_name}</span>
-                <span className="text-lg">{item.to_buy ? '✅' : '🛒'}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      ))}
+
+      {/* Responsive grid: 1 col mobile, 2 cols tablet+ */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {otherGroups.map(({ section, items: sItems }) => (
+          <SectionCard key={section} section={section} items={sItems} onToggle={onToggle} />
+        ))}
+
+        {/* Despensa always last — spans full width */}
+        {despensaGroup && (
+          <SectionCard
+            section={despensaGroup.section}
+            items={despensaGroup.items}
+            onToggle={onToggle}
+            fullWidth
+          />
+        )}
+      </div>
     </motion.div>
   );
 }
@@ -433,44 +490,6 @@ function PendingOrderScreen({
                     +
                   </button>
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-    </motion.div>
-  );
-}
-
-function OrderedScreen({ items }: { items: CycleItem[] }) {
-  const groups = groupBySection(items);
-  return (
-    <motion.div
-      initial={{ opacity: 0, x: 40 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -40 }}
-      className="p-4 space-y-5"
-    >
-      <div className="text-center py-4">
-        <div className="text-5xl mb-2">📦</div>
-        <p className="text-purple-700 text-lg font-bold">Pedido enviado</p>
-        <p className="text-gray-500 text-sm">Cuando llegue la compra, presiona "Recibir compra"</p>
-      </div>
-      {groups.map(({ section, items: sItems }) => (
-        <div key={section}>
-          <h3 className="text-sm font-bold text-purple-800 uppercase tracking-wide mb-2 border-b border-purple-200 pb-1">
-            {section}
-          </h3>
-          <div className="space-y-2">
-            {sItems.map(item => (
-              <div
-                key={item.product_id}
-                className="flex items-center justify-between bg-white rounded-2xl border border-purple-100 px-4 py-3"
-              >
-                <span className="font-semibold text-gray-800">{item.product_name}</span>
-                <span className="text-purple-700 font-bold bg-purple-50 px-3 py-1 rounded-full text-sm">
-                  ×{item.requested_quantity}
-                </span>
               </div>
             ))}
           </div>
@@ -623,10 +642,6 @@ function ActionButton({
     PENDING_ORDER: {
       label: 'Marcar como pedido ✅',
       color: 'bg-blue-500 hover:bg-blue-600',
-    },
-    ORDERED: {
-      label: 'Recibir compra 📦',
-      color: 'bg-purple-500 hover:bg-purple-600',
     },
     RECEIVING: {
       label: 'Confirmar recepción 🎉',

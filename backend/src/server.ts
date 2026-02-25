@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import { startSupermercadoScheduler } from './services/scheduler.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -24,6 +25,7 @@ import taskCategoriesRouter from './routes/task-categories.js';
 import papaRouter from './routes/papa.js';
 import monitoringRouter from './routes/monitoring.js';
 import supermercadoRouter from './routes/supermercado.js';
+import recetasRouter from './routes/recetas.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -144,6 +146,7 @@ app.use('/api/timeline', timelineRouter);
 app.use('/api/papa', papaRouter);
 app.use('/api/monitoring', monitoringRouter);
 app.use('/api/supermercado', supermercadoRouter);
+app.use('/api/recetas', recetasRouter);
 
 // ============================================
 // HEALTH CHECK & ERROR HANDLING
@@ -192,4 +195,7 @@ app.listen(PORT, () => {
   console.log(`📊 Health check: http://localhost:${PORT}/health`);
   console.log(`🔒 Security enabled: ${NODE_ENV} mode`);
   console.log(`🌐 CORS origins: ${allowedOrigins.join(', ')}`);
+
+  // Start background reminder scheduler
+  startSupermercadoScheduler();
 });

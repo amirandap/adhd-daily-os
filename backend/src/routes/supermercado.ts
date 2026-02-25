@@ -2,10 +2,11 @@
  * Supermercado Routes
  * Módulo de gestión de lista de compras con ciclos por estado.
  *
- * Estados: DRAFT → PENDING_ORDER → ORDERED → RECEIVING → CLOSED (→ nuevo DRAFT)
+ * Estados: DRAFT → PENDING_ORDER → RECEIVING → CLOSED (→ nuevo DRAFT)
  */
 import { Router, Request, Response } from 'express';
 import { pool } from '../services/mysql.js';
+import { notifyStateChange, notifyPendingItems } from '../services/waliChat.js';
 
 const router = Router();
 
@@ -178,7 +179,8 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
 
     const STATUS_MAP: Record<string, { from: string; to: string }> = {
       send: { from: 'DRAFT', to: 'PENDING_ORDER' },
-      order: { from: 'PENDING_ORDER', to: 'ORDERED' },
+      order: { from: 'PENDING_ORDER', to: 'RECEIVING' },
+      // backward-compat: cycles that were previously left in ORDERED state
       receive_start: { from: 'ORDERED', to: 'RECEIVING' },
     };
 
@@ -188,10 +190,12 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
         return res.status(400).json({ error: `Invalid transition: cycle is ${cycle.status}, expected ${from}` });
       }
       await pool.execute(
-        `UPDATE supermercado_cycles SET status = ? WHERE id = ?`,
+        `UPDATE supermercado_cycles SET status = ?, status_changed_at = NOW(), last_reminder_at = NULL WHERE id = ?`,
         [to, cycleId]
       );
       const [updated] = await pool.execute(`SELECT * FROM supermercado_cycles WHERE id = ?`, [cycleId]);
+      // Fire WhatsApp notification (non-blocking)
+      notifyStateChange(to, cycleId).catch(err => console.error('[WaliChat] notify error:', err));
       return res.json((updated as any[])[0]);
     }
 
@@ -205,7 +209,7 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
 
       // 1. Close cycle
       await pool.execute(
-        `UPDATE supermercado_cycles SET status = 'CLOSED', closed_at = NOW() WHERE id = ?`,
+        `UPDATE supermercado_cycles SET status = 'CLOSED', closed_at = NOW(), status_changed_at = NOW(), last_reminder_at = NULL WHERE id = ?`,
         [cycleId]
       );
 
@@ -217,6 +221,7 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
       const receiptId: number = receiptResult.insertId;
 
       // 3. Save receipt items + update product.pending
+      const pendingNames: string[] = [];
       for (const item of items) {
         // Get requested_quantity from cycle_items
         const [ciRows] = await pool.execute(
@@ -236,10 +241,26 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
           `UPDATE supermercado_products SET pending = ? WHERE id = ?`,
           [newPending, item.product_id]
         );
+
+        // Collect names of items not received
+        if (item.received_quantity === 0) {
+          const [pRows] = await pool.execute(
+            `SELECT name FROM supermercado_products WHERE id = ?`,
+            [item.product_id]
+          );
+          const pName = (pRows as Array<{ name: string }>)[0]?.name;
+          if (pName) pendingNames.push(pName);
+        }
       }
 
       // 4. Create new DRAFT cycle
       const newCycle = await createDraftCycle();
+      // Fire WhatsApp notification for CLOSED (non-blocking)
+      notifyStateChange('CLOSED', cycleId).catch(err => console.error('[WaliChat] notify error:', err));
+      // If any items were not received, notify the group (non-blocking)
+      if (pendingNames.length > 0) {
+        notifyPendingItems(pendingNames).catch(err => console.error('[WaliChat] pending notify error:', err));
+      }
       return res.json({ closed_cycle_id: cycleId, new_cycle: newCycle });
     }
 
