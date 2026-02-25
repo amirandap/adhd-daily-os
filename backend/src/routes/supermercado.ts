@@ -190,7 +190,7 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
         return res.status(400).json({ error: `Invalid transition: cycle is ${cycle.status}, expected ${from}` });
       }
       await pool.execute(
-        `UPDATE supermercado_cycles SET status = ? WHERE id = ?`,
+        `UPDATE supermercado_cycles SET status = ?, status_changed_at = NOW(), last_reminder_at = NULL WHERE id = ?`,
         [to, cycleId]
       );
       const [updated] = await pool.execute(`SELECT * FROM supermercado_cycles WHERE id = ?`, [cycleId]);
@@ -209,7 +209,7 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
 
       // 1. Close cycle
       await pool.execute(
-        `UPDATE supermercado_cycles SET status = 'CLOSED', closed_at = NOW() WHERE id = ?`,
+        `UPDATE supermercado_cycles SET status = 'CLOSED', closed_at = NOW(), status_changed_at = NOW(), last_reminder_at = NULL WHERE id = ?`,
         [cycleId]
       );
 

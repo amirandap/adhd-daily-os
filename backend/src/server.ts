@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import { startSupermercadoScheduler } from './services/scheduler.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -194,4 +195,7 @@ app.listen(PORT, () => {
   console.log(`📊 Health check: http://localhost:${PORT}/health`);
   console.log(`🔒 Security enabled: ${NODE_ENV} mode`);
   console.log(`🌐 CORS origins: ${allowedOrigins.join(', ')}`);
+
+  // Start background reminder scheduler
+  startSupermercadoScheduler();
 });
