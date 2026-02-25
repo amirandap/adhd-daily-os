@@ -54,6 +54,7 @@ interface ActiveCycle {
   status: string;
   status_changed_at: string | null;
   last_reminder_at: string | null;
+  snoozed_until: string | null;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -164,7 +165,7 @@ function minutesAgo(dt: Date): number {
 
 async function getActiveCycle(): Promise<ActiveCycle | null> {
   const [rows] = await pool.execute(
-    `SELECT id, status, status_changed_at, last_reminder_at
+    `SELECT id, status, status_changed_at, last_reminder_at, snoozed_until
      FROM supermercado_cycles
      WHERE status NOT IN ('CLOSED')
      ORDER BY id DESC LIMIT 1`
@@ -207,8 +208,14 @@ async function runReminderCheck(): Promise<void> {
     const cycle = await getActiveCycle();
     if (!cycle) return;
 
-    const { id, status, status_changed_at, last_reminder_at } = cycle;
+    const { id, status, status_changed_at, last_reminder_at, snoozed_until } = cycle;
     if (!['DRAFT', 'PENDING_ORDER', 'RECEIVING'].includes(status)) return;
+
+    // Skip reminders while snoozed
+    if (snoozed_until && new Date(snoozed_until + 'Z') > new Date()) {
+      console.log(`[Scheduler] Cycle ${id} snoozed until ${snoozed_until} UTC — skipping.`);
+      return;
+    }
 
     // Load stage config from DB (fresh every tick)
     const stage = await getStage(status);

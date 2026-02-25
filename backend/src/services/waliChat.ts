@@ -181,6 +181,59 @@ export async function notifyPendingItems(
 }
 
 // ─────────────────────────────────────────────────────────────
+// Public: notify snooze applied
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * Send a WhatsApp message when reminders for a cycle are snoozed.
+ * Uses the group from the stage matching the cycle's current status.
+ *
+ * @param cycleStatus   - Current cycle status (used to pick the group)
+ * @param cycleId       - Cycle ID for reference
+ * @param snoozedUntil  - UTC Date when the snooze expires
+ */
+export async function notifySnooze(
+  cycleStatus: string,
+  cycleId: number,
+  snoozedUntil: Date
+): Promise<void> {
+  try {
+    const stage = await getStage(cycleStatus) ?? await getStage('PENDING_ORDER');
+    if (!stage || !stage.whatsapp_group_id) return;
+
+    const localTime = snoozedUntil.toLocaleString('es-DO', {
+      timeZone: 'America/Santo_Domingo',
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+
+    const STATUS_LABELS: Record<string, string> = {
+      DRAFT: 'borrador',
+      PENDING_ORDER: 'pendiente de pedido',
+      ORDERED: 'pedido realizado',
+      RECEIVING: 'recibiendo',
+    };
+    const statusLabel = STATUS_LABELS[cycleStatus] ?? cycleStatus;
+
+    const message = [
+      `😴 *Recordatorios pausados* — Pedido #${cycleId}`,
+      ``,
+      `Los recordatorios de este ciclo (${statusLabel}) han sido postponidos.`,
+      ``,
+      `⏰ Se reanudarán el *${localTime}*`,
+    ].join('\n');
+
+    await sendWaliMessage(buildPayload(stage.whatsapp_group_id, message));
+  } catch (err) {
+    console.error('[WaliChat] Error sending snooze notification:', err);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
 // Internal: fetch items to buy for a cycle
 // ─────────────────────────────────────────────────────────────
 

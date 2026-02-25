@@ -3,10 +3,10 @@
  * Módulo de lista de compras con flujo por estados.
  * Estados: DRAFT → PENDING_ORDER → RECEIVING → CLOSED (→ nuevo DRAFT)
  */
-import { useEffect, useState, useCallback, type ReactNode } from 'react';
+import { useEffect, useState, useCallback, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, ShoppingCart, CheckCircle, Truck, ClipboardList } from 'lucide-react';
+import { ArrowLeft, ShoppingCart, CheckCircle, Truck, ClipboardList, Copy, Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { environment } from '../core/config/environment';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -32,6 +32,8 @@ interface CycleItem {
   section_name: string;
   section_sort_order: number;
   product_sort_order: number;
+  preferred_store: string | null;
+  max_price: number | null;
 }
 
 // ─── API helpers ─────────────────────────────────────────────────────────────
@@ -67,6 +69,27 @@ function groupBySection<T extends { section_name: string; section_sort_order: nu
   return Array.from(map.entries())
     .sort((a, b) => a[1].order - b[1].order)
     .map(([section, { items }]) => ({ section, items }));
+}
+
+// ─── Utility: group by preferred store ──────────────────────────────────────
+
+const NO_STORE_LABEL = 'Sin tienda asignada';
+
+function groupByStore(items: CycleItem[]): Array<{ store: string; items: CycleItem[] }> {
+  const map = new Map<string, CycleItem[]>();
+  for (const item of items) {
+    const key = item.preferred_store?.trim() || NO_STORE_LABEL;
+    if (!map.has(key)) map.set(key, []);
+    map.get(key)!.push(item);
+  }
+  // Named stores first, then fallback group last
+  const entries = Array.from(map.entries());
+  entries.sort((a, b) => {
+    if (a[0] === NO_STORE_LABEL) return 1;
+    if (b[0] === NO_STORE_LABEL) return -1;
+    return a[0].localeCompare(b[0]);
+  });
+  return entries.map(([store, items]) => ({ store, items }));
 }
 
 // ─── Status badge config ──────────────────────────────────────────────────────
@@ -555,6 +578,114 @@ function DraftScreen({
   );
 }
 
+// ─── ChatGPT prompt builder ──────────────────────────────────────────────────
+
+function buildStorePrompt(store: string, items: CycleItem[]): string {
+  const lines = items.map(item => {
+    let line = `• ${item.product_name} — cantidad: ${item.requested_quantity}`;
+    if (item.max_price != null) line += ` (máx. $${Number(item.max_price).toFixed(2)})`;
+    return line;
+  });
+  return [
+    `Hola, por favor agrégame estos productos al carrito de *${store}*:`,
+    ``,
+    ...lines,
+    ``,
+    `Si algún producto no está disponible, indícamelo antes de confirmar.`,
+  ].join('\n');
+}
+
+function PromptCard({ store, items }: { store: string; items: CycleItem[] }) {
+  const [copied, setCopied] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const prompt = buildStorePrompt(store, items);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(prompt);
+    } catch {
+      // fallback for older mobile browsers
+      textareaRef.current?.select();
+      document.execCommand('copy');
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="rounded-2xl border-2 border-indigo-200 bg-indigo-50 overflow-hidden">
+      {/* Header */}
+      <button
+        onClick={() => setExpanded(v => !v)}
+        className="w-full flex items-center gap-2 px-4 py-3 bg-indigo-100 active:bg-indigo-200 transition-colors"
+      >
+        <span className="text-lg">🤖</span>
+        <span className="flex-1 text-left text-sm font-bold text-indigo-800 truncate">{store}</span>
+        <span className="text-xs text-indigo-500 font-medium mr-1">{items.length} producto{items.length !== 1 ? 's' : ''}</span>
+        {expanded ? <ChevronUp size={16} className="text-indigo-500 flex-shrink-0" /> : <ChevronDown size={16} className="text-indigo-500 flex-shrink-0" />}
+      </button>
+
+      {/* Prompt body */}
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+          >
+            <div className="p-3 space-y-2">
+              <textarea
+                ref={textareaRef}
+                readOnly
+                value={prompt}
+                rows={Math.min(12, prompt.split('\n').length + 1)}
+                className="w-full text-xs font-mono bg-white border border-indigo-200 rounded-xl p-3
+                           text-gray-700 resize-none leading-relaxed focus:outline-none select-all"
+                onClick={e => (e.target as HTMLTextAreaElement).select()}
+              />
+              <button
+                onClick={handleCopy}
+                className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl
+                            font-semibold text-sm transition-all active:scale-95
+                            ${ copied
+                              ? 'bg-green-500 text-white'
+                              : 'bg-indigo-600 text-white hover:bg-indigo-700'}`}
+              >
+                {copied ? <Check size={16} /> : <Copy size={16} />}
+                {copied ? '¡Copiado!' : 'Copiar prompt'}
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function PromptsChatGPT({ items }: { items: CycleItem[] }) {
+  const storeGroups = groupByStore(items).filter(g => g.store !== NO_STORE_LABEL);
+  if (storeGroups.length === 0) return null;
+
+  return (
+    <div className="mt-6">
+      <div className="flex items-center gap-2 mb-3 px-1">
+        <span className="text-lg">🤖</span>
+        <h3 className="text-sm font-bold text-indigo-700 uppercase tracking-wide">Prompts para ChatGPT</h3>
+        <span className="text-xs text-indigo-400 font-medium">— uno por supermercado</span>
+      </div>
+      <div className="space-y-2">
+        {storeGroups.map(({ store, items: sItems }) => (
+          <PromptCard key={store} store={store} items={sItems} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 function PendingOrderScreen({
   items,
   onQuantityChange,
@@ -562,7 +693,7 @@ function PendingOrderScreen({
   items: CycleItem[];
   onQuantityChange: (productId: number, qty: number) => void;
 }) {
-  const groups = groupBySection(items);
+  const storeGroups = groupByStore(items);
   return (
     <motion.div
       initial={{ opacity: 0, x: 40 }}
@@ -571,21 +702,34 @@ function PendingOrderScreen({
       className="p-4 space-y-5"
     >
       <p className="text-blue-700 text-base font-semibold text-center">
-        Revisa las cantidades
+        Lista agrupada por supermercado
       </p>
-      {groups.map(({ section, items: sItems }) => (
-        <div key={section}>
-          <h3 className="text-sm font-bold text-blue-800 uppercase tracking-wide mb-2 border-b border-blue-200 pb-1">
-            {section}
-          </h3>
-          <div className="space-y-2">
+      {storeGroups.map(({ store, items: sItems }) => (
+        <div key={store} className="bg-white rounded-3xl border border-blue-100 shadow-sm overflow-hidden">
+          {/* Store header */}
+          <div className="flex items-center gap-2 px-4 py-3 bg-blue-50 border-b border-blue-100">
+            <span className="text-xl">🏪</span>
+            <h3 className="text-sm font-bold text-blue-800 uppercase tracking-wide flex-1">
+              {store}
+            </h3>
+            <span className="text-xs text-blue-500 font-semibold bg-blue-100 px-2 py-0.5 rounded-full">
+              {sItems.length} producto{sItems.length !== 1 ? 's' : ''}
+            </span>
+          </div>
+          {/* Products */}
+          <div className="divide-y divide-gray-50">
             {sItems.map(item => (
               <div
                 key={item.product_id}
-                className="flex items-center justify-between bg-white rounded-2xl border-2 border-blue-100 px-4 py-3 gap-3"
+                className="flex items-center justify-between px-4 py-3 gap-3"
               >
-                <span className="flex-1 font-semibold text-gray-800">{item.product_name}</span>
-                <div className="flex items-center gap-2">
+                <div className="flex-1 min-w-0">
+                  <span className="font-semibold text-gray-800 text-sm block truncate">{item.product_name}</span>
+                  {item.max_price != null && (
+                    <span className="text-xs text-green-600 font-medium">máx. ${Number(item.max_price).toFixed(2)}</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
                   <button
                     onClick={() => onQuantityChange(item.product_id, Math.max(1, item.requested_quantity - 1))}
                     className="w-9 h-9 rounded-full bg-blue-100 text-blue-700 text-xl font-bold flex items-center justify-center active:scale-90"
@@ -607,6 +751,9 @@ function PendingOrderScreen({
           </div>
         </div>
       ))}
+
+      {/* ChatGPT prompts — one per store */}
+      <PromptsChatGPT items={items} />
     </motion.div>
   );
 }

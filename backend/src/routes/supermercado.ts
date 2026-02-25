@@ -6,7 +6,7 @@
  */
 import { Router, Request, Response } from 'express';
 import { pool } from '../services/mysql.js';
-import { notifyStateChange, notifyPendingItems } from '../services/waliChat.js';
+import { notifyStateChange, notifyPendingItems, notifySnooze } from '../services/waliChat.js';
 
 const router = Router();
 
@@ -106,6 +106,7 @@ router.get('/cycle/:id/items', async (req: Request, res: Response) => {
 
     const [rows] = await pool.execute(
       `SELECT ci.*, p.name AS product_name, p.default_quantity,
+              p.preferred_store, p.max_price,
               s.name AS section_name, s.sort_order AS section_sort_order, p.sort_order AS product_sort_order
        FROM supermercado_cycle_items ci
        JOIN supermercado_products p ON ci.product_id = p.id
@@ -271,4 +272,209 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
   }
 });
 
+// ─────────────────────────────────────────────
+// GET /api/supermercado/cycles  — todos los ciclos (admin)
+// ─────────────────────────────────────────────
+router.get('/cycles', async (_req: Request, res: Response) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT * FROM supermercado_cycles ORDER BY id DESC LIMIT 50`
+    );
+    res.json(rows);
+  } catch (error) {
+    console.error('Error fetching supermercado cycles:', error);
+    res.status(500).json({ error: 'Failed to fetch cycles' });
+  }
+});
+
+// ─────────────────────────────────────────────
+// POST /api/supermercado/cycle/:id/snooze
+// Body: { minutes: number }  (minutes = 0 → clear snooze)
+// ─────────────────────────────────────────────
+router.post('/cycle/:id/snooze', async (req: Request, res: Response) => {
+  try {
+    const cycleId = parseInt(req.params.id, 10);
+    if (isNaN(cycleId)) return res.status(400).json({ error: 'Invalid cycle id' });
+
+    const { minutes } = req.body as { minutes?: number };
+    if (minutes === undefined || typeof minutes !== 'number' || minutes < 0) {
+      return res.status(400).json({ error: 'Body must include minutes (number >= 0)' });
+    }
+
+    // Fetch cycle to get current status
+    const [cycleRows] = await pool.execute(
+      `SELECT * FROM supermercado_cycles WHERE id = ?`,
+      [cycleId]
+    );
+    const cycle = (cycleRows as any[])[0];
+    if (!cycle) return res.status(404).json({ error: 'Cycle not found' });
+
+    if (minutes === 0) {
+      // Clear snooze
+      await pool.execute(
+        `UPDATE supermercado_cycles SET snoozed_until = NULL WHERE id = ?`,
+        [cycleId]
+      );
+    } else {
+      await pool.execute(
+        `UPDATE supermercado_cycles SET snoozed_until = DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MINUTE) WHERE id = ?`,
+        [minutes, cycleId]
+      );
+      // Notify the WhatsApp group (non-blocking)
+      const snoozedUntil = new Date(Date.now() + minutes * 60_000);
+      notifySnooze(cycle.status, cycleId, snoozedUntil)
+        .catch(err => console.error('[Snooze] notify error:', err));
+    }
+
+    const [rows] = await pool.execute(`SELECT * FROM supermercado_cycles WHERE id = ?`, [cycleId]);
+    res.json((rows as any[])[0]);
+  } catch (error) {
+    console.error('Error snoozing cycle:', error);
+    res.status(500).json({ error: 'Failed to snooze cycle' });
+  }
+});
+
+// ─────────────────────────────────────────────
+// GET /api/supermercado/sections  — todas las secciones
+// ─────────────────────────────────────────────
+router.get('/sections', async (_req: Request, res: Response) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT * FROM supermercado_sections ORDER BY sort_order`
+    );
+    res.json(rows);
+  } catch (error) {
+    console.error('Error fetching sections:', error);
+    res.status(500).json({ error: 'Failed to fetch sections' });
+  }
+});
+
+// ─────────────────────────────────────────────
+// GET /api/supermercado/products/all  — todos los productos (incl. inactivos)
+// ─────────────────────────────────────────────
+router.get('/products/all', async (_req: Request, res: Response) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT p.*, s.name AS section_name, s.sort_order AS section_sort_order
+       FROM supermercado_products p
+       JOIN supermercado_sections s ON p.section_id = s.id
+       ORDER BY s.sort_order, p.sort_order, p.name`
+    );
+    res.json(rows);
+  } catch (error) {
+    console.error('Error fetching all products:', error);
+    res.status(500).json({ error: 'Failed to fetch products' });
+  }
+});
+
+// ─────────────────────────────────────────────
+// POST /api/supermercado/products  — crear producto
+// ─────────────────────────────────────────────
+router.post('/products', async (req: Request, res: Response) => {
+  try {
+    const {
+      section_id,
+      name,
+      active = 1,
+      sort_order = 0,
+      default_quantity = 1,
+      frequency_days = null,
+      pending = 0,
+      preferred_store = null,
+      max_price = null,
+    } = req.body;
+
+    if (!section_id || !name?.trim()) {
+      return res.status(400).json({ error: 'section_id and name are required' });
+    }
+
+    const [result] = await pool.execute(
+      `INSERT INTO supermercado_products
+        (section_id, name, active, sort_order, default_quantity, frequency_days, pending, preferred_store, max_price)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [section_id, name.trim(), active ? 1 : 0, sort_order, default_quantity,
+       frequency_days ?? null, pending ? 1 : 0, preferred_store?.trim() || null, max_price ?? null]
+    ) as any[];
+
+    const [rows] = await pool.execute(
+      `SELECT p.*, s.name AS section_name FROM supermercado_products p
+       JOIN supermercado_sections s ON p.section_id = s.id WHERE p.id = ?`,
+      [result.insertId]
+    );
+    res.status(201).json((rows as any[])[0]);
+  } catch (error) {
+    console.error('Error creating product:', error);
+    res.status(500).json({ error: 'Failed to create product' });
+  }
+});
+
+// ─────────────────────────────────────────────
+// PUT /api/supermercado/products/:id  — actualizar producto
+// ─────────────────────────────────────────────
+router.put('/products/:id', async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) return res.status(400).json({ error: 'Invalid product id' });
+
+    const {
+      section_id,
+      name,
+      active,
+      sort_order,
+      default_quantity,
+      frequency_days,
+      pending,
+      preferred_store,
+      max_price,
+    } = req.body;
+
+    const sets: string[] = [];
+    const vals: any[] = [];
+
+    if (section_id !== undefined)      { sets.push('section_id = ?');      vals.push(section_id); }
+    if (name !== undefined)            { sets.push('name = ?');             vals.push(name.trim()); }
+    if (active !== undefined)          { sets.push('active = ?');           vals.push(active ? 1 : 0); }
+    if (sort_order !== undefined)      { sets.push('sort_order = ?');       vals.push(sort_order); }
+    if (default_quantity !== undefined){ sets.push('default_quantity = ?'); vals.push(default_quantity); }
+    if (frequency_days !== undefined)  { sets.push('frequency_days = ?');   vals.push(frequency_days ?? null); }
+    if (pending !== undefined)         { sets.push('pending = ?');          vals.push(pending ? 1 : 0); }
+    if (preferred_store !== undefined) { sets.push('preferred_store = ?');  vals.push(preferred_store?.trim() || null); }
+    if (max_price !== undefined)       { sets.push('max_price = ?');        vals.push(max_price ?? null); }
+
+    if (sets.length === 0) return res.status(400).json({ error: 'No fields to update' });
+
+    vals.push(id);
+    await pool.execute(`UPDATE supermercado_products SET ${sets.join(', ')} WHERE id = ?`, vals);
+
+    const [rows] = await pool.execute(
+      `SELECT p.*, s.name AS section_name FROM supermercado_products p
+       JOIN supermercado_sections s ON p.section_id = s.id WHERE p.id = ?`,
+      [id]
+    );
+    const updated = (rows as any[])[0];
+    if (!updated) return res.status(404).json({ error: 'Product not found' });
+    res.json(updated);
+  } catch (error) {
+    console.error('Error updating product:', error);
+    res.status(500).json({ error: 'Failed to update product' });
+  }
+});
+
+// ─────────────────────────────────────────────
+// DELETE /api/supermercado/products/:id  — desactivar producto (soft-delete)
+// ─────────────────────────────────────────────
+router.delete('/products/:id', async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) return res.status(400).json({ error: 'Invalid product id' });
+
+    await pool.execute(`UPDATE supermercado_products SET active = 0 WHERE id = ?`, [id]);
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('Error deleting product:', error);
+    res.status(500).json({ error: 'Failed to delete product' });
+  }
+});
+
 export default router;
+

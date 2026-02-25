@@ -9,6 +9,8 @@ const TimelineView = lazy(() => import('./components/TimelineView').then(m => ({
 const CalendarTimelineView = lazy(() => import('./components/CalendarTimelineView').then(m => ({ default: m.CalendarTimelineView })));
 const PapaView = lazy(() => import('./components/PapaView'));
 const SupermercadoView = lazy(() => import('./components/SupermercadoView').then(m => ({ default: m.SupermercadoView })));
+const SupermercadoAdminView = lazy(() => import('./components/SupermercadoAdminView').then(m => ({ default: m.SupermercadoAdminView })));
+const SupermercadoProductsView = lazy(() => import('./components/SupermercadoProductsView').then(m => ({ default: m.SupermercadoProductsView })));
 
 // Loading component simple
 const LoadingScreen = () => (
@@ -51,6 +53,12 @@ function App() {
 
             {/* Módulo Supermercado - Vista Asistente (copia y hace el pedido) */}
             <Route path="/asistente" element={<SupermercadoView mode="asistente" />} />
+
+            {/* Módulo Supermercado - Admin: gestión de pedidos y snooze */}
+            <Route path="/supermercado/admin" element={<SupermercadoAdminView />} />
+
+            {/* Módulo Supermercado - CRUD de productos */}
+            <Route path="/supermercado/products" element={<SupermercadoProductsView />} />
             
             {/* Fallback a la ruta principal */}
             <Route path="*" element={<MVPView />} />
