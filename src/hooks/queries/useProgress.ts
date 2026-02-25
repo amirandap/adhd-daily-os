@@ -43,8 +43,12 @@ export function useTodayProgress() {
       });
       
       // Convertir a mapa para fácil acceso por taskId
+      // Los registros vienen ordenados desc (más reciente primero), 
+      // así que solo guardamos el PRIMER registro de cada taskId (el más reciente).
       return todayRecords.reduce((acc, record) => {
-        acc[record.taskId] = record;
+        if (!acc[record.taskId]) {
+          acc[record.taskId] = record;
+        }
         return acc;
       }, {} as Record<string, ProgressRecord>);
     },

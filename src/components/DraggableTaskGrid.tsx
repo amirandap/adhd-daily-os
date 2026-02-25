@@ -105,6 +105,12 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks]); // Solo sincronizar cuando tasks cambie, no items
 
+  // Combinar: usar items para el ORDEN (drag & drop) pero datos frescos de tasks (completed, coins, etc.)
+  // Esto asegura que los cambios de estado (completado/pendiente) se reflejen aunque no cambie el orden.
+  const taskMap = useRef<Map<string, Task>>(new Map());
+  taskMap.current = new Map(tasks.map(t => [t.id, t]));
+  const displayItems = items.map(item => taskMap.current.get(item.id) ?? item);
+
   return (
     <DndContext
       sensors={sensors}
@@ -122,7 +128,7 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
             alignContent: 'start'
           }}
         >
-          {items.map((task, index) => (
+          {displayItems.map((task, index) => (
             <SortableTaskCard
               key={task.id}
               task={task}
