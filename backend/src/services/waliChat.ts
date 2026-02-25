@@ -25,15 +25,6 @@ interface SendMessagePayload {
   group?: string;
 }
 
-interface NotificationConfig {
-  id: number;
-  state: string;
-  type: 'notify' | 'remind';
-  recipient: string;
-  message_template: string | null;
-  active: number;
-}
-
 // ─────────────────────────────────────────────────────────────
 // Core: send one message
 // ─────────────────────────────────────────────────────────────
@@ -86,107 +77,75 @@ function buildPayload(recipient: string, message: string): SendMessagePayload {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Public: notify state change (reads config from DB)
+// Stage loader (shared with scheduler)
+// ─────────────────────────────────────────────────────────────
+
+interface Stage {
+  name: string;
+  whatsapp_group_id: string;
+  phone_tag: string;
+  announce_message: string | null;
+  active: number;
+}
+
+async function getStage(name: string): Promise<Stage | null> {
+  const [rows] = await pool.execute(
+    `SELECT name, whatsapp_group_id, phone_tag, announce_message, active
+     FROM supermercado_stages WHERE name = ? AND active = 1 LIMIT 1`,
+    [name]
+  );
+  const list = rows as Stage[];
+  return list.length > 0 ? list[0] : null;
+}
+
+function phoneToTag(phoneTag: string): string {
+  return '@' + phoneTag.replace(/^\+/, '');
+}
+
+const SUPERMERCADO_LINK = 'www.example.com/chichi/supermercado';
+
+// ─────────────────────────────────────────────────────────────
+// Public: notify state change (reads announce_message from supermercado_stages)
 // ─────────────────────────────────────────────────────────────
 
 /**
- * Send WhatsApp notifications for all active "notify" recipients
- * configured for the given state.
+ * Send a WhatsApp announcement when the cycle transitions to a new state.
+ * The message template and WhatsApp group come from `supermercado_stages`.
+ *
  * @param newState  - The new cycle state (PENDING_ORDER, RECEIVING, CLOSED, …)
- * @param cycleId   - Optional cycle ID; if provided and state is PENDING_ORDER,
- *                    the message will include the list of items to buy.
+ * @param cycleId   - Optional. If provided and state is PENDING_ORDER, appends
+ *                    the list of items to buy.
  */
 export async function notifyStateChange(
   newState: string,
   cycleId?: number
 ): Promise<void> {
   try {
-    const [rows] = await pool.execute(
-      `SELECT * FROM supermercado_notification_config
-       WHERE state = ? AND type = 'notify' AND active = 1`,
-      [newState]
-    );
-
-    const configs = rows as NotificationConfig[];
-    if (configs.length === 0) return;
+    const stage = await getStage(newState);
+    if (!stage || !stage.announce_message) return; // DRAFT has null announce_message
 
     // Build items list suffix only for PENDING_ORDER
     let itemsList = '';
     if (newState === 'PENDING_ORDER' && cycleId !== undefined) {
       itemsList = await fetchCycleItemsList(cycleId);
     }
-    // RECEIVING: no product list — message already includes link + reception reminder
 
-    await Promise.allSettled(
-      configs.map(cfg => {
-        const message = buildMessage(cfg.message_template, newState, itemsList);
-        const payload = buildPayload(cfg.recipient, message);
-        return sendWaliMessage(payload);
-      })
-    );
+    let message = stage.announce_message
+      .replace(/\{tag\}/g, phoneToTag(stage.phone_tag))
+      .replace(/\{link\}/g, SUPERMERCADO_LINK);
+
+    if (itemsList) {
+      message = message.replace(/\{items\}/g, itemsList)
+                       .replace(/\n\n\{items\}/g, `\n\n${itemsList}`);
+    } else {
+      message = message.replace(/\n\n\{items\}/g, '').replace(/\{items\}/g, '');
+    }
+
+    const payload = buildPayload(stage.whatsapp_group_id, message);
+    await sendWaliMessage(payload);
   } catch (err) {
-    console.error('[WaliChat] Error fetching notification config:', err);
+    console.error('[WaliChat] Error sending state change notification:', err);
   }
-}
-
-// ─────────────────────────────────────────────────────────────
-// Public: send reminder (reads config from DB)
-// ─────────────────────────────────────────────────────────────
-
-/**
- * Send WhatsApp reminders for all active "remind" recipients
- * configured for the given state.
- */
-export async function sendStateReminder(
-  state: string
-): Promise<void> {
-  try {
-    const [rows] = await pool.execute(
-      `SELECT * FROM supermercado_notification_config
-       WHERE state = ? AND type = 'remind' AND active = 1`,
-      [state]
-    );
-
-    const configs = rows as NotificationConfig[];
-    if (configs.length === 0) return;
-
-    await Promise.allSettled(
-      configs.map(cfg => {
-        const message = buildMessage(cfg.message_template, state);
-        const payload = buildPayload(cfg.recipient, message);
-        return sendWaliMessage(payload);
-      })
-    );
-  } catch (err) {
-    console.error('[WaliChat] Error fetching reminder config:', err);
-  }
-}
-
-// ─────────────────────────────────────────────────────────────
-// Internal: default header messages per state
-// ─────────────────────────────────────────────────────────────
-
-const DEFAULT_MESSAGES: Record<string, string> = {
-  // Note: template stored in DB is used if non-null; otherwise these defaults are used.
-  // These strings are UTF-8 source — accents are preserved correctly.
-  PENDING_ORDER: '\u{1F6D2} *Lista de compras lista*\n@15555550101 Art\u00EDculos a pedir (ver abajo). \u00A1Recuerda hacer el pago del pedido!',
-  RECEIVING: [
-    '\u{1F4E6} *\u00A1Pedido realizado!*',
-    'El pedido fue realizado. @15555550102 estate atenta: cuando llegue la mercanc\u00EDa, debes llenar el formulario de recepci\u00F3n.',
-    '',
-    '\u{1F4F1} www.example.com/chichi/supermercado',
-  ].join('\n'),
-  CLOSED:        '\u2705 *Compras completadas*\nEl ciclo fue cerrado exitosamente.',
-};
-
-function buildMessage(
-  template: string | null,
-  state: string,
-  itemsList?: string
-): string {
-  const base = template ?? DEFAULT_MESSAGES[state] ?? `Estado actualizado: ${state}`;
-  if (!itemsList) return base;
-  return `${base}\n\n${itemsList}`;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -212,16 +171,10 @@ export async function notifyPendingItems(
   ].join('\n');
 
   try {
-    const [rows] = await pool.execute(
-      `SELECT recipient FROM supermercado_notification_config
-       WHERE state = 'PENDING_ORDER' AND type = 'notify' AND active = 1`
-    );
-    const recipients = (rows as Array<{ recipient: string }>).map(r => r.recipient);
-    if (recipients.length === 0) return;
+    const stage = await getStage('PENDING_ORDER');
+    if (!stage) return;
 
-    await Promise.allSettled(
-      recipients.map(recipient => sendWaliMessage(buildPayload(recipient, message)))
-    );
+    await sendWaliMessage(buildPayload(stage.whatsapp_group_id, message));
   } catch (err) {
     console.error('[WaliChat] Error sending pending items notification:', err);
   }
