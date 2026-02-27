@@ -90,21 +90,13 @@ export interface ProgressRecord {
   completedAt: string;
   coinsEarned: number;
   difficultyFeedback?: DifficultyFeedback;
-  stats?: {
-    totalCoins: number;
-    tasksCompleted: number;
-    availableCoins: number;
-  };
 }
 
-// Estadísticas del usuario
+// Estadísticas del usuario (fuente de verdad: GET /api/stats → SUM activity_log)
 export interface UserStats {
-  totalCoins: number;
-  availableCoins: number;
+  totalCoins: number;    // Net balance = SUM(coins_change)
+  availableCoins: number; // Alias de totalCoins (mismo valor del backend)
   tasksCompleted: number;
-  completedTasks?: number; // Campo antiguo para compatibilidad
-  spentCoins: number;
-  redeemedRewards: number;
   currentStreak?: number;
 }
 

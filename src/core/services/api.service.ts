@@ -239,32 +239,20 @@ export const TaskRepository = {
       coins,
       difficultyFeedback
     });
-    
-    // Si la respuesta no incluye datos de progreso pero fue exitosa, construimos un objeto de progreso
-    if (!response.error && !response.data) {
-      Logger.info('Construyendo datos de progreso a partir de la respuesta:', response);
-      
-      // Obtener estadísticas actualizadas
-      const stats = await StatsRepository.getUserStats();
-      
-      return {
-        ...response,
-        data: {
-          taskId,
-          completed: true,
-          completedAt: new Date().toISOString(),
-          coinsEarned: coins,
-          difficultyFeedback,
-          stats: {
-            totalCoins: stats.totalCoins,
-            tasksCompleted: stats.completedTasks || stats.tasksCompleted,
-            availableCoins: stats.availableCoins
-          }
-        }
-      };
-    }
-    
-    return response;
+
+    // Build the ProgressRecord from request params.
+    // Stats are NOT embedded here — React Query's onSettled invalidation
+    // handles the userStats refetch automatically.
+    return {
+      ...response,
+      data: {
+        taskId,
+        completed: true,
+        completedAt: new Date().toISOString(),
+        coinsEarned: coins,
+        difficultyFeedback,
+      }
+    };
   },
 
   /**
@@ -277,7 +265,7 @@ export const TaskRepository = {
     );
   },
 
-  };
+};
 
 export const ApiRepository = {
 };
@@ -321,28 +309,13 @@ export const RewardRepository = {
   
   /**
    * Redime una recompensa
+   * Stats se actualizan vía React Query invalidation en onSettled, no aquí.
    */
-  redeem: async (rewardId: string): Promise<ApiResponse<UserStats>> => {
-    const response = await ApiClient.post<ApiResponse<UserStats> & { coinsRemaining?: number }, RedeemRewardDTO>(
-      `/api/rewards/${rewardId}/redeem`, 
+  redeem: async (rewardId: string): Promise<ApiResponse<{ coinsRemaining: number }>> => {
+    return ApiClient.post<ApiResponse<{ coinsRemaining: number }>, RedeemRewardDTO>(
+      `/api/rewards/${rewardId}/redeem`,
       { rewardId }
     );
-    
-    // Si la respuesta incluye coinsRemaining, construimos un objeto UserStats
-    if (!response.error && response.coinsRemaining !== undefined) {
-      const stats = await StatsRepository.getUserStats();
-      
-      return {
-        ...response,
-        data: {
-          ...stats,
-          totalCoins: response.coinsRemaining,
-          availableCoins: response.coinsRemaining
-        }
-      };
-    }
-    
-    return response;
   },
 };
 

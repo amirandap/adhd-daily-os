@@ -1,10 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Settings, Plus, ThumbsUp, ThumbsDown, Grid3x3 } from 'lucide-react';
 import { Logger } from '../utils/logger';
 import { IconDisplay } from './IconDisplay';
 import AdminPanel from './AdminPanel';
 import CreateTaskModal from './CreateTaskModal';
 import { ApiService } from '../core/services/api.service';
+import { useUserStats } from '../hooks/queries/useUserStats';
+import { useTimelineByDate } from '../hooks/queries/useTimeline';
+import { queryKeys } from '../config/queryClient';
 
 // ============================================
 // INTERFACES
@@ -21,35 +25,6 @@ interface NewTask {
   endTime: string;
   bonusTime: number;
   categoryId?: string;
-}
-
-interface TimelineEvent {
-  id: number;
-  type: 'task_complete' | 'task_uncomplete' | 'reward_redemption';
-  emoji: string;
-  difficultyEmoji?: string; // Emoji for difficulty feedback
-  category?: string; // Task skill/category (e.g., "Habilidad social", "Rutina", etc.)
-  title: string;
-  subtitle?: string;
-  hour: string;
-  timestamp: string;
-  coinsChange?: number;
-  difficultyFeedback?: 'angry' | 'neutral' | 'happy';
-}
-
-interface TimelineSummary {
-  totalEvents: number;
-  taskCompletions: number;
-  taskUncompletions: number;
-  rewardRedemptions: number;
-  totalCoinsEarned: number;
-  totalCoinsSpent: number;
-}
-
-interface TimelineData {
-  date: string;
-  summary: TimelineSummary;
-  events: TimelineEvent[];
 }
 
 interface WeekDay {
@@ -74,52 +49,33 @@ export const PapaView: React.FC = () => {
   // Estados
   const [selectedDate, setSelectedDate] = useState<string>(getLocalDateString());
   const [selectedDay, setSelectedDay] = useState<number>(new Date().getDay());
-  const [timeline, setTimeline] = useState<TimelineData | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
   const [showAdminPanel, setShowAdminPanel] = useState<boolean>(false);
-  const [totalUserCoins, setTotalUserCoins] = useState<number>(0);
   const [showCreateTaskModal, setShowCreateTaskModal] = useState<boolean>(false);
 
   // ============================================
-  // FETCH USER STATS (Balance Total de Monedas)
+  // REACT QUERY — única fuente de verdad
   // ============================================
-  
-  const fetchUserStats = async () => {
-    try {
-      const stats = await ApiService.Stats.getUserStats();
-      setTotalUserCoins(stats.availableCoins || stats.totalCoins || 0);
-    } catch (err) {
-      Logger.error('Error fetching user stats:', err);
-    }
-  };
 
-  // ============================================
-  // FETCH TIMELINE
-  // ============================================
-  
-  const fetchTimeline = async (date: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data: TimelineData = await ApiService.Timeline.getByDate(date) as unknown as TimelineData;
-      setTimeline(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error desconocido');
-      Logger.error('Error fetching timeline:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    fetchTimeline(selectedDate);
-  }, [selectedDate]);
+  const { data: userStats } = useUserStats();
+  const totalUserCoins = userStats?.availableCoins ?? 0;
 
-  // Cargar estadísticas del usuario al montar el componente
-  useEffect(() => {
-    fetchUserStats();
-  }, []);
+  const {
+    data: timelineEvents = [],
+    isLoading: loading,
+    isError,
+    error: timelineError,
+  } = useTimelineByDate(selectedDate);
+
+  // Resumen calculado del lado del cliente a partir del array plano
+  const summary = useMemo(() => ({
+    taskCompletions: timelineEvents.filter(e => e.type === 'task_complete').length,
+    taskUncompletions: timelineEvents.filter(e => e.type === 'task_uncomplete').length,
+    rewardRedemptions: timelineEvents.filter(e => e.type === 'reward_redemption').length,
+    totalCoinsEarned: timelineEvents.filter(e => (e.coinsChange ?? 0) > 0).reduce((s, e) => s + (e.coinsChange ?? 0), 0),
+    totalCoinsSpent: timelineEvents.filter(e => (e.coinsChange ?? 0) < 0).reduce((s, e) => s + Math.abs(e.coinsChange ?? 0), 0),
+  }), [timelineEvents]);
 
   // ============================================
   // DATOS DE DÍAS DE LA SEMANA
@@ -167,10 +123,9 @@ export const PapaView: React.FC = () => {
   const handleSaveTask = async (task: NewTask) => {
     try {
       await ApiService.Tasks.create(task);
-      
-      // Recargar datos después de crear
-      await fetchTimeline(selectedDate);
-      await fetchUserStats();
+      // Invalidate React Query cache to trigger automatic refetch
+      await queryClient.invalidateQueries({ queryKey: queryKeys.timeline });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
     } catch (error) {
       Logger.error('Error creando tarea:', error);
       throw error;
@@ -181,7 +136,7 @@ export const PapaView: React.FC = () => {
   // ESTADOS DE CARGA Y ERROR
   // ============================================
 
-  if (loading && !timeline) {
+  if (loading && timelineEvents.length === 0) {
     return (
       <div className="h-screen bg-gradient-to-br from-purple-500 via-purple-400 to-blue-400 flex items-center justify-center">
         <div className="text-center">
@@ -192,15 +147,16 @@ export const PapaView: React.FC = () => {
     );
   }
 
-  if (error) {
+  if (isError) {
+    const errorMessage = timelineError instanceof Error ? timelineError.message : 'Error desconocido';
     return (
       <div className="h-screen bg-gradient-to-br from-purple-500 via-purple-400 to-blue-400 flex items-center justify-center p-6">
         <div className="text-center bg-white/20 backdrop-blur-sm rounded-3xl p-8 shadow-2xl">
           <div className="text-7xl mb-4">⚠️</div>
           <h2 className="text-white text-2xl font-bold mb-2">Oops!</h2>
-          <p className="text-purple-100 mb-6">{error}</p>
+          <p className="text-purple-100 mb-6">{errorMessage}</p>
           <button 
-            onClick={() => fetchTimeline(selectedDate)}
+            onClick={() => queryClient.invalidateQueries({ queryKey: queryKeys.timelineByDate(selectedDate) })}
             className="bg-white text-purple-600 px-6 py-3 rounded-full font-bold hover:bg-purple-50 transition-all shadow-lg hover:scale-105"
           >
             🔄 Reintentar
@@ -295,22 +251,22 @@ export const PapaView: React.FC = () => {
         {/* ============================================ */}
         {/* SUMMARY CARDS */}
         {/* ============================================ */}
-        {timeline && timeline.summary && (
+        {timelineEvents.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
             <div className="bg-white/20 backdrop-blur-sm rounded-2xl p-4 text-center shadow-lg border border-white/30">
-              <div className="text-3xl font-bold text-white">{timeline.summary.taskCompletions}</div>
+              <div className="text-3xl font-bold text-white">{summary.taskCompletions}</div>
               <div className="text-xs text-purple-100 font-medium mt-1">✅ Tareas</div>
             </div>
             <div className="bg-white/20 backdrop-blur-sm rounded-2xl p-4 text-center shadow-lg border border-white/30">
-              <div className="text-3xl font-bold text-white">{timeline.summary.rewardRedemptions}</div>
+              <div className="text-3xl font-bold text-white">{summary.rewardRedemptions}</div>
               <div className="text-xs text-purple-100 font-medium mt-1">🎁 Premios</div>
             </div>
             <div className="bg-white/20 backdrop-blur-sm rounded-2xl p-4 text-center shadow-lg border border-white/30">
-              <div className="text-3xl font-bold text-white">+{timeline.summary.totalCoinsEarned}</div>
+              <div className="text-3xl font-bold text-white">+{summary.totalCoinsEarned}</div>
               <div className="text-xs text-purple-100 font-medium mt-1">💰 Ganadas</div>
             </div>
             <div className="bg-white/20 backdrop-blur-sm rounded-2xl p-4 text-center shadow-lg border border-white/30">
-              <div className="text-3xl font-bold text-white">-{timeline.summary.totalCoinsSpent}</div>
+              <div className="text-3xl font-bold text-white">-{summary.totalCoinsSpent}</div>
               <div className="text-xs text-purple-100 font-medium mt-1">💸 Gastadas</div>
             </div>
           </div>
@@ -325,42 +281,24 @@ export const PapaView: React.FC = () => {
               <div className="animate-spin rounded-full h-12 w-12 border-4 border-white border-t-transparent mx-auto mb-4"></div>
               <p className="text-lg font-medium">Cargando actividades...</p>
             </div>
-          ) : timeline && timeline.events && timeline.events.length === 0 ? (
+          ) : timelineEvents.length === 0 ? (
             <div className="bg-white/20 backdrop-blur-sm rounded-3xl p-10 text-center shadow-lg border border-white/30">
               <div className="text-7xl mb-4">🌟</div>
               <p className="text-white text-xl font-bold mb-2">Sin actividad aún</p>
               <p className="text-purple-100 text-sm">
-                {selectedDate === new Date().toISOString().split('T')[0] 
+                {selectedDate === getLocalDateString()
                   ? '¡Las tareas completadas aparecerán aquí!'
                   : 'No hay registros para esta fecha.'
                 }
               </p>
             </div>
-          ) : timeline && timeline.events ? (
-            timeline.events
-              // Filter: Only show "Habilidad social" tasks if they're completed
-              .filter((event) => {
-                // Keep all reward redemptions
-                if (event.type === 'reward_redemption') return true;
-                
-                // Keep all non-motivational tasks
-                if (event.category !== 'Habilidad social') return true;
-                
-                // For "Habilidad social" tasks, only show if completed
-                return event.type === 'task_complete';
-              })
-              .map((event) => {
-              // Extraer solo el nombre del task (sin "Completó:" o "Descompletó:")
-              const taskName = event.title.replace(/^(Completó|Descompletó|Canjeó):\s*/, '');
+          ) : (
+            timelineEvents.map((event) => {
               const isComplete = event.type === 'task_complete';
               const isReward = event.type === 'reward_redemption';
               
               // Mapear difficulty feedback a emoji
               const getDifficultyIcon = () => {
-                if (event.difficultyEmoji) {
-                  return <span className="text-2xl">{event.difficultyEmoji}</span>;
-                }
-                // Fallback basado en difficultyFeedback
                 if (event.difficultyFeedback === 'happy') {
                   return <span className="text-2xl">😊</span>;
                 } else if (event.difficultyFeedback === 'neutral') {
@@ -403,7 +341,7 @@ export const PapaView: React.FC = () => {
                     {/* Contenido: Título del Task */}
                     <div className="flex-1 min-w-0">
                       <h3 className="font-bold text-gray-800 text-base leading-tight">
-                        {taskName}
+                        {event.title}
                       </h3>
                     </div>
 
@@ -425,7 +363,7 @@ export const PapaView: React.FC = () => {
                 </div>
               );
             })
-          ) : null}
+          )}
         </div>
       </div>
 

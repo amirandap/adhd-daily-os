@@ -4,7 +4,7 @@
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiService } from '../../core/services/api.service';
-import { queryKeys, invalidateRelatedQueries } from '../../config/queryClient';
+import { queryKeys } from '../../config/queryClient';
 import { Logger } from '../../utils/logger';
 import type { DifficultyFeedback, ProgressRecord, UserStats } from '../../models';
 
@@ -89,8 +89,8 @@ export function useCompleteTask() {
     // Sincronizar con servidor después de la mutación
     onSuccess: (data) => {
       Logger.debug('✅ Tarea completada en el servidor:', data);
-      
-      // Actualizar con datos reales del servidor
+
+      // Actualizar todayProgress con datos reales del servidor
       if (data.data) {
         queryClient.setQueryData<Record<string, ProgressRecord>>(
           queryKeys.todayProgress,
@@ -99,15 +99,7 @@ export function useCompleteTask() {
             [data.data!.taskId]: data.data!,
           })
         );
-
-        // Si el servidor devolvió stats, actualizarlas
-        if (data.data.stats) {
-          queryClient.setQueryData(queryKeys.userStats, data.data.stats);
-        }
       }
-
-      // Invalidar queries relacionadas
-      invalidateRelatedQueries('task');
     },
 
     // Siempre refetch después de settled (éxito o error)
@@ -160,7 +152,6 @@ export function useUncompleteTask() {
       );
 
       // Actualizar stats (restar monedas ganadas de vuelta)
-      // spentCoins NO cambia al descompletar — solo cambia al canjear premios
       if (previousStats) {
         queryClient.setQueryData<UserStats>(queryKeys.userStats, {
           ...previousStats,
@@ -188,7 +179,6 @@ export function useUncompleteTask() {
 
     onSuccess: () => {
       Logger.debug('✅ Tarea descompletada en el servidor');
-      invalidateRelatedQueries('task');
     },
 
     onSettled: () => {

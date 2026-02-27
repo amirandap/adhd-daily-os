@@ -4,7 +4,6 @@ import {
   getAllRecords,
   type ActivityLog as ActivityLog
 } from '../services/database.js';
-import { extractUTCDate } from '../utils/dateUtils.js';
 import { mapFields } from '../utils/mappers.js';
 
 const router = Router();
@@ -29,35 +28,37 @@ router.get('/', async (req: Request, res: Response) => {
       }
     );
 
-    // Map activities to timeline format (using mappers)
+    // Map activities to timeline format matching frontend TimelineEvent interface
+    const getHour = (timestamp: string): string => {
+      const d = new Date(timestamp);
+      return d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
+    };
+
+    const mapType = (
+      type: string,
+      action: string
+    ): 'task_complete' | 'task_uncomplete' | 'reward_redemption' => {
+      if (type === 'reward') return 'reward_redemption';
+      if (action === 'uncomplete') return 'task_uncomplete';
+      return 'task_complete';
+    };
+
     const timeline = activities.map(r => {
       const activity = mapFields<any>(r);
-      
-      const baseEvent = {
-        id: activity.activityId || activity.id,
-        timestamp: activity.timestamp,
-        date: extractUTCDate(activity.timestamp),
-        coins: activity.coinsChange,
-        difficultyFeedback: activity.difficultyFeedback
-      };
+      const action = activity.action || 'complete';
+      const isReward = activity.type === 'reward';
 
-      if (activity.type === 'reward') {
-        return {
-          ...baseEvent,
-          type: 'reward' as const,
-          rewardId: activity.rewardId,
-          rewardName: activity.rewardName,
-          cost: Math.abs(activity.coinsChange)
-        };
-      } else {
-        return {
-          ...baseEvent,
-          type: 'task' as const,
-          action: activity.action || 'complete',
-          taskId: activity.taskId,
-          taskName: activity.taskName
-        };
-      }
+      return {
+        id: activity.activityId || activity.id,
+        type: mapType(activity.type, action),
+        timestamp: activity.timestamp,
+        hour: getHour(activity.timestamp),
+        emoji: isReward ? '🎁' : (action === 'uncomplete' ? '↩️' : '✅'),
+        title: activity.taskName || activity.rewardName || 'Actividad',
+        subtitle: isReward ? 'Premio canjeado' : undefined,
+        coinsChange: activity.coinsChange,
+        difficultyFeedback: activity.difficultyFeedback ?? undefined,
+      };
     });
 
     res.json(timeline);

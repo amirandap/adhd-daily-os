@@ -4,7 +4,7 @@
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiService } from '../../core/services/api.service';
-import { queryKeys, invalidateRelatedQueries } from '../../config/queryClient';
+import { queryKeys } from '../../config/queryClient';
 import { Logger } from '../../utils/logger';
 import type { UserStats, Reward } from '../../models';
 
@@ -33,12 +33,12 @@ export function useRedeemReward() {
       const reward = rewards?.find(r => r.id === rewardId);
       const rewardCost = reward?.cost || 0;
 
-      // Actualizar stats optimísticamente (restar monedas)
+      // Actualizar stats optímisticamente (restar monedas)
       if (previousStats && rewardCost > 0) {
         queryClient.setQueryData<UserStats>(queryKeys.userStats, {
           ...previousStats,
           availableCoins: previousStats.availableCoins - rewardCost,
-          spentCoins: (previousStats.spentCoins || 0) + rewardCost,
+          totalCoins: previousStats.totalCoins - rewardCost,
         });
 
         Logger.debug('✨ Optimistic update: Recompensa redimida', {
@@ -60,23 +60,13 @@ export function useRedeemReward() {
     },
 
     // Sincronizar con servidor
-    onSuccess: (data, rewardId) => {
-      Logger.debug('✅ Recompensa redimida en el servidor:', {
-        rewardId,
-        newStats: data.data,
-      });
-
-      // Actualizar con datos reales del servidor si están disponibles
-      if (data.data) {
-        queryClient.setQueryData(queryKeys.userStats, data.data);
-      }
-
-      // Invalidar queries relacionadas
-      invalidateRelatedQueries('reward');
+    onSuccess: (_data, rewardId) => {
+      Logger.debug('✅ Recompensa redimida en el servidor:', { rewardId });
+      // No escribir stats aquí — onSettled invalida y hace refetch desde la fuente de verdad
     },
 
     onSettled: () => {
-      // Siempre refetch stats después de settled
+      // Refetch stats reales desde el servidor (activity_log como fuente de verdad)
       queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
     },
   });
