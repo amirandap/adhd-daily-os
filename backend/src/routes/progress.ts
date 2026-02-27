@@ -1,8 +1,9 @@
 import { Router, Request, Response } from 'express';
 import {
   TABLES,
+  DEFAULT_CHILD_ID,
   getAllRecords,
-  atomicIncrementFields,
+  sumField,
   type ActivityLog as ActivityLog
 } from '../services/database.js';
 import { batchQueue } from '../utils/batchQueue.js';
@@ -32,12 +33,8 @@ const completeTaskHandler = async (req: Request, res: Response) => {
     });
 
     await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
-
-    // Atomic increment — avoids read-modify-write race condition
-    await atomicIncrementFields(TABLES.USER_STATS, null, {
-      total_coins: coins,
-      tasks_completed: 1
-    });
+    // NOTE: activity_log is the single source of truth for coins.
+    // No write to user_stats — balance is always SUM(coins_change) from activity_log.
 
     console.log('✅ Task completed');
     res.json({
@@ -59,6 +56,16 @@ router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Req
   try {
     const { taskId, taskName, coins } = req.body;
 
+    // Guard: only allow uncomplete if balance won't go negative
+    const currentBalance = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: DEFAULT_CHILD_ID });
+    if (currentBalance < coins) {
+      return res.status(400).json({
+        error: 'Balance insuficiente para descompletar esta tarea',
+        balance: currentBalance,
+        required: coins
+      });
+    }
+
     const now = getNowUTC();
 
     // Create activity log entry (using mappers)
@@ -73,12 +80,7 @@ router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Req
     });
 
     await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
-
-    // Atomic decrement — avoids read-modify-write race condition
-    await atomicIncrementFields(TABLES.USER_STATS, null, {
-      total_coins: -coins,
-      tasks_completed: -1
-    });
+    // NOTE: activity_log is the single source of truth for coins.
 
     console.log('✅ Task uncompleted');
     res.json({

@@ -1,11 +1,13 @@
 import { Router, Request, Response } from 'express';
 import {
   TABLES,
+  DEFAULT_CHILD_ID,
   getAllRecords,
   findRecordsByField,
   createRecord,
   updateRecord,
   deleteRecord,
+  sumField,
   type Reward as DatabaseReward,
   type ActivityLog,
   type UserStats
@@ -209,25 +211,17 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     }
 
     const stats = statsRecords[0].fields;
-    const statsRecordId = statsRecords[0].id;
 
     // 3. Calculate available coins from activity_log (source of truth)
-    // user_stats.total_coins may be stale due to debounced writes in progress route
-    const activityLogs = await getAllRecords<ActivityLog>(TABLES.ACTIVITY_LOG);
-    const availableCoins = activityLogs.reduce((sum, log) => {
-      const activity = mapFields<any>(log);
-      return sum + (activity.coinsChange || 0);
-    }, 0);
-
-    // Use the higher of the two values (same logic as GET /api/stats)
-    const currentCoins = Math.max(availableCoins, stats.total_coins);
+    // Never use user_stats.total_coins — it can be stale and cause negative balances
+    const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: DEFAULT_CHILD_ID });
 
     // 4. Check if user has enough coins
-    if (currentCoins < cost) {
+    if (availableCoins < cost) {
       return res.status(400).json({ 
         error: 'Not enough coins',
         required: cost,
-        available: currentCoins
+        available: availableCoins
       });
     }
 
@@ -264,23 +258,16 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     });
 
     await createRecord<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
-
-    // 7. Update user stats (deduct coins using source-of-truth balance)
-    const newCoins = currentCoins - cost;
-
-    await updateRecord<Partial<UserStats>>(TABLES.USER_STATS, statsRecordId, {
-      total_coins: newCoins,
-      last_updated: now
-    });
+    // NOTE: activity_log is the single source of truth. No write to user_stats.
 
     res.json({
       message: 'Reward redeemed successfully',
       data: {
-        totalCoins: newCoins,
+        totalCoins: availableCoins - cost,
         tasksCompleted: stats.tasks_completed || 0,
         currentStreak: stats.current_streak || 0
       },
-      coinsRemaining: newCoins,
+      coinsRemaining: availableCoins - cost,
       homeAssistantActionExecuted: haActionExecuted
     });
   } catch (error) {

@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import {
   TABLES,
+  DEFAULT_CHILD_ID,
   getAllRecords,
   updateRecord,
   sumField,
@@ -26,11 +27,11 @@ router.get('/', async (req: Request, res: Response) => {
 
     const stats = mapFields<any>(records[0]);
     
-    // Use SQL SUM aggregation instead of loading the full table into memory
-    const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change');
+    // activity_log is the single source of truth — filter by child_id
+    const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: DEFAULT_CHILD_ID });
     
     res.json({
-      totalCoins: Math.max(availableCoins, stats.totalCoins),
+      totalCoins: availableCoins,
       tasksCompleted: stats.tasksCompleted,
       currentStreak: stats.currentStreak,
       availableCoins: availableCoins
@@ -53,10 +54,11 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
-// PUT /api/stats - Update user stats
+// PUT /api/stats - Update non-coin user stats (streak, tasks_completed only)
+// totalCoins is NOT accepted here — activity_log is the single source of truth
 router.put('/', async (req: Request, res: Response) => {
   try {
-    const { totalCoins, tasksCompleted, currentStreak } = req.body;
+    const { tasksCompleted, currentStreak } = req.body;
 
     const records = await getAllRecords<UserStats>(TABLES.USER_STATS);
     
@@ -69,7 +71,6 @@ router.put('/', async (req: Request, res: Response) => {
     const now = new Date().toISOString();
 
     const dbUpdate = toSnakeCase({
-      totalCoins,
       tasksCompleted,
       currentStreak,
       lastUpdated: now

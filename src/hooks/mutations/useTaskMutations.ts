@@ -159,12 +159,13 @@ export function useUncompleteTask() {
         }
       );
 
-      // Actualizar stats (restar monedas)
+      // Actualizar stats (restar monedas ganadas de vuelta)
+      // spentCoins NO cambia al descompletar — solo cambia al canjear premios
       if (previousStats) {
         queryClient.setQueryData<UserStats>(queryKeys.userStats, {
           ...previousStats,
           availableCoins: previousStats.availableCoins - coins,
-          spentCoins: (previousStats.spentCoins || 0) + coins,
+          totalCoins: previousStats.totalCoins - coins,
           tasksCompleted: Math.max(0, (previousStats.tasksCompleted || 0) - 1),
         });
       }
