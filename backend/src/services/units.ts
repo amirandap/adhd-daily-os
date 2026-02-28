@@ -129,7 +129,8 @@ export function getMeasure(normalizedUnit: SupportedUnit | string): Measure | nu
   try {
     // Solo intentar convertir si no es de conteo
     if (COUNT_UNITS.has(normalizedUnit)) return null;
-    convert(1).from(normalizedUnit as any).to('ml');
+    // Intentar convertir asumiendo que es volumen (nos vale para detectar si la unidad existe)
+    convert(1).from(normalizedUnit as VolumeUnit).to('ml');
     return 'volume';
   } catch {
     return null;

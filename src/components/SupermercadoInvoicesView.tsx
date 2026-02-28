@@ -121,22 +121,6 @@ function fmtNum(val: number | null | undefined): string {
   return n % 1 === 0 ? String(n) : n.toFixed(2);
 }
 
-function fmtQty(qty: number | null, pack_size: number | null, pack_size_unit: string | null): string {
-  if (qty == null) return '—';
-  const n = Number(qty);
-  if (isNaN(n)) return '—';
-  
-  // Si no hay pack_size_unit o es 'unidad', mostrar solo la cantidad
-  if (!pack_size_unit || pack_size_unit === 'unidad') {
-    return String(n % 1 === 0 ? n : n.toFixed(2));
-  }
-  
-  // Mostrar cantidad con unidad si existe
-  const ps = pack_size ?? 1;
-  const u = pack_size_unit;
-  return `${n % 1 === 0 ? n : n.toFixed(2)}×${ps % 1 === 0 ? ps : ps.toFixed(2)}${u}`.trim();
-}
-
 // ─── Status UI config ─────────────────────────────────────────────────────────
 
 const MATCH_CFG: Record<MatchStatus, { label: string; bg: string; text: string; icon: React.ReactNode }> = {
@@ -848,7 +832,7 @@ export function SupermercadoInvoicesView() {
           </div>
 
           {/* Main split: PDF left | Items right */}
-          <Group direction="horizontal" className="flex-1 min-h-0">
+          <Group orientation="horizontal" className="flex-1 min-h-0">
 
             {/* ─── LEFT: PDF viewer ─── */}
             <Panel defaultSize={42} minSize={15}>
@@ -1163,7 +1147,6 @@ export function SupermercadoInvoicesView() {
                                     setEditDraft({
                                       matched_name: item.matched_name ?? '',
                                       quantity:     item.quantity != null ? String(item.quantity) : '',
-                                      unit:         item.unit ?? '',
                                       unit_price:   item.unit_price != null ? String(item.unit_price) : '',
                                     });
                                   }}

@@ -19,6 +19,61 @@ import { v4 as uuidv4 } from 'uuid';
 import { pool } from '../services/mysql.js';
 import { parsePdfInvoice } from '../services/pdfParser.js';
 import { toBaseValue } from '../services/units.js';
+import type { RowDataPacket, ResultSetHeader } from 'mysql2';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface DbVariant extends RowDataPacket {
+  id: number;
+}
+
+interface DbProduct extends RowDataPacket {
+  name: string;
+  preferred_variant_id: number | null;
+}
+
+interface DbInvoice extends RowDataPacket {
+  id: number;
+  original_name: string;
+  stored_filename: string;
+  vendor: string | null;
+  invoice_number: string | null;
+  invoice_date: string | null;
+  total_amount: number | null;
+  currency: string;
+  parse_status: string;
+  parse_error: string | null;
+  items_total: number;
+  items_matched: number;
+  items_created: number | null;
+  uploaded_at: string;
+  imported_at: string | null;
+  cycle_id: number | null;
+}
+
+interface DbInvoiceItem extends RowDataPacket {
+  id: number;
+  barcode: string | null;
+  raw_description: string;
+  product_id: number | null;
+  variant_id: number | null;
+  matched_name: string | null;
+  quantity: number;
+  pack_size: number | null;
+  pack_size_unit: string | null;
+  pack_size_base_value: number | null;
+  pack_size_base_unit: string | null;
+  match_status: string | null;
+}
+
+interface DbInvoiceFile extends RowDataPacket {
+  stored_filename: string;
+  original_name: string;
+}
+
+interface DbStoredFile extends RowDataPacket {
+  stored_filename: string;
+}
 
 const router = Router();
 
@@ -106,9 +161,9 @@ router.post('/upload', upload.single('pdf'), async (req: Request, res: Response)
         parsed.items.length,
         parsed.items.filter(i => i.match_status === 'AUTO_MATCHED').length,
       ]
-    ) as any[];
+    );
 
-    const invoiceId: number = (invoiceResult as any).insertId;
+    const invoiceId: number = (invoiceResult as ResultSetHeader).insertId;
 
     // Guardar ítems parseados
     if (parsed.items.length > 0) {
@@ -116,7 +171,7 @@ router.post('/upload', upload.single('pdf'), async (req: Request, res: Response)
         '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
       ).join(', ');
 
-      const values: any[] = [];
+      const values: (string | number | null)[] = [];
       for (const item of parsed.items) {
         values.push(
           invoiceId,
@@ -163,15 +218,17 @@ router.post('/upload', upload.single('pdf'), async (req: Request, res: Response)
       [invoiceId]
     );
 
+    const allInvoices = invoiceRows as DbInvoice[];
     res.status(201).json({
-      invoice: (invoiceRows as any[])[0],
+      invoice: allInvoices[0],
       items: itemRows,
     });
-  } catch (err: any) {
+  } catch (err) {
     // Limpiar archivo si algo falló
     await fs.unlink(filePath).catch(() => {});
-    console.error('[invoices/upload] error:', err);
-    res.status(500).json({ error: err?.message ?? 'Error interno al procesar el PDF' });
+    const error = err as Error;
+    console.error('[invoices/upload] error:', error);
+    res.status(500).json({ error: error?.message ?? 'Error interno al procesar el PDF' });
   }
 });
 
@@ -223,7 +280,8 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
     const [invoiceRows] = await pool.execute(
       `SELECT * FROM supermercado_invoices WHERE id = ?`, [invoiceId]
     );
-    if ((invoiceRows as any[]).length === 0) {
+    const foundInvoices = invoiceRows as DbInvoice[];
+    if (foundInvoices.length === 0) {
       res.status(404).json({ error: 'Factura no encontrada' });
       return;
     }
@@ -240,8 +298,9 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
       [invoiceId]
     );
 
+    const foundInvoices2 = invoiceRows as DbInvoice[];
     res.json({
-      invoice: (invoiceRows as any[])[0],
+      invoice: foundInvoices2[0],
       items: itemRows,
     });
   } catch (err) {
@@ -262,7 +321,7 @@ async function findOrCreateVariant(
   packSizeUnit: string | null,
   packSizeBaseValue: number | null,
   packSizeBaseUnit: string | null,
-  rawDescription: string
+  _rawDescription: string
 ): Promise<number> {
   // 1. Si hay barcode, buscar variant con ese barcode
   if (barcode) {
@@ -271,9 +330,10 @@ async function findOrCreateVariant(
        WHERE product_id = ? AND barcode = ? AND active = 1 LIMIT 1`,
       [productId, barcode]
     );
-    if ((rows as any[]).length > 0) {
-      console.log(`[findOrCreateVariant] Found existing variant by barcode: ${(rows as any[])[0].id}`);
-      return (rows as any[])[0].id;
+    const variants = rows as DbVariant[];
+    if (variants.length > 0) {
+      console.warn(`[findOrCreateVariant] Found existing variant by barcode: ${variants[0].id}`);
+      return variants[0].id;
     }
   }
 
@@ -288,9 +348,10 @@ async function findOrCreateVariant(
        LIMIT 1`,
       [productId, packSize, packSizeUnit]
     );
-    if ((rows as any[]).length > 0) {
-      console.log(`[findOrCreateVariant] Found existing variant by pack_size: ${(rows as any[])[0].id}`);
-      return (rows as any[])[0].id;
+    const variants = rows as DbVariant[];
+    if (variants.length > 0) {
+      console.warn(`[findOrCreateVariant] Found existing variant by pack_size: ${variants[0].id}`);
+      return variants[0].id;
     }
   }
 
@@ -299,21 +360,23 @@ async function findOrCreateVariant(
     `SELECT preferred_variant_id FROM supermercado_products WHERE id = ?`,
     [productId]
   );
-  const preferredVariantId = (preferredRows as any[])[0]?.preferred_variant_id;
+  const products = preferredRows as DbProduct[];
+  const preferredVariantId = products[0]?.preferred_variant_id;
   if (preferredVariantId) {
-    console.log(`[findOrCreateVariant] Using preferred variant: ${preferredVariantId}`);
+    console.warn(`[findOrCreateVariant] Using preferred variant: ${preferredVariantId}`);
     return preferredVariantId;
   }
 
   // 4. Si no encuentra nada, crear nueva variant
-  console.log(`[findOrCreateVariant] Creating new variant for product ${productId}`);
+  console.warn(`[findOrCreateVariant] Creating new variant for product ${productId}`);
   
   // Obtener nombre del producto para usar como base
   const [productRows] = await pool.execute(
     `SELECT name FROM supermercado_products WHERE id = ?`,
     [productId]
   );
-  const productName = (productRows as any[])[0]?.name || 'Unknown';
+  const products2 = productRows as DbProduct[];
+  const productName = products2[0]?.name || 'Unknown';
   
   // Construir nombre de variant basado en tamaño (si existe)
   let variantName = productName;
@@ -326,10 +389,10 @@ async function findOrCreateVariant(
       (product_id, name, barcode, pack_size, pack_size_unit, pack_size_base_value, pack_size_base_unit, active)
      VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
     [productId, variantName, barcode, packSize, packSizeUnit, packSizeBaseValue, packSizeBaseUnit]
-  ) as any[];
+  );
 
-  const newVariantId = insertResult.insertId;
-  console.log(`[findOrCreateVariant] Created new variant: ${newVariantId}`);
+  const newVariantId = (insertResult as ResultSetHeader).insertId;
+  console.warn(`[findOrCreateVariant] Created new variant: ${newVariantId}`);
 
   // Si el producto no tiene preferred_variant_id, establecer esta como preferida
   if (!preferredVariantId) {
@@ -337,7 +400,7 @@ async function findOrCreateVariant(
       `UPDATE supermercado_products SET preferred_variant_id = ? WHERE id = ?`,
       [newVariantId, productId]
     );
-    console.log(`[findOrCreateVariant] Set as preferred variant for product ${productId}`);
+    console.warn(`[findOrCreateVariant] Set as preferred variant for product ${productId}`);
   }
 
   return newVariantId;
@@ -369,7 +432,8 @@ router.put('/:id/items/:itemId', async (req: Request, res: Response): Promise<vo
         `SELECT barcode, raw_description FROM supermercado_invoice_items WHERE id = ?`,
         [itemId]
       );
-      const current = (currentItem as any[])[0];
+      const items = currentItem as DbInvoiceItem[];
+      const current = items[0];
       
       variantId = await findOrCreateVariant(
         product_id,
@@ -380,7 +444,7 @@ router.put('/:id/items/:itemId', async (req: Request, res: Response): Promise<vo
         computedBaseUnit,
         current?.raw_description || matched_name || ''
       );
-      console.log(`[update-item] Associated variant ${variantId} with invoice item ${itemId}`);
+      console.warn(`[update-item] Associated variant ${variantId} with invoice item ${itemId}`);
     }
 
     await pool.execute(
@@ -417,7 +481,8 @@ router.put('/:id/items/:itemId', async (req: Request, res: Response): Promise<vo
     const [updated] = await pool.execute(
       `SELECT * FROM supermercado_invoice_items WHERE id = ?`, [itemId]
     );
-    res.json((updated as any[])[0]);
+    const updatedItems = updated as RowDataPacket[];
+    res.json(updatedItems[0]);
   } catch (err) {
     console.error('[invoices/update-item] error:', err);
     res.status(500).json({ error: 'Error al actualizar ítem' });
@@ -437,16 +502,16 @@ router.post('/:id/import', async (req: Request, res: Response): Promise<void> =>
   const invoiceId = parseInt(req.params.id);
   if (isNaN(invoiceId)) { res.status(400).json({ error: 'ID inválido' }); return; }
 
-  const { cycle_id: existingCycleId, close_cycle = true } = req.body;
+  const { cycle_id: existingCycleId } = req.body;
 
-  const conn = await (pool as any).getConnection();
+  const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
 
     // Cargar factura
     const [[invoice]] = await conn.execute(
       `SELECT * FROM supermercado_invoices WHERE id = ?`, [invoiceId]
-    ) as [any[], any];
+    ) as unknown as [DbInvoice[], ResultSetHeader];
 
     if (!invoice) {
       await conn.rollback();
@@ -465,7 +530,7 @@ router.post('/:id/import', async (req: Request, res: Response): Promise<void> =>
        WHERE invoice_id = ? AND match_status != 'SKIPPED'
        ORDER BY sort_order`,
       [invoiceId]
-    ) as [any[], any];
+    ) as unknown as [DbInvoiceItem[], ResultSetHeader];
 
     // 1. Crear productos nuevos (NEW_PRODUCT) + variantes automáticas
     let itemsCreated = 0;
@@ -481,9 +546,9 @@ router.post('/:id/import', async (req: Request, res: Response): Promise<void> =>
              (section_id, name, active, sort_order, default_quantity)
            VALUES (?, ?, 1, 999, 1)`,
           [sectionId, productName]
-        ) as [any, any];
+        ) as unknown as [ResultSetHeader, unknown];
 
-        const newProductId: number = insertResult.insertId;
+        const newProductId: number = (insertResult as ResultSetHeader).insertId;
         itemsCreated++;
 
         // Crear variante por defecto con los datos del invoice item
@@ -501,9 +566,9 @@ router.post('/:id/import', async (req: Request, res: Response): Promise<void> =>
             item.pack_size_base_value ?? null,
             item.pack_size_base_unit?.slice(0, 5) || null,
           ]
-        ) as [any, any];
+        ) as unknown as [ResultSetHeader, unknown];
 
-        const newVariantId: number = variantResult.insertId;
+        const newVariantId: number = (variantResult as ResultSetHeader).insertId;
 
         // Establecer esta variante como preferida para el producto
         await conn.execute(
@@ -533,8 +598,8 @@ router.post('/:id/import', async (req: Request, res: Response): Promise<void> =>
            COALESCE(?, UTC_TIMESTAMP())
          )`,
         [invoice.invoice_date, invoice.invoice_date]
-      ) as [any, any];
-      cycleId = cycleResult.insertId;
+      ) as unknown as [ResultSetHeader, unknown];
+      cycleId = (cycleResult as ResultSetHeader).insertId;
     }
 
     // 3. Crear receipt
@@ -546,14 +611,14 @@ router.post('/:id/import', async (req: Request, res: Response): Promise<void> =>
       `INSERT INTO supermercado_receipts (cycle_id, received_at)
        VALUES (?, COALESCE(?, UTC_TIMESTAMP()))`,
       [cycleId, receiptDate]
-    ) as [any, any];
-    const receiptId: number = receiptResult.insertId;
+    ) as unknown as [ResultSetHeader, unknown];
+    const receiptId: number = (receiptResult as ResultSetHeader).insertId;
 
     // 4. Crear receipt_items solo para ítems con product_id válido
-    const validItems = rawItems.filter((i: any) => i.product_id);
+    const validItems = rawItems.filter((i: DbInvoiceItem) => i.product_id);
     if (validItems.length > 0) {
       const ph = validItems.map(() => '(?, ?, ?, ?, ?)').join(', ');
-      const vals: any[] = [];
+      const vals: (number | null)[] = [];
       for (const i of validItems) {
         vals.push(
           receiptId, 
@@ -572,8 +637,8 @@ router.post('/:id/import', async (req: Request, res: Response): Promise<void> =>
     }
 
     // 5. Actualizar la factura
-    const matchedCount = rawItems.filter((i: any) =>
-      ['AUTO_MATCHED','MANUAL_MATCHED','NEW_PRODUCT'].includes(i.match_status) && i.product_id
+    const matchedCount = rawItems.filter((i: DbInvoiceItem) =>
+      ['AUTO_MATCHED','MANUAL_MATCHED','NEW_PRODUCT'].includes(i.match_status ?? '') && i.product_id
     ).length;
 
     await conn.execute(
@@ -595,10 +660,11 @@ router.post('/:id/import', async (req: Request, res: Response): Promise<void> =>
       items_created: itemsCreated,
       items_imported: validItems.length,
     });
-  } catch (err: any) {
+  } catch (err) {
     await conn.rollback();
-    console.error('[invoices/import] error:', err);
-    res.status(500).json({ error: err?.message ?? 'Error al importar factura' });
+    const error = err as Error;
+    console.error('[invoices/import] error:', error);
+    res.status(500).json({ error: error?.message ?? 'Error al importar factura' });
   } finally {
     conn.release();
   }
@@ -615,12 +681,13 @@ router.get('/:id/pdf', async (req: Request, res: Response): Promise<void> => {
       `SELECT stored_filename, original_name FROM supermercado_invoices WHERE id = ?`,
       [invoiceId]
     );
-    const row = (rows as Record<string, unknown>[])[0];
+    const files = rows as DbInvoiceFile[];
+    const row = files[0];
     if (!row) { res.status(404).json({ error: 'Factura no encontrada' }); return; }
 
-    const filePath = path.join(UPLOAD_DIR, row.stored_filename as string);
+    const filePath = path.join(UPLOAD_DIR, row.stored_filename);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${row.original_name as string}"`);
+    res.setHeader('Content-Disposition', `inline; filename="${row.original_name}"`);
     res.sendFile(filePath, (err) => {
       if (err && !res.headersSent) {
         console.error('[invoices/pdf] sendFile error:', err);
@@ -644,7 +711,8 @@ router.delete('/:id', async (req: Request, res: Response): Promise<void> => {
     const [rows] = await pool.execute(
       `SELECT stored_filename FROM supermercado_invoices WHERE id = ?`, [invoiceId]
     );
-    const row = (rows as any[])[0];
+    const files = rows as DbStoredFile[];
+    const row = files[0];
     if (!row) { res.status(404).json({ error: 'Factura no encontrada' }); return; }
 
     // Items se borran en cascada (ON DELETE CASCADE)
