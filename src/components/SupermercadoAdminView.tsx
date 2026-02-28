@@ -442,6 +442,20 @@ export function SupermercadoAdminView() {
             Productos
           </button>
           <button
+            onClick={() => navigate('/supermercado/analytics')}
+            className="flex items-center gap-1.5 bg-violet-50 hover:bg-violet-100 text-violet-700 px-3 py-2 rounded-xl text-xs font-semibold transition-colors"
+            title="Análisis predictivo"
+          >
+            📊 Análisis
+          </button>
+          <button
+            onClick={() => navigate('/supermercado/invoices')}
+            className="flex items-center gap-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 px-3 py-2 rounded-xl text-xs font-semibold transition-colors"
+            title="Facturas importadas"
+          >
+            🧾 Facturas
+          </button>
+          <button
             onClick={() => load(true)}
             disabled={refreshing}
             className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 transition-colors"

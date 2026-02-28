@@ -12,6 +12,8 @@ const SupermercadoView = lazy(() => import('./components/SupermercadoView').then
 const SupermercadoAdminView = lazy(() => import('./components/SupermercadoAdminView').then(m => ({ default: m.SupermercadoAdminView })));
 const SupermercadoProductsView = lazy(() => import('./components/SupermercadoProductsView').then(m => ({ default: m.SupermercadoProductsView })));
 const SupermercadoScanView = lazy(() => import('./components/SupermercadoScanView').then(m => ({ default: m.SupermercadoScanView })));
+const SupermercadoAnalyticsView = lazy(() => import('./components/SupermercadoAnalyticsView').then(m => ({ default: m.SupermercadoAnalyticsView })));
+const SupermercadoInvoicesView = lazy(() => import('./components/SupermercadoInvoicesView').then(m => ({ default: m.SupermercadoInvoicesView })));
 
 // Loading component simple
 const LoadingScreen = () => (
@@ -63,6 +65,12 @@ function App() {
 
             {/* Módulo Supermercado - Escáner de códigos de barra */}
             <Route path="/supermercado/scan" element={<SupermercadoScanView />} />
+
+            {/* Módulo Supermercado - Análisis predictivo */}
+            <Route path="/supermercado/analytics" element={<SupermercadoAnalyticsView />} />
+
+            {/* Módulo Supermercado - Importar facturas PDF */}
+            <Route path="/supermercado/invoices" element={<SupermercadoInvoicesView />} />
             
             {/* Fallback a la ruta principal */}
             <Route path="*" element={<MVPView />} />

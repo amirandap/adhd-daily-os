@@ -73,18 +73,12 @@ export const useTaskOverride = (options: UseTaskOverrideOptions = {}): UseTaskOv
 
   // Función para ejecutar el override
   const executeOverride = useCallback(() => {
-    console.log('🔓 Ejecutando override...');
     setIsOverridden(true);
     soundPlayer.playTaskComplete();
     
     // Ejecutar callback si está definido
     if (onOverrideSuccess) {
-      console.log('✅ Activando tarea después del override...');
-      // Usar setTimeout simple y directo
-      setTimeout(() => {
-        console.log('🎯 Llamando onClick...');
-        onOverrideSuccess();
-      }, 200); // Aumentar el delay para dar tiempo a que se actualice el estado
+      onOverrideSuccess();
     }
   }, [onOverrideSuccess]);
 

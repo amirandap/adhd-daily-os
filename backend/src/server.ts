@@ -23,6 +23,7 @@ import taskCategoriesRouter from './routes/task-categories.js';
 import papaRouter from './routes/papa.js';
 import monitoringRouter from './routes/monitoring.js';
 import supermercadoRouter from './routes/supermercado.js';
+import supermercadoInvoicesRouter from './routes/supermercado-invoices.js';
 import recetasRouter from './routes/recetas.js';
 import stagesRouter from './routes/stages.js';
 
@@ -49,7 +50,7 @@ app.use(helmet({
       fontSrc: ["'self'"],
       objectSrc: ["'none'"],
       mediaSrc: ["'self'"],
-      frameSrc: ["'none'"]
+      frameSrc: ["'self'", 'blob:']
     }
   },
   hsts: {
@@ -144,6 +145,7 @@ app.use('/api/stats', statsRouter);
 app.use('/api/timeline', timelineRouter);
 app.use('/api/papa', papaRouter);
 app.use('/api/monitoring', monitoringRouter);
+app.use('/api/supermercado/invoices', supermercadoInvoicesRouter);
 app.use('/api/supermercado', supermercadoRouter);
 app.use('/api/supermercado/stages', stagesRouter);
 app.use('/api/recetas', recetasRouter);

@@ -370,22 +370,19 @@ router.get('/products/by-barcode/:code', async (req: Request, res: Response) => 
     const code = req.params.code?.trim();
     if (!code) return res.status(400).json({ error: 'code is required' });
 
-    // JSON_CONTAINS busca {"code":"..."}  dentro del array barcodes
+    // Buscar en variants (barcode ahora es VARCHAR en variants, no JSON en products)
     const [rows] = await pool.execute(
-      `SELECT p.*, s.name AS section_name
-       FROM supermercado_products p
-       JOIN supermercado_sections s ON p.section_id = s.id
-       WHERE JSON_CONTAINS(p.barcodes, JSON_OBJECT('code', ?), '$')
+      `SELECT spv.*, sp.name AS product_name, s.name AS section_name, sp.section_id
+       FROM supermercado_product_variants spv
+       JOIN supermercado_products sp ON sp.id = spv.product_id
+       JOIN supermercado_sections s ON s.id = sp.section_id
+       WHERE spv.barcode = ? AND spv.active = 1 AND sp.active = 1
        LIMIT 1`,
       [code]
     );
-    const product = (rows as any[])[0];
-    if (!product) return res.status(404).json({ found: false });
-    // Parsear barcodes si viene como string
-    if (typeof product.barcodes === 'string') {
-      try { product.barcodes = JSON.parse(product.barcodes); } catch { product.barcodes = []; }
-    }
-    res.json({ found: true, product });
+    const variant = (rows as any[])[0];
+    if (!variant) return res.status(404).json({ found: false });
+    res.json({ found: true, variant });
   } catch (error) {
     console.error('Error lookup by barcode:', error);
     res.status(500).json({ error: 'Failed to lookup barcode' });
@@ -409,36 +406,31 @@ router.get('/products/all', async (_req: Request, res: Response) => {
 });
 
 // ─────────────────────────────────────────────
-// POST /api/supermercado/products  — crear producto
+// POST /api/supermercado/products  — crear producto genérico
 // ─────────────────────────────────────────────
 router.post('/products', async (req: Request, res: Response) => {
   try {
     const {
       section_id,
       name,
-      alias = null,
       active = 1,
       sort_order = 0,
       default_quantity = 1,
       frequency_days = null,
       pending = 0,
-      preferred_store = null,
-      max_price = null,
-      barcodes = null,
+      preferred_variant_id = null,
     } = req.body;
 
     if (!section_id || !name?.trim()) {
       return res.status(400).json({ error: 'section_id and name are required' });
     }
 
-    const barcodesJson = barcodes ? JSON.stringify(barcodes) : null;
-
     const [result] = await pool.execute(
       `INSERT INTO supermercado_products
-        (section_id, name, alias, active, sort_order, default_quantity, frequency_days, pending, preferred_store, max_price, barcodes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [section_id, name.trim(), alias?.trim() || null, active ? 1 : 0, sort_order, default_quantity,
-       frequency_days ?? null, pending ? 1 : 0, preferred_store?.trim() || null, max_price ?? null, barcodesJson]
+        (section_id, name, active, sort_order, default_quantity, frequency_days, pending, preferred_variant_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [section_id, name.trim(), active ? 1 : 0, sort_order, default_quantity,
+       frequency_days ?? null, pending ? 1 : 0, preferred_variant_id ?? null]
     ) as any[];
 
     const [rows] = await pool.execute(
@@ -464,32 +456,26 @@ router.put('/products/:id', async (req: Request, res: Response) => {
     const {
       section_id,
       name,
-      alias,
       active,
       sort_order,
       default_quantity,
       frequency_days,
       pending,
-      preferred_store,
-      max_price,
     } = req.body;
 
     const sets: string[] = [];
     const vals: any[] = [];
 
-    if (section_id !== undefined)      { sets.push('section_id = ?');      vals.push(section_id); }
-    if (name !== undefined)            { sets.push('name = ?');             vals.push(name.trim()); }
-    if (alias !== undefined)           { sets.push('alias = ?');            vals.push(alias?.trim() || null); }
-    if (active !== undefined)          { sets.push('active = ?');           vals.push(active ? 1 : 0); }
-    if (sort_order !== undefined)      { sets.push('sort_order = ?');       vals.push(sort_order); }
-    if (default_quantity !== undefined){ sets.push('default_quantity = ?'); vals.push(default_quantity); }
-    if (frequency_days !== undefined)  { sets.push('frequency_days = ?');   vals.push(frequency_days ?? null); }
-    if (pending !== undefined)         { sets.push('pending = ?');          vals.push(pending ? 1 : 0); }
-    if (preferred_store !== undefined) { sets.push('preferred_store = ?');  vals.push(preferred_store?.trim() || null); }
-    if (max_price !== undefined)       { sets.push('max_price = ?');        vals.push(max_price ?? null); }
-    if (req.body.barcodes !== undefined) {
-      sets.push('barcodes = ?');
-      vals.push(req.body.barcodes ? JSON.stringify(req.body.barcodes) : null);
+    if (section_id !== undefined)         { sets.push('section_id = ?');         vals.push(section_id); }
+    if (name !== undefined)               { sets.push('name = ?');               vals.push(name.trim()); }
+    if (active !== undefined)             { sets.push('active = ?');             vals.push(active ? 1 : 0); }
+    if (sort_order !== undefined)         { sets.push('sort_order = ?');         vals.push(sort_order); }
+    if (default_quantity !== undefined)   { sets.push('default_quantity = ?');   vals.push(default_quantity); }
+    if (frequency_days !== undefined)     { sets.push('frequency_days = ?');     vals.push(frequency_days ?? null); }
+    if (pending !== undefined)            { sets.push('pending = ?');            vals.push(pending ? 1 : 0); }
+    if (req.body.preferred_variant_id !== undefined) {
+      sets.push('preferred_variant_id = ?');
+      vals.push(req.body.preferred_variant_id ?? null);
     }
 
     if (sets.length === 0) return res.status(400).json({ error: 'No fields to update' });
@@ -512,6 +498,153 @@ router.put('/products/:id', async (req: Request, res: Response) => {
 });
 
 // ─────────────────────────────────────────────
+// GET /api/supermercado/analytics  — estadísticas de pedidos para análisis predictivo
+// ─────────────────────────────────────────────
+router.get('/analytics', async (_req: Request, res: Response) => {
+  try {
+    // 1. Product-level stats (ahora agregado a nivel de producto genérico)
+    const [productRows] = await pool.execute(
+      `SELECT
+         p.id,
+         p.name,
+         p.active,
+         p.pending,
+         p.frequency_days,
+         p.default_quantity,
+         p.preferred_variant_id,
+         s.name AS section_name,
+         s.sort_order AS section_sort_order,
+         COUNT(ri.id)                                                 AS order_count,
+         COALESCE(SUM(ri.requested_quantity), 0)                      AS total_requested,
+         COALESCE(SUM(ri.received_quantity), 0)                       AS total_received,
+         COALESCE(AVG(ri.requested_quantity), 0)                      AS avg_requested,
+         COALESCE(AVG(ri.received_quantity), 0)                       AS avg_received,
+         ROUND(
+           CASE WHEN SUM(ri.requested_quantity) = 0 THEN NULL
+                ELSE SUM(ri.received_quantity) * 100.0 / SUM(ri.requested_quantity)
+           END, 1)                                                    AS fulfillment_rate,
+         MAX(c.closed_at)                                             AS last_order_date,
+         MIN(c.closed_at)                                             AS first_order_date
+       FROM supermercado_products p
+       JOIN supermercado_sections s ON p.section_id = s.id
+       LEFT JOIN supermercado_receipt_items ri ON ri.product_id = p.id
+       LEFT JOIN supermercado_receipts r ON ri.receipt_id = r.id
+       LEFT JOIN supermercado_cycles c ON r.cycle_id = c.id AND c.closed_at IS NOT NULL
+       WHERE p.active = 1
+       GROUP BY p.id, p.name, p.active, p.pending, p.frequency_days,
+                p.default_quantity, p.preferred_variant_id,
+                s.name, s.sort_order
+       ORDER BY s.sort_order, order_count DESC, p.sort_order`
+    );
+
+    // 2. Cycle-level stats (closed cycles only)
+    const [cycleRows] = await pool.execute(
+      `SELECT
+         c.id,
+         c.created_at,
+         c.closed_at,
+         TIMESTAMPDIFF(HOUR, c.created_at, c.closed_at)              AS duration_hours,
+         COUNT(ri.id)                                                 AS items_count,
+         COALESCE(SUM(ri.requested_quantity), 0)                      AS total_requested,
+         COALESCE(SUM(ri.received_quantity), 0)                       AS total_received,
+         ROUND(
+           CASE WHEN SUM(ri.requested_quantity) = 0 THEN NULL
+                ELSE SUM(ri.received_quantity) * 100.0 / SUM(ri.requested_quantity)
+           END, 1)                                                    AS fulfillment_rate,
+         SUM(CASE WHEN ri.received_quantity = 0 THEN 1 ELSE 0 END)   AS missing_items
+       FROM supermercado_cycles c
+       JOIN supermercado_receipts r ON r.cycle_id = c.id
+       JOIN supermercado_receipt_items ri ON ri.receipt_id = r.id
+       WHERE c.closed_at IS NOT NULL
+       GROUP BY c.id, c.created_at, c.closed_at
+       ORDER BY c.id DESC
+       LIMIT 50`
+    );
+
+    // 3. Gap analysis per product (days between consecutive orders)
+    const [gapRows] = await pool.execute(
+      `SELECT
+         ri.product_id,
+         c.closed_at,
+         LAG(c.closed_at) OVER (PARTITION BY ri.product_id ORDER BY c.closed_at) AS prev_closed_at
+       FROM supermercado_receipt_items ri
+       JOIN supermercado_receipts r ON ri.receipt_id = r.id
+       JOIN supermercado_cycles c ON r.cycle_id = c.id
+       WHERE c.closed_at IS NOT NULL`
+    );
+
+    // Compute avg gap per product in JS
+    const gapMap: Record<number, number[]> = {};
+    for (const row of gapRows as any[]) {
+      if (row.prev_closed_at && row.closed_at) {
+        const days = Math.round(
+          (new Date(row.closed_at).getTime() - new Date(row.prev_closed_at).getTime()) / 86400000
+        );
+        if (days >= 0) {
+          if (!gapMap[row.product_id]) gapMap[row.product_id] = [];
+          gapMap[row.product_id].push(days);
+        }
+      }
+    }
+    const avgGap: Record<number, number> = {};
+    for (const [pid, gaps] of Object.entries(gapMap)) {
+      avgGap[Number(pid)] = Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length);
+    }
+
+    // Attach avg gap to product rows
+    const products = (productRows as any[]).map(p => ({
+      ...p,
+      avg_gap_days: avgGap[p.id] ?? null,
+    }));
+
+    // 4. Summary
+    const cycles = cycleRows as any[];
+    const closedCycles = cycles.length;
+    const avgFulfillment = closedCycles > 0
+      ? Math.round(cycles.reduce((acc, c) => acc + (c.fulfillment_rate ?? 0), 0) / closedCycles)
+      : null;
+    const avgDurationHours = closedCycles > 0
+      ? Math.round(cycles.reduce((acc, c) => acc + (c.duration_hours ?? 0), 0) / closedCycles)
+      : null;
+
+    res.json({ products, cycles, summary: { closed_cycles: closedCycles, avg_fulfillment_rate: avgFulfillment, avg_duration_hours: avgDurationHours } });
+  } catch (error) {
+    console.error('Error fetching analytics:', error);
+    res.status(500).json({ error: 'Failed to fetch analytics' });
+  }
+});
+
+// ─────────────────────────────────────────────
+// GET /api/supermercado/products/:id/history  — historial de pedidos de un producto
+// ─────────────────────────────────────────────
+router.get('/products/:id/history', async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) return res.status(400).json({ error: 'Invalid product id' });
+
+    const [rows] = await pool.execute(
+      `SELECT
+         ri.requested_quantity,
+         ri.received_quantity,
+         r.id          AS receipt_id,
+         c.id          AS cycle_id,
+         c.closed_at
+       FROM supermercado_receipt_items ri
+       JOIN supermercado_receipts r ON ri.receipt_id = r.id
+       JOIN supermercado_cycles   c ON r.cycle_id    = c.id
+       WHERE ri.product_id = ?
+       ORDER BY c.closed_at DESC
+       LIMIT 30`,
+      [id]
+    );
+    res.json(rows);
+  } catch (error) {
+    console.error('Error fetching product history:', error);
+    res.status(500).json({ error: 'Failed to fetch product history' });
+  }
+});
+
+// ─────────────────────────────────────────────
 // DELETE /api/supermercado/products/:id  — desactivar producto (soft-delete)
 // ─────────────────────────────────────────────
 router.delete('/products/:id', async (req: Request, res: Response) => {
@@ -524,6 +657,190 @@ router.delete('/products/:id', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Error deleting product:', error);
     res.status(500).json({ error: 'Failed to delete product' });
+  }
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// PRODUCT VARIANTS CRUD
+// ═════════════════════════════════════════════════════════════════════════════
+
+// GET /api/supermercado/variants  — todas las variantes activas con info del producto
+router.get('/variants', async (_req: Request, res: Response) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT spv.*, sp.name AS product_name, sp.section_id, s.name AS section_name
+       FROM supermercado_product_variants spv
+       JOIN supermercado_products sp ON sp.id = spv.product_id
+       JOIN supermercado_sections s ON s.id = sp.section_id
+       WHERE spv.active = 1 AND sp.active = 1
+       ORDER BY s.sort_order, sp.sort_order, spv.name`
+    );
+    res.json(rows);
+  } catch (error) {
+    console.error('Error fetching variants:', error);
+    res.status(500).json({ error: 'Failed to fetch variants' });
+  }
+});
+
+// GET /api/supermercado/variants/by-product/:product_id  — variantes de un producto
+router.get('/variants/by-product/:product_id', async (req: Request, res: Response) => {
+  try {
+    const product_id = parseInt(req.params.product_id, 10);
+    if (isNaN(product_id)) return res.status(400).json({ error: 'Invalid product_id' });
+
+    const [rows] = await pool.execute(
+      `SELECT spv.*, sp.name AS product_name
+       FROM supermercado_product_variants spv
+       JOIN supermercado_products sp ON sp.id = spv.product_id
+       WHERE spv.product_id = ? AND spv.active = 1
+       ORDER BY spv.name`,
+      [product_id]
+    );
+    res.json(rows);
+  } catch (error) {
+    console.error('Error fetching variants by product:', error);
+    res.status(500).json({ error: 'Failed to fetch variants' });
+  }
+});
+
+// GET /api/supermercado/variants/:id  — variante específica
+router.get('/variants/:id', async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) return res.status(400).json({ error: 'Invalid variant id' });
+
+    const [rows] = await pool.execute(
+      `SELECT spv.*, sp.name AS product_name, sp.section_id, s.name AS section_name
+       FROM supermercado_product_variants spv
+       JOIN supermercado_products sp ON sp.id = spv.product_id
+       JOIN supermercado_sections s ON s.id = sp.section_id
+       WHERE spv.id = ?`,
+      [id]
+    );
+    const variant = (rows as any[])[0];
+    if (!variant) return res.status(404).json({ error: 'Variant not found' });
+    res.json(variant);
+  } catch (error) {
+    console.error('Error fetching variant:', error);
+    res.status(500).json({ error: 'Failed to fetch variant' });
+  }
+});
+
+// POST /api/supermercado/variants  — crear variante
+router.post('/variants', async (req: Request, res: Response) => {
+  try {
+    const {
+      product_id,
+      name,
+      brand = null,
+      barcode = null,
+      pack_size = null,
+      pack_size_unit = null,
+      pack_size_base_value = null,
+      pack_size_base_unit = null,
+      max_price = null,
+      preferred_store = null,
+      active = 1,
+    } = req.body;
+
+    if (!product_id || !name?.trim()) {
+      return res.status(400).json({ error: 'product_id and name are required' });
+    }
+
+    const [result] = await pool.execute(
+      `INSERT INTO supermercado_product_variants
+        (product_id, name, brand, barcode, pack_size, pack_size_unit, pack_size_base_value, pack_size_base_unit, max_price, preferred_store, active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        product_id,
+        name.trim(),
+        brand?.trim() || null,
+        barcode?.trim() || null,
+        pack_size ?? null,
+        pack_size_unit?.trim() || null,
+        pack_size_base_value ?? null,
+        pack_size_base_unit?.trim() || null,
+        max_price ?? null,
+        preferred_store?.trim() || null,
+        active ? 1 : 0,
+      ]
+    ) as any[];
+
+    const [rows] = await pool.execute(
+      `SELECT spv.*, sp.name AS product_name FROM supermercado_product_variants spv
+       JOIN supermercado_products sp ON sp.id = spv.product_id WHERE spv.id = ?`,
+      [result.insertId]
+    );
+    res.status(201).json((rows as any[])[0]);
+  } catch (error) {
+    console.error('Error creating variant:', error);
+    res.status(500).json({ error: 'Failed to create variant' });
+  }
+});
+
+// PUT /api/supermercado/variants/:id  — actualizar variante
+router.put('/variants/:id', async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) return res.status(400).json({ error: 'Invalid variant id' });
+
+    const {
+      name,
+      brand,
+      barcode,
+      pack_size,
+      pack_size_unit,
+      pack_size_base_value,
+      pack_size_base_unit,
+      max_price,
+      preferred_store,
+      active,
+    } = req.body;
+
+    const sets: string[] = [];
+    const vals: any[] = [];
+
+    if (name !== undefined)                 { sets.push('name = ?');                  vals.push(name.trim()); }
+    if (brand !== undefined)                { sets.push('brand = ?');                 vals.push(brand?.trim() || null); }
+    if (barcode !== undefined)              { sets.push('barcode = ?');               vals.push(barcode?.trim() || null); }
+    if (pack_size !== undefined)            { sets.push('pack_size = ?');             vals.push(pack_size ?? null); }
+    if (pack_size_unit !== undefined)       { sets.push('pack_size_unit = ?');        vals.push(pack_size_unit?.trim() || null); }
+    if (pack_size_base_value !== undefined) { sets.push('pack_size_base_value = ?');  vals.push(pack_size_base_value ?? null); }
+    if (pack_size_base_unit !== undefined)  { sets.push('pack_size_base_unit = ?');   vals.push(pack_size_base_unit?.trim() || null); }
+    if (max_price !== undefined)            { sets.push('max_price = ?');             vals.push(max_price ?? null); }
+    if (preferred_store !== undefined)      { sets.push('preferred_store = ?');       vals.push(preferred_store?.trim() || null); }
+    if (active !== undefined)               { sets.push('active = ?');                vals.push(active ? 1 : 0); }
+
+    if (sets.length === 0) return res.status(400).json({ error: 'No fields to update' });
+
+    vals.push(id);
+    await pool.execute(`UPDATE supermercado_product_variants SET ${sets.join(', ')} WHERE id = ?`, vals);
+
+    const [rows] = await pool.execute(
+      `SELECT spv.*, sp.name AS product_name FROM supermercado_product_variants spv
+       JOIN supermercado_products sp ON sp.id = spv.product_id WHERE spv.id = ?`,
+      [id]
+    );
+    const updated = (rows as any[])[0];
+    if (!updated) return res.status(404).json({ error: 'Variant not found' });
+    res.json(updated);
+  } catch (error) {
+    console.error('Error updating variant:', error);
+    res.status(500).json({ error: 'Failed to update variant' });
+  }
+});
+
+// DELETE /api/supermercado/variants/:id  — desactivar variante (soft-delete)
+router.delete('/variants/:id', async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) return res.status(400).json({ error: 'Invalid variant id' });
+
+    await pool.execute(`UPDATE supermercado_product_variants SET active = 0 WHERE id = ?`, [id]);
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('Error deleting variant:', error);
+    res.status(500).json({ error: 'Failed to delete variant' });
   }
 });
 

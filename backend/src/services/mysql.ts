@@ -40,7 +40,8 @@ const pool = mysql.createPool({
   charset: 'utf8mb4',
   // Ensure proper UTF-8 handling for emojis
   supportBigNumbers: true,
-  bigNumberStrings: true,
+  bigNumberStrings: false,
+  decimalNumbers: true,
   multipleStatements: false,
   typeCast: true,
   // Set charset at connection initialization

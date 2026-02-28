@@ -106,10 +106,5 @@ export const handleTaskCardClick = (
  * Función utilitaria para activar una tarea después de un override exitoso
  */
 export const activateTaskAfterOverride = (onClick: () => void): void => {
-  // Usar requestAnimationFrame para asegurar que el estado se actualice
-  requestAnimationFrame(() => {
-    setTimeout(() => {
-      onClick();
-    }, 100);
-  });
+  onClick();
 };
