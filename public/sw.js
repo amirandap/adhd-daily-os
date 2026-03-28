@@ -1,32 +1,44 @@
-/* Simple service worker for basic offline caching */
-const CACHE_NAME = 'chichi-app-shell-v1';
+/* Service worker — network-first with offline fallback */
+const CACHE_NAME = 'chichi-app-shell-v2';
 const OFFLINE_URL = '/offline.html';
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll([
-        '/',
-        '/index.html',
-        OFFLINE_URL,
-        '/favicon.ico'
-      ]))
+      .then(cache => cache.addAll([OFFLINE_URL]))
   );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(self.clients.claim());
+  // Delete old caches so stale assets don't stick around
+  event.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(
+        keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
+      )
+    ).then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener('fetch', event => {
+  // Navigation requests: network-first, offline fallback
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request).catch(() => caches.match(OFFLINE_URL))
     );
-  } else {
-    event.respondWith(
-      caches.match(event.request).then(response => response || fetch(event.request))
-    );
+    return;
   }
+
+  // All other requests: network-first, cache fallback
+  event.respondWith(
+    fetch(event.request).then(response => {
+      // Cache a copy of successful responses for offline use
+      if (response.ok) {
+        const clone = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+      }
+      return response;
+    }).catch(() => caches.match(event.request))
+  );
 });
