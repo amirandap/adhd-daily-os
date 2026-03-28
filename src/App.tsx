@@ -1,6 +1,7 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import { AppProvider } from './context/AppContext';
+import { useBrowserSession } from './hooks/useBrowserSession';
 import './App.css';
 
 // Dynamic imports para code-splitting
@@ -34,6 +35,8 @@ const LoadingScreen = () => (
  * Arquitectura basada en contextos y servicios
  */
 function App() {
+  useBrowserSession();
+
   return (
     <AppProvider>
       <Router>

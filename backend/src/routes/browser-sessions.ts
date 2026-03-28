@@ -1,0 +1,153 @@
+import { Router, Request, Response } from 'express';
+import { pool } from '../services/mysql.js';
+import { RowDataPacket, ResultSetHeader } from 'mysql2';
+
+interface DbBrowserSession extends RowDataPacket {
+  id: number;
+  fingerprint: string;
+  user_agent: string | null;
+  screen_width: number | null;
+  screen_height: number | null;
+  viewport_width: number | null;
+  viewport_height: number | null;
+  device_pixel_ratio: number | null;
+  orientation: string | null;
+  touch_support: number;
+  max_touch_points: number;
+  label: string | null;
+  first_seen_at: string;
+  last_seen_at: string;
+  visit_count: number;
+}
+
+interface SessionPayload {
+  fingerprint: string;
+  userAgent?: string;
+  screenWidth?: number;
+  screenHeight?: number;
+  viewportWidth?: number;
+  viewportHeight?: number;
+  devicePixelRatio?: number;
+  orientation?: string;
+  touchSupport?: boolean;
+  maxTouchPoints?: number;
+}
+
+const router = Router();
+
+// POST /api/browser-sessions — Upsert a browser session
+router.post('/', async (req: Request, res: Response) => {
+  try {
+    const body = req.body as SessionPayload;
+
+    if (!body.fingerprint || typeof body.fingerprint !== 'string' || body.fingerprint.length > 64) {
+      res.status(400).json({ error: 'fingerprint is required (max 64 chars)' });
+      return;
+    }
+
+    // Check if session already exists
+    const [existing] = await pool.execute<DbBrowserSession[]>(
+      'SELECT id FROM browser_sessions WHERE fingerprint = ?',
+      [body.fingerprint]
+    );
+
+    if (existing.length > 0) {
+      // Update existing session
+      await pool.execute<ResultSetHeader>(
+        `UPDATE browser_sessions SET
+          user_agent = ?,
+          screen_width = ?,
+          screen_height = ?,
+          viewport_width = ?,
+          viewport_height = ?,
+          device_pixel_ratio = ?,
+          orientation = ?,
+          touch_support = ?,
+          max_touch_points = ?,
+          last_seen_at = UTC_TIMESTAMP(),
+          visit_count = visit_count + 1
+        WHERE fingerprint = ?`,
+        [
+          body.userAgent ?? null,
+          body.screenWidth ?? null,
+          body.screenHeight ?? null,
+          body.viewportWidth ?? null,
+          body.viewportHeight ?? null,
+          body.devicePixelRatio ?? null,
+          body.orientation ?? null,
+          body.touchSupport ? 1 : 0,
+          body.maxTouchPoints ?? 0,
+          body.fingerprint
+        ]
+      );
+
+      res.json({ status: 'updated', id: existing[0].id });
+    } else {
+      // Insert new session
+      const [result] = await pool.execute<ResultSetHeader>(
+        `INSERT INTO browser_sessions
+          (fingerprint, user_agent, screen_width, screen_height, viewport_width, viewport_height,
+           device_pixel_ratio, orientation, touch_support, max_touch_points)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          body.fingerprint,
+          body.userAgent ?? null,
+          body.screenWidth ?? null,
+          body.screenHeight ?? null,
+          body.viewportWidth ?? null,
+          body.viewportHeight ?? null,
+          body.devicePixelRatio ?? null,
+          body.orientation ?? null,
+          body.touchSupport ? 1 : 0,
+          body.maxTouchPoints ?? 0
+        ]
+      );
+
+      res.status(201).json({ status: 'created', id: result.insertId });
+    }
+  } catch (err) {
+    console.error('Error upserting browser session:', err);
+    res.status(500).json({ error: 'Failed to save browser session' });
+  }
+});
+
+// GET /api/browser-sessions — List all sessions (debug/admin)
+router.get('/', async (_req: Request, res: Response) => {
+  try {
+    const [rows] = await pool.execute<DbBrowserSession[]>(
+      `SELECT * FROM browser_sessions ORDER BY last_seen_at DESC`
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error('Error fetching browser sessions:', err);
+    res.status(500).json({ error: 'Failed to fetch browser sessions' });
+  }
+});
+
+// PATCH /api/browser-sessions/:id/label — Set a descriptive label
+router.patch('/:id/label', async (req: Request, res: Response) => {
+  try {
+    const { label } = req.body as { label: string };
+    if (!label || typeof label !== 'string' || label.length > 100) {
+      res.status(400).json({ error: 'label is required (max 100 chars)' });
+      return;
+    }
+
+    const [result] = await pool.execute<ResultSetHeader>(
+      'UPDATE browser_sessions SET label = ? WHERE id = ?',
+      [label, req.params.id]
+    );
+
+    if (result.affectedRows === 0) {
+      res.status(404).json({ error: 'Session not found' });
+      return;
+    }
+
+    res.json({ status: 'updated' });
+  } catch (err) {
+    console.error('Error updating session label:', err);
+    res.status(500).json({ error: 'Failed to update label' });
+  }
+});
+
+export default router;

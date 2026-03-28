@@ -11,8 +11,8 @@ import type { InvoiceParser, InvoiceMeta, RawItem } from './types.js';
 function extractInvoiceNumber(text: string): string | null {
   const patterns = [
     /NCF:\s*([A-Z]\d{11,15})/i,
-    /(?:order|orden|invoice|factura)\s*[#n°:]*\s*([A-Z0-9\-]{4,30})/i,
-    /[#n°]\s*([A-Z0-9\-]{4,30})/,
+    /(?:order|orden|invoice|factura)\s*[#n°:]*\s*([A-Z0-9-]{4,30})/i,
+    /[#n°]\s*([A-Z0-9-]{4,30})/,
   ];
   for (const p of patterns) {
     const m = text.match(p);

@@ -26,6 +26,7 @@ import supermercadoRouter from './routes/supermercado.js';
 import supermercadoInvoicesRouter from './routes/supermercado-invoices.js';
 import recetasRouter from './routes/recetas.js';
 import stagesRouter from './routes/stages.js';
+import browserSessionsRouter from './routes/browser-sessions.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -149,6 +150,7 @@ app.use('/api/supermercado/invoices', supermercadoInvoicesRouter);
 app.use('/api/supermercado', supermercadoRouter);
 app.use('/api/supermercado/stages', stagesRouter);
 app.use('/api/recetas', recetasRouter);
+app.use('/api/browser-sessions', browserSessionsRouter);
 
 // ============================================
 // HEALTH CHECK & ERROR HANDLING

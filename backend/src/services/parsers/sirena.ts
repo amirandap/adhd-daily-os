@@ -51,7 +51,7 @@ function stripSectionPrefix(line: string): string {
  *   8 = total de línea
  */
 const GR_ITEM_RE =
-  /^(E\s+)?([\w\s\(\)\/\.,\-\%\#'"áéíóúüñÁÉÍÓÚÜÑ]{4,}?)\s+(\d+[,.]?\d*)\s+(Uni|Lib|Und)\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s*$/;
+  /^(E\s+)?([\w\s()/.,\-%#'"áéíóúüñÁÉÍÓÚÜÑ]{4,}?)\s+(\d+[,.]?\d*)\s+(Uni|Lib|Und)\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s*$/;
 
 /** Líneas a ignorar: encabezados, totales, metadatos */
 const SKIP_RE = new RegExp(
@@ -153,9 +153,9 @@ const DR_MONTH: Record<string, string> = {
 function extractInvoiceNumber(text: string): string | null {
   const patterns = [
     /NCF:\s*([A-Z]\d{11,15})/i,
-    /Pedido\s+No\.?:?\s*([\w\-]+)/i,
-    /(?:order|orden|invoice|factura)\s*[#n°:]*\s*([A-Z0-9\-]{4,30})/i,
-    /[#n°]\s*([A-Z0-9\-]{4,30})/,
+    /Pedido\s+No\.?:?\s*([\w-]+)/i,
+    /(?:order|orden|invoice|factura)\s*[#n°:]*\s*([A-Z0-9-]{4,30})/i,
+    /[#n°]\s*([A-Z0-9-]{4,30})/,
   ];
   for (const p of patterns) {
     const m = text.match(p);
