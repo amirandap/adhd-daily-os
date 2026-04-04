@@ -9,6 +9,7 @@ const MVPView = lazy(() => import('./components/MVPView').then(m => ({ default: 
 const TimelineView = lazy(() => import('./components/TimelineView').then(m => ({ default: m.TimelineView })));
 const CalendarTimelineView = lazy(() => import('./components/CalendarTimelineView').then(m => ({ default: m.CalendarTimelineView })));
 const PapaView = lazy(() => import('./components/PapaView'));
+const AdminView = lazy(() => import('./components/AdminView').then(m => ({ default: m.AdminView })));
 const SupermercadoView = lazy(() => import('./components/SupermercadoView').then(m => ({ default: m.SupermercadoView })));
 const SupermercadoAdminView = lazy(() => import('./components/SupermercadoAdminView').then(m => ({ default: m.SupermercadoAdminView })));
 const SupermercadoProductsView = lazy(() => import('./components/SupermercadoProductsView').then(m => ({ default: m.SupermercadoProductsView })));
@@ -45,6 +46,10 @@ function App() {
             {/* Ruta principal para el niño (cards) */}
             <Route path="/" element={<MVPView />} />
             
+            {/* Rutas de modales via URL — abren MVPView con modal activo */}
+            <Route path="/tienda" element={<MVPView />} />
+            <Route path="/tienda/premios" element={<MVPView />} />
+            
             {/* Timeline con tareas estáticas */}
             <Route path="/timeline" element={<TimelineView />} />
             
@@ -53,6 +58,10 @@ function App() {
             
             {/* Ruta para papá/mamá - timeline */}
             <Route path="/papa" element={<PapaView />} />
+
+            {/* Admin CRUD — gestión de tareas, premios y extras */}
+            <Route path="/admin" element={<AdminView />} />
+            <Route path="/admin/:tab" element={<AdminView />} />
             
             {/* Módulo Supermercado - Vista Nana */}
             <Route path="/supermercado" element={<SupermercadoView />} />

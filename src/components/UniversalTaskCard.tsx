@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { 
   normalizeSkill
 } from '../utils/skillColors';
+import { fixMojibake } from '../utils/textEncoding';
 import { soundPlayer } from '../utils/sounds';
 import { useTaskOverride } from '../hooks/useTaskOverride';
 import { PasswordModal } from './PasswordModal';
@@ -162,7 +163,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
     setWasCompleted(task.completed);
   }, [task.completed, task.skillId, wasCompleted]);
   
-  const positiveName = getPositiveTaskName(task.name);
+  const positiveName = getPositiveTaskName(fixMojibake(task.name));
   const categoryColor = getCategoryColor(task.skillId || 'higiene');
   const variantStyles = getVariantStyles(variant);
   
