@@ -99,9 +99,9 @@ export function RewardsHeaderKid({
                   whileTap={{ scale: 0.95 }}
                   className={`
                     relative flex flex-col items-center justify-between flex-shrink-0
-                    w-14 h-18 sm:w-18 sm:h-22 rounded-2xl p-1.5 sm:p-2
+                    w-14 h-20 sm:w-20 sm:h-24 rounded-2xl p-1.5 sm:p-2
                     bg-gradient-to-br ${colors.bg}
-                    border-3 ${colors.border}
+                    border-2 ${colors.border}
                     transition-all duration-300 cursor-pointer
                     ${canAfford ? colors.glow : 'opacity-70 shadow-md'}
                   `}
@@ -176,9 +176,9 @@ export function RewardsHeaderKid({
           whileTap={{ scale: 0.95 }}
           className={`
             relative flex flex-col items-center justify-center flex-shrink-0
-            w-14 h-18 sm:w-18 sm:h-22 rounded-2xl p-1.5
+            w-14 h-20 sm:w-20 sm:h-24 rounded-2xl p-1.5
             bg-gradient-to-br from-purple-500 to-pink-500
-            border-3 border-white
+            border-2 border-white
             transition-all duration-300 cursor-pointer
             shadow-lg
           `}

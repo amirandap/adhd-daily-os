@@ -559,7 +559,7 @@ export const MVPView: FC = () => {
           <div data-section="header-actions" className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
             {/* Profile Picture */}
             <div 
-              className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-purple-300 to-pink-300 border-3 border-white shadow-lg flex items-center justify-center overflow-hidden flex-shrink-0"
+              className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-purple-300 to-pink-300 border-2 border-white shadow-lg flex items-center justify-center overflow-hidden flex-shrink-0"
               title="Foto de perfil"
             >
               <div className="text-lg sm:text-2xl">👤</div>

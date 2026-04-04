@@ -418,12 +418,12 @@ export function ShopModalKid({
 
                         {/* Precio o GRATIS */}
                         {reward.cost === 0 ? (
-                          <div className="flex items-center justify-center gap-1 bg-green-400/90 rounded-2xl px-3 py-2 border-3 border-green-600">
+                          <div className="flex items-center justify-center gap-1 bg-green-400/90 rounded-2xl px-3 py-2 border-2 border-green-600">
                             <span className="text-2xl">🎁</span>
                             <span className="text-lg font-black text-green-900 uppercase">GRATIS</span>
                           </div>
                         ) : (
-                          <div className="flex items-center justify-center gap-1 bg-yellow-400/90 rounded-2xl px-3 py-2 border-3 border-yellow-600">
+                          <div className="flex items-center justify-center gap-1 bg-yellow-400/90 rounded-2xl px-3 py-2 border-2 border-yellow-600">
                             <span className="text-2xl">🪙</span>
                             <span className="text-2xl font-black text-yellow-900 tabular-nums">{reward.cost}</span>
                           </div>
