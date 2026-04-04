@@ -1,8 +1,8 @@
-import { useRef, useMemo, useReducer, useState } from 'react';
+import { useRef, useMemo, useReducer, useState, useEffect } from 'react';
 import { Logger } from '../utils/logger';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, MapIcon, Calendar, AlertTriangle, Menu, X } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
 import { RewardAnimation } from './RewardAnimation';
@@ -27,6 +27,7 @@ import type { FC } from 'react';
 
 export const MVPView: FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [showNavMenu, setShowNavMenu] = useState(false);
   
   // Contexts - Using new TaskContext structure
@@ -138,6 +139,24 @@ export const MVPView: FC = () => {
 
   // 💡 TODO: Refactorizar estos 20 estados a un solo estado tipo enum
   // Ver: REFACTOR_MODAL_STATES_PLAN.md para el plan detallado
+
+  // URL-based modal routing: open modals when navigating to /tienda or /tienda/premios
+  useEffect(() => {
+    const path = location.pathname;
+    if (path === '/tienda' || path === '/tienda/premios') {
+      setShowShopKid(true);
+    }
+  }, [location.pathname]);
+
+  // Update URL when kid shop modal closes/opens
+  const openShopKidWithUrl = () => {
+    setShowShopKid(true);
+    navigate('/tienda/premios', { replace: true });
+  };
+  const closeShopKidWithUrl = () => {
+    setShowShopKid(false);
+    navigate('/', { replace: true });
+  };
 
   // Estado para long press en Sparkles
   // Timeout ID type is number in browsers
@@ -502,42 +521,45 @@ export const MVPView: FC = () => {
   }
 
   return (
-    <div className="fixed-viewport bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-2 sm:p-3 flex flex-col overflow-hidden">
+    <div data-section="mvp-root" className="fixed-viewport bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-2 sm:p-3 flex flex-col overflow-hidden">
       {/* Header optimizado en una sola fila */}
       <motion.div
+        data-section="mvp-header"
         initial={{ opacity: 0, y: -30 }}
         animate={{ opacity: 1, y: 0 }}
         className="bg-gradient-to-r from-yellow-400 to-amber-500 rounded-2xl p-2 sm:p-3 text-white shadow-xl mb-2 flex-shrink-0"
       >
-        <div className="flex items-center justify-between gap-2 sm:gap-4 flex-wrap">
-          {/* Balance de fichas con Sparkles - Long press para Timeline Papa (secreto) */}
-          <motion.div 
-            className="flex items-center gap-2 sm:gap-3 cursor-pointer select-none"
-            onTapStart={handleSparklesLongPressStart}
-            onTap={handleSparklesLongPressEnd}
-            onTapCancel={handleSparklesLongPressEnd}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-          >
-            <Sparkles size={28} className="sm:w-8 sm:h-8" />
-            <div className="text-left">
-              <div className="text-2xl sm:text-4xl font-black">🪙 {totalCoins}</div>
-            </div>
-          </motion.div>
+        <div className="flex items-center justify-between gap-2 sm:gap-4">
+          {/* Balance + Profile merged to save space */}
+          <div data-section="header-identity" className="flex items-center gap-2 flex-shrink-0">
+            <motion.div 
+              className="flex items-center gap-1 sm:gap-2 cursor-pointer select-none"
+              onTapStart={handleSparklesLongPressStart}
+              onTap={handleSparklesLongPressEnd}
+              onTapCancel={handleSparklesLongPressEnd}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              <Sparkles size={22} className="sm:w-7 sm:h-7" />
+              <div className="text-xl sm:text-3xl font-black">🪙 {totalCoins}</div>
+            </motion.div>
+          </div>
 
-          {/* Recompensas versión Kid - Solo premios con costo */}
-          <RewardsHeaderKid
-            rewards={rewards.filter(reward => reward.cost > 0)}
-            totalCoins={totalCoins}
-            onRewardClick={handleRewardClick}
-            onShopClick={() => setShowShopKid(true)}
-          />
+          {/* Recompensas versión Kid - carrusel adaptable al viewport */}
+          <div data-section="header-rewards-carousel" className="flex-1 min-w-0">
+            <RewardsHeaderKid
+              rewards={rewards.filter(reward => reward.cost > 0)}
+              totalCoins={totalCoins}
+              onRewardClick={handleRewardClick}
+              onShopClick={openShopKidWithUrl}
+            />
+          </div>
 
-          {/* Hamburger Menu - Navegación agrupada */}
-          <div className="flex items-center gap-2 sm:gap-3 ml-auto">
+          {/* Navigation + Profile stacked vertically to save horizontal space */}
+          <div data-section="header-actions" className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
             {/* Profile Picture */}
             <div 
-              className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-purple-300 to-pink-300 border-4 border-white shadow-lg flex items-center justify-center overflow-hidden flex-shrink-0"
+              className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-purple-300 to-pink-300 border-3 border-white shadow-lg flex items-center justify-center overflow-hidden flex-shrink-0"
               title="Foto de perfil"
             >
               <div className="text-lg sm:text-2xl">👤</div>
@@ -631,9 +653,9 @@ export const MVPView: FC = () => {
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-2 flex-1 min-h-0">
+      <div data-section="mvp-content" className="grid grid-cols-1 md:grid-cols-4 gap-2 flex-1 min-h-0">
         {/* Tareas Diarias - 3/4 del ancho en tablet landscape+, full width en mobile/portrait */}
-        <div className="md:col-span-3 flex flex-col min-h-0">
+        <div data-section="task-grid-routine" className="md:col-span-3 flex flex-col min-h-0">
           <motion.div
             initial={{ opacity: 0, x: -50 }}
             animate={{ opacity: 1, x: 0 }}
@@ -651,7 +673,7 @@ export const MVPView: FC = () => {
         </div>
 
         {/* Puntos Extra / Tareas Incentivo - 1/4 del ancho en desktop, debajo en mobile */}
-        <div className="flex flex-col min-h-0">
+        <div data-section="task-grid-incentive" className="flex flex-col min-h-0">
           <motion.div
             initial={{ opacity: 0, x: 50 }}
             animate={{ opacity: 1, x: 0 }}
@@ -672,8 +694,8 @@ export const MVPView: FC = () => {
                     <UniversalTaskCard
                       key={task.id}
                       task={task}
-                      isAvailable={true} // Los incentivos siempre están disponibles
-                      isOverdue={false}  // Los incentivos no pueden estar vencidos
+                      isAvailable={true}
+                      isOverdue={false}
                       index={index}
                       onClick={() => handleTaskClick(task.id)}
                       variant="incentive"
@@ -804,7 +826,7 @@ export const MVPView: FC = () => {
       {/* Tienda KID (versión game-style) */}
       <ShopModalKid
         open={showShopKid}
-        onClose={() => setShowShopKid(false)}
+        onClose={closeShopKidWithUrl}
         balance={totalCoins}
         rewards={rewards}
         onRedeemRequest={handleShopKidRedeemRequest}

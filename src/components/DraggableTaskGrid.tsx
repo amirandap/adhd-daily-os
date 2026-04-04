@@ -122,9 +122,10 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
         strategy={rectSortingStrategy} // Usa rectSortingStrategy para grid layouts
       >
         <div 
+          data-section="draggable-task-grid"
           className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 lg:gap-3 flex-1 min-h-0 overflow-y-auto smooth-scroll p-1"
           style={{
-            gridAutoRows: 'minmax(175px, max-content)',
+            gridAutoRows: 'minmax(160px, 1fr)',
             alignContent: 'start'
           }}
         >

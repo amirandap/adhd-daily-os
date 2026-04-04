@@ -1,5 +1,6 @@
 import { useState, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { IconDisplay } from "./IconDisplay";
 import type { Reward } from "../models";
 import { CATEGORY_IDS } from "../constants";
@@ -207,28 +208,37 @@ export function ShopModalKid({
     setIsDragging(false);
   };
 
+  // Scroll arrows for carousel
+  const scrollByAmount = (direction: 'left' | 'right') => {
+    if (scrollContainerRef.current) {
+      const amount = direction === 'left' ? -300 : 300;
+      scrollContainerRef.current.scrollBy({ left: amount, behavior: 'smooth' });
+    }
+  };
+
   return (
     <AnimatePresence>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gradient-to-br from-blue-900 to-purple-900"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-blue-900 to-purple-900"
+        data-section="shop-modal-kid"
         onClick={onClose}
       >
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.8, opacity: 0 }}
-          className="w-full max-w-6xl h-[80vh] flex flex-col"
+          className="w-full h-full flex flex-col"
           onClick={(e) => e.stopPropagation()}
         >
           {/* HEADER - Estilo HUD/Game */}
-          <div className="flex items-center justify-between p-4 mb-4">
+          <div data-section="shop-header" className="flex items-center justify-between p-3 sm:p-4">
             {/* Título tipo cartoon */}
             <div className="flex items-center gap-3">
-              <span className="text-6xl">🏪</span>
-              <h2 className="text-5xl font-black text-white drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]"
+              <span className="text-5xl sm:text-6xl">🏪</span>
+              <h2 className="text-4xl sm:text-5xl font-black text-white drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]"
                   style={{ 
                     textShadow: '3px 3px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000',
                     fontFamily: 'Comic Sans MS, cursive'
@@ -238,9 +248,9 @@ export function ShopModalKid({
             </div>
 
             {/* Saldo en cápsula brillante */}
-            <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full px-6 py-3 border-4 border-yellow-600 shadow-lg">
-              <span className="text-4xl">🪙</span>
-              <span className="text-4xl font-black text-white tabular-nums drop-shadow-md">
+            <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full px-5 py-2 sm:px-6 sm:py-3 border-4 border-yellow-600 shadow-lg">
+              <span className="text-3xl sm:text-4xl">🪙</span>
+              <span className="text-3xl sm:text-4xl font-black text-white tabular-nums drop-shadow-md">
                 {balance}
               </span>
             </div>
@@ -250,7 +260,7 @@ export function ShopModalKid({
               onClick={onClose}
               whileHover={{ scale: 1.1, rotate: 90 }}
               whileTap={{ scale: 0.9 }}
-              className="text-5xl hover:drop-shadow-xl transition-all"
+              className="text-4xl sm:text-5xl hover:drop-shadow-xl transition-all"
               aria-label="Cerrar tienda"
             >
               ❌
@@ -258,15 +268,15 @@ export function ShopModalKid({
           </div>
 
           {/* FILTROS POR CATEGORÍA */}
-          <div className="px-8 mb-4">
-            <div className="flex gap-3 overflow-x-auto pb-2" style={{ scrollbarWidth: 'none' }}>
+          <div data-section="shop-filters" className="px-4 sm:px-8 mb-3">
+            <div className="flex gap-2 sm:gap-3 overflow-x-auto pb-2" style={{ scrollbarWidth: 'none' }}>
               {/* Botón "Todos" */}
               <motion.button
                 onClick={() => setSelectedCategory(null)}
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 className={`
-                  flex items-center gap-2 px-6 py-3 rounded-2xl font-black text-xl
+                  flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-3 rounded-2xl font-black text-lg sm:text-xl
                   border-4 transition-all whitespace-nowrap
                   ${selectedCategory === null
                     ? 'bg-gradient-to-r from-purple-500 to-pink-500 border-purple-700 text-white shadow-lg'
@@ -274,7 +284,7 @@ export function ShopModalKid({
                   }
                 `}
               >
-                <span className="text-3xl">✨</span>
+                <span className="text-2xl sm:text-3xl">✨</span>
                 <span>Todos</span>
                 <span className="bg-white/30 px-2 py-1 rounded-lg text-sm">
                   {rewards.filter(r => r.timeSlotId && activeCategoryIds.has(r.timeSlotId)).length}
@@ -282,172 +292,173 @@ export function ShopModalKid({
               </motion.button>
 
               {/* Botones de categorías */}
-              {timeSlotCategories.map((category) => {
-                // Todos los premios siempre disponibles - sin restricción de horario
-                return (
-                  <motion.button
-                    key={category.id}
-                    onClick={() => setSelectedCategory(category.id)}
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    className={`
-                      relative flex items-center gap-2 px-6 py-3 rounded-2xl font-black text-xl
-                      border-4 transition-all whitespace-nowrap
-                      ${selectedCategory === category.id
-                        ? 'bg-gradient-to-r from-blue-500 to-cyan-500 border-blue-700 text-white shadow-lg'
-                        : 'bg-white/20 border-white/30 text-white hover:bg-white/30'
-                      }
-                    `}
-                  >
-                    <span className="text-3xl">{category.emoji}</span>
-                    <span>{category.name}</span>
-                    <span className="bg-white/30 px-2 py-1 rounded-lg text-sm">
-                      {category.count}
-                    </span>
-                  </motion.button>
-                );
-              })}
+              {timeSlotCategories.map((category) => (
+                <motion.button
+                  key={category.id}
+                  onClick={() => setSelectedCategory(category.id)}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className={`
+                    relative flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-3 rounded-2xl font-black text-lg sm:text-xl
+                    border-4 transition-all whitespace-nowrap
+                    ${selectedCategory === category.id
+                      ? 'bg-gradient-to-r from-blue-500 to-cyan-500 border-blue-700 text-white shadow-lg'
+                      : 'bg-white/20 border-white/30 text-white hover:bg-white/30'
+                    }
+                  `}
+                >
+                  <span className="text-2xl sm:text-3xl">{category.emoji}</span>
+                  <span>{category.name}</span>
+                  <span className="bg-white/30 px-2 py-1 rounded-lg text-sm">
+                    {category.count}
+                  </span>
+                </motion.button>
+              ))}
             </div>
           </div>
 
-          {/* CARRUSEL HORIZONTAL */}
-          <div 
-            ref={scrollContainerRef}
-            className="flex-1 overflow-x-auto overflow-y-hidden px-8 pb-8"
-            style={{ 
-              scrollbarWidth: 'none',
-              msOverflowStyle: 'none',
-              WebkitOverflowScrolling: 'touch'
-            }}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseLeave}
-          >
-            {filteredRewards.length === 0 ? (
-              <div className="flex items-center justify-center h-full">
-                <div className="text-center">
-                  <div className="text-8xl mb-4">😢</div>
-                  <p className="text-3xl font-black text-white">
-                    No hay premios en esta categoría
-                  </p>
+          {/* CARRUSEL CON FLECHAS — 2 filas, ancho completo del viewport */}
+          <div data-section="shop-carousel" className="flex-1 relative flex items-center min-h-0">
+            {/* Flecha izquierda */}
+            <motion.button
+              onClick={() => scrollByAmount('left')}
+              whileHover={{ scale: 1.2 }}
+              whileTap={{ scale: 0.9 }}
+              className="flex-shrink-0 z-10 w-12 sm:w-16 h-full flex items-center justify-center bg-gradient-to-r from-black/40 to-transparent hover:from-black/60"
+              aria-label="Scroll izquierda"
+            >
+              <ChevronLeft className="w-8 h-8 sm:w-10 sm:h-10 text-white drop-shadow-lg" />
+            </motion.button>
+
+            <div 
+              ref={scrollContainerRef}
+              className="flex-1 overflow-x-auto overflow-y-hidden h-full"
+              style={{ 
+                scrollbarWidth: 'none',
+                msOverflowStyle: 'none',
+                WebkitOverflowScrolling: 'touch'
+              }}
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={handleMouseUp}
+              onMouseLeave={handleMouseLeave}
+            >
+              {filteredRewards.length === 0 ? (
+                <div className="flex items-center justify-center h-full">
+                  <div className="text-center">
+                    <div className="text-8xl mb-4">😢</div>
+                    <p className="text-3xl font-black text-white">
+                      No hay premios en esta categoría
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <div className="flex gap-6 h-full items-center min-w-max">
-                {filteredRewards.map((reward) => {
-                const isFree = reward.cost === 0;
-                const canAfford = isFree || balance >= reward.cost;
-                const coinsNeeded = Math.max(0, reward.cost - balance);
-                
-                // Todos los premios siempre disponibles - solo restricción de monedas
-                const isAvailable = canAfford;
-                
-                // Usar rewardTypeId con fallback a 'Actividad'
-                const colors = categoryColors[reward.rewardTypeId || 'Actividad'] || categoryColors['Actividad'];
-                
-                return (
-                  <motion.button
-                    key={reward.id}
-                    onClick={() => isAvailable && onRedeemRequest(reward)}
-                    disabled={!isAvailable}
-                    whileHover={isAvailable ? { scale: 1.05, y: -8 } : {}}
-                    whileTap={isAvailable ? { scale: 0.95 } : {}}
-                    className={`
-                      relative flex flex-col items-center justify-between 
-                      w-56 h-80 rounded-3xl p-6 text-center
-                      bg-gradient-to-br ${colors.bg}
-                      shadow-2xl border-4 ${colors.border}
-                      transition-all duration-300
-                      ${isAvailable ? `${colors.glow} cursor-pointer` : 'opacity-60 cursor-not-allowed grayscale'}
-                    `}
-                    aria-label={
-                      isFree 
-                        ? `${reward.name}, actividad gratis` 
-                        : `${reward.name}, cuesta ${reward.cost} fichas${!canAfford ? `, te faltan ${coinsNeeded} fichas` : ''}`
-                    }
-                  >
-                    {/* Candado solo si no tiene monedas suficientes */}
-                    {!canAfford && (
-                      <motion.div 
-                        className="absolute -top-3 -right-3 text-5xl z-10"
-                        animate={{ rotate: [0, -10, 10, -10, 0] }}
-                        transition={{ repeat: Infinity, duration: 2 }}
+              ) : (
+                <div className="grid grid-rows-2 grid-flow-col gap-4 sm:gap-6 h-full p-4 sm:p-6 auto-cols-[clamp(140px,18vw,220px)]">
+                  {filteredRewards.map((reward) => {
+                    const isFree = reward.cost === 0;
+                    const canAfford = isFree || balance >= reward.cost;
+                    const coinsNeeded = Math.max(0, reward.cost - balance);
+                    const isAvailable = canAfford;
+                    const colors = categoryColors[reward.rewardTypeId || 'Actividad'] || categoryColors['Actividad'];
+                    
+                    return (
+                      <motion.button
+                        key={reward.id}
+                        onClick={() => isAvailable && onRedeemRequest(reward)}
+                        disabled={!isAvailable}
+                        whileHover={isAvailable ? { scale: 1.05, y: -4 } : {}}
+                        whileTap={isAvailable ? { scale: 0.95 } : {}}
+                        className={`
+                          relative flex flex-col items-center justify-between 
+                          rounded-3xl p-3 sm:p-4 text-center
+                          bg-gradient-to-br ${colors.bg}
+                          shadow-2xl border-4 ${colors.border}
+                          transition-all duration-300
+                          ${isAvailable ? `${colors.glow} cursor-pointer` : 'opacity-60 cursor-not-allowed grayscale'}
+                        `}
+                        aria-label={
+                          isFree 
+                            ? `${reward.name}, actividad gratis` 
+                            : `${reward.name}, cuesta ${reward.cost} fichas${!canAfford ? `, te faltan ${coinsNeeded} fichas` : ''}`
+                        }
                       >
-                        🔒
-                      </motion.div>
-                    )}
+                        {/* Candado solo si no tiene monedas suficientes */}
+                        {!canAfford && (
+                          <motion.div 
+                            className="absolute -top-2 -right-2 text-4xl z-10"
+                            animate={{ rotate: [0, -10, 10, -10, 0] }}
+                            transition={{ repeat: Infinity, duration: 2 }}
+                          >
+                            🔒
+                          </motion.div>
+                        )}
 
-                    {/* Brillo disponible */}
-                    {canAfford && (
-                      <motion.div
-                        className="absolute -top-2 -right-2 text-4xl"
-                        animate={{ 
-                          scale: [1, 1.2, 1],
-                          rotate: [0, 15, 0]
-                        }}
-                        transition={{ repeat: Infinity, duration: 1.5 }}
-                      >
-                        ✨
-                      </motion.div>
-                    )}
+                        {/* Brillo disponible */}
+                        {canAfford && (
+                          <motion.div
+                            className="absolute -top-1 -right-1 text-3xl"
+                            animate={{ scale: [1, 1.2, 1], rotate: [0, 15, 0] }}
+                            transition={{ repeat: Infinity, duration: 1.5 }}
+                          >
+                            ✨
+                          </motion.div>
+                        )}
 
-                    {/* Ícono principal GRANDE */}
-                    <div className="flex-1 flex items-center justify-center mb-4">
-                      <div className="text-8xl">
-                        <IconDisplay icon={reward.emoji} category={reward.rewardTypeId} size={96} entityType="reward" />
-                      </div>
-                    </div>
+                        {/* Ícono principal */}
+                        <div className="flex-1 flex items-center justify-center mb-2">
+                          <div className="text-6xl sm:text-7xl">
+                            <IconDisplay icon={reward.emoji} category={reward.rewardTypeId} size={72} entityType="reward" />
+                          </div>
+                        </div>
 
-                    {/* Nombre - Texto grande y bold */}
-                    <div className="text-2xl font-black text-white drop-shadow-md mb-4 uppercase leading-tight">
-                      {reward.name}
-                    </div>
+                        {/* Nombre */}
+                        <div className="text-base sm:text-lg font-black text-white drop-shadow-md mb-2 uppercase leading-tight line-clamp-2">
+                          {reward.name}
+                        </div>
 
-                    {/* Precio GRANDE abajo - O GRATIS */}
-                    {reward.cost === 0 ? (
-                      <div className="flex items-center justify-center gap-2 bg-green-400/90 rounded-2xl px-4 py-3 border-3 border-green-600">
-                        <span className="text-3xl">🎁</span>
-                        <span className="text-2xl font-black text-green-900 uppercase">
-                          GRATIS
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-center gap-2 bg-yellow-400/90 rounded-2xl px-4 py-3 border-3 border-yellow-600">
-                        <span className="text-3xl">🪙</span>
-                        <span className="text-3xl font-black text-yellow-900 tabular-nums">
-                          {reward.cost}
-                        </span>
-                      </div>
-                    )}
+                        {/* Precio o GRATIS */}
+                        {reward.cost === 0 ? (
+                          <div className="flex items-center justify-center gap-1 bg-green-400/90 rounded-2xl px-3 py-2 border-3 border-green-600">
+                            <span className="text-2xl">🎁</span>
+                            <span className="text-lg font-black text-green-900 uppercase">GRATIS</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-center gap-1 bg-yellow-400/90 rounded-2xl px-3 py-2 border-3 border-yellow-600">
+                            <span className="text-2xl">🪙</span>
+                            <span className="text-2xl font-black text-yellow-900 tabular-nums">{reward.cost}</span>
+                          </div>
+                        )}
 
-                    {/* Tooltip "Te faltan X" */}
-                    {!canAfford && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="absolute -bottom-12 left-1/2 transform -translate-x-1/2 
-                                   bg-red-500 text-white px-4 py-2 rounded-xl text-sm font-bold
-                                   whitespace-nowrap shadow-lg"
-                      >
-                        Te faltan {coinsNeeded} 💪
-                      </motion.div>
-                    )}
-                  </motion.button>
-                );
-              })}
-              </div>
-            )}
-          </div>
+                        {/* Badge "Te faltan X" — light background for readability */}
+                        {!canAfford && (
+                          <motion.div
+                            initial={{ opacity: 0, y: 5 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 
+                                       bg-amber-100 text-amber-800 border-2 border-amber-300
+                                       px-3 py-1 rounded-xl text-xs sm:text-sm font-bold
+                                       whitespace-nowrap shadow-lg"
+                          >
+                            Te faltan {coinsNeeded} 🪙
+                          </motion.div>
+                        )}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
-          {/* Indicador de scroll */}
-          <div className="flex justify-center gap-2 pb-4">
-            {filteredRewards.slice(0, 10).map((_, index) => (
-              <div
-                key={index}
-                className="w-3 h-3 rounded-full bg-white/40"
-              />
-            ))}
+            {/* Flecha derecha */}
+            <motion.button
+              onClick={() => scrollByAmount('right')}
+              whileHover={{ scale: 1.2 }}
+              whileTap={{ scale: 0.9 }}
+              className="flex-shrink-0 z-10 w-12 sm:w-16 h-full flex items-center justify-center bg-gradient-to-l from-black/40 to-transparent hover:from-black/60"
+              aria-label="Scroll derecha"
+            >
+              <ChevronRight className="w-8 h-8 sm:w-10 sm:h-10 text-white drop-shadow-lg" />
+            </motion.button>
           </div>
         </motion.div>
       </motion.div>
