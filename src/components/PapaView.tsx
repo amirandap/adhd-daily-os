@@ -5,9 +5,9 @@ import { Logger } from '../utils/logger';
 import { IconDisplay } from './IconDisplay';
 import AdminPanel from './AdminPanel';
 import CreateTaskModal from './CreateTaskModal';
-import { ApiService } from '../core/services/api.service';
 import { useUserStats } from '../hooks/queries/useUserStats';
 import { useTimelineByDate } from '../hooks/queries/useTimeline';
+import { useCreateTask } from '../hooks/reactQuery';
 import { queryKeys } from '../config/queryClient';
 
 // ============================================
@@ -120,12 +120,11 @@ export const PapaView: React.FC = () => {
   // HANDLER PARA CREAR TAREA
   // ============================================
 
+  const createTaskMutation = useCreateTask();
+
   const handleSaveTask = async (task: NewTask) => {
     try {
-      await ApiService.Tasks.create(task);
-      // Invalidate React Query cache to trigger automatic refetch
-      await queryClient.invalidateQueries({ queryKey: queryKeys.timeline });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
+      await createTaskMutation.mutateAsync(task as any);
     } catch (error) {
       Logger.error('Error creando tarea:', error);
       throw error;

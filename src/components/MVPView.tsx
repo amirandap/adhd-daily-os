@@ -1,13 +1,22 @@
-import { useRef, useMemo, useReducer, useState, useEffect } from 'react';
+import { useRef, useMemo, useReducer, useState, useEffect, useCallback } from 'react';
 import { Logger } from '../utils/logger';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, MapIcon, Calendar, AlertTriangle, Menu, X } from 'lucide-react';
+import { MapIcon, Calendar, AlertTriangle, Menu, X, Settings } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  KeyboardSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import { sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
 import { RewardAnimation } from './RewardAnimation';
 import { IconDisplay } from './IconDisplay';
-import { UniversalTaskCard } from './UniversalTaskCard';
 import { DraggableTaskGrid } from './DraggableTaskGrid';
 import { ShopModal } from './ShopModal';
 import { ConfirmationSheet } from './ConfirmationSheet';
@@ -20,7 +29,7 @@ import { getTaskCompletionPhrase, getExtraCoinsPhrase, type MotivationalPhrase }
 import { useTaskContext } from '../state/tasks';
 import { useRewardContext } from '../context/useRewardContext';
 import { SoundService, TaskActivationService } from '../services';
-import { TaskRepository } from '../core/services/api.service';
+import { useUpdateTaskCategory } from '../hooks/reactQuery';
 // Import the necessary types from models
 import type { Reward } from '../models/interfaces';
 import type { FC } from 'react';
@@ -37,13 +46,15 @@ export const MVPView: FC = () => {
     uncompleteTask: uncompleteTaskAction,
     getTaskById,
     reorderTasks,
-    fetchTasks
   } = useTaskContext();
   const { 
     rewards, 
     userStats, 
     redeemReward: redeemRewardAction 
   } = useRewardContext();
+
+  // Mutation for cross-section drag (category change)
+  const updateTaskCategoryMutation = useUpdateTaskCategory();
 
   // Local UI state consolidated via reducer
   type UIState = {
@@ -143,7 +154,7 @@ export const MVPView: FC = () => {
   // URL-based modal routing: open modals when navigating to /tienda or /tienda/premios
   useEffect(() => {
     const path = location.pathname;
-    if (path === '/tienda' || path === '/tienda/premios') {
+    if (path === '/tienda' || path.startsWith('/tienda/')) {
       setShowShopKid(true);
     }
   }, [location.pathname]);
@@ -214,8 +225,13 @@ export const MVPView: FC = () => {
       completed: taskState.todayProgress[task.id]?.completed || false
     }));
     
-    // Ordenar por coins de mayor a menor
-    return tasksWithStatus.sort((a, b) => b.coins - a.coins);
+    // Ordenar por displayOrder si existe, luego por coins de mayor a menor
+    return tasksWithStatus.sort((a, b) => {
+      if (a.displayOrder !== undefined && b.displayOrder !== undefined) {
+        return a.displayOrder - b.displayOrder;
+      }
+      return b.coins - a.coins;
+    });
   }, [incentivoTasks, taskState.todayProgress]);
 
   // Crear map de disponibilidad para las tareas
@@ -224,8 +240,12 @@ export const MVPView: FC = () => {
     rutinaTasks.forEach(task => {
       map.set(task.id, TaskActivationService.canCompleteTask(task));
     });
+    // Include incentivo tasks as always available
+    incentivoTasksWithStatus.forEach(task => {
+      map.set(task.id, true);
+    });
     return map;
-  }, [rutinaTasks]);
+  }, [rutinaTasks, incentivoTasksWithStatus]);
 
   const handleTaskClick = (taskId: string) => {
     const task = getTaskById(taskId);
@@ -324,40 +344,92 @@ export const MVPView: FC = () => {
     setShowFeedbackModal(false);
   };
 
-  const handleTaskReorder = async (reorderedTasks: any[]) => {
-    try {
-      // IMPORTANTE: Mantener las tareas que NO fueron reordenadas (ej: incentivos)
-      // Solo actualizar las tareas que están en reorderedTasks
-      const reorderedIds = new Set(reorderedTasks.map(t => t.id));
-      const unchangedTasks = taskState.tasks.filter(t => !reorderedIds.has(t.id));
-      const allTasks = [...reorderedTasks, ...unchangedTasks];
-      
-      Logger.debug('🔄 Reordenando tareas:', {
-        reordenadas: reorderedTasks.length,
-        sinCambios: unchangedTasks.length,
-        total: allTasks.length
-      });
-      
-      // Actualizar estado local inmediatamente (optimistic update)
-      reorderTasks(allTasks);
-      
-      // Preparar datos para el API (solo las reordenadas)
-      const tasksToUpdate = reorderedTasks.map(task => ({
-        id: task.id,
-        displayOrder: task.displayOrder
-      }));
-
-      // Llamar al API para guardar el nuevo orden
-      await TaskRepository.reorder(tasksToUpdate);
-      
-      Logger.info('✅ Tareas reordenadas exitosamente');
-    } catch (error) {
-      Logger.error('❌ Error al reordenar tareas:', error);
-      alert('No se pudo guardar el nuevo orden. Inténtalo de nuevo.');
-      // Recargar tareas en caso de error para revertir cambios
-      fetchTasks();
-    }
+  const handleTaskReorder = (reorderedTasks: any[]) => {
+    // Delega completamente a reorderTasks: la mutación de React Query maneja
+    // el optimistic update del cache, la llamada API y el rollback en error.
+    reorderTasks(reorderedTasks);
+    Logger.debug('🔄 Solicitando reorden de tareas:', reorderedTasks.length);
   };
+
+  // ─── Cross-section drag: convert tasks between routine ↔ incentivo ───
+  const crossSectionSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  const handleCrossSectionDragEnd = useCallback(async (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!active || !over) return;
+
+    const draggedTaskId = active.id as string;
+    const overId = over.id as string;
+
+    // Determine which section the task originated from
+    const isFromRoutine = rutinaTasks.some(t => t.id === draggedTaskId);
+    const isFromIncentive = incentivoTasksWithStatus.some(t => t.id === draggedTaskId);
+
+    // Determine target section: check if dropped on a droppable zone or on a task in the other section
+    const droppedOnRoutineZone = overId === 'routine' || rutinaTasks.some(t => t.id === overId);
+    const droppedOnIncentiveZone = overId === 'incentive' || incentivoTasksWithStatus.some(t => t.id === overId);
+
+    // Cross-section: incentivo → routine
+    if (isFromIncentive && droppedOnRoutineZone) {
+      Logger.info('🔄 Converting incentivo → rutina:', draggedTaskId);
+      const task = getTaskById(draggedTaskId);
+      if (task) {
+        updateTaskCategoryMutation.mutate({
+          taskId: draggedTaskId,
+          updates: {
+            categoryId: 'rutinas',
+            skill: (task as any).skillId || (task as any).skill || 'general',
+          } as any,
+        });
+      }
+      return;
+    }
+
+    // Cross-section: routine → incentivo
+    if (isFromRoutine && droppedOnIncentiveZone) {
+      Logger.info('🔄 Converting rutina → incentivo:', draggedTaskId);
+      const task = getTaskById(draggedTaskId);
+      if (task) {
+        updateTaskCategoryMutation.mutate({
+          taskId: draggedTaskId,
+          updates: {
+            categoryId: 'incentivos',
+            skill: (task as any).skillId || (task as any).skill || 'general',
+          } as any,
+        });
+      }
+      return;
+    }
+
+    // Same-section reorder: incentivo → incentivo
+    if (isFromIncentive && !droppedOnRoutineZone) {
+      const oldIndex = incentivoTasksWithStatus.findIndex(t => t.id === draggedTaskId);
+      const newIndex = incentivoTasksWithStatus.findIndex(t => t.id === overId);
+      if (oldIndex !== -1 && newIndex !== -1 && oldIndex !== newIndex) {
+        const reordered = arrayMove(incentivoTasksWithStatus as any[], oldIndex, newIndex)
+          .map((t, i) => ({ ...t, displayOrder: i + 1 }));
+        handleTaskReorder(reordered);
+      }
+      return;
+    }
+
+    // Same-section reorder: routine → routine
+    if (isFromRoutine && !droppedOnIncentiveZone) {
+      const oldIndex = rutinaTasks.findIndex(t => t.id === draggedTaskId);
+      const newIndex = rutinaTasks.findIndex(t => t.id === overId);
+      if (oldIndex !== -1 && newIndex !== -1 && oldIndex !== newIndex) {
+        const reordered = arrayMove(rutinaTasks as any[], oldIndex, newIndex)
+          .map((t, i) => ({ ...t, displayOrder: i + 1 }));
+        handleTaskReorder(reordered);
+      }
+      return;
+    }
+
+    // Same-section reorder is handled above
+  }, [rutinaTasks, incentivoTasksWithStatus, getTaskById, handleTaskReorder, updateTaskCategoryMutation]);
 
   const redeemReward = async (reward: Reward) => {
     try {
@@ -530,18 +602,18 @@ export const MVPView: FC = () => {
         className="bg-gradient-to-r from-yellow-400 to-amber-500 rounded-2xl p-2 sm:p-3 text-white shadow-xl mb-2 flex-shrink-0"
       >
         <div className="flex items-center justify-between gap-2 sm:gap-4">
-          {/* Balance + Profile merged to save space */}
-          <div data-section="header-identity" className="flex items-center gap-2 flex-shrink-0">
+          {/* Balance stacked vertically: coin emoji + amount — 50% bigger */}
+          <div data-section="header-identity" className="flex-shrink-0">
             <motion.div 
-              className="flex items-center gap-1 sm:gap-2 cursor-pointer select-none"
+              className="flex flex-col items-center justify-center gap-0 cursor-pointer select-none w-14 sm:w-18"
               onTapStart={handleSparklesLongPressStart}
               onTap={handleSparklesLongPressEnd}
               onTapCancel={handleSparklesLongPressEnd}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
             >
-              <Sparkles size={22} className="sm:w-7 sm:h-7" />
-              <div className="text-xl sm:text-3xl font-black">🪙 {totalCoins}</div>
+              <div className="text-2xl sm:text-3xl leading-none">🪙</div>
+              <div className="text-xl sm:text-3xl font-black leading-tight tabular-nums">{totalCoins}</div>
             </motion.div>
           </div>
 
@@ -555,36 +627,34 @@ export const MVPView: FC = () => {
             />
           </div>
 
-          {/* Navigation + Profile stacked vertically to save horizontal space */}
-          <div data-section="header-actions" className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-            {/* Profile Picture */}
-            <div 
-              className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-purple-300 to-pink-300 border-2 border-white shadow-lg flex items-center justify-center overflow-hidden flex-shrink-0"
-              title="Foto de perfil"
-            >
-              <div className="text-lg sm:text-2xl">👤</div>
-            </div>
-
-            {/* Hamburger button + dropdown */}
+          {/* Avatar merged with menu button — taps to open nav */}
+          <div data-section="header-actions" className="flex-shrink-0">
+            {/* Merged Avatar + Hamburger */}
             <div className="relative">
               <motion.button
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}
                 onClick={() => setShowNavMenu(!showNavMenu)}
-                className="p-2.5 sm:p-3 bg-white rounded-full shadow-lg hover:shadow-xl transition-shadow"
-                title="Menú de navegación"
+                className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-purple-400 to-pink-400 border-2 border-white shadow-lg flex items-center justify-center overflow-visible flex-shrink-0"
+                title="Perfil y menú"
                 aria-label="Abrir menú de navegación"
               >
                 <AnimatePresence mode="wait" initial={false}>
                   {showNavMenu
                     ? <motion.span key="close" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.15 }}>
-                        <X size={22} className="text-gray-700" />
+                        <X size={20} className="text-white drop-shadow" />
                       </motion.span>
                     : <motion.span key="open" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} transition={{ duration: 0.15 }}>
-                        <Menu size={22} className="text-gray-700" />
+                        <span className="text-lg sm:text-xl">👤</span>
                       </motion.span>
                   }
                 </AnimatePresence>
+                {/* Small menu badge indicator */}
+                {!showNavMenu && (
+                  <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-white rounded-full flex items-center justify-center shadow">
+                    <Menu size={10} className="text-gray-600" />
+                  </div>
+                )}
               </motion.button>
 
               {/* Backdrop para cerrar el menú */}
@@ -645,6 +715,18 @@ export const MVPView: FC = () => {
                       <span className="text-xl flex-shrink-0">🛒</span>
                       <span className="text-sm font-bold text-green-600">Supermercado</span>
                     </motion.button>
+
+                    <div data-section="menu-divider" className="h-px bg-gray-100 mx-2 my-1" />
+
+                    <motion.button
+                      whileHover={{ scale: 1.03, x: 2 }}
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => { navigate('/admin'); setShowNavMenu(false); }}
+                      className="flex items-center gap-3 px-4 py-3 rounded-xl bg-gray-50 hover:bg-gray-100 transition-colors w-full text-left"
+                    >
+                      <Settings size={20} className="text-gray-500 flex-shrink-0" />
+                      <span className="text-sm font-bold text-gray-600">Administrar</span>
+                    </motion.button>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -653,6 +735,11 @@ export const MVPView: FC = () => {
         </div>
       </motion.div>
 
+      <DndContext
+        sensors={crossSectionSensors}
+        collisionDetection={closestCenter}
+        onDragEnd={handleCrossSectionDragEnd}
+      >
       <div data-section="mvp-content" className="grid grid-cols-1 md:grid-cols-4 gap-2 flex-1 min-h-0">
         {/* Tareas Diarias - 3/4 del ancho en tablet landscape+, full width en mobile/portrait */}
         <div data-section="task-grid-routine" className="md:col-span-3 flex flex-col min-h-0">
@@ -668,6 +755,8 @@ export const MVPView: FC = () => {
               onTaskReorder={handleTaskReorder}
               isAvailableMap={isAvailableMap}
               variant="routine"
+              droppableId="routine"
+              externalDnd
             />
           </motion.div>
         </div>
@@ -679,34 +768,29 @@ export const MVPView: FC = () => {
             animate={{ opacity: 1, x: 0 }}
             className="bg-white rounded-2xl p-1.5 sm:p-2 shadow-xl flex-1 flex flex-col min-h-0"
           >
-            <div className="flex-1 overflow-y-auto smooth-scroll">
-              {loadingIncentivos ? (
-                <div className="flex items-center justify-center h-20 text-sm text-gray-400">
-                  Cargando...
-                </div>
-              ) : incentivoTasksWithStatus.length === 0 ? (
-                <div className="flex items-center justify-center h-20 text-xs text-gray-400 text-center px-2">
-                  No hay tareas de incentivo disponibles
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-2">
-                  {incentivoTasksWithStatus.map((task, index) => (
-                    <UniversalTaskCard
-                      key={task.id}
-                      task={task}
-                      isAvailable={true}
-                      isOverdue={false}
-                      index={index}
-                      onClick={() => handleTaskClick(task.id)}
-                      variant="incentive"
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
+            {loadingIncentivos ? (
+              <div className="flex items-center justify-center h-20 text-sm text-gray-400">
+                Cargando...
+              </div>
+            ) : incentivoTasksWithStatus.length === 0 ? (
+              <div className="flex items-center justify-center h-20 text-xs text-gray-400 text-center px-2">
+                No hay tareas de incentivo disponibles
+              </div>
+            ) : (
+              <DraggableTaskGrid
+                tasks={incentivoTasksWithStatus}
+                onTaskClick={handleTaskClick}
+                onTaskReorder={handleTaskReorder}
+                isAvailableMap={isAvailableMap}
+                variant="incentive"
+                droppableId="incentive"
+                externalDnd
+              />
+            )}
           </motion.div>
         </div>
       </div>
+      </DndContext>
 
       {/* Modal de información de recompensa */}
       <AnimatePresence>

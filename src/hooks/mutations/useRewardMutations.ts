@@ -86,3 +86,89 @@ export function useCanRedeemReward(rewardId: string): boolean {
 
   return availableCoins >= rewardCost;
 }
+
+/**
+ * Hook para crear una recompensa
+ */
+export function useCreateReward() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (reward: Partial<Reward>) => {
+      return await ApiService.Rewards.create(reward);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.rewards });
+    },
+  });
+}
+
+/**
+ * Hook para actualizar una recompensa existente
+ */
+export function useUpdateReward() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ rewardId, updates }: { rewardId: string; updates: Partial<Reward> }) => {
+      return await ApiService.Rewards.update(rewardId, updates);
+    },
+
+    onMutate: async ({ rewardId, updates }) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.rewards });
+      const previousRewards = queryClient.getQueryData<Reward[]>(queryKeys.rewards);
+
+      queryClient.setQueryData<Reward[]>(queryKeys.rewards, (old) => {
+        if (!old) return old;
+        return old.map(r => r.id === rewardId ? { ...r, ...updates } : r);
+      });
+
+      return { previousRewards };
+    },
+
+    onError: (_err, _vars, context) => {
+      if (context?.previousRewards) {
+        queryClient.setQueryData(queryKeys.rewards, context.previousRewards);
+      }
+    },
+
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.rewards });
+    },
+  });
+}
+
+/**
+ * Hook para eliminar una recompensa
+ */
+export function useDeleteReward() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (rewardId: string) => {
+      return await ApiService.Rewards.delete(rewardId);
+    },
+
+    onMutate: async (rewardId) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.rewards });
+      const previousRewards = queryClient.getQueryData<Reward[]>(queryKeys.rewards);
+
+      queryClient.setQueryData<Reward[]>(queryKeys.rewards, (old) => {
+        if (!old) return old;
+        return old.filter(r => r.id !== rewardId);
+      });
+
+      return { previousRewards };
+    },
+
+    onError: (_err, _vars, context) => {
+      if (context?.previousRewards) {
+        queryClient.setQueryData(queryKeys.rewards, context.previousRewards);
+      }
+    },
+
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.rewards });
+    },
+  });
+}

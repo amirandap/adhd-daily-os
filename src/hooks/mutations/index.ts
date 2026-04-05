@@ -7,11 +7,19 @@
 export { 
   useCompleteTask, 
   useUncompleteTask, 
-  useToggleTask 
+  useToggleTask,
+  useReorderTasks,
+  useUpdateTaskCategory,
+  useCreateTask,
+  useUpdateTask,
+  useDeleteTask,
 } from './useTaskMutations';
 
 // Reward Mutations
 export { 
   useRedeemReward, 
-  useCanRedeemReward 
+  useCanRedeemReward,
+  useCreateReward,
+  useUpdateReward,
+  useDeleteReward,
 } from './useRewardMutations';

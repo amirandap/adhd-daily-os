@@ -18,6 +18,7 @@ import {
   useCompleteTask,
   useUncompleteTask,
   useToggleTask,
+  useReorderTasks,
 } from '../../hooks/reactQuery';
 
 interface TaskProviderProps {
@@ -37,6 +38,7 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
   const completeTaskMutation = useCompleteTask();
   const uncompleteTaskMutation = useUncompleteTask();
   const toggleTaskMutation = useToggleTask();
+  const reorderTasksMutation = useReorderTasks();
   
   // Filtros locales (UI state, no server state)
   const [filters, setFilters] = useState({
@@ -191,11 +193,13 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
   );
 
   const reorderTasks = useCallback(
-    (_reorderedTasks: Task[]) => {
-      // TODO: Implementar mutation para actualizar orden en el servidor
-      console.warn('reorderTasks no implementado con React Query aún');
+    (reorderedTasks: Task[]) => {
+      const items = reorderedTasks
+        .filter(t => t.displayOrder !== undefined)
+        .map(t => ({ id: t.id, displayOrder: t.displayOrder! }));
+      reorderTasksMutation.mutate(items);
     },
-    []
+    [reorderTasksMutation]
   );
 
   // Estado para backward compatibility

@@ -22,6 +22,11 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
+  // Skip non-HTTP(S) schemes (chrome-extension://, data:, etc.)
+  if (!event.request.url.startsWith('http')) return;
+  // Cache API does not support non-GET methods — skip POST/PUT/DELETE
+  if (event.request.method !== 'GET') return;
+
   // Navigation requests: network-first, offline fallback
   if (event.request.mode === 'navigate') {
     event.respondWith(

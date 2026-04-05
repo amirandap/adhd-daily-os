@@ -7,6 +7,7 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
+  useDroppable,
   type DragEndEvent,
 } from '@dnd-kit/core';
 import {
@@ -24,7 +25,59 @@ interface DraggableTaskGridProps {
   onTaskReorder: (tasks: Task[]) => void;
   isAvailableMap: Map<string, boolean>;
   variant?: 'routine' | 'incentive';
+  /** When set, the grid becomes a droppable zone with this ID (for cross-section drag) */
+  droppableId?: string;
+  /** When true, skips creating its own DndContext (expects a parent DndContext) */
+  externalDnd?: boolean;
 }
+
+/**
+ * Inner grid content — separated so we can optionally wrap with DndContext
+ */
+const GridContent: FC<{
+  items: Task[];
+  displayItems: Task[];
+  isAvailableMap: Map<string, boolean>;
+  onTaskClick: (taskId: string) => void;
+  variant: 'routine' | 'incentive';
+  droppableId?: string;
+}> = ({ items, displayItems, isAvailableMap, onTaskClick, variant, droppableId }) => {
+  const { setNodeRef } = useDroppable({ id: droppableId || variant });
+
+  return (
+    <SortableContext
+      items={items.map(task => task.id)}
+      strategy={rectSortingStrategy}
+    >
+      <div 
+        ref={setNodeRef}
+        data-section="draggable-task-grid"
+        data-droppable-id={droppableId || variant}
+        className={
+          variant === 'incentive'
+            ? "grid grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-2 flex-1 min-h-0 overflow-y-auto smooth-scroll p-1"
+            : "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 lg:gap-3 flex-1 min-h-0 overflow-y-auto smooth-scroll p-1"
+        }
+        style={{
+          gridAutoRows: 'minmax(160px, 1fr)',
+          alignContent: 'start'
+        }}
+      >
+        {displayItems.map((task, index) => (
+          <SortableTaskCard
+            key={task.id}
+            task={task}
+            isAvailable={isAvailableMap.get(task.id) ?? true}
+            isOverdue={false}
+            onClick={() => onTaskClick(task.id)}
+            index={index}
+            variant={variant}
+          />
+        ))}
+      </div>
+    </SortableContext>
+  );
+};
 
 export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
   tasks,
@@ -32,6 +85,8 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
   onTaskReorder,
   isAvailableMap,
   variant = 'routine',
+  droppableId,
+  externalDnd = false,
 }) => {
   const [items, setItems] = useState(tasks);
   const isReorderingRef = useRef(false);
@@ -40,7 +95,7 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: {
-        distance: 8, // Requiere mover 8px antes de iniciar el drag (evita clicks accidentales)
+        distance: 8,
       },
     }),
     useSensor(KeyboardSensor, {
@@ -55,6 +110,13 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
       return;
     }
 
+    // Only handle if the dragged item belongs to this grid
+    const activeIndex = items.findIndex((item) => item.id === active.id);
+    if (activeIndex === -1) return;
+
+    const overIndex = items.findIndex((item) => item.id === over.id);
+    if (overIndex === -1) return;
+
     isReorderingRef.current = true;
 
     setItems((items) => {
@@ -63,16 +125,13 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
 
       const reorderedItems = arrayMove(items, oldIndex, newIndex);
       
-      // Actualizar displayOrder para cada tarea
       const updatedItems = reorderedItems.map((item, index) => ({
         ...item,
         displayOrder: index + 1,
       }));
 
-      // Llamar al callback en el próximo tick para evitar actualización durante render
       setTimeout(() => {
         onTaskReorder(updatedItems);
-        // Resetear el flag después de un tiempo
         setTimeout(() => {
           isReorderingRef.current = false;
         }, 100);
@@ -82,34 +141,39 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
     });
   };
 
-  // Sincronizar items cuando las tareas cambien desde el padre
-  // Solo si no estamos en medio de un reordenamiento
+  // Sync items when tasks change from parent (if not reordering).
+  // Compare ordered IDs so that order-only changes (from React Query optimistic
+  // updates) also propagate correctly to local state.
   useEffect(() => {
-    if (isReorderingRef.current) {
-      console.log('⏸️ DraggableTaskGrid: Skipping sync, reordering in progress');
-      return;
-    }
+    if (isReorderingRef.current) return;
 
-    // Comparar IDs para detectar si hay tareas nuevas/eliminadas
-    const taskIds = tasks.map(t => t.id).sort().join(',');
-    const itemIds = items.map(i => i.id).sort().join(',');
+    const taskIds = tasks.map(t => t.id).join(',');
+    const itemIds = items.map(i => i.id).join(',');
     
-    // Solo actualizar si hay cambios en las tareas (nuevas, eliminadas, o completamente diferentes)
     if (taskIds !== itemIds) {
-      console.log('🔄 DraggableTaskGrid: Sincronizando tareas desde el padre', {
-        tasks: tasks.length,
-        items: items.length
-      });
       setItems(tasks);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tasks]); // Solo sincronizar cuando tasks cambie, no items
+  }, [tasks]);
 
-  // Combinar: usar items para el ORDEN (drag & drop) pero datos frescos de tasks (completed, coins, etc.)
-  // Esto asegura que los cambios de estado (completado/pendiente) se reflejen aunque no cambie el orden.
+  // Merge drag order with fresh parent data
   const taskMap = useRef<Map<string, Task>>(new Map());
   taskMap.current = new Map(tasks.map(t => [t.id, t]));
   const displayItems = items.map(item => taskMap.current.get(item.id) ?? item);
+
+  // If externalDnd, skip inner DndContext (parent manages it)
+  if (externalDnd) {
+    return (
+      <GridContent
+        items={items}
+        displayItems={displayItems}
+        isAvailableMap={isAvailableMap}
+        onTaskClick={onTaskClick}
+        variant={variant}
+        droppableId={droppableId}
+      />
+    );
+  }
 
   return (
     <DndContext
@@ -117,31 +181,14 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
       collisionDetection={closestCenter}
       onDragEnd={handleDragEnd}
     >
-      <SortableContext
-        items={items.map(task => task.id)}
-        strategy={rectSortingStrategy} // Usa rectSortingStrategy para grid layouts
-      >
-        <div 
-          data-section="draggable-task-grid"
-          className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 lg:gap-3 flex-1 min-h-0 overflow-y-auto smooth-scroll p-1"
-          style={{
-            gridAutoRows: 'minmax(160px, 1fr)',
-            alignContent: 'start'
-          }}
-        >
-          {displayItems.map((task, index) => (
-            <SortableTaskCard
-              key={task.id}
-              task={task}
-              isAvailable={isAvailableMap.get(task.id) ?? true}
-              isOverdue={false}
-              onClick={() => onTaskClick(task.id)}
-              index={index}
-              variant={variant}
-            />
-          ))}
-        </div>
-      </SortableContext>
+      <GridContent
+        items={items}
+        displayItems={displayItems}
+        isAvailableMap={isAvailableMap}
+        onTaskClick={onTaskClick}
+        variant={variant}
+        droppableId={droppableId}
+      />
     </DndContext>
   );
 };

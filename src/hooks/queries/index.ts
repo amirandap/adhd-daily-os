@@ -38,7 +38,7 @@ export {
 } from './useTimeline';
 
 // Categories
-export { useCategories } from './useCategories';
+export { useCategories, useTaskCategories } from './useCategories';
 
 // Calendar
 export { 

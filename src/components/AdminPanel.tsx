@@ -1,11 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Plus, Edit2, Trash2, Save, X, ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { Logger } from '../utils/logger';
 import CreateTaskModal from './CreateTaskModal';
 import CreateRewardModal from './CreateRewardModal';
 import CreateCategoryModal from './CreateCategoryModal';
 import { ApiService } from '../core/services/api.service';
-import type { Task as APITask, Reward, TaskCategory, RewardCategory } from '../models/interfaces';
+import { useTasks, useRewards, useRewardCategories, useTaskCategories } from '../hooks/reactQuery';
+import {
+  useCreateTask,
+  useUpdateTask,
+  useDeleteTask,
+  useCreateReward,
+  useUpdateReward,
+  useDeleteReward,
+} from '../hooks/reactQuery';
+import type { Task as APITask, Reward } from '../models/interfaces';
 
 // Tipos locales basados en la API (extended from API Task)
 // AdminPanel uses skillId and categoryId for legacy compatibility
@@ -61,13 +70,23 @@ interface AdminPanelProps {
 
 const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
   const [activeTab, setActiveTab] = useState<'tasks' | 'rewards' | 'categories'>('tasks');
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [rewards, setRewards] = useState<Reward[]>([]);
-  const [categories, setCategories] = useState<RewardCategory[]>([]);
-  const [taskCategories, setTaskCategories] = useState<TaskCategory[]>([]);
-  const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
+
+  // ─── React Query: single source of truth ────────────────────────────
+  const { data: tasks = [], isLoading: loadingTasks } = useTasks();
+  const { data: rewards = [], isLoading: loadingRewards } = useRewards();
+  const { data: categories = [], isLoading: loadingCategories } = useRewardCategories();
+  const { data: taskCategories = [], isLoading: loadingTaskCategories } = useTaskCategories();
+  const loading = loadingTasks || loadingRewards || loadingCategories || loadingTaskCategories;
+
+  // ─── Mutations ──────────────────────────────────────────────────────
+  const createTaskMutation = useCreateTask();
+  const updateTaskMutation = useUpdateTask();
+  const deleteTaskMutation = useDeleteTask();
+  const createRewardMutation = useCreateReward();
+  const updateRewardMutation = useUpdateReward();
+  const deleteRewardMutation = useDeleteReward();
 
   // Estados para filtros
   const [taskSkillFilter, setTaskSkillFilter] = useState<string>('all');
@@ -85,32 +104,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
 
   // Estados para formularios de edición
   const [editForm, setEditForm] = useState<EditFormState>({});
-
-  // Cargar datos iniciales
-  useEffect(() => {
-    loadAllData();
-  }, []);
-
-  const loadAllData = async () => {
-    setLoading(true);
-    try {
-      const [tasks, rewards, categories, taskCategories] = await Promise.all([
-        ApiService.Tasks.getAll(),
-        ApiService.Rewards.getAll(),
-        ApiService.RewardCategories.getAll(),
-        ApiService.Categories.getTaskTypes()
-      ]);
-
-      setTasks(tasks);
-      setRewards(rewards);
-      setCategories(categories);
-      setTaskCategories(taskCategories as TaskCategory[]);
-    } catch (error) {
-      Logger.error('Error loading data:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   // TAREAS - Handlers
   const startEditTask = (task: Task) => {
@@ -130,8 +123,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
 
   const saveTask = async (taskId: string) => {
     try {
-      await ApiService.Tasks.update(taskId, editForm);
-      await loadAllData();
+      await updateTaskMutation.mutateAsync({ taskId, updates: editForm });
       setEditingId(null);
       setEditForm({});
     } catch (error) {
@@ -143,8 +135,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
     if (!confirm('¿Eliminar esta tarea permanentemente?')) return;
 
     try {
-      await ApiService.Tasks.delete(taskId);
-      await loadAllData();
+      await deleteTaskMutation.mutateAsync(taskId);
     } catch (error) {
       Logger.error('Error deleting task:', error);
     }
@@ -164,8 +155,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
 
   const saveReward = async (rewardId: string) => {
     try {
-      await ApiService.Rewards.update(rewardId, editForm);
-      await loadAllData();
+      await updateRewardMutation.mutateAsync({ rewardId, updates: editForm });
       setEditingId(null);
       setEditForm({});
     } catch (error) {
@@ -177,8 +167,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
     if (!confirm('¿Eliminar esta recompensa permanentemente?')) return;
 
     try {
-      await ApiService.Rewards.delete(rewardId);
-      await loadAllData();
+      await deleteRewardMutation.mutateAsync(rewardId);
     } catch (error) {
       Logger.error('Error deleting reward:', error);
     }
@@ -235,18 +224,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
 
   // Handlers para crear nuevos items
   const handleCreateTask = async (task: NewTask) => {
-    await ApiService.Tasks.create(task);
-    await loadAllData();
+    await createTaskMutation.mutateAsync(task as any);
   };
 
   const handleCreateReward = async (reward: NewReward) => {
-    await ApiService.Rewards.create(reward);
-    await loadAllData();
+    await createRewardMutation.mutateAsync(reward as any);
   };
 
   const handleCreateCategory = async (category: NewCategory) => {
     await ApiService.RewardCategories.create(category);
-    await loadAllData();
+    // TODO: Add useCreateRewardCategory mutation when needed
   };
 
   const getSkillColor = (skill: string): string => {
