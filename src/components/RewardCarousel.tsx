@@ -113,17 +113,15 @@ export function RewardCarousel({
           <motion.button
             key={reward.id}
             onClick={() => onRewardClick(reward)}
-            whileHover={canAfford ? { scale: size === 'full' ? 1.05 : 1.15, y: -4 } : { scale: 1.03 }}
+            whileHover={{ scale: size === 'full' ? 1.05 : 1.12, y: -3 }}
             whileTap={{ scale: 0.95 }}
-            disabled={!canAfford && !isFree}
             className={[
               'relative flex flex-col items-center justify-between',
               card.w, card.h, card.rounded, card.padding,
               `bg-gradient-to-br ${colors.bg}`,
               `border-2 ${colors.border}`,
               'transition-all duration-300 cursor-pointer',
-              canAfford ? colors.glow : 'opacity-70 shadow-md',
-              !canAfford && !isFree ? 'cursor-not-allowed grayscale' : '',
+              canAfford ? colors.glow : 'opacity-60 shadow-md',
             ].join(' ')}
             aria-label={
               isFree

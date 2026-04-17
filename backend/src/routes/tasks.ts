@@ -132,9 +132,9 @@ router.post('/', validateBody(schemas.taskData), async (req: Request, res: Respo
       taskTypeId: categoryId || 'rutinas',
       coins,
       emoji,
-      startTime: startTime || undefined,
-      endTime: endTime || undefined,
-      bonusTime: bonusTime || 0,
+      startTime: startTime || null,
+      endTime: endTime || null,
+      bonusTime: bonusTime || null,
       createdAt: now,
       updatedAt: now
     });
@@ -159,7 +159,7 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.taskDat
     }
 
     // Buscar el registro existente
-    const existing = await findRecordsByField<Task>(TABLES.TASKS, 'task_id', id);
+    const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id);
     if (existing.length === 0) {
       return res.status(404).json({ error: 'Task not found' });
     }
@@ -174,9 +174,9 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.taskDat
       taskTypeId: categoryId || 'rutinas',
       coins,
       emoji,
-      startTime: startTime || undefined,
-      endTime: endTime || undefined,
-      bonusTime: bonusTime || 0,
+      startTime: startTime || null,
+      endTime: endTime || null,
+      bonusTime: bonusTime || null,
       updatedAt: now
     });
 

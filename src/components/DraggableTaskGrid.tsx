@@ -55,11 +55,11 @@ const GridContent: FC<{
         data-droppable-id={droppableId || variant}
         className={
           variant === 'incentive'
-            ? "grid grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-2 flex-1 min-h-0 overflow-y-auto smooth-scroll p-1"
-            : "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 lg:gap-3 flex-1 min-h-0 overflow-y-auto smooth-scroll p-1"
+            ? "grid grid-cols-2 gap-1.5 flex-1 min-h-0 overflow-y-auto overflow-x-hidden smooth-scroll p-1"
+            : "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-1.5 flex-1 min-h-0 overflow-y-auto overflow-x-hidden smooth-scroll p-1"
         }
         style={{
-          gridAutoRows: 'minmax(160px, 1fr)',
+          gridAutoRows: 'auto',
           alignContent: 'start'
         }}
       >
@@ -90,6 +90,8 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
 }) => {
   const [items, setItems] = useState(tasks);
   const isReorderingRef = useRef(false);
+  // Prevents useEffect from resetting items while a drag is in progress
+  const isDraggingRef = useRef(false);
 
   // Configurar sensores para drag and drop
   const sensors = useSensors(
@@ -103,7 +105,12 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
     })
   );
 
+  const handleDragStart = () => {
+    isDraggingRef.current = true;
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
+    isDraggingRef.current = false;
     const { active, over } = event;
 
     if (!over || active.id === over.id) {
@@ -141,11 +148,11 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
     });
   };
 
-  // Sync items when tasks change from parent (if not reordering).
+  // Sync items when tasks change from parent (if not reordering or dragging).
   // Compare ordered IDs so that order-only changes (from React Query optimistic
   // updates) also propagate correctly to local state.
   useEffect(() => {
-    if (isReorderingRef.current) return;
+    if (isReorderingRef.current || isDraggingRef.current) return;
 
     const taskIds = tasks.map(t => t.id).join(',');
     const itemIds = items.map(i => i.id).join(',');
@@ -179,7 +186,9 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
+      onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
+      onDragCancel={() => { isDraggingRef.current = false; }}
     >
       <GridContent
         items={items}

@@ -1,7 +1,7 @@
 import { useRef, useMemo, useReducer, useState, useEffect, useCallback } from 'react';
 import { Logger } from '../utils/logger';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapIcon, Calendar, AlertTriangle, Menu, X, Settings } from 'lucide-react';
+import { MapIcon, Calendar, AlertTriangle, Menu, X, Settings, Home } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   DndContext,
@@ -603,7 +603,24 @@ export const MVPView: FC = () => {
       >
         <div className="flex items-center justify-between gap-2 sm:gap-4">
           {/* Balance stacked vertically: coin emoji + amount — 50% bigger */}
-          <div data-section="header-identity" className="flex-shrink-0">
+          <div data-section="header-identity" className="flex-shrink-0 flex flex-col items-center gap-1">
+            {/* Home Assistant back button */}
+            <motion.button
+              onClick={() => {
+                if (typeof window !== 'undefined' && (window as any).fully) {
+                  (window as any).fully.loadStartUrl();
+                } else {
+                  window.history.back();
+                }
+              }}
+              whileHover={{ scale: 1.15 }}
+              whileTap={{ scale: 0.9 }}
+              className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/25 hover:bg-white/40 backdrop-blur-sm border border-white/40 shadow-md flex-shrink-0"
+              title="Volver a Home Assistant"
+              aria-label="Volver a Home Assistant"
+            >
+              <Home size={16} className="text-white drop-shadow" />
+            </motion.button>
             <motion.div 
               className="flex flex-col items-center justify-center gap-0 cursor-pointer select-none w-14 sm:w-18"
               onTapStart={handleSparklesLongPressStart}
@@ -740,8 +757,8 @@ export const MVPView: FC = () => {
         collisionDetection={closestCenter}
         onDragEnd={handleCrossSectionDragEnd}
       >
-      <div data-section="mvp-content" className="grid grid-cols-1 md:grid-cols-4 gap-2 flex-1 min-h-0">
-        {/* Tareas Diarias - 3/4 del ancho en tablet landscape+, full width en mobile/portrait */}
+      <div data-section="mvp-content" className="grid grid-cols-1 md:grid-cols-5 gap-2 flex-1 min-h-0">
+        {/* Tareas Diarias - 3/5 del ancho en tablet landscape+, full width en mobile/portrait */}
         <div data-section="task-grid-routine" className="md:col-span-3 flex flex-col min-h-0">
           <motion.div
             initial={{ opacity: 0, x: -50 }}
@@ -761,8 +778,8 @@ export const MVPView: FC = () => {
           </motion.div>
         </div>
 
-        {/* Puntos Extra / Tareas Incentivo - 1/4 del ancho en desktop, debajo en mobile */}
-        <div data-section="task-grid-incentive" className="flex flex-col min-h-0">
+        {/* Puntos Extra / Tareas Incentivo - 2/5 del ancho en desktop, debajo en mobile */}
+        <div data-section="task-grid-incentive" className="md:col-span-2 flex flex-col min-h-0">
           <motion.div
             initial={{ opacity: 0, x: 50 }}
             animate={{ opacity: 1, x: 0 }}
@@ -794,69 +811,112 @@ export const MVPView: FC = () => {
 
       {/* Modal de información de recompensa */}
       <AnimatePresence>
-        {selectedReward && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
-            onClick={() => setSelectedReward(null)}
-          >
+        {selectedReward && (() => {
+          const canAffordSelected = totalCoins >= selectedReward.cost;
+          const coinsNeeded = selectedReward.cost - totalCoins;
+          // Top 4 incomplete tasks sorted by coins desc — to suggest when can't afford
+          const suggestedTasks = tasksWithCompletionStatus
+            .filter(t => !t.completed && (t.coins || 0) > 0)
+            .sort((a, b) => (b.coins || 0) - (a.coins || 0))
+            .slice(0, 4);
+
+          return (
             <motion.div
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.8, opacity: 0 }}
-              className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
+              onClick={() => setSelectedReward(null)}
             >
-              <div className="text-center">
-                <div className="text-6xl mb-4 flex justify-center">
-                  <IconDisplay icon={selectedReward.emoji} size={96} />
+              <motion.div
+                initial={{ scale: 0.8, opacity: 0, y: 20 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.8, opacity: 0, y: 20 }}
+                className="bg-white rounded-3xl max-w-sm w-full shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Header con gradiente */}
+                <div className={`px-6 pt-6 pb-4 text-center ${canAffordSelected ? 'bg-gradient-to-b from-green-50 to-white' : 'bg-gradient-to-b from-amber-50 to-white'}`}>
+                  <motion.div
+                    animate={canAffordSelected ? { scale: [1, 1.1, 1] } : { rotate: [0, -5, 5, 0] }}
+                    transition={{ repeat: Infinity, duration: 2 }}
+                    className="text-6xl mb-3 flex justify-center"
+                  >
+                    <IconDisplay icon={selectedReward.emoji} size={80} />
+                  </motion.div>
+                  <h3 className="text-xl font-black text-gray-800 mb-1">
+                    {selectedReward.name}
+                  </h3>
+                  <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-base font-black ${canAffordSelected ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                    🪙 {selectedReward.cost} fichas
+                  </div>
+                  {!canAffordSelected && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="mt-2 text-sm font-bold text-red-500"
+                    >
+                      ¡Te faltan {coinsNeeded} 🪙!
+                    </motion.div>
+                  )}
                 </div>
-                <h3 className="text-xl font-bold text-gray-800 mb-2">
-                  {selectedReward.name}
-                </h3>
-                <div className="text-sm text-blue-600 mb-4">
-                  {selectedReward.rewardTypeId || ''}
-                </div>
-                <div className="text-lg font-bold text-amber-600 mb-4">
-                  🪙 {selectedReward.cost} fichas
-                </div>
-                
-                {totalCoins < selectedReward.cost && (
-                  <div className="text-sm text-gray-600 mb-4">
-                    Te faltan 🪙 {selectedReward.cost - totalCoins} fichas para esta recompensa
+
+                {/* Tareas sugeridas — solo cuando no puede pagar */}
+                {!canAffordSelected && suggestedTasks.length > 0 && (
+                  <div className="px-4 pb-3 overflow-y-auto flex-1">
+                    <p className="text-xs font-black text-gray-500 uppercase tracking-wide mb-2 text-center">
+                      ¡Completa estas para ganarla! 🚀
+                    </p>
+                    <div className="flex flex-col gap-2">
+                      {suggestedTasks.map(task => (
+                        <motion.div
+                          key={task.id}
+                          initial={{ opacity: 0, x: -10 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          className="flex items-center gap-3 bg-gradient-to-r from-purple-50 to-blue-50 rounded-2xl px-3 py-2 border-2 border-purple-100"
+                        >
+                          <span className="text-2xl flex-shrink-0">
+                            <IconDisplay icon={task.emoji} size={32} entityType="task" />
+                          </span>
+                          <span className="flex-1 text-sm font-bold text-gray-700 leading-tight">
+                            {task.name}
+                          </span>
+                          <div className="flex items-center gap-0.5 bg-yellow-300 rounded-xl px-2 py-0.5 flex-shrink-0">
+                            <span className="text-xs">🪙</span>
+                            <span className="text-xs font-black text-yellow-900">{task.coins}</span>
+                          </div>
+                        </motion.div>
+                      ))}
+                    </div>
                   </div>
                 )}
-                
-                <div className="flex gap-3">
+
+                {/* Botones */}
+                <div className="flex gap-3 px-6 py-4 border-t border-gray-100">
                   <button
                     onClick={() => setSelectedReward(null)}
-                    className="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+                    className="flex-1 px-4 py-2.5 bg-gray-100 text-gray-700 rounded-xl font-bold hover:bg-gray-200 transition-colors"
                   >
                     Cerrar
                   </button>
-                  <button
-                    onClick={() => {
-                      if (totalCoins >= selectedReward.cost) {
+                  {canAffordSelected && (
+                    <motion.button
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      onClick={() => {
                         redeemReward(selectedReward);
                         setSelectedReward(null);
-                      }
-                    }}
-                    disabled={totalCoins < selectedReward.cost}
-                    className={`flex-1 px-4 py-2 rounded-lg transition-colors ${
-                      totalCoins >= selectedReward.cost
-                        ? 'bg-green-500 text-white hover:bg-green-600'
-                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                    }`}
-                  >
-                    🛒 Comprar
-                  </button>
+                      }}
+                      className="flex-1 px-4 py-2.5 bg-green-500 text-white rounded-xl font-bold hover:bg-green-600 transition-colors shadow-lg"
+                    >
+                      🛒 ¡Canjear!
+                    </motion.button>
+                  )}
                 </div>
-              </div>
+              </motion.div>
             </motion.div>
-          </motion.div>
-        )}
+          );
+        })()}
       </AnimatePresence>
 
       {/* Celebración mejorada */}

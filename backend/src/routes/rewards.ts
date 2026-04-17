@@ -111,7 +111,7 @@ router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Res
     const now = new Date().toISOString();
     
     const dbRecord = toSnakeCase({
-      rewardId: id,
+      id,
       name,
       rewardTypeId: type,
       timeSlotId: categoryId || 'premios',

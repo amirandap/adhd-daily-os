@@ -38,6 +38,7 @@ export function RewardsHeaderKid({
             showIcon
             showText={false}
             showPrice
+            categoryIds={['premios']}
             dataSection="rewards-header-reward-carousel"
           />
         </div>

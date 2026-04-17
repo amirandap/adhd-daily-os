@@ -106,27 +106,18 @@ const getCategoryColor = (skill: string): string => {
 const getVariantStyles = (variant: CardVariant) => {
   const styles = {
     routine: {
-      container: 'p-2 sm:p-3',
-      iconSize: 'clamp(1.5rem, 4vw, 2.5rem)',
-      iconDisplaySize: 64,
-      titleSize: 'clamp(0.65rem, 1.5vw, 0.85rem)',
-      buttonSize: 'clamp(2.5rem, 8vw, 4rem)',
-      coinTextSize: '52',
-      spacing: 'space-y-1',
-      gap: 'gap-1'
+      iconDisplaySize: 52,
+      titleSize: 'clamp(0.65rem, 1.6vw, 0.875rem)',
+      buttonSize: 'clamp(2rem, 6vw, 3rem)',
+      coinTextSize: '40',
     },
     incentive: {
-      container: 'p-1.5 sm:p-2',
-      iconSize: 'clamp(1rem, 3vw, 1.8rem)',
-      iconDisplaySize: 40,
-      titleSize: 'clamp(0.55rem, 1.2vw, 0.7rem)',
-      buttonSize: 'clamp(1.8rem, 5vw, 2.8rem)',
-      coinTextSize: '36',
-      spacing: 'space-y-0.5',
-      gap: 'gap-0.5'
+      iconDisplaySize: 36,
+      titleSize: 'clamp(0.6rem, 1.4vw, 0.75rem)',
+      buttonSize: 'clamp(1.6rem, 4.5vw, 2.5rem)',
+      coinTextSize: '34',
     }
   };
-  
   return styles[variant];
 };
 
@@ -265,26 +256,27 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
         </motion.div>
       )}
 
-      {/* Contenido principal - Escalable con la tarjeta */}
-      <div className={`${variantStyles.container} flex flex-col items-center text-center h-full justify-between ${variantStyles.gap}`}>
-        
-        {/* 1. Ícono + acción principal (grande, centrado) */}
-        <div className={`flex flex-col items-center ${variantStyles.spacing} flex-shrink-0`}>
-          <div style={{ fontSize: variantStyles.iconSize }}>
-            <IconDisplay 
-              icon={task.emoji} 
-              category={task.skillId}
-              size={variantStyles.iconDisplaySize} 
-              entityType="task"
-            />
-          </div>
-          <h3 className="font-bold text-gray-800 leading-tight" style={{ fontSize: variantStyles.titleSize }}>
-            {positiveName}
-          </h3>
+      {/* ── LAYOUT COMPACTO: tablet/móvil (< lg) ── */}
+      {/* Grid 2 columnas: emoji | moneda arriba, título abajo col-span-2 */}
+      <div
+        className="p-1.5 grid gap-1 w-full lg:hidden"
+        style={{
+          gridTemplateColumns: '1fr 1fr',
+          gridTemplateRows: 'auto auto',
+        }}
+      >
+        {/* Col 1: Emoji */}
+        <div className="flex items-center justify-center">
+          <IconDisplay
+            icon={task.emoji}
+            category={task.skillId}
+            size={variantStyles.iconDisplaySize}
+            entityType="task"
+          />
         </div>
 
-        {/* 2. Botón de acción (moneda plateada con relieve SVG o icono de estado) - Escalable */}
-        <div className="flex-shrink-0">
+        {/* Col 2: Moneda / Estado */}
+        <div className="flex items-center justify-center">
           {task.completed ? (
             <motion.div
               initial={{ scale: 0 }}
@@ -292,122 +284,170 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
               className="rounded-full flex items-center justify-center shadow-lg bg-green-500"
               style={{ width: variantStyles.buttonSize, height: variantStyles.buttonSize }}
             >
-              <div className="text-white" style={{ fontSize: variant === 'incentive' ? 'clamp(0.9rem, 3vw, 1.4rem)' : 'clamp(1.25rem, 4vw, 2rem)' }}>✅</div>
-            </motion.div>
-          ) : isPostWindow && !override.isOverridden ? (
-            // Mostrar emoji rojo grande para estado post, requiere long press para override
-            <motion.div 
-              className="bg-red-100 rounded-full flex items-center justify-center shadow-md cursor-pointer transition-colors"
-              style={{ width: variantStyles.buttonSize, height: variantStyles.buttonSize }}
-              onTapStart={override.handleLongPressStart}
-              onTap={(e) => {
-                e.stopPropagation();
-                override.handleLongPressEnd();
-                // Touch corto = animación de shake + sonido de error
-                soundPlayer.playError();
-                const element = (e.target as HTMLElement).closest('div[style*="clamp"]') as HTMLElement;
-                if (element) {
-                  element.style.animation = 'shake 0.5s';
-                  setTimeout(() => {
-                    element.style.animation = '';
-                  }, 500);
-                }
-              }}
-              onTapCancel={override.handleLongPressEnd}
-              whileHover={{ backgroundColor: 'rgb(254 226 226)' }}
-              whileTap={{ scale: 0.95 }}
-            >
-              <div style={{ fontSize: variant === 'incentive' ? 'clamp(0.9rem, 3vw, 1.4rem)' : 'clamp(1.25rem, 4vw, 2rem)' }}>⏰</div>
+              <span style={{ fontSize: 'clamp(0.9rem, 3vw, 1.4rem)' }}>✅</span>
             </motion.div>
           ) : isOverdue && !override.isOverridden ? (
-            <div className="bg-red-500 rounded-full flex items-center justify-center shadow-lg" style={{ width: variantStyles.buttonSize, height: variantStyles.buttonSize }}>
-              <div className="text-white" style={{ fontSize: variant === 'incentive' ? 'clamp(0.9rem, 3vw, 1.4rem)' : 'clamp(1.25rem, 4vw, 2rem)' }}>⚠️</div>
+            <div className="rounded-full flex items-center justify-center shadow-lg bg-red-500"
+              style={{ width: variantStyles.buttonSize, height: variantStyles.buttonSize }}>
+              <span className="text-white" style={{ fontSize: 'clamp(0.9rem, 3vw, 1.4rem)' }}>⚠️</span>
             </div>
           ) : !isAvailable || (!isInTimeWindow && !override.isOverridden) ? (
-            // Icono de reloj para tareas fuera de ventana de tiempo
-            <div className="bg-gray-400 rounded-full flex items-center justify-center" style={{ width: variantStyles.buttonSize, height: variantStyles.buttonSize }}>
-              <div className="text-white" style={{ fontSize: variant === 'incentive' ? 'clamp(0.9rem, 3vw, 1.4rem)' : 'clamp(1.25rem, 4vw, 2rem)' }}>⏳</div>
+            <div className="rounded-full flex items-center justify-center bg-gray-400"
+              style={{ width: variantStyles.buttonSize, height: variantStyles.buttonSize }}>
+              <span className="text-white" style={{ fontSize: 'clamp(0.9rem, 3vw, 1.4rem)' }}>⏳</span>
             </div>
           ) : (
             <motion.div
               whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.9 }}
-              className="relative"
               style={{ width: variantStyles.buttonSize, height: variantStyles.buttonSize }}
             >
-              <svg 
-                width="100%" 
-                height="100%" 
-                viewBox="0 0 100 100" 
-                aria-label={`Ficha ${task.coins}`} 
-                role="img"
-                style={{ display: 'block' }}
-              >
+              <svg width="100%" height="100%" viewBox="0 0 100 100"
+                aria-label={`Ficha ${task.coins}`} role="img">
                 <defs>
-                  <radialGradient id={`silverGrad-${task.id}`} cx="30%" cy="25%" r="80%">
+                  <radialGradient id={`sg-${task.id}`} cx="30%" cy="25%" r="80%">
                     <stop offset="0%" stopColor="#f7f8fa"/>
                     <stop offset="55%" stopColor="#d4d7dc"/>
                     <stop offset="100%" stopColor="#9aa1a9"/>
                   </radialGradient>
-
-                  <linearGradient id={`rimGrad-${task.id}`} x1="0" y1="0" x2="0" y2="1">
+                  <linearGradient id={`rg-${task.id}`} x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="rgba(255,255,255,.85)"/>
                     <stop offset="50%" stopColor="rgba(255,255,255,.25)"/>
                     <stop offset="100%" stopColor="rgba(0,0,0,.35)"/>
                   </linearGradient>
-
-                  <filter id={`innerBevel-${task.id}`}>
+                  <filter id={`ib-${task.id}`}>
                     <feGaussianBlur in="SourceAlpha" stdDeviation="1.2" result="blur"/>
                     <feOffset in="blur" dx="0.8" dy="0.8" result="off1"/>
-                    <feComposite in="off1" in2="SourceAlpha" operator="arithmetic" k2="-1" k3="1" result="innerShadow"/>
-                    <feMerge>
-                      <feMergeNode in="innerShadow"/>
-                      <feMergeNode in="SourceGraphic"/>
-                    </feMerge>
+                    <feComposite in="off1" in2="SourceAlpha" operator="arithmetic" k2="-1" k3="1" result="is"/>
+                    <feMerge><feMergeNode in="is"/><feMergeNode in="SourceGraphic"/></feMerge>
                   </filter>
-
-                  <filter id={`emboss-${task.id}`}>
-                    <feOffset dx="-0.8" dy="-0.8" in="SourceAlpha" result="hiOff"/>
-                    <feGaussianBlur in="hiOff" stdDeviation="0.6" result="hiBlur"/>
-                    <feComponentTransfer in="hiBlur" result="hi">
-                      <feFuncA type="table" tableValues="0 0.9"/>
-                    </feComponentTransfer>
-
-                    <feOffset dx="0.9" dy="0.9" in="SourceAlpha" result="loOff"/>
-                    <feGaussianBlur in="loOff" stdDeviation="0.9" result="loBlur"/>
-                    <feComponentTransfer in="loBlur" result="lo">
-                      <feFuncA type="table" tableValues="0 0.6"/>
-                    </feComponentTransfer>
-
-                    <feMerge>
-                      <feMergeNode in="lo"/>
-                      <feMergeNode in="hi"/>
-                      <feMergeNode in="SourceGraphic"/>
-                    </feMerge>
+                  <filter id={`em-${task.id}`}>
+                    <feOffset dx="-0.8" dy="-0.8" in="SourceAlpha" result="h"/>
+                    <feGaussianBlur in="h" stdDeviation="0.6" result="hb"/>
+                    <feComponentTransfer in="hb" result="hi"><feFuncA type="table" tableValues="0 0.9"/></feComponentTransfer>
+                    <feOffset dx="0.9" dy="0.9" in="SourceAlpha" result="l"/>
+                    <feGaussianBlur in="l" stdDeviation="0.9" result="lb"/>
+                    <feComponentTransfer in="lb" result="lo"><feFuncA type="table" tableValues="0 0.6"/></feComponentTransfer>
+                    <feMerge><feMergeNode in="lo"/><feMergeNode in="hi"/><feMergeNode in="SourceGraphic"/></feMerge>
                   </filter>
                 </defs>
-
-                <g filter={`url(#innerBevel-${task.id})`}>
-                  <circle cx="50" cy="50" r="46" fill={`url(#silverGrad-${task.id})`}/>
-                  <circle cx="50" cy="50" r="46" fill="none" stroke={`url(#rimGrad-${task.id})`} strokeWidth="2.5"/>
+                <g filter={`url(#ib-${task.id})`}>
+                  <circle cx="50" cy="50" r="46" fill={`url(#sg-${task.id})`}/>
+                  <circle cx="50" cy="50" r="46" fill="none" stroke={`url(#rg-${task.id})`} strokeWidth="2.5"/>
                   <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,.35)" strokeWidth="1.2"/>
                 </g>
-
                 <ellipse cx="33" cy="22" rx="16" ry="6" fill="white" opacity=".45"/>
-                <ellipse cx="33" cy="23" rx="16" ry="6" fill="white" opacity=".35"/>
+                <text x="50" y="66" textAnchor="middle" fontFamily="ui-sans-serif,system-ui"
+                  fontWeight="800" fontSize={variantStyles.coinTextSize} fill="#6b7280" opacity=".85">{task.coins}</text>
+                <text x="50" y="65" textAnchor="middle" fontFamily="ui-sans-serif,system-ui"
+                  fontWeight="900" fontSize={variantStyles.coinTextSize} fill="#c7ccd3"
+                  filter={`url(#em-${task.id})`}>{task.coins}</text>
+              </svg>
+            </motion.div>
+          )}
+        </div>
 
-                <text x="50" y="66" textAnchor="middle" fontFamily="ui-sans-serif, system-ui"
-                      fontWeight="800" fontSize={variantStyles.coinTextSize} fill="#6b7280" opacity=".85">{task.coins}</text>
-                <text x="49.2" y="64.8" textAnchor="middle" fontFamily="ui-sans-serif, system-ui"
-                      fontWeight="900" fontSize={variantStyles.coinTextSize} fill="white" opacity=".85" filter={`url(#emboss-${task.id})`}>{task.coins}</text>
-                <text x="50" y="65" textAnchor="middle" fontFamily="ui-sans-serif, system-ui"
-                      fontWeight="900" fontSize={variantStyles.coinTextSize} fill="#c7ccd3" filter={`url(#emboss-${task.id})`}>{task.coins}</text>
+        {/* Fila inferior: nombre (col-span-2) */}
+        <h3
+          className="col-span-2 font-bold text-gray-800 leading-tight text-center break-words"
+          style={{ fontSize: variantStyles.titleSize }}
+        >
+          {positiveName}
+        </h3>
+      </div>
+
+      {/* ── LAYOUT ESTÉTICO: desktop (lg+) ── */}
+      {/* Vertical: emoji arriba centrado, título en medio, moneda abajo */}
+      <div className="hidden lg:flex flex-col items-center gap-2 p-3 w-full">
+        {/* Emoji/ícono centrado arriba */}
+        <IconDisplay
+          icon={task.emoji}
+          category={task.skillId}
+          size={64}
+          entityType="task"
+        />
+
+        {/* Nombre de la tarea */}
+        <h3
+          className="font-bold text-gray-800 leading-tight text-center break-words w-full"
+          style={{ fontSize: 'clamp(0.75rem, 1.4vw, 1rem)' }}
+        >
+          {positiveName}
+        </h3>
+
+        {/* Moneda / Estado abajo centrado */}
+        <div className="flex items-center justify-center">
+          {task.completed ? (
+            <motion.div
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              className="rounded-full flex items-center justify-center shadow-lg bg-green-500"
+              style={{ width: '3rem', height: '3rem' }}
+            >
+              <span style={{ fontSize: '1.4rem' }}>✅</span>
+            </motion.div>
+          ) : isOverdue && !override.isOverridden ? (
+            <div className="rounded-full flex items-center justify-center shadow-lg bg-red-500"
+              style={{ width: '3rem', height: '3rem' }}>
+              <span className="text-white" style={{ fontSize: '1.4rem' }}>⚠️</span>
+            </div>
+          ) : !isAvailable || (!isInTimeWindow && !override.isOverridden) ? (
+            <div className="rounded-full flex items-center justify-center bg-gray-400"
+              style={{ width: '3rem', height: '3rem' }}>
+              <span className="text-white" style={{ fontSize: '1.4rem' }}>⏳</span>
+            </div>
+          ) : (
+            <motion.div
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.9 }}
+              style={{ width: '3rem', height: '3rem' }}
+            >
+              <svg width="100%" height="100%" viewBox="0 0 100 100"
+                aria-label={`Ficha ${task.coins}`} role="img">
+                <defs>
+                  <radialGradient id={`sg-lg-${task.id}`} cx="30%" cy="25%" r="80%">
+                    <stop offset="0%" stopColor="#f7f8fa"/>
+                    <stop offset="55%" stopColor="#d4d7dc"/>
+                    <stop offset="100%" stopColor="#9aa1a9"/>
+                  </radialGradient>
+                  <linearGradient id={`rg-lg-${task.id}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="rgba(255,255,255,.85)"/>
+                    <stop offset="50%" stopColor="rgba(255,255,255,.25)"/>
+                    <stop offset="100%" stopColor="rgba(0,0,0,.35)"/>
+                  </linearGradient>
+                  <filter id={`ib-lg-${task.id}`}>
+                    <feGaussianBlur in="SourceAlpha" stdDeviation="1.2" result="blur"/>
+                    <feOffset in="blur" dx="0.8" dy="0.8" result="off1"/>
+                    <feComposite in="off1" in2="SourceAlpha" operator="arithmetic" k2="-1" k3="1" result="is"/>
+                    <feMerge><feMergeNode in="is"/><feMergeNode in="SourceGraphic"/></feMerge>
+                  </filter>
+                  <filter id={`em-lg-${task.id}`}>
+                    <feOffset dx="-0.8" dy="-0.8" in="SourceAlpha" result="h"/>
+                    <feGaussianBlur in="h" stdDeviation="0.6" result="hb"/>
+                    <feComponentTransfer in="hb" result="hi"><feFuncA type="table" tableValues="0 0.9"/></feComponentTransfer>
+                    <feOffset dx="0.9" dy="0.9" in="SourceAlpha" result="l"/>
+                    <feGaussianBlur in="l" stdDeviation="0.9" result="lb"/>
+                    <feComponentTransfer in="lb" result="lo"><feFuncA type="table" tableValues="0 0.6"/></feComponentTransfer>
+                    <feMerge><feMergeNode in="lo"/><feMergeNode in="hi"/><feMergeNode in="SourceGraphic"/></feMerge>
+                  </filter>
+                </defs>
+                <g filter={`url(#ib-lg-${task.id})`}>
+                  <circle cx="50" cy="50" r="46" fill={`url(#sg-lg-${task.id})`}/>
+                  <circle cx="50" cy="50" r="46" fill="none" stroke={`url(#rg-lg-${task.id})`} strokeWidth="2.5"/>
+                  <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,.35)" strokeWidth="1.2"/>
+                </g>
+                <ellipse cx="33" cy="22" rx="16" ry="6" fill="white" opacity=".45"/>
+                <text x="50" y="66" textAnchor="middle" fontFamily="ui-sans-serif,system-ui"
+                  fontWeight="800" fontSize="40" fill="#6b7280" opacity=".85">{task.coins}</text>
+                <text x="50" y="65" textAnchor="middle" fontFamily="ui-sans-serif,system-ui"
+                  fontWeight="900" fontSize="40" fill="#c7ccd3"
+                  filter={`url(#em-lg-${task.id})`}>{task.coins}</text>
               </svg>
             </motion.div>
           )}
         </div>
       </div>
-      
+
       {/* Modal de contraseña para override - Componente reutilizable */}
       <PasswordModal
         isOpen={override.showPasswordModal}
