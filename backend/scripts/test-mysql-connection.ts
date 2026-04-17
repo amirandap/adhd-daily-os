@@ -56,14 +56,14 @@ async function testConnection() {
     try {
       await connection.query('SELECT 1 FROM categories LIMIT 1');
       console.log('   ✅ Permiso SELECT: OK');
-    } catch (e) {
+    } catch (_e) {
       console.log('   ⚠️  Permiso SELECT: FALLO');
     }
 
     try {
       await connection.query('SHOW CREATE TABLE categories');
       console.log('   ✅ Permiso SHOW: OK');
-    } catch (e) {
+    } catch (_e) {
       console.log('   ⚠️  Permiso SHOW: FALLO');
     }
 

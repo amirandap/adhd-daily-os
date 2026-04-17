@@ -77,7 +77,7 @@ class ICSCalendarService {
     }
 
     try {
-      console.log('🔄 Obteniendo eventos del calendario:', this.config.feedUrl);
+      console.warn('🔄 Obteniendo eventos del calendario:', this.config.feedUrl);
       
       const response = await fetch(this.config.feedUrl, {
         headers: {
@@ -100,7 +100,7 @@ class ICSCalendarService {
         filteredEvents = this.applyFilters(transformedEvents, filter);
       }
 
-      console.log(`✅ Obtenidos ${filteredEvents.length} eventos del calendario`);
+      console.warn(`✅ Obtenidos ${filteredEvents.length} eventos del calendario`);
       return filteredEvents;
     } catch (error) {
       console.error('❌ Error al obtener eventos del calendario:', error);

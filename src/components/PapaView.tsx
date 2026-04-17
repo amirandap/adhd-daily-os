@@ -124,6 +124,7 @@ export const PapaView: React.FC = () => {
 
   const handleSaveTask = async (task: NewTask) => {
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await createTaskMutation.mutateAsync(task as any);
     } catch (error) {
       Logger.error('Error creando tarea:', error);

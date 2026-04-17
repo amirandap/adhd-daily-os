@@ -8,7 +8,6 @@ import {
   updateRecord,
   deleteRecord,
   sumField,
-  type Reward as DatabaseReward,
   type ActivityLog,
   type UserStats
 } from '../services/database.js';
@@ -201,7 +200,6 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     const rewardFields = rewardRecords[0].fields;
     const cost = rewardFields.cost;
     const rewardName = rewardFields.name;
-    const rewardEmoji = rewardFields.emoji;
 
     // 2. Get current stats
     const statsRecords = await getAllRecords<UserStats>(TABLES.USER_STATS);

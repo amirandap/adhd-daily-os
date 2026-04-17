@@ -6,11 +6,10 @@ import {
   createRecord,
   updateRecord,
   deleteRecord,
-  type Task as DatabaseTask,
   type ActivityLog
 } from '../services/database.js';
 import type { Task } from '../types.js';
-import { getTodayUTC, extractUTCDate } from '../utils/dateUtils.js';
+import { getTodayUTC } from '../utils/dateUtils.js';
 import { mapFields, toSnakeCase } from '../utils/mappers.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
 

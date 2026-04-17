@@ -145,7 +145,7 @@ export function useUncompleteTask() {
         queryKeys.todayProgress,
         (old) => {
           if (!old) return old;
-          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          // The `_removed` variable captures and discards the completed task entry from the map
           const { [taskId]: _removed, ...rest } = old;
           return rest;
         }

@@ -416,7 +416,7 @@ export async function updateRecord<T extends FieldSet>(
   tableName: string,
   recordId: string,
   fields: Partial<T>,
-  useBatch: boolean = false, // Se mantiene por compatibilidad pero se ignora
+  _useBatch: boolean = false, // Se mantiene por compatibilidad pero se ignora
   childId: number = DEFAULT_CHILD_ID
 ): Promise<DatabaseRecord<T>> {
   const connection = await pool.getConnection();
@@ -435,7 +435,7 @@ export async function updateRecord<T extends FieldSet>(
     }
     
     // Filtrar campos que no se deben actualizar
-    const { id, created_at, child_id: _, ...updateFields } = fields as any;
+    const { id: _id, created_at: _created_at, child_id: _child_id, ...updateFields } = fields as any;
     
     const updates = Object.keys(updateFields)
       .map(key => `${key} = ?`)

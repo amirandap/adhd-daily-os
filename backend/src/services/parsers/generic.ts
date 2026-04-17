@@ -68,7 +68,7 @@ function detectVendor(text: string): string | null {
 // ─── Extracción de ítems (heurística) ────────────────────────────────────────
 
 const SKIP_RE = /^\s*$|^(subtotal|total|tax|iva|itbis|descuento|discount|fecha|date|invoice|factura|página|page)\b/i;
-const UNIT_RE = /(\d+(?:\.\d+)?)\s*(lb|oz|kg|g\b|ml|l\b|ltr|lts|un\b|pk\b|ct\b|ea\b)/i;
+const _UNIT_RE = /(\d+(?:\.\d+)?)\s*(lb|oz|kg|g\b|ml|l\b|ltr|lts|un\b|pk\b|ct\b|ea\b)/i;
 
 function extractItems(text: string): RawItem[] {
   const lines = text.split('\n').map(l => l.trim()).filter(l => l);

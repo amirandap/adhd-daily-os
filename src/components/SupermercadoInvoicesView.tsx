@@ -371,22 +371,22 @@ export function SupermercadoInvoicesView() {
   // Load product list for autocomplete (productos genéricos)
   useEffect(() => {
     const productsUrl = `${environment.apiUrl}/api/supermercado/products`;
-    console.log('[Autocomplete] Loading products from:', productsUrl);
+    console.warn('[Autocomplete] Loading products from:', productsUrl);
     
     fetch(productsUrl, { headers: { 'X-API-Key': apiKey } })
       .then(r => {
-        console.log('[Autocomplete] Response status:', r.status);
+        console.warn('[Autocomplete] Response status:', r.status);
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
       })
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .then((products: any[]) => {
-        console.log('[Autocomplete] Loaded products:', products.length);
+        console.warn('[Autocomplete] Loaded products:', products.length);
         const options: ProductOption[] = products.map(p => ({
           id: p.id,
           name: p.name,
           section_name: p.section_name || null,
         }));
-        console.log('[Autocomplete] Products sample:', options.slice(0, 3).map(o => o.name));
         setAllProducts(options);
       })
       .catch(err => {

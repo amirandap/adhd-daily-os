@@ -182,8 +182,8 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
         map[item.product_id] = item.requested_quantity;
       }
       setReceivedMap(map);
-    } catch (e: any) {
-      setError(e.message || 'Error cargando datos');
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Error cargando datos');
     } finally {
       setLoading(false);
     }
@@ -259,8 +259,8 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
       } else {
         setCycle(result as Cycle);
       }
-    } catch (e: any) {
-      setError(e.message || 'Error en la transición');
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Error en la transición');
     } finally {
       setSaving(false);
     }

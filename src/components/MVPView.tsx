@@ -32,6 +32,7 @@ import { SoundService, TaskActivationService } from '../services';
 import { useUpdateTaskCategory } from '../hooks/reactQuery';
 // Import the necessary types from models
 import type { Reward } from '../models/interfaces';
+import type { Task } from '../models';
 import type { FC } from 'react';
 
 export const MVPView: FC = () => {
@@ -78,6 +79,7 @@ export const MVPView: FC = () => {
   };
 
   type UIAction =
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     | { type: 'SET'; key: keyof UIState; value: any };
 
   const uiReducer = (state: UIState, action: UIAction): UIState => {
@@ -212,7 +214,9 @@ export const MVPView: FC = () => {
         return a.displayOrder - b.displayOrder;
       }
       // Fallback: ordenar por hora de inicio
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const timeA = (a as any).start_time || a.startTime || '23:59';
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const timeB = (b as any).start_time || b.startTime || '23:59';
       return timeA.localeCompare(timeB);
     });
@@ -306,6 +310,7 @@ export const MVPView: FC = () => {
       
       // Verificar si es un incentivo para usar la frase correcta
       const task = getTaskById(taskIdToComplete);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const taskType = task ? ((task as any).task_type_id || task.taskTypeId) : null;
       const isIncentivo = taskType === 'incentivos';
       
@@ -344,12 +349,12 @@ export const MVPView: FC = () => {
     setShowFeedbackModal(false);
   };
 
-  const handleTaskReorder = (reorderedTasks: any[]) => {
+  const handleTaskReorder = useCallback((reorderedTasks: Task[]) => {
     // Delega completamente a reorderTasks: la mutación de React Query maneja
     // el optimistic update del cache, la llamada API y el rollback en error.
     reorderTasks(reorderedTasks);
     Logger.debug('🔄 Solicitando reorden de tareas:', reorderedTasks.length);
-  };
+  }, [reorderTasks]);
 
   // ─── Cross-section drag: convert tasks between routine ↔ incentivo ───
   const crossSectionSensors = useSensors(
@@ -381,7 +386,9 @@ export const MVPView: FC = () => {
           taskId: draggedTaskId,
           updates: {
             categoryId: 'rutinas',
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             skill: (task as any).skillId || (task as any).skill || 'general',
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           } as any,
         });
       }
@@ -397,7 +404,9 @@ export const MVPView: FC = () => {
           taskId: draggedTaskId,
           updates: {
             categoryId: 'incentivos',
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             skill: (task as any).skillId || (task as any).skill || 'general',
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           } as any,
         });
       }
@@ -409,6 +418,7 @@ export const MVPView: FC = () => {
       const oldIndex = incentivoTasksWithStatus.findIndex(t => t.id === draggedTaskId);
       const newIndex = incentivoTasksWithStatus.findIndex(t => t.id === overId);
       if (oldIndex !== -1 && newIndex !== -1 && oldIndex !== newIndex) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const reordered = arrayMove(incentivoTasksWithStatus as any[], oldIndex, newIndex)
           .map((t, i) => ({ ...t, displayOrder: i + 1 }));
         handleTaskReorder(reordered);
@@ -421,6 +431,7 @@ export const MVPView: FC = () => {
       const oldIndex = rutinaTasks.findIndex(t => t.id === draggedTaskId);
       const newIndex = rutinaTasks.findIndex(t => t.id === overId);
       if (oldIndex !== -1 && newIndex !== -1 && oldIndex !== newIndex) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const reordered = arrayMove(rutinaTasks as any[], oldIndex, newIndex)
           .map((t, i) => ({ ...t, displayOrder: i + 1 }));
         handleTaskReorder(reordered);
@@ -607,8 +618,8 @@ export const MVPView: FC = () => {
             {/* Home Assistant back button */}
             <motion.button
               onClick={() => {
-                if (typeof window !== 'undefined' && (window as any).fully) {
-                  (window as any).fully.loadStartUrl();
+                if (typeof window !== 'undefined' && window.fully) {
+                  window.fully.loadStartUrl();
                 } else {
                   window.history.back();
                 }

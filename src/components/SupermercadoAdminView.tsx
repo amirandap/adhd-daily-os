@@ -126,8 +126,8 @@ function SnoozeModal({ cycle, onClose, onSnoozed }: SnoozeModalProps) {
         body: JSON.stringify({ minutes: totalMinutes }),
       });
       onSnoozed(updated);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setSaving(false);
     }
@@ -370,8 +370,8 @@ export function SupermercadoAdminView() {
     try {
       const data = await apiFetch('/cycles');
       setCycles(data);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
       setRefreshing(false);

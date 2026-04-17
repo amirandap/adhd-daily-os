@@ -224,10 +224,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
 
   // Handlers para crear nuevos items
   const handleCreateTask = async (task: NewTask) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await createTaskMutation.mutateAsync(task as any);
   };
 
   const handleCreateReward = async (reward: NewReward) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await createRewardMutation.mutateAsync(reward as any);
   };
 
