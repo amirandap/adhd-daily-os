@@ -615,23 +615,6 @@ export const MVPView: FC = () => {
         <div className="flex items-center justify-between gap-2 sm:gap-4">
           {/* Balance stacked vertically: coin emoji + amount — 50% bigger */}
           <div data-section="header-identity" className="flex-shrink-0 flex flex-col items-center gap-1">
-            {/* Home Assistant back button */}
-            <motion.button
-              onClick={() => {
-                if (typeof window !== 'undefined' && window.fully) {
-                  window.fully.loadStartUrl();
-                } else {
-                  window.history.back();
-                }
-              }}
-              whileHover={{ scale: 1.15 }}
-              whileTap={{ scale: 0.9 }}
-              className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/25 hover:bg-white/40 backdrop-blur-sm border border-white/40 shadow-md flex-shrink-0"
-              title="Volver a Home Assistant"
-              aria-label="Volver a Home Assistant"
-            >
-              <Home size={16} className="text-white drop-shadow" />
-            </motion.button>
             <motion.div 
               className="flex flex-col items-center justify-center gap-0 cursor-pointer select-none w-14 sm:w-18"
               onTapStart={handleSparklesLongPressStart}
@@ -656,7 +639,7 @@ export const MVPView: FC = () => {
           </div>
 
           {/* Avatar merged with menu button — taps to open nav */}
-          <div data-section="header-actions" className="flex-shrink-0">
+          <div data-section="header-actions" className="flex-shrink-0 flex flex-col items-center gap-1">
             {/* Merged Avatar + Hamburger */}
             <div className="relative">
               <motion.button
@@ -759,6 +742,24 @@ export const MVPView: FC = () => {
                 )}
               </AnimatePresence>
             </div>
+
+            {/* Home Assistant back button — below avatar */}
+            <motion.button
+              onClick={() => {
+                if (typeof window !== 'undefined' && window.fully) {
+                  window.fully.loadStartUrl();
+                } else {
+                  window.history.back();
+                }
+              }}
+              whileHover={{ scale: 1.15 }}
+              whileTap={{ scale: 0.9 }}
+              className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/25 hover:bg-white/40 backdrop-blur-sm border border-white/40 shadow-md flex-shrink-0"
+              title="Volver a Home Assistant"
+              aria-label="Volver a Home Assistant"
+            >
+              <Home size={16} className="text-white drop-shadow" />
+            </motion.button>
           </div>
         </div>
       </motion.div>

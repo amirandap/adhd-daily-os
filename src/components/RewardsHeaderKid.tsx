@@ -26,30 +26,7 @@ export function RewardsHeaderKid({
 
   return (
     <div data-section="rewards-header-carousel" className="flex items-center gap-1 sm:gap-2 w-full">
-      {/* Carousel de premios via RewardCarousel */}
-      <div className="relative flex-1 min-w-0">
-        <div className="bg-white/20 backdrop-blur-sm rounded-2xl p-1.5 sm:p-2 shadow-inner">
-          <RewardCarousel
-            rewards={allRewards}
-            balance={totalCoins}
-            onRewardClick={onRewardClick}
-            rows={1}
-            size="compact"
-            showIcon
-            showText={false}
-            showPrice
-            categoryIds={['premios']}
-            dataSection="rewards-header-reward-carousel"
-          />
-        </div>
-      </div>
-
-      {/* Separador vertical */}
-      {onShopClick && (
-        <div className="h-16 sm:h-20 w-0.5 bg-white/40 rounded-full flex-shrink-0"></div>
-      )}
-
-      {/* Tarjeta de TIENDA fija */}
+      {/* Tarjeta de TIENDA fija — antes del carousel */}
       {onShopClick && (
         <motion.button
           onClick={onShopClick}
@@ -83,6 +60,29 @@ export function RewardsHeaderKid({
           </div>
         </motion.button>
       )}
+
+      {/* Separador vertical */}
+      {onShopClick && (
+        <div className="h-16 sm:h-20 w-0.5 bg-white/40 rounded-full flex-shrink-0"></div>
+      )}
+
+      {/* Carousel de premios via RewardCarousel */}
+      <div className="relative flex-1 min-w-0">
+        <div className="bg-white/20 backdrop-blur-sm rounded-2xl p-1.5 sm:p-2 shadow-inner">
+          <RewardCarousel
+            rewards={allRewards}
+            balance={totalCoins}
+            onRewardClick={onRewardClick}
+            rows={1}
+            size="compact"
+            showIcon
+            showText={false}
+            showPrice
+            categoryIds={['premios']}
+            dataSection="rewards-header-reward-carousel"
+          />
+        </div>
+      </div>
     </div>
   );
 }

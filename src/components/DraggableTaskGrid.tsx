@@ -59,7 +59,7 @@ const GridContent: FC<{
             : "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-1.5 flex-1 min-h-0 overflow-y-auto overflow-x-hidden smooth-scroll p-1"
         }
         style={{
-          gridAutoRows: 'auto',
+          gridAutoRows: variant === 'incentive' ? 'clamp(115px, 22vw, 155px)' : 'clamp(100px, 18vw, 140px)',
           alignContent: 'start'
         }}
       >

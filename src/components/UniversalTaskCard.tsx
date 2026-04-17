@@ -216,7 +216,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.1 }}
       className={`
-        relative rounded-2xl transition-all duration-300 shadow-lg
+        relative rounded-2xl transition-all duration-300 shadow-lg h-full
         ${!task.completed && (isInTimeWindow || override.isOverridden) && isAvailable ? 'cursor-pointer' : task.completed ? 'cursor-pointer' : 'cursor-default'}
         ${getCardStyle()}
       `}
@@ -349,7 +349,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
 
         {/* Fila inferior: nombre (col-span-2) */}
         <h3
-          className="col-span-2 font-bold text-gray-800 leading-tight text-center break-words"
+          className="col-span-2 font-bold text-gray-800 leading-tight text-center line-clamp-2 overflow-hidden"
           style={{ fontSize: variantStyles.titleSize }}
         >
           {positiveName}
