@@ -216,7 +216,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.1 }}
       className={`
-        relative rounded-2xl transition-all duration-300 shadow-lg h-full
+        relative rounded-2xl transition-all duration-300 shadow-lg h-full overflow-hidden isolate
         ${!task.completed && (isInTimeWindow || override.isOverridden) && isAvailable ? 'cursor-pointer' : task.completed ? 'cursor-pointer' : 'cursor-default'}
         ${getCardStyle()}
       `}
@@ -231,7 +231,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
             initial={{ opacity: 0, scale: 0.8, y: -20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.8, y: -20 }}
-            className="absolute -top-12 left-1/2 transform -translate-x-1/2 z-20 bg-purple-500 text-white px-4 py-2 rounded-xl shadow-lg"
+            className="absolute top-1 left-1/2 transform -translate-x-1/2 z-20 bg-purple-500 text-white px-3 py-1.5 rounded-xl shadow-lg"
           >
             <div className="text-sm font-bold text-center">
               {celebrationPhrase}

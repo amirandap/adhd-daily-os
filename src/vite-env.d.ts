@@ -6,5 +6,6 @@ interface Window {
     loadStartUrl(): void;
     loadURL(url: string): void;
     showToast(message: string): void;
+    goBack?(): void;
   };
 }

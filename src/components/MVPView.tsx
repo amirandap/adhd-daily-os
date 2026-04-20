@@ -746,9 +746,25 @@ export const MVPView: FC = () => {
             {/* Home Assistant back button — below avatar */}
             <motion.button
               onClick={() => {
+                // 1. Fully Kiosk Browser API (tablet kiosk mode)
                 if (typeof window !== 'undefined' && window.fully) {
-                  window.fully.loadStartUrl();
-                } else {
+                  if (typeof window.fully.goBack === 'function') {
+                    window.fully.goBack();
+                  } else {
+                    window.fully.loadStartUrl();
+                  }
+                  return;
+                }
+                // 2. Home Assistant native navigation event (Lovelace panels)
+                window.dispatchEvent(
+                  new CustomEvent('location-changed', {
+                    detail: { replace: false },
+                    bubbles: true,
+                    composed: true,
+                  })
+                );
+                // 3. Standard browser history fallback
+                if (window.history.length > 1) {
                   window.history.back();
                 }
               }}

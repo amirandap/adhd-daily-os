@@ -6,6 +6,7 @@ import express from 'express';
 import { cache } from '../utils/cache.js';
 import { databaseRateLimiter } from '../utils/rateLimiter.js';
 import { batchQueue } from '../utils/batchQueue.js';
+import { HomeAssistantService } from '../services/homeassistant.service.js';
 
 const router = express.Router();
 
@@ -101,6 +102,23 @@ router.get('/health', (req, res) => {
   };
 
   res.json(health);
+});
+
+/**
+ * GET /api/monitoring/homeassistant
+ * Verificar conectividad de Home Assistant en endpoints cloud/local configurados
+ */
+router.get('/homeassistant', async (req, res) => {
+  try {
+    const status = await HomeAssistantService.getConnectionStatus();
+    res.json({
+      timestamp: new Date().toISOString(),
+      homeAssistant: status
+    });
+  } catch (error) {
+    console.error('Error getting Home Assistant status:', error);
+    res.status(500).json({ error: 'Failed to get Home Assistant status' });
+  }
 });
 
 export default router;
