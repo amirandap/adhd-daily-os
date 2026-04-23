@@ -746,7 +746,17 @@ export const MVPView: FC = () => {
             {/* Home Assistant back button — below avatar */}
             <motion.button
               onClick={() => {
-                // 1. Fully Kiosk Browser API (tablet kiosk mode)
+                // Architecture: Fully Kiosk → Home Assistant → <iframe> (this app)
+                //
+                // 1. If running inside an iframe (HA panel), navigate the top-level window
+                //    back to HA root. Iframes are explicitly allowed to navigate the top
+                //    browsing context even cross-origin (HTML spec §7.1.6).
+                //    The relative '/' resolves against HA's origin, returning to HA home.
+                if (window.top && window.top !== window) {
+                  window.top.location.href = '/';
+                  return;
+                }
+                // 2. Fully Kiosk Browser API (tablet kiosk mode — app opened directly)
                 if (typeof window !== 'undefined' && window.fully) {
                   if (typeof window.fully.goBack === 'function') {
                     window.fully.goBack();
@@ -755,18 +765,8 @@ export const MVPView: FC = () => {
                   }
                   return;
                 }
-                // 2. Home Assistant native navigation event (Lovelace panels)
-                window.dispatchEvent(
-                  new CustomEvent('location-changed', {
-                    detail: { replace: false },
-                    bubbles: true,
-                    composed: true,
-                  })
-                );
                 // 3. Standard browser history fallback
-                if (window.history.length > 1) {
-                  window.history.back();
-                }
+                window.history.back();
               }}
               whileHover={{ scale: 1.15 }}
               whileTap={{ scale: 0.9 }}
