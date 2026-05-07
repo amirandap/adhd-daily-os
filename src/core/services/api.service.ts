@@ -55,6 +55,46 @@ class ApiServiceClass {
     Logger.error(`API Error [${endpoint}]:`, error);
     throw new Error(errorMessage);
   }
+
+  /**
+   * Extrae un mensaje de error de una respuesta HTTP no exitosa.
+   * Soporta JSON, texto plano (ej. "Too many requests..." de express-rate-limit)
+   * y respuestas vacías. Garantiza un mensaje útil para el usuario.
+   */
+  private async extractErrorMessage(response: Response): Promise<string> {
+    // Mensajes amigables por código de estado
+    const statusFallback = (() => {
+      switch (response.status) {
+        case 429: return 'Demasiadas solicitudes, espera un momento e inténtalo de nuevo.';
+        case 401: return 'No autorizado. Verifica tus credenciales.';
+        case 403: return 'Acceso denegado.';
+        case 404: return 'Recurso no encontrado.';
+        case 500: return 'Error interno del servidor. Inténtalo más tarde.';
+        case 502:
+        case 503:
+        case 504: return 'Servidor no disponible temporalmente. Inténtalo más tarde.';
+        default: return `Error ${response.status}: ${response.statusText}`;
+      }
+    })();
+
+    try {
+      const text = await response.text();
+      if (!text) return statusFallback;
+      // Intentar parsear como JSON
+      try {
+        const data = JSON.parse(text);
+        return data?.error || data?.message || statusFallback;
+      } catch {
+        // No es JSON: usar texto plano si es razonablemente corto
+        const trimmed = text.trim();
+        if (trimmed.length > 0 && trimmed.length < 200) return trimmed;
+        return statusFallback;
+      }
+    } catch (err) {
+      Logger.warn('Failed to read error response body', err);
+      return statusFallback;
+    }
+  }
   
   /**
    * Método genérico para peticiones GET
@@ -64,21 +104,17 @@ class ApiServiceClass {
       const response = await fetch(`${this.baseUrl}${endpoint}`, {
         headers: this.getHeaders()
       });
-      
+
       if (!response.ok) {
-        const errorData = await response.json().catch((err) => {
-          Logger.warn('Failed to parse error response', err);
-          return { error: 'Unknown error occurred' };
-        });
-        throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
+        throw new Error(await this.extractErrorMessage(response));
       }
-      
+
       return await response.json() as T;
     } catch (error) {
       return this.handleError(error, endpoint);
     }
   }
-  
+
   /**
    * Método genérico para peticiones POST
    */
@@ -89,21 +125,17 @@ class ApiServiceClass {
         headers: this.getHeaders(),
         body: JSON.stringify(data),
       });
-      
+
       if (!response.ok) {
-        const errorData = await response.json().catch((err) => {
-        Logger.warn('Failed to parse error response', err);
-        return { error: 'Unknown error occurred' };
-      });
-        throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
+        throw new Error(await this.extractErrorMessage(response));
       }
-      
+
       return await response.json() as T;
     } catch (error) {
       return this.handleError(error, endpoint);
     }
   }
-  
+
   /**
    * Método genérico para peticiones PUT
    */
@@ -114,21 +146,17 @@ class ApiServiceClass {
         headers: this.getHeaders(),
         body: JSON.stringify(data),
       });
-      
+
       if (!response.ok) {
-        const errorData = await response.json().catch((err) => {
-        Logger.warn('Failed to parse error response', err);
-        return { error: 'Unknown error occurred' };
-      });
-        throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
+        throw new Error(await this.extractErrorMessage(response));
       }
-      
+
       return await response.json() as T;
     } catch (error) {
       return this.handleError(error, endpoint);
     }
   }
-  
+
   /**
    * Método genérico para peticiones DELETE
    */
@@ -138,15 +166,11 @@ class ApiServiceClass {
         method: 'DELETE',
         headers: this.getHeaders()
       });
-      
+
       if (!response.ok) {
-        const errorData = await response.json().catch((err) => {
-        Logger.warn('Failed to parse error response', err);
-        return { error: 'Unknown error occurred' };
-      });
-        throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
+        throw new Error(await this.extractErrorMessage(response));
       }
-      
+
       return await response.json() as T;
     } catch (error) {
       return this.handleError(error, endpoint);
@@ -163,15 +187,11 @@ class ApiServiceClass {
         headers: this.getHeaders(),
         body: JSON.stringify(data),
       });
-      
+
       if (!response.ok) {
-        const errorData = await response.json().catch((err) => {
-        Logger.warn('Failed to parse error response', err);
-        return { error: 'Unknown error occurred' };
-      });
-        throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
+        throw new Error(await this.extractErrorMessage(response));
       }
-      
+
       return await response.json() as T;
     } catch (error) {
       return this.handleError(error, endpoint);

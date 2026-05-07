@@ -86,7 +86,10 @@ export function useCompleteTask() {
       }
     },
 
-    // Sincronizar con servidor después de la mutación
+    // Sincronizar con servidor después de la mutación.
+    // NOTA: NO invalidamos en onSettled — el optimistic update + setQueryData
+    // mantienen el cache correcto sin generar GETs extra. El polling periódico
+    // de useTodayProgress/useUserStats cubre la sincronización cross-device.
     onSuccess: (data) => {
       Logger.debug('✅ Tarea completada en el servidor:', data);
 
@@ -102,10 +105,13 @@ export function useCompleteTask() {
       }
     },
 
-    // Siempre refetch después de settled (éxito o error)
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.todayProgress });
-      queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
+    // Solo en error: invalidar para forzar resincronización con el servidor
+    // (el rollback en onError ya restauró el estado optimista anterior).
+    onSettled: (_data, error) => {
+      if (error) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.todayProgress });
+        queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
+      }
     },
   });
 }
@@ -181,9 +187,12 @@ export function useUncompleteTask() {
       Logger.debug('✅ Tarea descompletada en el servidor');
     },
 
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.todayProgress });
-      queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
+    // Solo invalidar si hay error — el optimistic update ya cubre el caso exitoso.
+    onSettled: (_data, error) => {
+      if (error) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.todayProgress });
+        queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
+      }
     },
   });
 }

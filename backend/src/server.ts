@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import type { Request } from 'express';
 import { startSupermercadoScheduler } from './services/scheduler.js';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -85,21 +86,46 @@ app.use(cors({
 }));
 
 // 3. Rate Limiting
+// NOTE: Esta es una app familiar — múltiples dispositivos (niño + papá + mamá)
+// pueden compartir la misma IP pública (NAT del router doméstico). Por eso
+// usamos la API key como discriminador cuando está presente, y los límites
+// están dimensionados para uso intensivo legítimo:
+//
+//   - Polling react-query por dispositivo: ~3 GET/min sostenido
+//   - Bursts del niño: hasta 10 tareas en 30s (bonificación, sesión activa)
+//   - 2-3 dispositivos simultáneos en la misma IP
+//
+// 15 min × 3 disp × 3 GET/min ≈ 135 GETs base + bursts ≈ ~500 reqs reales.
+// Dejamos headroom 6x para no bloquear nunca a una familia legítima.
+const rateLimitKey = (req: Request): string => {
+  const apiKey = req.header('X-API-Key');
+  // Diferenciar por API key para no compartir cupo entre familias detrás del
+  // mismo NAT. Caemos a IP si no hay key (debería ser raro).
+  return apiKey ? `key:${apiKey}` : `ip:${req.ip ?? 'unknown'}`;
+};
+
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: NODE_ENV === 'production' ? 100 : 1000, // Limit each IP to 100 requests per windowMs in production
-  message: 'Too many requests from this IP, please try again later.',
+  max: NODE_ENV === 'production' ? 3000 : 10000, // ~200 req/min sostenido por familia
+  message: { error: 'Too many requests, please try again later.' },
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  keyGenerator: rateLimitKey
 });
 
 app.use(limiter);
 
-// 4. Stricter rate limit for sensitive endpoints
+// 4. Stricter rate limit SOLO para writes (POST/PUT/DELETE/PATCH).
+// El niño puede tocar 5+ tareas seguidas → necesitamos margen amplio.
+// 500 writes / 15 min = ~33 writes/min sostenido (más que suficiente).
 const strictLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: NODE_ENV === 'production' ? 20 : 200,
-  message: 'Too many requests to this endpoint, please try again later.'
+  max: NODE_ENV === 'production' ? 500 : 2000,
+  message: { error: 'Demasiadas acciones seguidas, espera un momento.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => req.method === 'GET',
+  keyGenerator: rateLimitKey
 });
 
 // 5. Body parser and cookie parser

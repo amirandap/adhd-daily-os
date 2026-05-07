@@ -16,8 +16,10 @@ export function useUserStats() {
     queryFn: () => ApiService.Stats.getUserStats(),
     staleTime: 1000 * 30, // 30 segundos - las stats cambian frecuentemente
     gcTime: 1000 * 60 * 30, // 30 minutos en cache
-    // Refetch cada 2 minutos para mantener sincronizado
-    refetchInterval: 1000 * 60 * 2,
+    // Polling cada 5 min: las monedas se actualizan localmente con optimistic
+    // updates al completar tareas / canjear premios. El polling solo cubre
+    // sync cross-device.
+    refetchInterval: 1000 * 60 * 5,
     refetchOnWindowFocus: true, // Refetch cuando el usuario regresa
     // Usar datos del cache mientras se revalida en background
     placeholderData: (previousData) => previousData,

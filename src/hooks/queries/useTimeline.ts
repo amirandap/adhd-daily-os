@@ -15,7 +15,8 @@ export function useTimeline() {
     queryKey: queryKeys.timeline,
     queryFn: () => ApiService.Timeline.getAll(),
     staleTime: 1000 * 60, // 1 minuto
-    refetchInterval: 1000 * 60 * 2, // Refetch cada 2 minutos
+    // Vista de papá: 5 min es suficiente para monitorear progreso del niño.
+    refetchInterval: 1000 * 60 * 5,
   });
 }
 

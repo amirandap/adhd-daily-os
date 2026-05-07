@@ -53,8 +53,10 @@ export function useTodayProgress() {
       }, {} as Record<string, ProgressRecord>);
     },
     staleTime: 1000 * 30, // 30 segundos
-    // Refetch cada minuto para detectar cambios de día
-    refetchInterval: 1000 * 60, // 1 minuto
+    // Polling cada 3 minutos: las acciones locales actualizan el cache via
+    // optimistic updates; el polling solo detecta cambios desde otros
+    // dispositivos (papa/mamá en otra pantalla) y rollover de día.
+    refetchInterval: 1000 * 60 * 3,
     refetchOnWindowFocus: true,
   });
 }
