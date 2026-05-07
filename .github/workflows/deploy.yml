@@ -94,7 +94,15 @@ jobs:
             ssh -T git@github.com || echo "✅ SSH authentication confirmed"
             
             echo "✅ SSH agent configured and key loaded"
-            
+
+            # Asegurar que el remote usa SSH (no HTTPS) para git pull sin credenciales
+            CURRENT_REMOTE=$(git remote get-url origin)
+            if echo "$CURRENT_REMOTE" | grep -q "https://"; then
+              echo "🔧 Convirtiendo remote de HTTPS a SSH..."
+              git remote set-url origin git@github.com:amirandap/chichirutinas.git
+              echo "✅ Remote actualizado: $(git remote get-url origin)"
+            fi
+
             # Pull latest changes
             echo "📥 Pulling latest changes..."
             git pull origin main || exit 1
@@ -224,6 +232,7 @@ jobs:
         if: failure()
         uses: actions/github-script@v7
         with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
             const shortSha = context.sha.substring(0, 7);
@@ -247,13 +256,37 @@ jobs:
               '> Este issue fue creado automáticamente por el workflow de deploy.',
             ].join('\n');
 
+            // Crear issue sin assignee (la asignación a Copilot requiere
+            // agent_assignment, que no está soportado por el cliente REST de octokit)
             const issue = await github.rest.issues.create({
               owner: context.repo.owner,
               repo: context.repo.repo,
               title: `🚨 chore: deploy fallido en commit ${shortSha}`,
               body,
               labels: ['bug', 'chore'],
-              assignees: ['copilot'],
             });
 
             core.notice(`Issue creado: ${issue.data.html_url}`);
+
+            // Asignar a Copilot usando la REST API directa con agent_assignment
+            // Requiere el username correcto "copilot-swe-agent[bot]" y el campo
+            // agent_assignment para activar el Copilot cloud agent.
+            try {
+              await github.request('POST /repos/{owner}/{repo}/issues/{issue_number}/assignees', {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.data.number,
+                assignees: ['copilot-swe-agent[bot]'],
+                agent_assignment: {
+                  target_repo: `${context.repo.owner}/${context.repo.repo}`,
+                  base_branch: 'main',
+                  custom_instructions: `El deploy falló en el commit ${shortSha}. Revisa los logs del workflow (${runUrl}), identifica la causa del fallo y propón un fix.`,
+                },
+                headers: {
+                  'X-GitHub-Api-Version': '2022-11-28',
+                },
+              });
+              core.notice('✅ Issue asignado a Copilot para investigación automática.');
+            } catch (assignErr) {
+              core.warning(`⚠️ No se pudo asignar a Copilot (puede que el agente no esté habilitado en el repo): ${assignErr.message}`);
+            }
