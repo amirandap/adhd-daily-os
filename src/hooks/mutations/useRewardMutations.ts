@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiService } from '../../core/services/api.service';
 import { queryKeys } from '../../config/queryClient';
 import { Logger } from '../../utils/logger';
+import { executeHAAction, getHAConfig, type HAAction } from '../../services/homeassistant.browser';
 import type { UserStats, Reward } from '../../models';
 
 /**
@@ -62,7 +63,21 @@ export function useRedeemReward() {
     // Sincronizar con servidor
     onSuccess: (_data, rewardId) => {
       Logger.debug('✅ Recompensa redimida en el servidor:', { rewardId });
-      // No escribir stats aquí — onSettled invalida y hace refetch desde la fuente de verdad
+
+      // Ejecutar acción de Home Assistant desde el navegador (puede alcanzar red local)
+      const haConfig = getHAConfig();
+      if (haConfig.enabled) {
+        const rewards = queryClient.getQueryData<Reward[]>(queryKeys.rewards);
+        const reward = rewards?.find(r => r.id === rewardId);
+        if (reward?.homeAssistantAction) {
+          executeHAAction(reward.homeAssistantAction as unknown as HAAction).then(ok => {
+            Logger.debug(ok
+              ? `🏠 HA action ejecutada para ${reward.name}`
+              : `⚠️  HA action falló para ${reward.name} (no bloquea)`
+            );
+          });
+        }
+      }
     },
 
     onSettled: () => {

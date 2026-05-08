@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Plus, Edit2, Trash2, Save, X, ChevronDown, ChevronRight, Search } from 'lucide-react';
+import { Plus, Edit2, Trash2, Save, X, ChevronDown, ChevronRight, Search, Home, CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { useHomeAssistantConfig } from '../hooks/useHomeAssistantConfig';
 import { Logger } from '../utils/logger';
 import CreateTaskModal from './CreateTaskModal';
 import CreateRewardModal from './CreateRewardModal';
@@ -69,7 +70,7 @@ interface AdminPanelProps {
 }
 
 const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
-  const [activeTab, setActiveTab] = useState<'tasks' | 'rewards' | 'categories'>('tasks');
+  const [activeTab, setActiveTab] = useState<'tasks' | 'rewards' | 'categories' | 'config'>('tasks');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
 
@@ -311,6 +312,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
               }`}
             >
               🏷️ Categorías ({categories.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('config')}
+              className={`px-4 py-3 font-medium border-b-2 transition-colors ${
+                activeTab === 'config'
+                  ? 'border-indigo-600 text-indigo-600'
+                  : 'border-transparent text-gray-600 hover:text-gray-800'
+              }`}
+            >
+              ⚙️ Configuración
             </button>
           </div>
         </div>
@@ -928,6 +939,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
               )}
             </div>
           )}
+
+          {/* CONFIG TAB */}
+          {activeTab === 'config' && <HAConfigPanel />}
         </div>
       </div>
 
@@ -952,5 +966,122 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
     </div>
   );
 };
+
+// ─── Home Assistant Config Panel ─────────────────────────────────────────────
+
+function HAConfigPanel() {
+  const { config, updateConfig, testing, testResult, testConnection } = useHomeAssistantConfig();
+
+  return (
+    <div className="max-w-xl mx-auto space-y-6">
+      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+        <div className="flex items-center gap-3 mb-6">
+          <Home size={24} className="text-indigo-600" />
+          <div>
+            <h2 className="text-lg font-semibold text-gray-800">Home Assistant</h2>
+            <p className="text-sm text-gray-500">
+              El navegador llama a HA directamente — funciona en la red local
+            </p>
+          </div>
+        </div>
+
+        {/* Toggle enable */}
+        <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg mb-4">
+          <div>
+            <p className="font-medium text-gray-800">Activar integración</p>
+            <p className="text-xs text-gray-500">Al canjear un premio con acción HA, el browser la ejecuta</p>
+          </div>
+          <button
+            onClick={() => updateConfig({ enabled: !config.enabled })}
+            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${
+              config.enabled ? 'bg-indigo-600' : 'bg-gray-300'
+            }`}
+          >
+            <span
+              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                config.enabled ? 'translate-x-6' : 'translate-x-1'
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* URL */}
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            URL de Home Assistant
+          </label>
+          <input
+            type="url"
+            value={config.url}
+            onChange={e => updateConfig({ url: e.target.value })}
+            placeholder="http://homeassistant.local:8123"
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none font-mono"
+          />
+          <p className="text-xs text-gray-400 mt-1">
+            El navegador se conecta desde la red local — usa la IP local o homeassistant.local
+          </p>
+        </div>
+
+        {/* Token */}
+        <div className="mb-5">
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Long-Lived Access Token
+          </label>
+          <textarea
+            value={config.token}
+            onChange={e => updateConfig({ token: e.target.value })}
+            placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            rows={3}
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none font-mono resize-none"
+          />
+          <p className="text-xs text-gray-400 mt-1">
+            Perfil HA → Long-Lived Access Tokens → Crear token
+          </p>
+        </div>
+
+        {/* Test button + result */}
+        <div className="flex items-center gap-3">
+          <button
+            onClick={testConnection}
+            disabled={testing || !config.url || !config.token}
+            className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {testing ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <Home size={16} />
+            )}
+            Probar conexión
+          </button>
+
+          {testResult && (
+            <div className={`flex items-center gap-2 text-sm font-medium ${
+              testResult.ok ? 'text-green-600' : 'text-red-600'
+            }`}>
+              {testResult.ok
+                ? <CheckCircle size={16} />
+                : <XCircle size={16} />
+              }
+              {testResult.message}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Info box */}
+      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-800 space-y-2">
+        <p className="font-semibold">¿Cómo configurar un premio con acción HA?</p>
+        <p>Los premios con campo <code className="bg-blue-100 px-1 rounded">homeAssistantAction</code> en la base de datos se ejecutan automáticamente al canjearse.</p>
+        <p className="font-medium mt-2">Ejemplo para "30 min TV Bonus":</p>
+        <pre className="bg-white rounded p-2 text-xs overflow-x-auto border border-blue-200">{`{"type":"increment_sensor","entity_id":"sensor.tv_current_balance","value":30}`}</pre>
+        <p className="font-medium mt-2">Ejemplo para "YouTube + 30 min TV":</p>
+        <pre className="bg-white rounded p-2 text-xs overflow-x-auto border border-blue-200">{`{"type":"composite","entity_id":"","actions":[{"type":"increment_sensor","entity_id":"sensor.tv_current_balance","value":30},{"type":"call_service","entity_id":"switch.youtube_lock","service":"switch.turn_off"}]}`}</pre>
+        <p className="text-xs text-blue-600 mt-2">
+          Edita el campo <code>ha_action</code> directamente en MySQL o pide al admin que lo configure.
+        </p>
+      </div>
+    </div>
+  );
+}
 
 export default AdminPanel;
