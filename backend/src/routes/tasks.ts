@@ -64,14 +64,22 @@ router.put('/pricing-config', async (req: Request, res: Response) => {
   try {
     const allowed: Record<string, string> = {
       enabled: 'enabled',
+      rewardsEnabled: 'rewards_enabled',
       lookbackDays: 'lookback_days',
       weightCompletion: 'weight_completion',
       weightDifficulty: 'weight_difficulty',
+      weightRedemption: 'weight_redemption',
       completionThresholdLow: 'completion_threshold_low',
       completionThresholdHigh: 'completion_threshold_high',
+      rewardThresholdLow: 'reward_threshold_low',
+      rewardThresholdHigh: 'reward_threshold_high',
       minMultiplier: 'min_multiplier',
       maxMultiplier: 'max_multiplier',
       maxDailyChange: 'max_daily_change',
+      cooldownDays: 'cooldown_days',
+      cooldownStrength: 'cooldown_strength',
+      idleBoostAfterDays: 'idle_boost_after_days',
+      idleBoostStrength: 'idle_boost_strength',
       cronExpression: 'cron_expression',
       cronTimezone: 'cron_timezone',
     };

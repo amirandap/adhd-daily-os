@@ -70,6 +70,10 @@ export interface Reward {
   description?: string;
   order?: number;
   homeAssistantAction?: Record<string, unknown>;
+  // Dynamic pricing (ver docs/DYNAMIC_PRICING.md)
+  baseCost?: number;
+  priceTrend?: 'up' | 'down' | 'stable';
+  lastPriceChange?: string;
 }
 
 // Modelo de categoría de recompensa
@@ -179,6 +183,10 @@ export type PriceChangeReason =
   | 'high_completion'
   | 'difficult_feedback'
   | 'easy_feedback'
+  | 'high_redemption'
+  | 'low_redemption'
+  | 'idle_boost'
+  | 'cooldown_to_base'
   | 'combined'
   | 'no_change';
 
@@ -198,18 +206,40 @@ export interface PriceHistoryEntry {
   taskEmoji?: string;
 }
 
+export interface RewardPriceHistoryEntry {
+  id: string;
+  rewardId: string;
+  childId: number;
+  oldCost: number;
+  newCost: number;
+  reason: PriceChangeReason;
+  redemptionRate7d: number | null;
+  delta: number | null;
+  appliedAt: string;
+  rewardName?: string;
+  rewardEmoji?: string;
+}
+
 export interface PricingConfigDTO {
   id?: string;
   childId: number;
   enabled: boolean;
+  rewardsEnabled: boolean;
   lookbackDays: number;
   weightCompletion: number;
   weightDifficulty: number;
+  weightRedemption: number;
   completionThresholdLow: number;
   completionThresholdHigh: number;
+  rewardThresholdLow: number;
+  rewardThresholdHigh: number;
   minMultiplier: number;
   maxMultiplier: number;
   maxDailyChange: number;
+  cooldownDays: number;
+  cooldownStrength: number;
+  idleBoostAfterDays: number;
+  idleBoostStrength: number;
   cronExpression: string;
   cronTimezone: string;
 }

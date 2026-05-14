@@ -17,10 +17,12 @@ import { pool } from '../services/mysql.js';
 import { invalidateTableCache } from '../utils/cache.js';
 import {
   calculateNewPrice,
+  calculateNewRewardPrice,
   priceTrendOf,
   DEFAULT_CONFIG,
   type PricingConfig,
   type PricingResult,
+  type RewardPricingResult,
 } from '../services/dynamicPricing.js';
 
 // ─────────────────────────────────────────────────────────────
@@ -30,14 +32,22 @@ import {
 interface ChildConfigRow {
   child_id: number;
   enabled: number;
+  rewards_enabled: number;
   lookback_days: number;
   weight_completion: number | string;
   weight_difficulty: number | string;
+  weight_redemption: number | string;
   completion_threshold_low: number | string;
   completion_threshold_high: number | string;
+  reward_threshold_low: number | string;
+  reward_threshold_high: number | string;
   min_multiplier: number | string;
   max_multiplier: number | string;
   max_daily_change: number | string;
+  cooldown_days: number;
+  cooldown_strength: number | string;
+  idle_boost_after_days: number;
+  idle_boost_strength: number | string;
   cron_expression: string;
   cron_timezone: string;
 }
@@ -47,12 +57,27 @@ interface TaskRow {
   child_id: number;
   coins: number;
   base_coins: number | null;
+  last_price_change: Date | string | null;
+}
+
+interface RewardRow {
+  id: string;
+  child_id: number;
+  cost: number;
+  base_cost: number | null;
+  last_price_change: Date | string | null;
 }
 
 interface SignalRow {
   total: number;
   completed: number;
   avg_diff: number | null;
+  days_since_last_completion: number | null;
+}
+
+interface RewardSignalRow {
+  redemptions: number;
+  days_since_last_redemption: number | null;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -62,16 +87,30 @@ interface SignalRow {
 const num = (v: number | string): number =>
   typeof v === 'number' ? v : parseFloat(v);
 
+function daysSince(ts: Date | string | null | undefined): number | null {
+  if (!ts) return null;
+  const t = typeof ts === 'string' ? new Date(ts).getTime() : ts.getTime();
+  if (Number.isNaN(t)) return null;
+  return Math.max(0, (Date.now() - t) / 86_400_000);
+}
+
 function configFromRow(row: ChildConfigRow): PricingConfig {
   return {
     lookbackDays: row.lookback_days,
     weightCompletion: num(row.weight_completion),
     weightDifficulty: num(row.weight_difficulty),
+    weightRedemption: num(row.weight_redemption),
     completionThresholdLow: num(row.completion_threshold_low),
     completionThresholdHigh: num(row.completion_threshold_high),
+    rewardThresholdLow: num(row.reward_threshold_low),
+    rewardThresholdHigh: num(row.reward_threshold_high),
     minMultiplier: num(row.min_multiplier),
     maxMultiplier: num(row.max_multiplier),
     maxDailyChange: num(row.max_daily_change),
+    cooldownDays: row.cooldown_days,
+    cooldownStrength: num(row.cooldown_strength),
+    idleBoostAfterDays: row.idle_boost_after_days,
+    idleBoostStrength: num(row.idle_boost_strength),
   };
 }
 
@@ -84,18 +123,25 @@ async function loadConfigs(): Promise<ChildConfigRow[]> {
 
 async function loadTasksForChild(childId: number): Promise<TaskRow[]> {
   const [rows] = await pool.execute(
-    `SELECT id, child_id, coins, base_coins FROM tasks WHERE child_id = ?`,
+    `SELECT id, child_id, coins, base_coins, last_price_change FROM tasks WHERE child_id = ?`,
     [childId]
   );
   return rows as TaskRow[];
 }
 
+async function loadRewardsForChild(childId: number): Promise<RewardRow[]> {
+  const [rows] = await pool.execute(
+    `SELECT id, child_id, cost, base_cost, last_price_change FROM rewards WHERE child_id = ?`,
+    [childId]
+  );
+  return rows as RewardRow[];
+}
+
 /**
  * Calcula señales para una tarea desde activity_log.
- *  - total      = días distintos en la ventana (= lookbackDays)
- *  - completed  = días distintos con al menos un complete
- *  - avg_diff   = promedio numérico del difficulty_feedback
- *                 (angry=-1, neutral=0, happy=+1)
+ *  - completed                  = días distintos con al menos un complete
+ *  - avg_diff                   = promedio numérico del difficulty_feedback
+ *  - days_since_last_completion = (now - max(timestamp)) en días, null si nunca
  */
 async function loadSignals(
   taskId: string,
@@ -124,12 +170,59 @@ async function loadSignals(
     [taskId, childId, lookbackDays]
   );
   const r = (rows as any[])[0];
+
+  // Días desde la última completación (sin restricción de ventana, para idle boost)
+  const [lastRows] = await pool.execute(
+    `SELECT MAX(timestamp) AS last_ts
+     FROM activity_log
+     WHERE task_id = ? AND child_id = ? AND type = 'task' AND action = 'complete'`,
+    [taskId, childId]
+  );
+  const lastTs = (lastRows as any[])[0]?.last_ts ?? null;
+
   return {
     total: lookbackDays,
     completed: Number(r?.completed ?? 0),
-    avg_diff: r?.avg_diff === null || r?.avg_diff === undefined
-      ? null
-      : Number(r.avg_diff),
+    avg_diff: r?.avg_diff === null || r?.avg_diff === undefined ? null : Number(r.avg_diff),
+    days_since_last_completion: daysSince(lastTs),
+  };
+}
+
+/**
+ * Señales de redención para un reward.
+ *   - redemptions               = total de redenciones en la ventana
+ *   - days_since_last_redemption= idle (informativo)
+ */
+async function loadRewardSignals(
+  rewardId: string,
+  childId: number,
+  lookbackDays: number
+): Promise<RewardSignalRow> {
+  const [rows] = await pool.execute(
+    `
+    SELECT COUNT(*) AS redemptions
+    FROM activity_log
+    WHERE reward_id = ?
+      AND child_id = ?
+      AND type = 'reward'
+      AND action = 'redeem'
+      AND timestamp >= (CURRENT_DATE - INTERVAL ? DAY)
+    `,
+    [rewardId, childId, lookbackDays]
+  );
+  const redemptions = Number((rows as any[])[0]?.redemptions ?? 0);
+
+  const [lastRows] = await pool.execute(
+    `SELECT MAX(timestamp) AS last_ts
+     FROM activity_log
+     WHERE reward_id = ? AND child_id = ? AND type = 'reward' AND action = 'redeem'`,
+    [rewardId, childId]
+  );
+  const lastTs = (lastRows as any[])[0]?.last_ts ?? null;
+
+  return {
+    redemptions,
+    days_since_last_redemption: daysSince(lastTs),
   };
 }
 
@@ -181,6 +274,51 @@ async function persistAdjustment(
   }
 }
 
+async function persistRewardAdjustment(
+  reward: RewardRow,
+  result: RewardPricingResult,
+  signal: RewardSignalRow,
+  lookbackDays: number
+): Promise<void> {
+  const trend = priceTrendOf(result.oldCost, result.newCost);
+  const rate = lookbackDays > 0 ? signal.redemptions / lookbackDays : 0;
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    await conn.execute(
+      `UPDATE rewards
+       SET cost = ?, price_trend = ?, last_price_change = NOW()
+       WHERE id = ?`,
+      [result.newCost, trend, reward.id]
+    );
+
+    await conn.execute(
+      `INSERT INTO reward_price_history
+        (reward_id, child_id, old_cost, new_cost, reason,
+         redemption_rate_7d, delta)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        reward.id,
+        reward.child_id,
+        result.oldCost,
+        result.newCost,
+        result.reason,
+        rate,
+        result.delta,
+      ]
+    );
+
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
 // ─────────────────────────────────────────────────────────────
 // Núcleo: ejecutar el ajuste para un niño
 // ─────────────────────────────────────────────────────────────
@@ -213,6 +351,8 @@ export async function runDailyAdjustmentForChild(
           currentCoins: task.coins,
           completionRate7d: completionRate,
           avgDifficulty: signal.avg_diff,
+          daysSinceLastCompletion: signal.days_since_last_completion,
+          daysSinceLastPriceChange: daysSince(task.last_price_change),
         },
         config
       );
@@ -228,7 +368,58 @@ export async function runDailyAdjustmentForChild(
   }
 
   invalidateTableCache('tasks');
-  return { processed: tasks.length, changed };
+
+  // ── Rewards ──────────────────────────────────────────────
+  let rewardsChanged = 0;
+  let rewardsProcessed = 0;
+  if (configRow.rewards_enabled) {
+    const rewards = await loadRewardsForChild(configRow.child_id);
+    rewardsProcessed = rewards.length;
+
+    for (const reward of rewards) {
+      try {
+        const baseCost = reward.base_cost ?? reward.cost;
+        if (reward.base_cost === null) {
+          await pool.execute(
+            `UPDATE rewards SET base_cost = ? WHERE id = ?`,
+            [baseCost, reward.id]
+          );
+        }
+
+        const rSignal = await loadRewardSignals(reward.id, reward.child_id, config.lookbackDays);
+        const redemptionRate = config.lookbackDays > 0
+          ? rSignal.redemptions / config.lookbackDays
+          : 0;
+
+        const rResult = calculateNewRewardPrice(
+          {
+            rewardId: reward.id,
+            baseCost,
+            currentCost: reward.cost,
+            redemptionRate,
+            daysSinceLastRedemption: rSignal.days_since_last_redemption,
+            daysSinceLastPriceChange: daysSince(reward.last_price_change),
+          },
+          config
+        );
+
+        await persistRewardAdjustment(reward, rResult, rSignal, config.lookbackDays);
+        if (rResult.changed) rewardsChanged++;
+      } catch (err) {
+        console.error(
+          `[DynamicPricing] Error en reward ${reward.id} (child ${configRow.child_id}):`,
+          err
+        );
+      }
+    }
+
+    invalidateTableCache('rewards');
+  }
+
+  return {
+    processed: tasks.length + rewardsProcessed,
+    changed: changed + rewardsChanged,
+  };
 }
 
 /** Punto de entrada manual (botón "ejecutar ahora" en el dashboard parental). */
@@ -238,7 +429,7 @@ export async function runDailyAdjustmentForAllChildren(): Promise<void> {
     try {
       const { processed, changed } = await runDailyAdjustmentForChild(cfg);
       console.log(
-        `[DynamicPricing] child ${cfg.child_id}: ${changed}/${processed} tareas ajustadas`
+        `[DynamicPricing] child ${cfg.child_id}: ${changed}/${processed} elementos ajustados (tareas + rewards)`
       );
     } catch (err) {
       console.error(`[DynamicPricing] child ${cfg.child_id} fallo:`, err);
@@ -302,7 +493,7 @@ export async function startDynamicPricingScheduler(): Promise<void> {
         runDailyAdjustmentForChild(cfg)
           .then(({ processed, changed }) => {
             console.log(
-              `[DynamicPricing] child ${cfg.child_id}: ${changed}/${processed} tareas ajustadas`
+              `[DynamicPricing] child ${cfg.child_id}: ${changed}/${processed} elementos ajustados (tareas + rewards)`
             );
           })
           .catch(err =>

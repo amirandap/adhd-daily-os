@@ -15,7 +15,8 @@ import type {
   RedeemRewardDTO,
   ApiResponse,
   PriceHistoryEntry,
-  PricingConfigDTO
+  PricingConfigDTO,
+  RewardPriceHistoryEntry
 } from '../../models';
 import { environment } from '../config/environment';
 import { Logger } from '../../utils/logger';
@@ -368,6 +369,19 @@ export const RewardRepository = {
       `/api/rewards/${rewardId}/redeem`,
       { rewardId }
     );
+  },
+
+  /**
+   * Historial de precios dinámicos de rewards (todos los cambios recientes)
+   */
+  getPriceHistory: async (limit: number = 50): Promise<RewardPriceHistoryEntry[]> => {
+    return ApiClient.get<RewardPriceHistoryEntry[]>(`/api/rewards/price-history?limit=${limit}`);
+  },
+  /**
+   * Historial de precios para un reward específico
+   */
+  getPriceHistoryForReward: async (rewardId: string, limit: number = 30): Promise<RewardPriceHistoryEntry[]> => {
+    return ApiClient.get<RewardPriceHistoryEntry[]>(`/api/rewards/${rewardId}/price-history?limit=${limit}`);
   },
 };
 
