@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Save } from 'lucide-react';
+import { IconDisplay } from './IconDisplay';
 
 interface RewardCategory {
   id: string;
@@ -126,17 +127,36 @@ const CreateRewardModal: React.FC<CreateRewardModalProps> = ({ isOpen, onClose, 
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Emoji <span className="text-red-500">*</span>
+                Ícono <span className="text-red-500">*</span>
               </label>
-              <input
-                type="text"
-                value={formData.emoji}
-                onChange={(e) => setFormData({ ...formData, emoji: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 text-4xl text-center focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                maxLength={2}
-                placeholder="🎁"
-              />
-              <p className="text-xs text-gray-500 mt-1">Elige un emoji atractivo</p>
+              <div className="flex items-center gap-2 mb-1">
+                <input
+                  type="text"
+                  value={formData.emoji}
+                  onChange={(e) => setFormData({ ...formData, emoji: e.target.value })}
+                  className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-2xl text-center focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  placeholder="🎁 o /icons/youtube.svg"
+                />
+                <div className="w-12 h-12 border-2 border-purple-200 rounded-lg flex items-center justify-center bg-purple-50 flex-shrink-0">
+                  <IconDisplay icon={formData.emoji || '🎁'} size={36} />
+                </div>
+              </div>
+              <p className="text-xs text-gray-500 mb-1">Emoji o ruta de ícono custom</p>
+              <div className="flex flex-wrap gap-1">
+                {['/icons/youtube.svg','📺','/icons/bicicross.svg','/icons/futbol.svg','⚽','🎮','📱','🍦','🏊','🎬','🧱','📚','🎨','👑'].map(ic => (
+                  <button
+                    key={ic}
+                    type="button"
+                    onClick={() => setFormData({ ...formData, emoji: ic })}
+                    className={`w-9 h-9 rounded-lg border-2 flex items-center justify-center hover:border-purple-400 transition-colors ${
+                      formData.emoji === ic ? 'border-purple-500 bg-purple-50' : 'border-gray-200 bg-white'
+                    }`}
+                    title={ic}
+                  >
+                    <IconDisplay icon={ic} size={22} />
+                  </button>
+                ))}
+              </div>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -224,7 +244,7 @@ const CreateRewardModal: React.FC<CreateRewardModalProps> = ({ isOpen, onClose, 
             <p className="text-sm font-medium text-purple-900 mb-2">Vista Previa:</p>
             <div className="bg-white rounded-lg p-3 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <span className="text-3xl">{formData.emoji || '🎁'}</span>
+                <IconDisplay icon={formData.emoji || '🎁'} size={36} />
                 <div>
                   <div className="font-medium text-gray-800">{formData.name || 'Nombre de la recompensa'}</div>
                   <div className="text-sm text-gray-600">{formData.type || 'Tipo de recompensa'}</div>

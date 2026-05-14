@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import { TaskContext } from './context';
 import type { TaskContextType } from './taskTypes';
 import type { DifficultyFeedback, Task, ProgressRecord } from '../../models/interfaces';
+import { TaskActivationService } from '../../services/task-activation.service';
 
 // React Query hooks
 import {
@@ -137,6 +138,7 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
 
     return tasks
       .filter(task => !filters.category || task.skillId === filters.category)
+      .filter(task => TaskActivationService.isTaskActiveToday(task))
       .filter(task => {
         if (!filters.searchQuery) return true;
         const query = filters.searchQuery.toLowerCase();

@@ -15,7 +15,7 @@ export interface HABrowserConfig {
 }
 
 export interface HAAction {
-  type: 'increment_sensor' | 'call_service' | 'toggle_entity' | 'composite';
+  type: 'increment_sensor' | 'call_service' | 'toggle_entity' | 'composite' | 'disable_automation_temporarily';
   entity_id: string;
   value?: number;
   service?: string;
@@ -114,6 +114,18 @@ export async function executeHAAction(action: HAAction): Promise<boolean> {
           const ok = await executeHAAction(nested);
           if (!ok) return false;
         }
+        return true;
+      }
+
+      case 'disable_automation_temporarily': {
+        const minutes = action.value ?? 30;
+        const turned = await callService('automation.turn_off', action.entity_id);
+        if (!turned) return false;
+        setTimeout(() => {
+          callService('automation.turn_on', action.entity_id).catch(() => {
+            console.warn(`[HA Browser] No se pudo reactivar automatización ${action.entity_id}`);
+          });
+        }, minutes * 60 * 1000);
         return true;
       }
 

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Rueda trasera -->
+  <circle cx="24" cy="72" r="18" fill="none" stroke="#E05A00" stroke-width="5"/>
+  <circle cx="24" cy="72" r="4" fill="#E05A00"/>
+  <!-- Rueda delantera -->
+  <circle cx="76" cy="72" r="18" fill="none" stroke="#E05A00" stroke-width="5"/>
+  <circle cx="76" cy="72" r="4" fill="#E05A00"/>
+  <!-- Marco del bike -->
+  <line x1="24" y1="72" x2="50" y2="40" stroke="#CC4400" stroke-width="5" stroke-linecap="round"/>
+  <line x1="50" y1="40" x2="76" y2="72" stroke="#CC4400" stroke-width="5" stroke-linecap="round"/>
+  <line x1="50" y1="40" x2="50" y2="54" stroke="#CC4400" stroke-width="4.5" stroke-linecap="round"/>
+  <line x1="50" y1="54" x2="36" y2="72" stroke="#CC4400" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Manubrio -->
+  <line x1="72" y1="44" x2="80" y2="44" stroke="#333" stroke-width="5" stroke-linecap="round"/>
+  <line x1="76" y1="44" x2="76" y2="56" stroke="#333" stroke-width="4" stroke-linecap="round"/>
+  <!-- Asiento -->
+  <line x1="44" y1="38" x2="56" y2="38" stroke="#333" stroke-width="5" stroke-linecap="round"/>
+  <!-- Piloto (cabeza) -->
+  <circle cx="68" cy="28" r="9" fill="#FFCC80" stroke="#E05A00" stroke-width="2"/>
+  <!-- Casco -->
+  <path d="M60,26 Q68,14 76,26" fill="#E05A00" stroke="none"/>
+  <!-- Cuerpo inclinado -->
+  <line x1="68" y1="37" x2="76" y2="44" stroke="#FFCC80" stroke-width="4" stroke-linecap="round"/>
+</svg>

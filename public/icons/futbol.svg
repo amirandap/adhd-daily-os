@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Cancha / campo -->
+  <circle cx="50" cy="50" r="46" fill="#4CAF50"/>
+  <circle cx="50" cy="50" r="46" fill="none" stroke="white" stroke-width="3"/>
+  <!-- Pentagones negros -->
+  <polygon points="50,10 58,16 55,26 45,26 42,16" fill="#222"/>
+  <polygon points="82,30 88,38 84,48 74,46 72,36" fill="#222"/>
+  <polygon points="74,68 84,66 88,76 82,84 74,78" fill="#222"/>
+  <polygon points="50,84 55,74 65,74 68,84 58,90" fill="#222"/>
+  <polygon points="26,78 18,84 12,76 16,66 26,68" fill="#222"/>
+  <polygon points="16,48 6,46 2,36 8,28 18,30" fill="#222"/>
+  <polygon points="28,16 42,16 45,26 34,34 24,28" fill="#222"/>
+  <!-- Hexágono central blanco (costura) -->
+  <polygon points="50,26 62,34 58,48 42,48 38,34" fill="white" opacity="0.15"/>
+</svg>
