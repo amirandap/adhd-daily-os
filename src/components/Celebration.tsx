@@ -30,6 +30,16 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
   const cleanupRef = useRef<(() => void) | null>(null);
   const isRegisteredRef = useRef(false);
 
+  // Contador que se incrementa SOLO al pasar de oculto → visible. Se usa como
+  // dependencia de los useMemo de posiciones aleatorias para que se
+  // recalculen una sola vez por celebración (no en cada render ni al cerrar).
+  const [celebrationKey, setCelebrationKey] = useState(0);
+  useEffect(() => {
+    if (isVisible) {
+      setCelebrationKey((k) => k + 1);
+    }
+  }, [isVisible]);
+
   // Memoizar las posiciones aleatorias de los emojis y sparkles para que NO
   // se recalculen en cada render (cada parent state change re-randomizaba todo
   // y forzaba a Framer Motion a reiniciar las animaciones, lo que tira CPU/GPU
@@ -43,10 +53,9 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
         y: (Math.random() - 0.5) * 300,
         rotate: Math.random() * 360,
       })),
-    // Recalcular solo cuando se inicia una nueva celebración. `isVisible` se
-    // usa intencionalmente como gatillo aunque no aparezca en el cuerpo.
+    // celebrationKey se usa intencionalmente como gatillo de recálculo
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isVisible]
+    [celebrationKey]
   );
 
   const sparkles = useMemo(
@@ -57,7 +66,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
         top: `${Math.random() * 100}%`,
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isVisible]
+    [celebrationKey]
   );
 
   // Cleanup general en unmount o hot reload
