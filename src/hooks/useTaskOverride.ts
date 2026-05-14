@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { soundPlayer } from '../utils/sounds';
 
 interface UseTaskOverrideOptions {
@@ -39,6 +39,8 @@ export const useTaskOverride = (options: UseTaskOverrideOptions = {}): UseTaskOv
   const [password, setPassword] = useState('');
   const [passwordError, setPasswordError] = useState(false);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Ref al timer del reset de error para poder limpiarlo en unmount
+  const errorResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Función para iniciar el long press
   const handleLongPressStart = useCallback(() => {
@@ -96,11 +98,29 @@ export const useTaskOverride = (options: UseTaskOverrideOptions = {}): UseTaskOv
       soundPlayer.playError();
       
       // Limpiar error después de 2 segundos
-      setTimeout(() => {
+      if (errorResetTimerRef.current) {
+        clearTimeout(errorResetTimerRef.current);
+      }
+      errorResetTimerRef.current = setTimeout(() => {
         setPasswordError(false);
+        errorResetTimerRef.current = null;
       }, 2000);
     }
   }, [password, expectedPassword, handleModalClose, executeOverride]);
+
+  // Limpiar timers pendientes al desmontar para evitar memory leaks
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current) {
+        clearTimeout(longPressTimerRef.current);
+        longPressTimerRef.current = null;
+      }
+      if (errorResetTimerRef.current) {
+        clearTimeout(errorResetTimerRef.current);
+        errorResetTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Función para resetear el override
   const resetOverride = useCallback(() => {

@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { memo, useState, useEffect } from 'react';
+import { memo, useState, useEffect, useRef } from 'react';
 import { 
   normalizeSkill
 } from '../utils/skillColors';
@@ -132,6 +132,10 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
   const [showCelebration, setShowCelebration] = useState(false);
   const [wasCompleted, setWasCompleted] = useState(task.completed);
   const [celebrationPhrase, setCelebrationPhrase] = useState('');
+  // Ref al timer del toast de celebración para poder limpiarlo
+  // (evita setState sobre componente desmontado y acumulación de timers
+  // si la tarea cambia rápidamente entre completada/no completada)
+  const celebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   
   // Hook personalizado para manejar override de manera consistente
   const override = useTaskOverride({
@@ -149,10 +153,27 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
       setCelebrationPhrase(phrase);
       setShowCelebration(true);
       soundPlayer.playTaskComplete(); // 🔊 Sonido de celebración
-      setTimeout(() => setShowCelebration(false), 1500); // Toast por 1.5s
+      // Limpiar timer previo antes de programar el siguiente
+      if (celebrationTimerRef.current) {
+        clearTimeout(celebrationTimerRef.current);
+      }
+      celebrationTimerRef.current = setTimeout(() => {
+        setShowCelebration(false);
+        celebrationTimerRef.current = null;
+      }, 1500); // Toast por 1.5s
     }
     setWasCompleted(task.completed);
   }, [task.completed, task.skillId, wasCompleted]);
+
+  // Limpiar el timer al desmontar el componente para evitar memory leak
+  useEffect(() => {
+    return () => {
+      if (celebrationTimerRef.current) {
+        clearTimeout(celebrationTimerRef.current);
+        celebrationTimerRef.current = null;
+      }
+    };
+  }, []);
   
   const positiveName = getPositiveTaskName(fixMojibake(task.name));
   const categoryColor = getCategoryColor(task.skillId || 'higiene');
