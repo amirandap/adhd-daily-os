@@ -1,0 +1,283 @@
+import { useState, useMemo } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { RewardCarousel } from "./RewardCarousel";
+import type { Reward } from "../models";
+import { CATEGORY_IDS } from "../constants";
+
+interface TimeSlotCategory {
+  id: string;
+  name: string;
+  emoji: string;
+  count: number;
+  startHour?: string;
+  endHour?: string;
+  isActive?: boolean;
+}
+
+interface ShopModalKidProps {
+  open: boolean;
+  onClose: () => void;
+  balance: number;
+  rewards: Reward[];
+  onRedeemRequest: (reward: Reward) => void;
+}
+
+// Mapear IDs de time_slot a nombres y emojis legibles
+function getCategoryInfo(timeSlotId: string): { name: string; emoji: string } {
+  // Mapeo para category_ids (MySQL)
+  const categoryIdMap: Record<string, { name: string; emoji: string }> = {
+    'cerebro-enfocado': { name: 'Cerebro Enfocado', emoji: '🎯' },
+    'cuerpo-en-marcha': { name: 'Cuerpo en Marcha', emoji: '☀️' },
+    'corazon-tranquilo': { name: 'Corazón Tranquilo', emoji: '🌙' },
+    'manos-que-piensan': { name: 'Manos que Piensan', emoji: '🌈' },
+    'modo-sueno': { name: 'Modo Sueño', emoji: '💛' },
+    'soy-responsable': { name: 'Soy Responsable', emoji: '🏠' },
+    'premios': { name: 'Premios', emoji: '💎' },
+  };
+  
+  return categoryIdMap[timeSlotId] || { name: timeSlotId, emoji: '🎯' };
+}
+
+// Verificar si un time slot está activo ahora
+function isTimeSlotActive(startHour: string, endHour: string): boolean {
+  const now = new Date();
+  const currentTime = now.getHours() * 60 + now.getMinutes();
+  
+  const [startH, startM] = startHour.split(':').map(Number);
+  const [endH, endM] = endHour.split(':').map(Number);
+  
+  const startMinutes = startH * 60 + startM;
+  const endMinutes = endH * 60 + endM;
+  
+  return currentTime >= startMinutes && currentTime < endMinutes;
+}
+
+export function ShopModalKid({
+  open,
+  onClose,
+  balance,
+  rewards,
+  onRedeemRequest,
+}: ShopModalKidProps) {
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+
+  // Construir categorías dinámicamente desde los rewards
+  const timeSlotCategories = useMemo(() => {
+    const categoryMap = new Map<string, TimeSlotCategory>();
+    
+    rewards.forEach(reward => {
+      if (reward.timeSlotId) {
+        const existing = categoryMap.get(reward.timeSlotId);
+        if (existing) {
+          existing.count++;
+        } else {
+          // Mapear IDs a nombres y emojis legibles
+          const categoryInfo = getCategoryInfo(reward.timeSlotId);
+          
+          // Parsear metadata para obtener startHour y endHour
+          let startHour: string | undefined;
+          let endHour: string | undefined;
+          let isActive = false;
+          
+          if (reward.timeSlotMetadata) {
+            try {
+              const metadata = JSON.parse(reward.timeSlotMetadata);
+              startHour = metadata.startHour;
+              endHour = metadata.endHour;
+              
+              // Verificar si está activo ahora
+              if (startHour && endHour) {
+                isActive = isTimeSlotActive(startHour, endHour);
+              }
+            } catch (error) {
+              console.error('Error parsing timeSlotMetadata:', error);
+            }
+          }
+          
+          categoryMap.set(reward.timeSlotId, {
+            id: reward.timeSlotId,
+            name: categoryInfo.name,
+            emoji: categoryInfo.emoji,
+            count: 1,
+            startHour,
+            endHour,
+            isActive
+          });
+        }
+      }
+    });
+    
+    // Convertir a array y mostrar TODAS las categorías (sin filtrar por hora)
+    // El niño puede ver todos los premios organizados por momento del día
+    const categories = Array.from(categoryMap.values());
+    
+    // Hardcode: Premios siempre primero, luego el resto ordenado alfabéticamente
+    // Usar category_id de MySQL
+    const premiosCategory = categories.find(c => c.id === CATEGORY_IDS.PREMIOS);
+    const otherCategories = categories.filter(c => c.id !== CATEGORY_IDS.PREMIOS)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    
+    return premiosCategory ? [premiosCategory, ...otherCategories] : otherCategories;
+  }, [rewards]);
+
+  // Obtener IDs de categorías activas
+  const activeCategoryIds = useMemo(() => {
+    return new Set(timeSlotCategories.map(c => c.id));
+  }, [timeSlotCategories]);
+
+  // Filtrar rewards según categoría seleccionada
+  const filteredRewards = useMemo(() => {
+    let filtered: Reward[];
+    
+    if (selectedCategory) {
+      // Si hay categoría seleccionada, filtrar por ella
+      filtered = rewards.filter(r => r.timeSlotId === selectedCategory);
+    } else {
+      // Si no hay categoría o no hay timeSlotIds, mostrar todos
+      filtered = rewards.filter(r => {
+        // Si tiene timeSlotId, verificar que esté en categorías activas
+        if (r.timeSlotId && activeCategoryIds.size > 0) {
+          return activeCategoryIds.has(r.timeSlotId);
+        }
+        // Si no tiene timeSlotId, mostrar siempre (fallback para rewards sin categoría)
+        return true;
+      });
+    }
+    
+    // Ordenar de más caros a más baratos (como solicitó el usuario)
+    return filtered.sort((a, b) => b.cost - a.cost);
+  }, [selectedCategory, rewards, activeCategoryIds]);
+
+  if (!open) return null;
+
+  return (
+    <AnimatePresence>
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-blue-900 to-purple-900"
+        data-section="shop-modal-kid"
+        onClick={onClose}
+      >
+        <motion.div
+          initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          exit={{ scale: 0.8, opacity: 0 }}
+          className="w-full h-full flex flex-col"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* HEADER - Estilo HUD/Game */}
+          <div data-section="shop-header" className="flex items-center justify-between p-3 sm:p-4">
+            {/* Título tipo cartoon */}
+            <div className="flex items-center gap-3">
+              <span className="text-5xl sm:text-6xl">🏪</span>
+              <h2 className="text-4xl sm:text-5xl font-black text-white drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]"
+                  style={{ 
+                    textShadow: '3px 3px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000',
+                    fontFamily: 'Comic Sans MS, cursive'
+                  }}>
+                TIENDA
+              </h2>
+            </div>
+
+            {/* Saldo en cápsula brillante */}
+            <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full px-5 py-2 sm:px-6 sm:py-3 border-4 border-yellow-600 shadow-lg">
+              <span className="text-3xl sm:text-4xl">🪙</span>
+              <span className="text-3xl sm:text-4xl font-black text-white tabular-nums drop-shadow-md">
+                {balance}
+              </span>
+            </div>
+
+            {/* Botón cerrar - Solo emoji */}
+            <motion.button
+              onClick={onClose}
+              whileHover={{ scale: 1.1, rotate: 90 }}
+              whileTap={{ scale: 0.9 }}
+              className="text-4xl sm:text-5xl hover:drop-shadow-xl transition-all"
+              aria-label="Cerrar tienda"
+            >
+              ❌
+            </motion.button>
+          </div>
+
+          {/* FILTROS POR CATEGORÍA */}
+          <div data-section="shop-filters" className="px-4 sm:px-8 mb-3">
+            <div className="flex gap-2 sm:gap-3 overflow-x-auto pb-2" style={{ scrollbarWidth: 'none' }}>
+              {/* Botón "Todos" */}
+              <motion.button
+                onClick={() => setSelectedCategory(null)}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                className={`
+                  flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-3 rounded-2xl font-black text-lg sm:text-xl
+                  border-4 transition-all whitespace-nowrap
+                  ${selectedCategory === null
+                    ? 'bg-gradient-to-r from-purple-500 to-pink-500 border-purple-700 text-white shadow-lg'
+                    : 'bg-white/20 border-white/30 text-white hover:bg-white/30'
+                  }
+                `}
+              >
+                <span className="text-2xl sm:text-3xl">✨</span>
+                <span>Todos</span>
+                <span className="bg-white/30 px-2 py-1 rounded-lg text-sm">
+                  {rewards.filter(r => r.timeSlotId && activeCategoryIds.has(r.timeSlotId)).length}
+                </span>
+              </motion.button>
+
+              {/* Botones de categorías */}
+              {timeSlotCategories.map((category) => (
+                <motion.button
+                  key={category.id}
+                  onClick={() => setSelectedCategory(category.id)}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className={`
+                    relative flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-3 rounded-2xl font-black text-lg sm:text-xl
+                    border-4 transition-all whitespace-nowrap
+                    ${selectedCategory === category.id
+                      ? 'bg-gradient-to-r from-blue-500 to-cyan-500 border-blue-700 text-white shadow-lg'
+                      : 'bg-white/20 border-white/30 text-white hover:bg-white/30'
+                    }
+                  `}
+                >
+                  <span className="text-2xl sm:text-3xl">{category.emoji}</span>
+                  <span>{category.name}</span>
+                  <span className="bg-white/30 px-2 py-1 rounded-lg text-sm">
+                    {category.count}
+                  </span>
+                </motion.button>
+              ))}
+            </div>
+          </div>
+
+          {/* CARRUSEL CON FLECHAS — 2 filas, powered by Embla */}
+          <div data-section="shop-carousel" className="flex-1 min-h-0 px-2 sm:px-4">
+            {filteredRewards.length === 0 ? (
+              <div className="flex items-center justify-center h-full">
+                <div className="text-center">
+                  <div className="text-8xl mb-4">😢</div>
+                  <p className="text-3xl font-black text-white">
+                    No hay premios en esta categoría
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <RewardCarousel
+                rewards={filteredRewards}
+                balance={balance}
+                onRewardClick={onRedeemRequest}
+                rows={2}
+                size="full"
+                showIcon
+                showText
+                showPrice
+                dataSection="shop-reward-carousel"
+              />
+            )}
+          </div>
+        </motion.div>
+      </motion.div>
+    </AnimatePresence>
+  );
+}

@@ -1,0 +1,18 @@
+#!/bin/sh
+
+echo "🔍 Running pre-push checks..."
+
+# Validate both frontend and backend
+echo "📦 Validating frontend..."
+npm run validate || {
+  echo "❌ Frontend validation failed."
+  exit 1
+}
+
+echo "📦 Validating backend..."
+npm run validate:backend || {
+  echo "❌ Backend validation failed."
+  exit 1
+}
+
+echo "✅ Pre-push checks passed! Ready to push."

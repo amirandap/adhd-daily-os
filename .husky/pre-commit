@@ -1,0 +1,20 @@
+#!/bin/sh
+
+echo "🔍 Running pre-commit checks..."
+
+# Run linting
+echo "📝 Running ESLint..."
+npm run lint || {
+  echo "❌ Linting failed. Please fix errors before committing."
+  echo "💡 Run 'npm run lint:fix' to auto-fix some issues."
+  exit 1
+}
+
+# Run type checking
+echo "🔧 Running TypeScript type check..."
+npm run type-check || {
+  echo "❌ Type checking failed. Please fix type errors before committing."
+  exit 1
+}
+
+echo "✅ Pre-commit checks passed!"

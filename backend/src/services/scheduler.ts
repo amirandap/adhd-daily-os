@@ -1,0 +1,329 @@
+/**
+ * Supermercado Reminder Scheduler
+ *
+ * All timing, message templates, WhatsApp recipients and phone tags are now
+ * loaded at runtime from the `supermercado_stages` database table. No rebuild
+ * is required when changing configuration — just update the row and the next
+ * scheduler tick will pick it up.
+ *
+ * Reminder rules (defaults stored in DB):
+ *  ALL states    → Only between operating_hours_start – operating_hours_end (Santo Domingo)
+ *  DRAFT         → Daily at 8:45 AM, then every remind_frequency_minutes
+ *  PENDING_ORDER → grace_minutes, then remind every remind_frequency_minutes
+ *  RECEIVING     → grace_minutes from window-open, then every remind_frequency_minutes
+ *
+ * Grace for RECEIVING is measured from the later of:
+ *   a) status_changed_at, OR
+ *   b) today's send-window open time (prevents firing when order placed before 8 AM)
+ *
+ * Messages rotate between remind_message / alt1 / alt2 / alt3 variants.
+ * Each message includes [R-HHMM] for traceability.
+ *
+ * Template variables: {tag} {mins} {link} {items} {count} {id}
+ *
+ * Uses node-cron. Registered once at server startup via startSupermercadoScheduler().
+ */
+
+import cron from 'node-cron';
+import { pool } from './mysql.js';
+import { sendWaliMessage } from './waliChat.js';
+
+// ─────────────────────────────────────────────────────────────
+// Types
+// ─────────────────────────────────────────────────────────────
+
+interface Stage {
+  id: number;
+  name: string;
+  whatsapp_group_id: string;
+  phone_tag: string;
+  grace_minutes: number;
+  remind_frequency_minutes: number;
+  announce_message: string | null;
+  remind_message: string;
+  remind_message_alt1: string | null;
+  remind_message_alt2: string | null;
+  remind_message_alt3: string | null;
+  operating_hours_start: number;
+  operating_hours_end: number;
+  active: number;
+}
+
+interface ActiveCycle {
+  id: number;
+  status: string;
+  status_changed_at: string | null;
+  last_reminder_at: string | null;
+  snoozed_until: string | null;
+}
+
+// ─────────────────────────────────────────────────────────────
+// Constant
+// ─────────────────────────────────────────────────────────────
+
+const SUPERMERCADO_LINK = 'www.example.com/chichi/supermercado';
+
+// ─────────────────────────────────────────────────────────────
+// Stage loader (reads from DB every tick — stays fresh without restart)
+// ─────────────────────────────────────────────────────────────
+
+async function getStage(name: string): Promise<Stage | null> {
+  const [rows] = await pool.execute(
+    `SELECT * FROM supermercado_stages WHERE name = ? AND active = 1 LIMIT 1`,
+    [name]
+  );
+  const list = rows as Stage[];
+  return list.length > 0 ? list[0] : null;
+}
+
+// ─────────────────────────────────────────────────────────────
+// Template engine
+// ─────────────────────────────────────────────────────────────
+
+interface TemplateVars {
+  tag?: string;
+  mins?: number;
+  link?: string;
+  items?: string;
+  count?: number;
+  id?: string;
+}
+
+function applyTemplate(template: string, vars: TemplateVars): string {
+  let result = template;
+  if (vars.tag   !== undefined) result = result.replace(/\{tag\}/g,   vars.tag);
+  if (vars.mins  !== undefined) result = result.replace(/\{mins\}/g,  String(vars.mins));
+  if (vars.link  !== undefined) result = result.replace(/\{link\}/g,  vars.link);
+  if (vars.count !== undefined) result = result.replace(/\{count\}/g, String(vars.count));
+  if (vars.id    !== undefined) result = result.replace(/\{id\}/g,    vars.id);
+  if (vars.items !== undefined) {
+    if (vars.items === '') {
+      result = result.replace(/\n\n\{items\}/g, '').replace(/\{items\}/g, '');
+    } else {
+      result = result.replace(/\{items\}/g, vars.items);
+    }
+  }
+  return result;
+}
+
+/** Pick reminder variant by rotating through available non-null alternatives */
+function pickVariant(stage: Stage, variantIndex: number): string {
+  const variants = [
+    stage.remind_message,
+    stage.remind_message_alt1,
+    stage.remind_message_alt2,
+    stage.remind_message_alt3,
+  ].filter((v): v is string => v !== null && v !== '');
+  return variants[variantIndex % variants.length];
+}
+
+/** Identifier suffix like [R-0830] stamped on every reminder */
+function makeReminderId(): string {
+  const t = new Date().toLocaleString('en-US', {
+    timeZone: 'America/Santo_Domingo',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  return `[R-${t.replace(':', '')}]`;
+}
+
+/** Format tag from E.164 phone to @number (e.g. "+15555550101" → "@15555550101") */
+function phoneToTag(phoneTag: string): string {
+  return '@' + phoneTag.replace(/^\+/, '');
+}
+
+// ─────────────────────────────────────────────────────────────
+// Time window helpers
+// ─────────────────────────────────────────────────────────────
+
+/** Returns true if current Santo Domingo time is within the stage's send window */
+function isWithinSendWindow(hourStart: number, hourEnd: number): boolean {
+  const hourStr = new Date().toLocaleString('en-US', {
+    timeZone: 'America/Santo_Domingo',
+    hour: 'numeric',
+    hour12: false,
+  });
+  const hour = parseInt(hourStr, 10);
+  return hour >= hourStart && hour < hourEnd;
+}
+
+/** Returns today's window-open time as a Date (e.g. today at 8:00 AM Santo Domingo) */
+function todayWindowOpen(hourStart: number): Date {
+  const now   = new Date();
+  const sdStr = now.toLocaleDateString('en-CA', { timeZone: 'America/Santo_Domingo' }); // YYYY-MM-DD
+  return new Date(`${sdStr}T${String(hourStart).padStart(2, '0')}:00:00-04:00`);
+}
+
+function minutesAgo(dt: Date): number {
+  return Math.floor((Date.now() - dt.getTime()) / 60_000);
+}
+
+// ─────────────────────────────────────────────────────────────
+// DB helpers
+// ─────────────────────────────────────────────────────────────
+
+async function getActiveCycle(): Promise<ActiveCycle | null> {
+  const [rows] = await pool.execute(
+    `SELECT c.id, st.name AS status, c.status_changed_at, c.last_reminder_at, c.snoozed_until
+     FROM supermercado_cycles c
+     JOIN supermercado_stages st ON c.stage_id = st.id
+     WHERE st.name NOT IN ('CLOSED')
+     ORDER BY c.id DESC LIMIT 1`
+  );
+  const list = rows as ActiveCycle[];
+  return list.length > 0 ? list[0] : null;
+}
+
+async function stampLastReminder(cycleId: number): Promise<void> {
+  await pool.execute(
+    `UPDATE supermercado_cycles SET last_reminder_at = UTC_TIMESTAMP() WHERE id = ?`,
+    [cycleId]
+  );
+}
+
+async function fetchDraftItemNames(cycleId: number): Promise<string[]> {
+  const [rows] = await pool.execute(
+    `SELECT p.name
+     FROM supermercado_cycle_items ci
+     JOIN supermercado_products p ON ci.product_id = p.id
+     WHERE ci.cycle_id = ? AND ci.to_buy = 1
+     ORDER BY p.name`,
+    [cycleId]
+  );
+  return (rows as Array<{ name: string }>).map(r => r.name);
+}
+
+function buildPayload(recipient: string, message: string) {
+  return recipient.includes('@g.us')
+    ? { group: recipient, message }
+    : { phone: recipient, message };
+}
+
+// ─────────────────────────────────────────────────────────────
+// Core reminder logic (runs every 5 min)
+// ─────────────────────────────────────────────────────────────
+
+async function runReminderCheck(): Promise<void> {
+  try {
+    const cycle = await getActiveCycle();
+    if (!cycle) return;
+
+    const { id, status, status_changed_at, last_reminder_at, snoozed_until } = cycle;
+    if (!['DRAFT', 'PENDING_ORDER', 'RECEIVING'].includes(status)) return;
+
+    // Skip reminders while snoozed
+    if (snoozed_until && new Date(snoozed_until + 'Z') > new Date()) {
+      console.log(`[Scheduler] Cycle ${id} snoozed until ${snoozed_until} UTC — skipping.`);
+      return;
+    }
+
+    // Load stage config from DB (fresh every tick)
+    const stage = await getStage(status);
+    if (!stage) {
+      console.warn(`[Scheduler] No active stage config found for status: ${status}`);
+      return;
+    }
+
+    // Respect the stage's operating hours in Santo Domingo timezone
+    if (!isWithinSendWindow(stage.operating_hours_start, stage.operating_hours_end)) return;
+
+    const changedAt    = status_changed_at ? new Date(status_changed_at) : new Date();
+    const lastRemindAt = last_reminder_at  ? new Date(last_reminder_at)  : null;
+    const nowSec       = Date.now() / 1000;
+
+    // Grace period is measured from the later of changedAt or today's window open.
+    // Prevents RECEIVING from firing immediately when the order was placed before 8 AM.
+    const windowOpen    = todayWindowOpen(stage.operating_hours_start);
+    const effectiveFrom = changedAt > windowOpen ? changedAt : windowOpen;
+    const elapsed       = nowSec - effectiveFrom.getTime() / 1000; // seconds
+
+    const sinceReminder = lastRemindAt
+      ? nowSec - lastRemindAt.getTime() / 1000
+      : Infinity;
+
+    const graceSec    = stage.grace_minutes    * 60;
+    const intervalSec = stage.remind_frequency_minutes * 60;
+
+    if (elapsed    < graceSec)    return; // still within grace period
+    if (sinceReminder < intervalSec) return; // too soon since last reminder
+
+    // Rotate variant index
+    const remindersSent = lastRemindAt
+      ? Math.floor((lastRemindAt.getTime() / 1000 - changedAt.getTime() / 1000) / intervalSec) + 1
+      : 0;
+
+    // Build items block (DRAFT only)
+    let itemsBlock = '';
+    if (status === 'DRAFT') {
+      const names = await fetchDraftItemNames(id);
+      if (names.length > 0) {
+        itemsBlock = `📋 *Artículos a pedir (${names.length}):*\n` + names.map(n => `• ${n}`).join('\n');
+      }
+    }
+
+    const remindId = makeReminderId();
+    const template = pickVariant(stage, remindersSent);
+    const message  = applyTemplate(template, {
+      tag:   phoneToTag(stage.phone_tag),
+      mins:  minutesAgo(changedAt),
+      link:  SUPERMERCADO_LINK,
+      items: itemsBlock,
+      count: itemsBlock ? itemsBlock.split('\n').length - 1 : 0,
+      id:    remindId,
+    });
+
+    const recipient = stage.whatsapp_group_id;
+    if (!recipient) return;
+
+    await sendWaliMessage(buildPayload(recipient, message));
+    await stampLastReminder(id);
+  } catch (err) {
+    console.error('[Scheduler] Error in reminder check:', err);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// Register cron jobs
+// ─────────────────────────────────────────────────────────────
+
+export function startSupermercadoScheduler(): void {
+  // ── Daily 8:45 AM: send shopping list if cycle is still DRAFT ──
+  cron.schedule('45 8 * * *', async () => {
+    try {
+      const cycle = await getActiveCycle();
+      if (!cycle || cycle.status !== 'DRAFT') return;
+
+      const stage = await getStage('DRAFT');
+      if (!stage) return;
+
+      const names = await fetchDraftItemNames(cycle.id);
+      const itemsBlock = names.length > 0
+        ? `📋 *Artículos a pedir (${names.length}):*\n` + names.map(n => `• ${n}`).join('\n')
+        : '';
+
+      const remindId = makeReminderId();
+      const message  = applyTemplate(stage.remind_message, {
+        tag:   phoneToTag(stage.phone_tag),
+        link:  SUPERMERCADO_LINK,
+        items: itemsBlock,
+        count: names.length,
+        id:    remindId,
+      });
+
+      await sendWaliMessage(buildPayload(stage.whatsapp_group_id, message));
+      await stampLastReminder(cycle.id);
+    } catch (err) {
+      console.error('[Scheduler] Daily 8:45 AM job error:', err);
+    }
+  }, { timezone: 'America/Santo_Domingo' });
+
+  // ── Every 5 minutes: chase PENDING_ORDER and RECEIVING ──
+  cron.schedule('*/5 * * * *', () => {
+    runReminderCheck().catch(err =>
+      console.error('[Scheduler] Every-5-min job error:', err)
+    );
+  });
+
+  console.warn('[Scheduler] Supermercado reminders started (DB-driven config).');
+}

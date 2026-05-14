@@ -1,0 +1,168 @@
+/**
+ * Interfaces principales para modelos de datos
+ * Single source of truth for all type definitions
+ */
+
+// ============================================
+// CATEGORIES
+// ============================================
+
+export type CategoryType = 'skill' | 'task_type' | 'reward_type' | 'time_slot';
+export type CategoryApplicableTo = 'tasks' | 'rewards' | 'both';
+
+// Modelo de categoría unificada (base)
+export interface Category {
+  id: string;
+  name: string;
+  emoji: string;
+  type?: CategoryType;
+  applicableTo?: CategoryApplicableTo;
+  description?: string;
+  orderIndex?: number;
+  metadata?: Record<string, unknown>;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+// Modelo de categoría de tarea
+export interface TaskCategory {
+  id: string;
+  name: string;
+  emoji: string;
+  description: string;
+  orderIndex?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+// Modelo de tarea
+export interface Task {
+  id: string;
+  name: string;
+  description: string;
+  skillId?: string; // FK a categories (type='skill')
+  taskTypeId?: string; // FK a categories (type='task_type')
+  coins: number;
+  emoji: string;
+  startTime?: string;
+  endTime?: string;
+  bonusTime?: number;
+  completed?: boolean;
+  order?: number;
+  displayOrder?: number;
+  daysOfWeek?: string;
+  active?: boolean;
+}
+
+// Modelo de recompensa
+export interface Reward {
+  id: string;
+  name: string;
+  rewardTypeId?: string; // FK a categories (type='reward_type')
+  timeSlotId?: string; // FK a categories (type='time_slot')
+  timeSlotMetadata?: string; // JSON string con startHour y endHour
+  cost: number;
+  emoji: string;
+  description?: string;
+  order?: number;
+  homeAssistantAction?: Record<string, unknown>;
+}
+
+// Modelo de categoría de recompensa
+export interface RewardCategory {
+  id: string;
+  name: string;
+  emoji: string;
+  orderIndex?: number;
+  startHour?: string | null;
+  endHour?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+// Tipo de feedback de dificultad
+export type DifficultyFeedback = 'angry' | 'neutral' | 'happy';
+
+// Registro de progreso
+export interface ProgressRecord {
+  taskId: string;
+  completed: boolean;
+  completedAt: string;
+  coinsEarned: number;
+  difficultyFeedback?: DifficultyFeedback;
+}
+
+// Estadísticas del usuario (fuente de verdad: GET /api/stats → SUM activity_log)
+export interface UserStats {
+  totalCoins: number;    // Net balance = SUM(coins_change)
+  availableCoins: number; // Alias de totalCoins (mismo valor del backend)
+  tasksCompleted: number;
+  currentStreak?: number;
+}
+
+// Evento de timeline
+export interface TimelineEvent {
+  id: number;
+  type: 'task_complete' | 'task_uncomplete' | 'reward_redemption';
+  timestamp: string;
+  hour: string;
+  emoji: string;
+  title: string;
+  subtitle?: string;
+  coinsChange?: number;
+  difficultyFeedback?: DifficultyFeedback;
+}
+
+// DTOs (Data Transfer Objects)
+
+// DTO para completar tarea
+export interface CompleteTaskDTO {
+  taskId: string;
+  taskName: string;
+  coins: number;
+  difficultyFeedback?: DifficultyFeedback;
+}
+
+// DTO para redimir recompensa
+export interface RedeemRewardDTO {
+  rewardId: string;
+}
+
+// Respuesta genérica de la API
+export interface ApiResponse<T> {
+  data?: T;
+  message?: string;
+  error?: string;
+  coinsRemaining?: number;
+}
+
+// ============================================
+// FORM INTERFACES (for creating/editing)
+// ============================================
+
+// Interface for creating new tasks
+export interface NewTask {
+  id?: string;
+  name: string;
+  description?: string;
+  skillId?: string;
+  taskTypeId: string;
+  coins: number;
+  emoji: string;
+  startTime?: string;
+  endTime?: string;
+  bonusTime?: number;
+  displayOrder?: number;
+}
+
+// Interface for creating new rewards
+export interface NewReward {
+  id?: string;
+  name: string;
+  rewardTypeId?: string;
+  timeSlotId?: string;
+  categoryId?: string;
+  cost: number;
+  emoji: string;
+  description?: string;
+}

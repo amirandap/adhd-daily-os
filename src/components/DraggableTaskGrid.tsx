@@ -1,0 +1,202 @@
+import { useState, useEffect, useRef } from 'react';
+import type { FC } from 'react';
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  useDroppable,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  rectSortingStrategy,
+} from '@dnd-kit/sortable';
+import { SortableTaskCard } from './SortableTaskCard';
+import type { Task } from '../models';
+
+interface DraggableTaskGridProps {
+  tasks: Task[];
+  onTaskClick: (taskId: string) => void;
+  onTaskReorder: (tasks: Task[]) => void;
+  isAvailableMap: Map<string, boolean>;
+  variant?: 'routine' | 'incentive';
+  /** When set, the grid becomes a droppable zone with this ID (for cross-section drag) */
+  droppableId?: string;
+  /** When true, skips creating its own DndContext (expects a parent DndContext) */
+  externalDnd?: boolean;
+}
+
+/**
+ * Inner grid content — separated so we can optionally wrap with DndContext
+ */
+const GridContent: FC<{
+  items: Task[];
+  displayItems: Task[];
+  isAvailableMap: Map<string, boolean>;
+  onTaskClick: (taskId: string) => void;
+  variant: 'routine' | 'incentive';
+  droppableId?: string;
+}> = ({ items, displayItems, isAvailableMap, onTaskClick, variant, droppableId }) => {
+  const { setNodeRef } = useDroppable({ id: droppableId || variant });
+
+  return (
+    <SortableContext
+      items={items.map(task => task.id)}
+      strategy={rectSortingStrategy}
+    >
+      <div 
+        ref={setNodeRef}
+        data-section="draggable-task-grid"
+        data-droppable-id={droppableId || variant}
+        className={
+          variant === 'incentive'
+            ? "grid grid-cols-2 gap-1.5 flex-1 min-h-0 overflow-y-auto overflow-x-hidden smooth-scroll p-1"
+            : "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-1.5 flex-1 min-h-0 overflow-y-auto overflow-x-hidden smooth-scroll p-1"
+        }
+        style={{
+          alignContent: 'start'
+        }}
+      >
+        {displayItems.map((task, index) => (
+          <SortableTaskCard
+            key={task.id}
+            task={task}
+            isAvailable={isAvailableMap.get(task.id) ?? true}
+            isOverdue={false}
+            onClick={() => onTaskClick(task.id)}
+            index={index}
+            variant={variant}
+          />
+        ))}
+      </div>
+    </SortableContext>
+  );
+};
+
+export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
+  tasks,
+  onTaskClick,
+  onTaskReorder,
+  isAvailableMap,
+  variant = 'routine',
+  droppableId,
+  externalDnd = false,
+}) => {
+  const [items, setItems] = useState(tasks);
+  const isReorderingRef = useRef(false);
+  // Prevents useEffect from resetting items while a drag is in progress
+  const isDraggingRef = useRef(false);
+
+  // Configurar sensores para drag and drop
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const handleDragStart = () => {
+    isDraggingRef.current = true;
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    isDraggingRef.current = false;
+    const { active, over } = event;
+
+    if (!over || active.id === over.id) {
+      return;
+    }
+
+    // Only handle if the dragged item belongs to this grid
+    const activeIndex = items.findIndex((item) => item.id === active.id);
+    if (activeIndex === -1) return;
+
+    const overIndex = items.findIndex((item) => item.id === over.id);
+    if (overIndex === -1) return;
+
+    isReorderingRef.current = true;
+
+    setItems((items) => {
+      const oldIndex = items.findIndex((item) => item.id === active.id);
+      const newIndex = items.findIndex((item) => item.id === over.id);
+
+      const reorderedItems = arrayMove(items, oldIndex, newIndex);
+      
+      const updatedItems = reorderedItems.map((item, index) => ({
+        ...item,
+        displayOrder: index + 1,
+      }));
+
+      setTimeout(() => {
+        onTaskReorder(updatedItems);
+        setTimeout(() => {
+          isReorderingRef.current = false;
+        }, 100);
+      }, 0);
+
+      return updatedItems;
+    });
+  };
+
+  // Sync items when tasks change from parent (if not reordering or dragging).
+  // Compare ordered IDs so that order-only changes (from React Query optimistic
+  // updates) also propagate correctly to local state.
+  useEffect(() => {
+    if (isReorderingRef.current || isDraggingRef.current) return;
+
+    const taskIds = tasks.map(t => t.id).join(',');
+    const itemIds = items.map(i => i.id).join(',');
+    
+    if (taskIds !== itemIds) {
+      setItems(tasks);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks]);
+
+  // Merge drag order with fresh parent data
+  const taskMap = useRef<Map<string, Task>>(new Map());
+  taskMap.current = new Map(tasks.map(t => [t.id, t]));
+  const displayItems = items.map(item => taskMap.current.get(item.id) ?? item);
+
+  // If externalDnd, skip inner DndContext (parent manages it)
+  if (externalDnd) {
+    return (
+      <GridContent
+        items={items}
+        displayItems={displayItems}
+        isAvailableMap={isAvailableMap}
+        onTaskClick={onTaskClick}
+        variant={variant}
+        droppableId={droppableId}
+      />
+    );
+  }
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onDragCancel={() => { isDraggingRef.current = false; }}
+    >
+      <GridContent
+        items={items}
+        displayItems={displayItems}
+        isAvailableMap={isAvailableMap}
+        onTaskClick={onTaskClick}
+        variant={variant}
+        droppableId={droppableId}
+      />
+    </DndContext>
+  );
+};
