@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState, useEffect } from 'react';
+import { memo, useState, useEffect } from 'react';
 import { 
   normalizeSkill
 } from '../utils/skillColors';
@@ -121,7 +121,7 @@ const getVariantStyles = (variant: CardVariant) => {
   return styles[variant];
 };
 
-export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({ 
+export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({ 
   task, 
   isAvailable, 
   isOverdue, 
@@ -461,4 +461,6 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
       />
     </motion.div>
   );
-};
+});
+
+UniversalTaskCard.displayName = 'UniversalTaskCard';
