@@ -1,10 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Settings, Plus, ThumbsUp, ThumbsDown, Grid3x3 } from 'lucide-react';
+import { Settings, Plus, ThumbsUp, ThumbsDown, Grid3x3, TrendingUp } from 'lucide-react';
 import { Logger } from '../utils/logger';
 import { IconDisplay } from './IconDisplay';
 import AdminPanel from './AdminPanel';
 import CreateTaskModal from './CreateTaskModal';
+import PriceHistoryModal from './PriceHistoryModal';
 import { useUserStats } from '../hooks/queries/useUserStats';
 import { useTimelineByDate } from '../hooks/queries/useTimeline';
 import { useCreateTask } from '../hooks/reactQuery';
@@ -51,6 +52,7 @@ export const PapaView: React.FC = () => {
   const [selectedDay, setSelectedDay] = useState<number>(new Date().getDay());
   const [showAdminPanel, setShowAdminPanel] = useState<boolean>(false);
   const [showCreateTaskModal, setShowCreateTaskModal] = useState<boolean>(false);
+  const [showPriceHistoryModal, setShowPriceHistoryModal] = useState<boolean>(false);
 
   // ============================================
   // REACT QUERY — única fuente de verdad
@@ -201,6 +203,13 @@ export const PapaView: React.FC = () => {
               title="Volver a tarjetas"
             >
               <Grid3x3 className="w-5 h-5 text-white" />
+            </button>
+            <button
+              onClick={() => setShowPriceHistoryModal(true)}
+              className="bg-white/20 backdrop-blur-sm rounded-full p-3 shadow-lg hover:bg-white/30 transition-all"
+              title="Precios dinámicos"
+            >
+              <TrendingUp className="w-5 h-5 text-white" />
             </button>
             <button 
               onClick={() => setShowAdminPanel(true)}
@@ -387,6 +396,14 @@ export const PapaView: React.FC = () => {
           onSave={handleSaveTask}
         />
       )}
+
+      {/* ============================================ */}
+      {/* MODAL HISTORIAL DE PRECIOS DINÁMICOS */}
+      {/* ============================================ */}
+      <PriceHistoryModal
+        isOpen={showPriceHistoryModal}
+        onClose={() => setShowPriceHistoryModal(false)}
+      />
 
       {/* ============================================ */}
       {/* PANEL DE ADMINISTRACIÓN */}

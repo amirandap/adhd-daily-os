@@ -62,6 +62,10 @@ export interface Task {
   order?: number; // Deprecated: usar displayOrder
   daysOfWeek?: string;
   active?: boolean;
+  // Dynamic pricing (ver docs/DYNAMIC_PRICING.md)
+  baseCoins?: number;
+  priceTrend?: 'up' | 'down' | 'stable';
+  lastPriceChange?: string;
 }
 
 // ============================================

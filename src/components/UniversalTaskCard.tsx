@@ -157,6 +157,19 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
   const positiveName = getPositiveTaskName(fixMojibake(task.name));
   const categoryColor = getCategoryColor(task.skillId || 'higiene');
   const variantStyles = getVariantStyles(variant);
+
+  // Tendencia de precio dinámico (badge 🔺/🔻)
+  // Se muestra solo cuando el algoritmo movió el precio respecto a base_coins.
+  const priceTrend: 'up' | 'down' | 'stable' = task.priceTrend ?? 'stable';
+  const showTrendBadge =
+    !task.completed &&
+    priceTrend !== 'stable' &&
+    typeof task.baseCoins === 'number' &&
+    task.baseCoins !== task.coins;
+  const trendTooltip =
+    priceTrend === 'up'
+      ? '¡Esta tarea vale más porque la has saltado!'
+      : '¡Esta tarea vale menos porque la haces siempre!';
   
   // Versión simplificada sin ventanas de tiempo
   // En esta versión simplificada, todas las tareas están dentro de ventana de tiempo
@@ -224,6 +237,21 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
       whileHover={(!task.completed && (isInTimeWindow || override.isOverridden) && isAvailable) || task.completed ? { scale: 1.02 } : {}}
       whileTap={(!task.completed && (isInTimeWindow || override.isOverridden) && isAvailable) || task.completed ? { scale: 0.98 } : {}}
     >
+      {/* Badge de tendencia de precio dinámico */}
+      {showTrendBadge && (
+        <div
+          className={`absolute top-1 left-1 z-10 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full shadow text-[10px] font-bold pointer-events-auto ${
+            priceTrend === 'up'
+              ? 'bg-red-500 text-white'
+              : 'bg-green-500 text-white'
+          }`}
+          title={trendTooltip}
+          aria-label={trendTooltip}
+        >
+          <span>{priceTrend === 'up' ? '🔺' : '🔻'}</span>
+        </div>
+      )}
+
       {/* Toast de celebración - Solo aparece temporalmente */}
       <AnimatePresence>
         {showCelebration && (

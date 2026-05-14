@@ -52,6 +52,10 @@ export interface Task {
   displayOrder?: number;
   daysOfWeek?: string;
   active?: boolean;
+  // Dynamic pricing (ver docs/DYNAMIC_PRICING.md)
+  baseCoins?: number;
+  priceTrend?: 'up' | 'down' | 'stable';
+  lastPriceChange?: string;
 }
 
 // Modelo de recompensa
@@ -165,4 +169,47 @@ export interface NewReward {
   cost: number;
   emoji: string;
   description?: string;
+}
+// ============================================
+// DYNAMIC PRICING (ver docs/DYNAMIC_PRICING.md)
+// ============================================
+
+export type PriceChangeReason =
+  | 'low_completion'
+  | 'high_completion'
+  | 'difficult_feedback'
+  | 'easy_feedback'
+  | 'combined'
+  | 'no_change';
+
+export interface PriceHistoryEntry {
+  id: string;
+  taskId: string;
+  childId: number;
+  oldCoins: number;
+  newCoins: number;
+  reason: PriceChangeReason;
+  completionRate7d: number | null;
+  avgDifficulty: number | null;
+  delta: number | null;
+  appliedAt: string;
+  // Extra fields when fetched from /api/tasks/price-history
+  taskName?: string;
+  taskEmoji?: string;
+}
+
+export interface PricingConfigDTO {
+  id?: string;
+  childId: number;
+  enabled: boolean;
+  lookbackDays: number;
+  weightCompletion: number;
+  weightDifficulty: number;
+  completionThresholdLow: number;
+  completionThresholdHigh: number;
+  minMultiplier: number;
+  maxMultiplier: number;
+  maxDailyChange: number;
+  cronExpression: string;
+  cronTimezone: string;
 }
