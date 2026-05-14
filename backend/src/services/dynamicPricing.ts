@@ -223,6 +223,7 @@ export function calculateNewPrice(
   let idle = 0;
   if (
     config.idleBoostStrength > 0 &&
+    config.idleBoostAfterDays > 0 &&
     input.daysSinceLastCompletion !== null && input.daysSinceLastCompletion !== undefined &&
     input.daysSinceLastCompletion >= config.idleBoostAfterDays
   ) {
