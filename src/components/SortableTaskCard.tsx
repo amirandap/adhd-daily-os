@@ -13,6 +13,8 @@ interface SortableTaskCardProps {
   onClick: () => void;
   index: number;
   variant?: CardVariant;
+  rouletteMultiplier?: number;
+  rouletteCompleted?: boolean;
 }
 
 export const SortableTaskCard: FC<SortableTaskCardProps> = (props) => {

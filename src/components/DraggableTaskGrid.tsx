@@ -29,6 +29,12 @@ interface DraggableTaskGridProps {
   droppableId?: string;
   /** When true, skips creating its own DndContext (expects a parent DndContext) */
   externalDnd?: boolean;
+  /** Task ID elegida por la ruleta del día (para mostrar badge 3×) */
+  rouletteTaskId?: string | null;
+  /** Multiplicador aplicado al bonus de la ruleta (default 3) */
+  rouletteMultiplier?: number;
+  /** True si el bonus de la ruleta ya fue reclamado hoy */
+  rouletteCompleted?: boolean;
 }
 
 /**
@@ -41,7 +47,10 @@ const GridContent: FC<{
   onTaskClick: (taskId: string) => void;
   variant: 'routine' | 'incentive';
   droppableId?: string;
-}> = ({ items, displayItems, isAvailableMap, onTaskClick, variant, droppableId }) => {
+  rouletteTaskId?: string | null;
+  rouletteMultiplier?: number;
+  rouletteCompleted?: boolean;
+}> = ({ items, displayItems, isAvailableMap, onTaskClick, variant, droppableId, rouletteTaskId, rouletteMultiplier, rouletteCompleted }) => {
   const { setNodeRef } = useDroppable({ id: droppableId || variant });
 
   return (
@@ -62,17 +71,22 @@ const GridContent: FC<{
           alignContent: 'start'
         }}
       >
-        {displayItems.map((task, index) => (
-          <SortableTaskCard
-            key={task.id}
-            task={task}
-            isAvailable={isAvailableMap.get(task.id) ?? true}
-            isOverdue={false}
-            onClick={() => onTaskClick(task.id)}
-            index={index}
-            variant={variant}
-          />
-        ))}
+        {displayItems.map((task, index) => {
+          const isRoulette = !!rouletteTaskId && task.id === rouletteTaskId;
+          return (
+            <SortableTaskCard
+              key={task.id}
+              task={task}
+              isAvailable={isAvailableMap.get(task.id) ?? true}
+              isOverdue={false}
+              onClick={() => onTaskClick(task.id)}
+              index={index}
+              variant={variant}
+              rouletteMultiplier={isRoulette ? (rouletteMultiplier || 3) : undefined}
+              rouletteCompleted={isRoulette ? !!rouletteCompleted : false}
+            />
+          );
+        })}
       </div>
     </SortableContext>
   );
@@ -86,6 +100,9 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
   variant = 'routine',
   droppableId,
   externalDnd = false,
+  rouletteTaskId,
+  rouletteMultiplier,
+  rouletteCompleted,
 }) => {
   const [items, setItems] = useState(tasks);
   const isReorderingRef = useRef(false);
@@ -177,6 +194,9 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
         onTaskClick={onTaskClick}
         variant={variant}
         droppableId={droppableId}
+        rouletteTaskId={rouletteTaskId}
+        rouletteMultiplier={rouletteMultiplier}
+        rouletteCompleted={rouletteCompleted}
       />
     );
   }
@@ -196,6 +216,9 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
         onTaskClick={onTaskClick}
         variant={variant}
         droppableId={droppableId}
+        rouletteTaskId={rouletteTaskId}
+        rouletteMultiplier={rouletteMultiplier}
+        rouletteCompleted={rouletteCompleted}
       />
     </DndContext>
   );
