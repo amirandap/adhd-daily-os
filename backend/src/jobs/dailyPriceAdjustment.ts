@@ -237,7 +237,7 @@ export async function runDailyAdjustmentForAllChildren(): Promise<void> {
   for (const cfg of configs) {
     try {
       const { processed, changed } = await runDailyAdjustmentForChild(cfg);
-      console.warn(
+      console.log(
         `[DynamicPricing] child ${cfg.child_id}: ${changed}/${processed} tareas ajustadas`
       );
     } catch (err) {
@@ -281,7 +281,7 @@ export async function startDynamicPricingScheduler(): Promise<void> {
       { timezone: 'America/Santo_Domingo' }
     );
     scheduledTasks.set(-1, job);
-    console.warn(
+    console.log(
       `[DynamicPricing] Cron registrado (default 0 0 * * * America/Santo_Domingo). ` +
       `Pesos: w1=${DEFAULT_CONFIG.weightCompletion} w2=${DEFAULT_CONFIG.weightDifficulty}`
     );
@@ -301,7 +301,7 @@ export async function startDynamicPricingScheduler(): Promise<void> {
       () => {
         runDailyAdjustmentForChild(cfg)
           .then(({ processed, changed }) => {
-            console.warn(
+            console.log(
               `[DynamicPricing] child ${cfg.child_id}: ${changed}/${processed} tareas ajustadas`
             );
           })
@@ -313,7 +313,7 @@ export async function startDynamicPricingScheduler(): Promise<void> {
     );
 
     scheduledTasks.set(cfg.child_id, job);
-    console.warn(
+    console.log(
       `[DynamicPricing] child ${cfg.child_id}: cron "${cfg.cron_expression}" (${cfg.cron_timezone})`
     );
   }

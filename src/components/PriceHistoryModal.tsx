@@ -250,8 +250,11 @@ const Field: FC<FieldProps> = ({ label, value, onChange, step, min, max }) => (
     <span className="font-semibold mb-1">{label}</span>
     <input
       type="number"
-      value={value}
-      onChange={e => onChange(parseFloat(e.target.value))}
+      value={Number.isFinite(value) ? value : ''}
+      onChange={e => {
+        const parsed = parseFloat(e.target.value);
+        if (Number.isFinite(parsed)) onChange(parsed);
+      }}
       step={step}
       min={min}
       max={max}
