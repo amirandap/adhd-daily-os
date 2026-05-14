@@ -9,7 +9,7 @@
  */
 
 import cron from 'node-cron';
-import { pool } from '../services/mysql.js';
+import { pool } from '../services/database.js';
 
 const PRUNE_AFTER_DAYS = 90;
 

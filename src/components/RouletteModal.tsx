@@ -36,7 +36,7 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose }
 
   // Build a long, repeating reel of tasks so the spin looks continuous
   const reel = useMemo(() => {
-    if (tasks.length === 0) return [] as Task[];
+    if (tasks.length === 0) return [];
     const repeats = Math.max(8, Math.ceil(40 / tasks.length));
     const out: Task[] = [];
     for (let i = 0; i < repeats; i += 1) out.push(...tasks);

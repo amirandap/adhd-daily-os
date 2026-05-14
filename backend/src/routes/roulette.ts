@@ -41,9 +41,10 @@ interface RouletteState {
 }
 
 function rowToState(row: DailyRouletteRow): RouletteState {
+  // DATE_FORMAT in the SELECT already returns YYYY-MM-DD as a string.
   return {
     taskId: row.task_id,
-    date: typeof row.date === 'string' ? row.date.slice(0, 10) : new Date(row.date).toISOString().slice(0, 10),
+    date: row.date,
     spunAt: row.spun_at ? new Date(row.spun_at).toISOString() : null,
     completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : null,
     multiplier: row.multiplier,
@@ -123,9 +124,9 @@ router.post('/spin', async (_req: Request, res: Response) => {
          VALUES (?, ?, ?, UTC_TIMESTAMP(), ?)`,
         [childId, taskId, today, DEFAULT_MULTIPLIER]
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       // Race condition: another request inserted first → return that entry
-      if (err && err.code === 'ER_DUP_ENTRY') {
+      if (err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === 'ER_DUP_ENTRY') {
         const winner = await getTodayEntry(childId, today);
         if (winner) return res.json(rowToState(winner));
       }
