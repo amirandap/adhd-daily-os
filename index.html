@@ -9,6 +9,13 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.svg">
     <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-32x32.svg">
     <link rel="manifest" href="/manifest.json">
+
+    <!-- Resource hints: abrir handshake con la API en paralelo a la descarga
+         de JS. En dev VITE_API_URL apunta a localhost (no aplica), en prod
+         apunta a app.example.com — preconectar ahorra ~100-300ms en la
+         primera llamada a /api en redes móviles/tablets. -->
+    <link rel="preconnect" href="https://app.example.com" crossorigin>
+    <link rel="dns-prefetch" href="https://app.example.com">
     
     <!-- Meta tags para PWA -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -20,9 +27,41 @@
     <!-- Información de la app -->
     <title>Chichi Rutinas ✨ - Rutinas Divertidas para Niños</title>
     <meta name="description" content="App divertida de rutinas diarias para niños con ADHD. ¡Gana monedas completando tareas!">
+
+    <!-- App-shell inline: mostrar algo INMEDIATAMENTE, antes de que se
+         descargue/parsee el bundle JS. Mejora First Contentful Paint en
+         tablets que históricamente veían pantalla blanca por ~1-2s. El
+         contenido es reemplazado por React al montar (#root.innerHTML). -->
+    <style>
+      html, body { margin: 0; padding: 0; height: 100%; background: #f5f3ff; }
+      #app-shell-loader {
+        position: fixed; inset: 0; display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        font-family: 'Comic Sans MS', 'Poppins', system-ui, sans-serif;
+        background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 50%, #fdf2f8 100%);
+        z-index: 0;
+      }
+      #app-shell-loader .emoji {
+        font-size: 5rem;
+        animation: chichi-bounce 1.2s ease-in-out infinite;
+      }
+      #app-shell-loader .label {
+        margin-top: 1rem; font-size: 1.25rem; color: #6b7280;
+      }
+      @keyframes chichi-bounce {
+        0%, 100% { transform: translateY(0); }
+        50%      { transform: translateY(-12px); }
+      }
+      /* Ocultar el shell en cuanto React renderice algo en #root */
+      #root:not(:empty) ~ #app-shell-loader { display: none; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="app-shell-loader" aria-hidden="true">
+      <div class="emoji">✨</div>
+      <div class="label">Cargando rutinas...</div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
