@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Plus, Edit2, Trash2, Save, X, ChevronDown, ChevronRight, Search, Home, CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import { useHomeAssistantConfig } from '../hooks/useHomeAssistantConfig';
+import { environment } from '../core/config/environment';
 import { Logger } from '../utils/logger';
 import CreateTaskModal from './CreateTaskModal';
 import CreateRewardModal from './CreateRewardModal';
@@ -972,6 +973,43 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
 function HAConfigPanel() {
   const { config, updateConfig, testing, testResult, testConnection } = useHomeAssistantConfig();
 
+  // ─── WhatsApp Scheduler toggle ────────────────────────────────────────────
+  const [waEnabled, setWaEnabled] = useState<boolean | null>(null);
+  const [waLoading, setWaLoading] = useState(false);
+  const [waError, setWaError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch(`${environment.apiUrl}/api/supermercado/stages/scheduler-config`, {
+      headers: { 'x-api-key': localStorage.getItem('adminToken') || '' },
+    })
+      .then(r => r.json())
+      .then((d: { whatsappEnabled: boolean }) => setWaEnabled(d.whatsappEnabled))
+      .catch(() => setWaError('No se pudo leer el estado'));
+  }, []);
+
+  const toggleWhatsapp = async () => {
+    if (waEnabled === null) return;
+    setWaLoading(true);
+    setWaError(null);
+    try {
+      const next = !waEnabled;
+      const res = await fetch(`${environment.apiUrl}/api/supermercado/stages/scheduler-config`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': localStorage.getItem('adminToken') || '',
+        },
+        body: JSON.stringify({ whatsappEnabled: next }),
+      });
+      if (!res.ok) throw new Error(`Error ${res.status}`);
+      setWaEnabled(next);
+    } catch (e) {
+      setWaError(e instanceof Error ? e.message : 'Error');
+    } finally {
+      setWaLoading(false);
+    }
+  };
+
   return (
     <div className="max-w-xl mx-auto space-y-6">
       <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
@@ -1066,6 +1104,53 @@ function HAConfigPanel() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* WhatsApp Scheduler Toggle */}
+      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+        <div className="flex items-center gap-3 mb-4">
+          <span className="text-2xl">💬</span>
+          <div>
+            <h2 className="text-lg font-semibold text-gray-800">Recordatorios WhatsApp</h2>
+            <p className="text-sm text-gray-500">Crons del supermercado (DRAFT 8:45 AM + cada 5 min)</p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+          <div>
+            <p className="font-medium text-gray-800">
+              {waEnabled === null ? 'Cargando...' : waEnabled ? '🟢 Activo' : '🔕 Desactivado'}
+            </p>
+            <p className="text-xs text-gray-500 mt-0.5">
+              {waEnabled
+                ? 'Los crons están enviando mensajes a WhatsApp'
+                : 'Sin mensajes hasta que lo actives'}
+            </p>
+          </div>
+          <button
+            onClick={toggleWhatsapp}
+            disabled={waLoading || waEnabled === null}
+            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors disabled:opacity-50 ${
+              waEnabled ? 'bg-green-500' : 'bg-gray-300'
+            }`}
+          >
+            {waLoading ? (
+              <Loader2 size={14} className="animate-spin mx-auto text-white" />
+            ) : (
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                  waEnabled ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            )}
+          </button>
+        </div>
+
+        {waError && (
+          <p className="mt-2 text-sm text-red-600 flex items-center gap-1">
+            <XCircle size={14} /> {waError}
+          </p>
+        )}
       </div>
 
       {/* Info box */}

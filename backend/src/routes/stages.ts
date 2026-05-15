@@ -8,8 +8,24 @@
 
 import { Router, Request, Response } from 'express';
 import { pool } from '../services/mysql.js';
+import { getWhatsappEnabled, setWhatsappEnabled } from '../services/scheduler.js';
 
 const router = Router();
+
+// ─── GET /scheduler-config ───────────────────────────────────
+router.get('/scheduler-config', (_req: Request, res: Response) => {
+  res.json({ whatsappEnabled: getWhatsappEnabled() });
+});
+
+// ─── PUT /scheduler-config ───────────────────────────────────
+router.put('/scheduler-config', (req: Request, res: Response) => {
+  const { whatsappEnabled } = req.body as { whatsappEnabled?: boolean };
+  if (typeof whatsappEnabled !== 'boolean') {
+    return res.status(400).json({ error: 'whatsappEnabled debe ser boolean' });
+  }
+  setWhatsappEnabled(whatsappEnabled);
+  res.json({ whatsappEnabled });
+});
 
 // ─── GET /stages ─────────────────────────────────────────────
 router.get('/', async (_req: Request, res: Response) => {

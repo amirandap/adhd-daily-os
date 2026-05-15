@@ -29,6 +29,18 @@ import { pool } from './mysql.js';
 import { sendWaliMessage } from './waliChat.js';
 
 // ─────────────────────────────────────────────────────────────
+// Runtime toggle — starts DISABLED. Toggle via API.
+// ─────────────────────────────────────────────────────────────
+let _whatsappEnabled = false;
+
+export function getWhatsappEnabled(): boolean { return _whatsappEnabled; }
+
+export function setWhatsappEnabled(val: boolean): void {
+  _whatsappEnabled = val;
+  console.warn(`[Scheduler] WhatsApp notifications ${val ? 'ENABLED ✅' : 'DISABLED 🔕'}.`);
+}
+
+// ─────────────────────────────────────────────────────────────
 // Types
 // ─────────────────────────────────────────────────────────────
 
@@ -206,6 +218,8 @@ function buildPayload(recipient: string, message: string) {
 
 async function runReminderCheck(): Promise<void> {
   try {
+    if (!_whatsappEnabled) return;
+
     const cycle = await getActiveCycle();
     if (!cycle) return;
 
@@ -291,6 +305,8 @@ export function startSupermercadoScheduler(): void {
   // ── Daily 8:45 AM: send shopping list if cycle is still DRAFT ──
   cron.schedule('45 8 * * *', async () => {
     try {
+      if (!_whatsappEnabled) return;
+
       const cycle = await getActiveCycle();
       if (!cycle || cycle.status !== 'DRAFT') return;
 
