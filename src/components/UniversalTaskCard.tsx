@@ -21,6 +21,8 @@ interface UniversalTaskCardProps {
   onClick: () => void;
   index: number;
   variant?: CardVariant; // 'routine' por defecto, 'incentive' para tamaño reducido
+  rouletteMultiplier?: number; // Si > 1, esta tarea fue elegida por la ruleta del día
+  rouletteCompleted?: boolean; // Si true, ya se reclamó el bonus 3× hoy
 }
 
 // Frases motivacionales para el momento de celebración (toast temporal)
@@ -127,7 +129,9 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
   isOverdue, 
   onClick, 
   index,
-  variant = 'routine'
+  variant = 'routine',
+  rouletteMultiplier,
+  rouletteCompleted = false,
 }) => {
   const [showCelebration, setShowCelebration] = useState(false);
   const [wasCompleted, setWasCompleted] = useState(task.completed);
@@ -186,6 +190,10 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
   // En esta versión simplificada, ninguna tarea está fuera de ventana
   const isPostWindow = false;
   
+  const isRouletteTask = !!rouletteMultiplier && rouletteMultiplier > 1;
+  const isRouletteActive = isRouletteTask && !rouletteCompleted;
+  const isRouletteWon = isRouletteTask && rouletteCompleted;
+
   // Estilo base de la tarjeta según estado
   const getCardStyle = () => {
     if (task.completed) {
@@ -199,6 +207,10 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
     }
     if (!isAvailable || (!isInTimeWindow && !override.isOverridden)) {
       return `bg-gray-50 border-gray-300 opacity-50`; // No disponible: gris
+    }
+    if (isRouletteActive) {
+      // Bonus de la ruleta: borde dorado pulsante para destacar la misión del día
+      return `bg-gradient-to-br from-yellow-50 to-orange-50 border-yellow-400 border-4 animate-pulse hover:shadow-xl transition-all duration-200`;
     }
     return `bg-white ${categoryColor} border-2 hover:shadow-lg transition-all duration-200`; // Disponible: color de categoría
   };
@@ -260,6 +272,31 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Badge ruleta 3× — solo cuando la tarea es la elegida del día y aún no se reclamó */}
+      {isRouletteActive && !showCelebration && (
+        <motion.div
+          initial={{ scale: 0, rotate: -20 }}
+          animate={{ scale: [1, 1.15, 1], rotate: 0 }}
+          transition={{ scale: { repeat: Infinity, duration: 1.6 }, rotate: { duration: 0.4 } }}
+          className="absolute top-1 right-1 z-20 bg-gradient-to-r from-yellow-400 to-orange-500 text-white px-2 py-0.5 rounded-full shadow-lg pointer-events-none"
+          aria-label={`Bonus ${rouletteMultiplier}x de la ruleta`}
+        >
+          <span className="text-xs font-extrabold whitespace-nowrap">
+            🎡 {rouletteMultiplier}×
+          </span>
+        </motion.div>
+      )}
+
+      {/* Badge ruleta conseguida 🏆 — bonus ya reclamado */}
+      {isRouletteWon && (
+        <div
+          className="absolute top-1 right-1 z-20 bg-yellow-500 text-white px-2 py-0.5 rounded-full shadow-md pointer-events-none"
+          aria-label="Bonus de la ruleta conseguido"
+        >
+          <span className="text-xs font-extrabold whitespace-nowrap">🏆 ¡Bonus!</span>
+        </div>
+      )}
 
       {/* Ícono de recompensa - Solo se muestra durante la celebración, luego se elimina */}
       {!task.completed && showCelebration && (

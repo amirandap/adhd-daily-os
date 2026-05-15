@@ -166,3 +166,23 @@ export interface NewReward {
   emoji: string;
   description?: string;
 }
+
+// ============================================
+// DAILY ROULETTE
+// ============================================
+
+/**
+ * Estado de la ruleta diaria de tareas incentivo.
+ * - `taskId`: tarea elegida hoy (null si todavía no se giró)
+ * - `date`: YYYY-MM-DD del día al que pertenece la entrada
+ * - `spunAt`: ISO timestamp del giro (null si no se giró)
+ * - `completedAt`: ISO timestamp cuando se reclamó el bonus 3×
+ * - `multiplier`: multiplicador de monedas (3 por defecto)
+ */
+export interface RouletteState {
+  taskId: string | null;
+  date: string;
+  spunAt: string | null;
+  completedAt: string | null;
+  multiplier: number;
+}

@@ -25,6 +25,8 @@ import { ShopModalKid } from './ShopModalKid';
 import { ConfirmationModalKid } from './ConfirmationModalKid';
 import { PurchaseToast } from './PurchaseToast';
 import { RewardsHeaderKid } from './RewardsHeaderKid';
+import { RouletteModal } from './RouletteModal';
+import { useRouletteToday, useSpinRoulette, useCompleteRouletteTask } from '../hooks/queries/useRoulette';
 import { getTaskCompletionPhrase, getExtraCoinsPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
 import { useTaskContext } from '../state/tasks';
 import { useRewardContext } from '../context/useRewardContext';
@@ -149,6 +151,12 @@ export const MVPView: FC = () => {
   const setPendingRewardKid = (v: Reward | null) => dispatchUI({ type: 'SET', key: 'pendingRewardKid', value: v });
   const setShowToast = (v: boolean) => dispatchUI({ type: 'SET', key: 'showToast', value: v });
   const setToastData = (v: { name: string; emoji: string } | null) => dispatchUI({ type: 'SET', key: 'toastData', value: v });
+
+  // 🎡 Daily Roulette state
+  const [showRouletteModal, setShowRouletteModal] = useState(false);
+  const { data: rouletteState } = useRouletteToday();
+  const spinRouletteMutation = useSpinRoulette();
+  const completeRouletteMutation = useCompleteRouletteTask();
 
   // 💡 TODO: Refactorizar estos 20 estados a un solo estado tipo enum
   // Ver: REFACTOR_MODAL_STATES_PLAN.md para el plan detallado
@@ -313,7 +321,34 @@ export const MVPView: FC = () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const taskType = task ? ((task as any).task_type_id || task.taskTypeId) : null;
       const isIncentivo = taskType === 'incentivos';
-      
+
+      // 🎡 Si es la tarea elegida por la ruleta del día y aún no se reclamó,
+      // completar vía endpoint de bonus (3× monedas).
+      const isRouletteBonus = !!(
+        rouletteState &&
+        rouletteState.taskId === taskIdToComplete &&
+        !rouletteState.completedAt
+      );
+
+      if (isRouletteBonus && task) {
+        await completeRouletteMutation.mutateAsync({
+          taskId: taskIdToComplete,
+          taskName: task.name,
+          coins: task.coins,
+          difficultyFeedback: feedback,
+        });
+        SoundService.playCoinsEarned();
+        const multiplier = rouletteState?.multiplier ?? 3;
+        const phrase: MotivationalPhrase = {
+          text: `¡BONUS ${multiplier}×!`,
+          emoji: '🏆',
+          soundEffect: '¡BOOM!',
+        };
+        setCelebrationPhrase(phrase);
+        setShowCelebration(true);
+        return;
+      }
+
       // Llamada al contexto para completar la tarea
       await completeTaskAction(taskIdToComplete, feedback);
       
@@ -813,13 +848,44 @@ export const MVPView: FC = () => {
             animate={{ opacity: 1, x: 0 }}
             className="bg-white rounded-2xl p-1.5 sm:p-2 shadow-xl flex-1 flex flex-col min-h-0"
           >
+            {/* 🎡 Botón / estado de la Ruleta del Día */}
+            {incentivoTasksWithStatus.length > 0 && (
+              <div className="mb-2 flex items-center justify-center">
+                {!rouletteState ? (
+                  <motion.button
+                    type="button"
+                    onClick={() => setShowRouletteModal(true)}
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    animate={{ scale: [1, 1.04, 1] }}
+                    transition={{ scale: { repeat: Infinity, duration: 1.8 } }}
+                    className="px-3 py-2 rounded-2xl text-white font-extrabold text-sm bg-gradient-to-r from-orange-500 to-pink-500 shadow-lg w-full max-w-[220px]"
+                  >
+                    🎡 ¡Gira la ruleta!
+                  </motion.button>
+                ) : rouletteState.completedAt ? (
+                  <div className="px-3 py-1.5 rounded-2xl text-yellow-700 font-extrabold text-sm bg-yellow-100 border-2 border-yellow-300 w-full max-w-[220px] text-center">
+                    🏆 ¡Bonus conseguido!
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowRouletteModal(true)}
+                    className="px-3 py-1.5 rounded-2xl text-orange-700 font-bold text-sm bg-orange-50 border-2 border-orange-300 w-full max-w-[220px] hover:bg-orange-100 transition-colors"
+                  >
+                    🎡 Misión activa: ver
+                  </button>
+                )}
+              </div>
+            )}
+
             {loadingIncentivos ? (
               <div className="flex items-center justify-center h-20 text-sm text-gray-400">
                 Cargando...
               </div>
             ) : incentivoTasksWithStatus.length === 0 ? (
               <div className="flex items-center justify-center h-20 text-xs text-gray-400 text-center px-2">
-                No hay tareas de incentivo disponibles
+                ¡Pídele a papá que agregue misiones! ✨
               </div>
             ) : (
               <DraggableTaskGrid
@@ -830,6 +896,9 @@ export const MVPView: FC = () => {
                 variant="incentive"
                 droppableId="incentive"
                 externalDnd
+                rouletteTaskId={rouletteState?.taskId ?? null}
+                rouletteMultiplier={rouletteState?.multiplier ?? 3}
+                rouletteCompleted={!!rouletteState?.completedAt}
               />
             )}
           </motion.div>
@@ -1018,6 +1087,24 @@ export const MVPView: FC = () => {
         reward={toastData}
         onComplete={handleToastComplete}
       />
+
+      {/* 🎡 Modal de la Ruleta del Día */}
+      {showRouletteModal && (
+        <RouletteModal
+          tasks={incentivoTasksWithStatus}
+          onSpin={async () => {
+            try {
+              const result = await spinRouletteMutation.mutateAsync();
+              const chosen = incentivoTasksWithStatus.find(t => t.id === result.taskId);
+              return chosen ?? null;
+            } catch (err) {
+              Logger.error('Error spinning roulette:', err);
+              return null;
+            }
+          }}
+          onClose={() => setShowRouletteModal(false)}
+        />
+      )}
     </div>
   );
 };

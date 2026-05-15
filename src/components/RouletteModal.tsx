@@ -1,0 +1,242 @@
+/**
+ * RouletteModal
+ *
+ * Modal con animación tipo ruleta que selecciona aleatoriamente
+ * una tarea de tipo `incentivos`. La selección real se obtiene del backend
+ * (POST /api/roulette/spin); la animación local solo decora ese resultado.
+ *
+ * Flujo:
+ *  1. Niño pulsa el botón "🎡 ¡Gira la ruleta!"
+ *  2. Se monta el modal con la lista de tareas incentivo
+ *  3. handleSpin llama al backend y, cuando responde, la animación se detiene
+ *     en la tarea elegida con confetti + sonido especial
+ *  4. Botón "¡Genial!" cierra el modal
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import Confetti from 'react-confetti';
+import type { FC } from 'react';
+import type { Task } from '../models';
+import { soundPlayer } from '../utils/sounds';
+import { IconDisplay } from './IconDisplay';
+
+interface RouletteModalProps {
+  tasks: Task[];
+  onSpin: () => Promise<Task | null>;
+  onClose: () => void;
+}
+
+const ITEM_HEIGHT = 96; // px per row in the spin column
+
+export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose }) => {
+  const [phase, setPhase] = useState<'idle' | 'spinning' | 'stopped'>('idle');
+  const [winner, setWinner] = useState<Task | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const cancelledRef = useRef(false);
+
+  // Build a long, repeating reel of tasks so the spin looks continuous
+  const reel = useMemo(() => {
+    if (tasks.length === 0) return [];
+    const repeats = Math.max(8, Math.ceil(40 / tasks.length));
+    const out: Task[] = [];
+    for (let i = 0; i < repeats; i += 1) out.push(...tasks);
+    return out;
+  }, [tasks]);
+
+  useEffect(() => () => {
+    cancelledRef.current = true;
+  }, []);
+
+  const handleSpin = async () => {
+    if (phase !== 'idle' || tasks.length === 0) return;
+    setError(null);
+    setPhase('spinning');
+    try {
+      // Soft "tick" sound at start
+      soundPlayer.playCoinsEarned();
+      const chosen = await onSpin();
+      if (cancelledRef.current) return;
+      if (!chosen) {
+        setError('No se pudo girar la ruleta. Inténtalo de nuevo.');
+        setPhase('idle');
+        return;
+      }
+      setWinner(chosen);
+      // Let the spin animation play for ~1.8s before locking in the winner
+      window.setTimeout(() => {
+        if (cancelledRef.current) return;
+        setPhase('stopped');
+        soundPlayer.playTaskComplete();
+      }, 1800);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error al girar la ruleta';
+      setError(message);
+      setPhase('idle');
+    }
+  };
+
+  // Compute the offset that lands the winner inside the visible window.
+  // The reel is repeated; we land somewhere in the middle for a longer scroll.
+  const finalOffset = useMemo(() => {
+    if (!winner || tasks.length === 0) return 0;
+    const winnerIdx = tasks.findIndex((t) => t.id === winner.id);
+    if (winnerIdx < 0) return 0;
+    const middleRepeat = Math.floor(reel.length / tasks.length / 2);
+    const flatIdx = middleRepeat * tasks.length + winnerIdx;
+    return -(flatIdx * ITEM_HEIGHT);
+  }, [winner, tasks, reel.length]);
+
+  const visibleHeight = ITEM_HEIGHT;
+
+  return (
+    <AnimatePresence>
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+        onClick={phase === 'stopped' ? onClose : undefined}
+      >
+        {phase === 'stopped' && (
+          <Confetti
+            recycle={false}
+            numberOfPieces={300}
+            gravity={0.25}
+            tweenDuration={4000}
+          />
+        )}
+
+        <motion.div
+          initial={{ scale: 0.85, opacity: 0, y: 30 }}
+          animate={{ scale: 1, opacity: 1, y: 0 }}
+          exit={{ scale: 0.85, opacity: 0, y: 30 }}
+          className="bg-gradient-to-br from-yellow-50 via-white to-orange-50 rounded-3xl shadow-2xl w-full max-w-md p-6 text-center relative overflow-hidden"
+          onClick={(e) => e.stopPropagation()}
+          style={{ fontFamily: '"Comic Sans MS", "Fredoka", sans-serif' }}
+        >
+          {/* Decorative ring */}
+          <div
+            aria-hidden
+            className="absolute -top-8 -right-8 text-7xl opacity-20 select-none"
+          >
+            🎡
+          </div>
+
+          <h2 className="text-2xl font-extrabold text-orange-600 mb-1 leading-tight">
+            🎡 La Ruleta del Día
+          </h2>
+          <p className="text-sm text-gray-600 mb-4">
+            {phase === 'idle' && '¡Gira y descubre tu misión 3× monedas!'}
+            {phase === 'spinning' && 'Girando…'}
+            {phase === 'stopped' && '¡Tu misión secreta de hoy! 🌟'}
+          </p>
+
+          {/* Spin window */}
+          <div
+            className="relative mx-auto rounded-2xl border-4 border-yellow-400 bg-white overflow-hidden shadow-inner"
+            style={{ height: visibleHeight, width: '100%' }}
+          >
+            {/* Top / bottom fade */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-3 bg-gradient-to-b from-white to-transparent z-10" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3 bg-gradient-to-t from-white to-transparent z-10" />
+            {/* Selection indicator */}
+            <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-[2px] bg-yellow-500/40 z-10" />
+
+            <motion.div
+              initial={{ y: 0 }}
+              animate={
+                phase === 'spinning'
+                  ? { y: [0, -ITEM_HEIGHT * (reel.length - 4)] }
+                  : phase === 'stopped'
+                    ? { y: finalOffset + visibleHeight / 2 - ITEM_HEIGHT / 2 }
+                    : { y: 0 }
+              }
+              transition={
+                phase === 'spinning'
+                  ? { duration: 1.6, ease: [0.22, 0.61, 0.36, 1] }
+                  : phase === 'stopped'
+                    ? { type: 'spring', stiffness: 60, damping: 14 }
+                    : { duration: 0 }
+              }
+            >
+              {reel.map((task, i) => (
+                <div
+                  key={`${task.id}-${i}`}
+                  className="flex items-center justify-center gap-3 px-3"
+                  style={{ height: ITEM_HEIGHT }}
+                >
+                  <IconDisplay
+                    icon={task.emoji}
+                    category={task.skillId}
+                    size={48}
+                    entityType="task"
+                  />
+                  <div className="text-base font-bold text-gray-800 truncate max-w-[180px]">
+                    {task.name}
+                  </div>
+                  <div className="text-yellow-600 font-extrabold whitespace-nowrap">
+                    🪙 {task.coins}
+                  </div>
+                </div>
+              ))}
+            </motion.div>
+          </div>
+
+          {phase === 'stopped' && winner && (
+            <motion.div
+              initial={{ scale: 0.6, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 180, damping: 12 }}
+              className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-yellow-400 to-orange-500 text-white font-extrabold text-lg shadow-lg"
+            >
+              🎡 BONUS 3× — gana {winner.coins * 3} 🪙
+            </motion.div>
+          )}
+
+          {error && (
+            <p className="mt-3 text-red-600 text-sm font-semibold">{error}</p>
+          )}
+
+          <div className="mt-5 flex justify-center gap-3">
+            {phase === 'idle' && (
+              <button
+                type="button"
+                onClick={handleSpin}
+                disabled={tasks.length === 0}
+                className="px-6 py-3 rounded-2xl text-white font-extrabold text-lg bg-gradient-to-r from-orange-500 to-pink-500 shadow-lg hover:scale-105 active:scale-95 transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                🎡 ¡Gira la ruleta!
+              </button>
+            )}
+            {phase === 'spinning' && (
+              <div className="px-6 py-3 rounded-2xl bg-yellow-100 text-yellow-700 font-bold">
+                ⏳ Girando…
+              </div>
+            )}
+            {phase === 'stopped' && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-6 py-3 rounded-2xl text-white font-extrabold text-lg bg-gradient-to-r from-green-500 to-emerald-500 shadow-lg hover:scale-105 active:scale-95 transition-transform"
+              >
+                ¡Genial! ✨
+              </button>
+            )}
+          </div>
+
+          {phase === 'idle' && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="mt-3 text-xs text-gray-400 hover:text-gray-600"
+            >
+              Quizás más tarde
+            </button>
+          )}
+        </motion.div>
+      </motion.div>
+    </AnimatePresence>
+  );
+};
+
+export default RouletteModal;

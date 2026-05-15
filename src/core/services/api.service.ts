@@ -13,7 +13,9 @@ import type {
   TimelineEvent,
   CompleteTaskDTO,
   RedeemRewardDTO,
-  ApiResponse 
+  ApiResponse,
+  RouletteState,
+  DifficultyFeedback
 } from '../../models';
 import { environment } from '../config/environment';
 import { Logger } from '../../utils/logger';
@@ -490,6 +492,38 @@ export const ProgressRepository = {
   }
 };
 
+// Repositorio de la ruleta diaria
+export const RouletteRepository = {
+  /**
+   * Devuelve el estado de la ruleta para hoy (o null si no hay entrada aún)
+   */
+  getToday: async (): Promise<RouletteState | null> => {
+    return ApiClient.get<RouletteState | null>('/api/roulette/today');
+  },
+
+  /**
+   * Gira la ruleta. Idempotente: si ya hay entrada para hoy, devuelve la misma.
+   */
+  spin: async (): Promise<RouletteState> => {
+    return ApiClient.post<RouletteState, Record<string, never>>('/api/roulette/spin', {});
+  },
+
+  /**
+   * Completa la tarea elegida por la ruleta aplicando el multiplicador (3×).
+   */
+  complete: async (
+    taskId: string,
+    taskName: string,
+    coins: number,
+    difficultyFeedback?: DifficultyFeedback
+  ): Promise<ApiResponse<{ coins: number; multiplier: number; coinsRemaining?: number }>> => {
+    return ApiClient.post<
+      ApiResponse<{ coins: number; multiplier: number; coinsRemaining?: number }>,
+      CompleteTaskDTO
+    >('/api/roulette/complete', { taskId, taskName, coins, difficultyFeedback });
+  },
+};
+
 // Exportación unificada de todos los repositorios
 export const ApiService = {
   Tasks: TaskRepository,
@@ -501,4 +535,5 @@ export const ApiService = {
   Timeline: TimelineRepository,
   Progress: ProgressRepository,
   Health: HealthRepository,
+  Roulette: RouletteRepository,
 };

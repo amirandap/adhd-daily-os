@@ -82,6 +82,9 @@ export const queryKeys = {
   calendarEvents: ['calendar', 'events'] as const,
   calendarTodayEvents: ['calendar', 'events', 'today'] as const,
   calendarEventsByDate: (date: string) => ['calendar', 'events', date] as const,
+
+  // Daily Roulette
+  rouletteToday: ['roulette', 'today'] as const,
 } as const;
 
 /**
