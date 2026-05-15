@@ -142,6 +142,7 @@ export interface ApiResponse<T> {
   message?: string;
   error?: string;
   coinsRemaining?: number;
+  homeAssistantActionExecuted?: boolean;
 }
 
 // ============================================

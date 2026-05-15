@@ -61,19 +61,22 @@ export function useRedeemReward() {
     },
 
     // Sincronizar con servidor
-    onSuccess: (_data, rewardId) => {
+    onSuccess: (data, rewardId) => {
       Logger.debug('✅ Recompensa redimida en el servidor:', { rewardId });
 
-      // Ejecutar acción de Home Assistant desde el navegador (puede alcanzar red local)
+      // Fallback browser HA: se activa si el backend falló la acción HA,
+      // o si el usuario tiene el browser HA explícitamente habilitado.
+      const backendHAFailed = data?.homeAssistantActionExecuted === false;
       const haConfig = getHAConfig();
-      if (haConfig.enabled) {
+      if (backendHAFailed || haConfig.enabled) {
         const rewards = queryClient.getQueryData<Reward[]>(queryKeys.rewards);
         const reward = rewards?.find(r => r.id === rewardId);
         if (reward?.homeAssistantAction) {
+          Logger.debug(`🏠 Intentando HA desde navegador (backendFailed=${backendHAFailed})...`);
           executeHAAction(reward.homeAssistantAction as unknown as HAAction).then(ok => {
             Logger.debug(ok
-              ? `🏠 HA action ejecutada para ${reward.name}`
-              : `⚠️  HA action falló para ${reward.name} (no bloquea)`
+              ? `🏠 HA browser ejecutada para ${reward.name}`
+              : `⚠️  HA browser falló para ${reward.name} (no bloquea)`
             );
           });
         }
