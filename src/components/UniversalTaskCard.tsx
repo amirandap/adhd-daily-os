@@ -109,13 +109,13 @@ const getVariantStyles = (variant: CardVariant) => {
   const styles = {
     routine: {
       iconDisplaySize: 52,
-      titleSize: 'clamp(0.65rem, 1.6vw, 0.875rem)',
+      titleSize: 'clamp(0.55rem, 1.3vw, 0.75rem)',
       buttonSize: 'clamp(2rem, 6vw, 3rem)',
       coinTextSize: '40',
     },
     incentive: {
       iconDisplaySize: 36,
-      titleSize: 'clamp(0.6rem, 1.4vw, 0.75rem)',
+      titleSize: 'clamp(0.5rem, 1.2vw, 0.7rem)',
       buttonSize: 'clamp(1.6rem, 4.5vw, 2.5rem)',
       coinTextSize: '34',
     }
@@ -455,8 +455,8 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
 
         {/* Nombre de la tarea */}
         <h3
-          className="font-bold text-gray-800 leading-tight text-center break-words w-full"
-          style={{ fontSize: 'clamp(0.75rem, 1.4vw, 1rem)' }}
+          className="font-bold text-gray-800 leading-tight text-center line-clamp-2 overflow-hidden w-full"
+          style={{ fontSize: 'clamp(0.65rem, 1.2vw, 0.875rem)' }}
         >
           {positiveName}
         </h3>
