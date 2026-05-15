@@ -52,6 +52,10 @@ export interface Task {
   displayOrder?: number;
   daysOfWeek?: string;
   active?: boolean;
+  // Dynamic pricing (ver docs/DYNAMIC_PRICING.md)
+  baseCoins?: number;
+  priceTrend?: 'up' | 'down' | 'stable';
+  lastPriceChange?: string;
 }
 
 // Modelo de recompensa
@@ -66,6 +70,10 @@ export interface Reward {
   description?: string;
   order?: number;
   homeAssistantAction?: Record<string, unknown>;
+  // Dynamic pricing (ver docs/DYNAMIC_PRICING.md)
+  baseCost?: number;
+  priceTrend?: 'up' | 'down' | 'stable';
+  lastPriceChange?: string;
 }
 
 // Modelo de categoría de recompensa
@@ -185,4 +193,74 @@ export interface RouletteState {
   spunAt: string | null;
   completedAt: string | null;
   multiplier: number;
+}
+
+// ============================================
+// DYNAMIC PRICING (ver docs/DYNAMIC_PRICING.md)
+// ============================================
+
+export type PriceChangeReason =
+  | 'low_completion'
+  | 'high_completion'
+  | 'difficult_feedback'
+  | 'easy_feedback'
+  | 'high_redemption'
+  | 'low_redemption'
+  | 'idle_boost'
+  | 'cooldown_to_base'
+  | 'combined'
+  | 'no_change';
+
+export interface PriceHistoryEntry {
+  id: string;
+  taskId: string;
+  childId: number;
+  oldCoins: number;
+  newCoins: number;
+  reason: PriceChangeReason;
+  completionRate7d: number | null;
+  avgDifficulty: number | null;
+  delta: number | null;
+  appliedAt: string;
+  // Extra fields when fetched from /api/tasks/price-history
+  taskName?: string;
+  taskEmoji?: string;
+}
+
+export interface RewardPriceHistoryEntry {
+  id: string;
+  rewardId: string;
+  childId: number;
+  oldCost: number;
+  newCost: number;
+  reason: PriceChangeReason;
+  redemptionRate7d: number | null;
+  delta: number | null;
+  appliedAt: string;
+  rewardName?: string;
+  rewardEmoji?: string;
+}
+
+export interface PricingConfigDTO {
+  id?: string;
+  childId: number;
+  enabled: boolean;
+  rewardsEnabled: boolean;
+  lookbackDays: number;
+  weightCompletion: number;
+  weightDifficulty: number;
+  weightRedemption: number;
+  completionThresholdLow: number;
+  completionThresholdHigh: number;
+  rewardThresholdLow: number;
+  rewardThresholdHigh: number;
+  minMultiplier: number;
+  maxMultiplier: number;
+  maxDailyChange: number;
+  cooldownDays: number;
+  cooldownStrength: number;
+  idleBoostAfterDays: number;
+  idleBoostStrength: number;
+  cronExpression: string;
+  cronTimezone: string;
 }

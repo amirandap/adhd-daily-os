@@ -62,6 +62,10 @@ export interface Task {
   order?: number; // Deprecated: usar displayOrder
   daysOfWeek?: string;
   active?: boolean;
+  // Dynamic pricing (ver docs/DYNAMIC_PRICING.md)
+  baseCoins?: number;
+  priceTrend?: 'up' | 'down' | 'stable';
+  lastPriceChange?: string;
 }
 
 // ============================================
@@ -89,6 +93,11 @@ export interface Reward {
     service?: string; // Para call_service (ej: "light.turn_on")
     data?: Record<string, unknown>; // Datos adicionales para el servicio
   };
+
+  // Dynamic pricing (ver docs/DYNAMIC_PRICING.md)
+  baseCost?: number;
+  priceTrend?: 'up' | 'down' | 'stable';
+  lastPriceChange?: string;
 }
 
 // ============================================

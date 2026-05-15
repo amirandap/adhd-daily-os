@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import type { Request } from 'express';
 import { startSupermercadoScheduler } from './services/scheduler.js';
+import { startDynamicPricingScheduler } from './jobs/dailyPriceAdjustment.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -236,4 +237,9 @@ app.listen(PORT, () => {
 
   // Start daily roulette reset/prune job
   startDailyRouletteReset();
+
+  // Start dynamic pricing daily adjustment job
+  startDynamicPricingScheduler().catch(err =>
+    console.error('[DynamicPricing] Failed to start scheduler:', err)
+  );
 });

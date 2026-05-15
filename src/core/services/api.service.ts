@@ -15,7 +15,10 @@ import type {
   RedeemRewardDTO,
   ApiResponse,
   RouletteState,
-  DifficultyFeedback
+  DifficultyFeedback,
+  PriceHistoryEntry,
+  PricingConfigDTO,
+  RewardPriceHistoryEntry
 } from '../../models';
 import { environment } from '../config/environment';
 import { Logger } from '../../utils/logger';
@@ -245,6 +248,36 @@ export const TaskRepository = {
   delete: async (id: string): Promise<{ success: boolean; message: string }> => {
     return ApiClient.delete<{ success: boolean; message: string }>(`/api/tasks/${id}`);
   },
+
+  /**
+   * Historial de precios dinámicos (todos los cambios recientes)
+   */
+  getPriceHistory: async (limit: number = 50): Promise<PriceHistoryEntry[]> => {
+    return ApiClient.get<PriceHistoryEntry[]>(`/api/tasks/price-history?limit=${limit}`);
+  },
+
+  /**
+   * Historial de precios para una tarea específica
+   */
+  getPriceHistoryForTask: async (taskId: string, limit: number = 30): Promise<PriceHistoryEntry[]> => {
+    return ApiClient.get<PriceHistoryEntry[]>(`/api/tasks/${taskId}/price-history?limit=${limit}`);
+  },
+
+  /**
+   * Configuración del algoritmo de precios dinámicos (fine-tuning)
+   */
+  getPricingConfig: async (): Promise<PricingConfigDTO> => {
+    return ApiClient.get<PricingConfigDTO>('/api/tasks/pricing-config');
+  },
+  updatePricingConfig: async (updates: Partial<PricingConfigDTO>): Promise<{ message: string }> => {
+    return ApiClient.put<{ message: string }, Partial<PricingConfigDTO>>('/api/tasks/pricing-config', updates);
+  },
+  /**
+   * Dispara el algoritmo manualmente (botón "ejecutar ahora")
+   */
+  runPricingNow: async (): Promise<{ message: string }> => {
+    return ApiClient.post<{ message: string }, Record<string, never>>('/api/tasks/pricing/run-now', {});
+  },
   
   /**
    * Completa una tarea
@@ -338,6 +371,19 @@ export const RewardRepository = {
       `/api/rewards/${rewardId}/redeem`,
       { rewardId }
     );
+  },
+
+  /**
+   * Historial de precios dinámicos de rewards (todos los cambios recientes)
+   */
+  getPriceHistory: async (limit: number = 50): Promise<RewardPriceHistoryEntry[]> => {
+    return ApiClient.get<RewardPriceHistoryEntry[]>(`/api/rewards/price-history?limit=${limit}`);
+  },
+  /**
+   * Historial de precios para un reward específico
+   */
+  getPriceHistoryForReward: async (rewardId: string, limit: number = 30): Promise<RewardPriceHistoryEntry[]> => {
+    return ApiClient.get<RewardPriceHistoryEntry[]>(`/api/rewards/${rewardId}/price-history?limit=${limit}`);
   },
 };
 
