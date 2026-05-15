@@ -37,7 +37,7 @@ export const SortableTaskCard: FC<SortableTaskCardProps> = (props) => {
   return (
     <div
       ref={setNodeRef}
-      style={{ ...style, height: '100%', minHeight: 'clamp(90px, 15vw, 130px)' }}
+      style={{ ...style, height: '100%', minHeight: 'clamp(90px, 12vw, 110px)' }}
       {...attributes}
       {...listeners}
     >
