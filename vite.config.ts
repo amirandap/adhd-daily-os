@@ -24,10 +24,26 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-          'framer-motion': ['framer-motion'],
-          'ui-vendor': ['lucide-react', 'react-confetti']
+        // Split heavy third-party libs into their own chunks so the main
+        // `index` bundle stays small and tablets only download what they
+        // actually need for the route they visit.
+        manualChunks: (id) => {
+          if (!id.includes('node_modules')) return undefined;
+
+          if (id.includes('react-router-dom') || /node_modules\/(react|react-dom|scheduler)\//.test(id)) {
+            return 'react-vendor';
+          }
+          if (id.includes('framer-motion')) return 'framer-motion';
+          if (id.includes('lucide-react')) return 'icons-vendor';
+          if (id.includes('react-confetti') || id.includes('tween-functions')) return 'confetti-vendor';
+          if (id.includes('@tanstack')) return 'query-vendor';
+          if (id.includes('@dnd-kit')) return 'dnd-vendor';
+          if (id.includes('embla-carousel')) return 'carousel-vendor';
+          if (id.includes('@zxing')) return 'scanner-vendor';
+          if (id.includes('ical.js')) return 'ical-vendor';
+          if (id.includes('date-fns')) return 'date-fns-vendor';
+
+          return undefined;
         }
       }
     },
