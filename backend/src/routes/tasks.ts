@@ -76,8 +76,8 @@ router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Re
   try {
     const { id } = req.params;
     
-    // Buscar por task_id field
-    const records = await findRecordsByField<Task>(TABLES.TASKS, 'task_id', id);
+    // Buscar por id field
+    const records = await findRecordsByField<Task>(TABLES.TASKS, 'id', id);
 
     if (records.length === 0) {
       return res.status(404).json({ error: 'Task not found' });
@@ -116,27 +116,29 @@ router.post('/', validateBody(schemas.taskData), async (req: Request, res: Respo
     }
 
     // Verificar si ya existe
-    const existing = await findRecordsByField<Task>(TABLES.TASKS, 'task_id', id);
+    const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id);
     if (existing.length > 0) {
       return res.status(409).json({ error: 'Task with this ID already exists' });
     }
 
     const now = new Date().toISOString();
     
-    const dbRecord = toSnakeCase({
-      taskId: id,
-      name,
-      description,
-      skillId: skill,
-      taskTypeId: categoryId || 'rutinas',
-      coins,
-      emoji,
-      startTime: startTime || null,
-      endTime: endTime || null,
-      bonusTime: bonusTime || null,
-      createdAt: now,
-      updatedAt: now
-    });
+    const dbRecord = {
+      id,
+      ...toSnakeCase({
+        name,
+        description,
+        skillId: skill,
+        taskTypeId: categoryId || 'rutinas',
+        coins,
+        emoji,
+        startTime: startTime || null,
+        endTime: endTime || null,
+        bonusTime: bonusTime || null,
+        createdAt: now,
+        updatedAt: now
+      })
+    };
     
     await createRecord(TABLES.TASKS, dbRecord);
 
@@ -194,7 +196,7 @@ router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res:
     const { id } = req.params;
 
     // Buscar el registro existente
-    const existing = await findRecordsByField<Task>(TABLES.TASKS, 'task_id', id);
+    const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id);
     if (existing.length === 0) {
       return res.status(404).json({ error: 'Task not found' });
     }
