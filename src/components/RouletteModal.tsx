@@ -122,6 +122,16 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose }
             🎡
           </div>
 
+          {/* Close button — always visible */}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 active:scale-90 text-gray-500 hover:text-gray-700 font-bold text-lg transition-all z-20"
+          >
+            ✕
+          </button>
+
           <h2 className="text-2xl font-extrabold text-orange-600 mb-1 leading-tight">
             🎡 La Ruleta del Día
           </h2>
