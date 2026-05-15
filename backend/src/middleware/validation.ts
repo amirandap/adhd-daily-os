@@ -99,8 +99,9 @@ export const schemas = {
     name: z.string().min(1, 'Reward name is required').max(100),
     type: z.string().optional(),
     cost: z.number().int().min(0).max(10000),
-    emoji: z.string().max(10).optional(),
-    categoryId: z.string().optional()
+    emoji: z.string().max(200).optional(),
+    categoryId: z.string().optional(),
+    haAction: z.string().optional()
   }),
 
   // ID parameter

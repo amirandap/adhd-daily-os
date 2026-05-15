@@ -178,7 +178,7 @@ router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Res
 router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardData), async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const { name, type, cost, emoji, categoryId } = req.body;
+    const { name, type, cost, emoji, categoryId, haAction } = req.body;
 
     if (!name || !type || typeof cost !== 'number' || !emoji) {
       return res.status(400).json({ error: 'Missing required fields' });
@@ -198,6 +198,7 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardD
       timeSlotId: categoryId || 'premios',
       cost,
       emoji,
+      ...(haAction !== undefined && { haAction }),
       updatedAt: now
     });
 
