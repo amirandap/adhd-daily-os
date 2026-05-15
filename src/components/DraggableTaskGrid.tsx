@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import type { FC } from 'react';
+import type { FC, ReactNode } from 'react';
 import {
   DndContext,
   closestCenter,
@@ -35,6 +35,8 @@ interface DraggableTaskGridProps {
   rouletteMultiplier?: number;
   /** True si el bonus de la ruleta ya fue reclamado hoy */
   rouletteCompleted?: boolean;
+  /** Elemento opcional que se renderiza como primera celda del grid (ej: tarjeta de ruleta) */
+  prefixElement?: ReactNode;
 }
 
 /**
@@ -50,7 +52,8 @@ const GridContent: FC<{
   rouletteTaskId?: string | null;
   rouletteMultiplier?: number;
   rouletteCompleted?: boolean;
-}> = ({ items, displayItems, isAvailableMap, onTaskClick, variant, droppableId, rouletteTaskId, rouletteMultiplier, rouletteCompleted }) => {
+  prefixElement?: ReactNode;
+}> = ({ items, displayItems, isAvailableMap, onTaskClick, variant, droppableId, rouletteTaskId, rouletteMultiplier, rouletteCompleted, prefixElement }) => {
   const { setNodeRef } = useDroppable({ id: droppableId || variant });
 
   return (
@@ -72,6 +75,7 @@ const GridContent: FC<{
           alignContent: 'start'
         }}
       >
+        {prefixElement}
         {displayItems.map((task, index) => {
           const isRoulette = !!rouletteTaskId && task.id === rouletteTaskId;
           return (
@@ -104,6 +108,7 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
   rouletteTaskId,
   rouletteMultiplier,
   rouletteCompleted,
+  prefixElement,
 }) => {
   const [items, setItems] = useState(tasks);
   const isReorderingRef = useRef(false);
@@ -198,6 +203,7 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
         rouletteTaskId={rouletteTaskId}
         rouletteMultiplier={rouletteMultiplier}
         rouletteCompleted={rouletteCompleted}
+        prefixElement={prefixElement}
       />
     );
   }
@@ -220,6 +226,7 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
         rouletteTaskId={rouletteTaskId}
         rouletteMultiplier={rouletteMultiplier}
         rouletteCompleted={rouletteCompleted}
+        prefixElement={prefixElement}
       />
     </DndContext>
   );

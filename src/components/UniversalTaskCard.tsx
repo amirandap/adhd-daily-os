@@ -188,9 +188,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
   const priceTrend: 'up' | 'down' | 'stable' = task.priceTrend ?? 'stable';
   const showTrendBadge =
     !task.completed &&
-    priceTrend !== 'stable' &&
-    typeof task.baseCoins === 'number' &&
-    task.baseCoins !== task.coins;
+    priceTrend !== 'stable';
   const trendTooltip =
     priceTrend === 'up'
       ? '¡Esta tarea vale más porque la has saltado!'
@@ -224,6 +222,13 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
     if (isRouletteActive) {
       // Bonus de la ruleta: borde dorado pulsante para destacar la misión del día
       return `bg-gradient-to-br from-yellow-50 to-orange-50 border-yellow-400 border-4 animate-pulse hover:shadow-xl transition-all duration-200`;
+    }
+    // Fondo tintado según tendencia de precio dinámico
+    if (priceTrend === 'up') {
+      return `bg-gradient-to-br from-orange-50 to-red-50 border-orange-400 border-2 hover:shadow-lg transition-all duration-200`;
+    }
+    if (priceTrend === 'down') {
+      return `bg-gradient-to-br from-blue-50 to-cyan-50 border-blue-300 border-2 hover:shadow-lg transition-all duration-200`;
     }
     return `bg-white ${categoryColor} border-2 hover:shadow-lg transition-all duration-200`; // Disponible: color de categoría
   };

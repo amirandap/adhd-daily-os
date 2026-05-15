@@ -848,69 +848,6 @@ export const MVPView: FC = () => {
             animate={{ opacity: 1, x: 0 }}
             className="bg-white rounded-2xl p-1.5 sm:p-2 shadow-xl flex-1 flex flex-col min-h-0"
           >
-            {/* 🎡 Botón / estado de la Ruleta del Día */}
-            {incentivoTasksWithStatus.length > 0 && (
-              <div className="mb-2">
-                {!rouletteState ? (
-                  /* State 1: Not spun — pulsing card inviting the spin */
-                  <motion.button
-                    type="button"
-                    onClick={() => setShowRouletteModal(true)}
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.97 }}
-                    className="w-full rounded-2xl shadow-lg border-4 border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 hover:shadow-xl transition-all duration-200 p-1.5 cursor-pointer animate-pulse"
-                    style={{ fontFamily: '"Comic Sans MS", "Fredoka", sans-serif' }}
-                  >
-                    <div className="grid gap-0.5" style={{ gridTemplateColumns: '1fr 1fr', gridTemplateRows: 'auto auto' }}>
-                      <div className="flex items-center justify-center" style={{ fontSize: '36px' }}>🎡</div>
-                      <div className="flex items-center justify-center">
-                        <span className="text-xs font-extrabold bg-gradient-to-r from-yellow-400 to-orange-500 text-white px-2 py-0.5 rounded-full shadow">3× 🪙</span>
-                      </div>
-                      <div className="col-span-2 text-center font-extrabold text-orange-700" style={{ fontSize: 'clamp(0.5rem, 1.2vw, 0.7rem)' }}>
-                        ¡Ruleta del Día!
-                      </div>
-                    </div>
-                  </motion.button>
-                ) : rouletteState.completedAt ? (
-                  /* State 3: Completed — completed card style like other done tasks */
-                  <div
-                    className="w-full rounded-2xl shadow-lg border-4 border-gray-400 bg-gradient-to-br from-gray-100 to-gray-200 opacity-80 p-1.5"
-                    style={{ fontFamily: '"Comic Sans MS", "Fredoka", sans-serif' }}
-                  >
-                    <div className="grid gap-0.5" style={{ gridTemplateColumns: '1fr 1fr', gridTemplateRows: 'auto auto' }}>
-                      <div className="flex items-center justify-center" style={{ fontSize: '36px' }}>🏆</div>
-                      <div className="flex items-center justify-center">
-                        <span className="text-xs font-bold text-green-700 bg-green-100 px-2 py-0.5 rounded-full">¡Bonus!</span>
-                      </div>
-                      <div className="col-span-2 text-center font-bold text-gray-600" style={{ fontSize: 'clamp(0.5rem, 1.2vw, 0.7rem)' }}>
-                        ¡Conseguido! 🎉
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  /* State 2: Spun but not completed — active mission card */
-                  <motion.button
-                    type="button"
-                    onClick={() => setShowRouletteModal(true)}
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.97 }}
-                    className="w-full rounded-2xl shadow-lg border-4 border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 hover:shadow-xl transition-all duration-200 p-1.5 cursor-pointer"
-                    style={{ fontFamily: '"Comic Sans MS", "Fredoka", sans-serif' }}
-                  >
-                    <div className="grid gap-0.5" style={{ gridTemplateColumns: '1fr 1fr', gridTemplateRows: 'auto auto' }}>
-                      <div className="flex items-center justify-center" style={{ fontSize: '36px' }}>🎡</div>
-                      <div className="flex items-center justify-center">
-                        <span className="text-xs font-extrabold bg-gradient-to-r from-yellow-400 to-orange-500 text-white px-2 py-0.5 rounded-full shadow">{rouletteState.multiplier}× 🪙</span>
-                      </div>
-                      <div className="col-span-2 text-center font-bold text-orange-700" style={{ fontSize: 'clamp(0.5rem, 1.2vw, 0.7rem)' }}>
-                        ¡Misión activa! 👆
-                      </div>
-                    </div>
-                  </motion.button>
-                )}
-              </div>
-            )}
-
             {loadingIncentivos ? (
               <div className="flex items-center justify-center h-20 text-sm text-gray-400">
                 Cargando...
@@ -931,6 +868,66 @@ export const MVPView: FC = () => {
                 rouletteTaskId={rouletteState?.taskId ?? null}
                 rouletteMultiplier={rouletteState?.multiplier ?? 3}
                 rouletteCompleted={!!rouletteState?.completedAt}
+                prefixElement={
+                  /* 🎡 Tarjeta de Ruleta del Día — misma celda que las demás tarjetas */
+                  !rouletteState ? (
+                    /* State 1: Not spun — pulsing card inviting the spin */
+                    <motion.button
+                      type="button"
+                      onClick={() => setShowRouletteModal(true)}
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.97 }}
+                      className="rounded-2xl shadow-lg border-4 border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 hover:shadow-xl transition-all duration-200 p-1.5 cursor-pointer animate-pulse"
+                      style={{ fontFamily: '"Comic Sans MS", "Fredoka", sans-serif' }}
+                    >
+                      <div className="grid gap-0.5" style={{ gridTemplateColumns: '1fr 1fr', gridTemplateRows: 'auto auto' }}>
+                        <div className="flex items-center justify-center" style={{ fontSize: '36px' }}>🎡</div>
+                        <div className="flex items-center justify-center">
+                          <span className="text-xs font-extrabold bg-gradient-to-r from-yellow-400 to-orange-500 text-white px-2 py-0.5 rounded-full shadow">3× 🪙</span>
+                        </div>
+                        <div className="col-span-2 text-center font-extrabold text-orange-700" style={{ fontSize: 'clamp(0.5rem, 1.2vw, 0.7rem)' }}>
+                          ¡Ruleta del Día!
+                        </div>
+                      </div>
+                    </motion.button>
+                  ) : rouletteState.completedAt ? (
+                    /* State 3: Completed */
+                    <div
+                      className="rounded-2xl shadow-lg border-4 border-gray-400 bg-gradient-to-br from-gray-100 to-gray-200 opacity-80 p-1.5"
+                      style={{ fontFamily: '"Comic Sans MS", "Fredoka", sans-serif' }}
+                    >
+                      <div className="grid gap-0.5" style={{ gridTemplateColumns: '1fr 1fr', gridTemplateRows: 'auto auto' }}>
+                        <div className="flex items-center justify-center" style={{ fontSize: '36px' }}>🏆</div>
+                        <div className="flex items-center justify-center">
+                          <span className="text-xs font-bold text-green-700 bg-green-100 px-2 py-0.5 rounded-full">¡Bonus!</span>
+                        </div>
+                        <div className="col-span-2 text-center font-bold text-gray-600" style={{ fontSize: 'clamp(0.5rem, 1.2vw, 0.7rem)' }}>
+                          ¡Conseguido! 🎉
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    /* State 2: Spun but not completed — active mission */
+                    <motion.button
+                      type="button"
+                      onClick={() => setShowRouletteModal(true)}
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.97 }}
+                      className="rounded-2xl shadow-lg border-4 border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 hover:shadow-xl transition-all duration-200 p-1.5 cursor-pointer"
+                      style={{ fontFamily: '"Comic Sans MS", "Fredoka", sans-serif' }}
+                    >
+                      <div className="grid gap-0.5" style={{ gridTemplateColumns: '1fr 1fr', gridTemplateRows: 'auto auto' }}>
+                        <div className="flex items-center justify-center" style={{ fontSize: '36px' }}>🎡</div>
+                        <div className="flex items-center justify-center">
+                          <span className="text-xs font-extrabold bg-gradient-to-r from-yellow-400 to-orange-500 text-white px-2 py-0.5 rounded-full shadow">{rouletteState.multiplier}× 🪙</span>
+                        </div>
+                        <div className="col-span-2 text-center font-bold text-orange-700" style={{ fontSize: 'clamp(0.5rem, 1.2vw, 0.7rem)' }}>
+                          ¡Misión activa! 👆
+                        </div>
+                      </div>
+                    </motion.button>
+                  )
+                }
               />
             )}
           </motion.div>
