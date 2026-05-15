@@ -64,7 +64,8 @@ const GridContent: FC<{
         data-droppable-id={droppableId || variant}
         className={
           variant === 'incentive'
-            ? "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-1.5 flex-1 min-h-0 overflow-y-auto overflow-x-hidden smooth-scroll p-1"
+            // incentive column = 2/5 of screen → one fewer column per breakpoint
+            ? "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-1.5 flex-1 min-h-0 overflow-y-auto overflow-x-hidden smooth-scroll p-1"
             : "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-1.5 flex-1 min-h-0 overflow-y-auto overflow-x-hidden smooth-scroll p-1"
         }
         style={{

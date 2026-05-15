@@ -24,14 +24,19 @@ interface RouletteModalProps {
   tasks: Task[];
   onSpin: () => Promise<Task | null>;
   onClose: () => void;
+  /** Tarea ya elegida hoy (cuando la ruleta ya fue girada anteriormente) */
+  initialWinner?: Task | null;
 }
 
 const ITEM_HEIGHT = 96; // px per row in the spin column
 
-export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose }) => {
-  const [phase, setPhase] = useState<'idle' | 'spinning' | 'stopped'>('idle');
-  const [winner, setWinner] = useState<Task | null>(null);
+export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, initialWinner }) => {
+  // If initialWinner is provided, start in 'stopped' phase showing the result
+  const [phase, setPhase] = useState<'idle' | 'spinning' | 'stopped'>(initialWinner ? 'stopped' : 'idle');
+  const [winner, setWinner] = useState<Task | null>(initialWinner ?? null);
   const [error, setError] = useState<string | null>(null);
+  // Track if the spin happened in this session (to show confetti only on new spins)
+  const [isNewSpin, setIsNewSpin] = useState(false);
   const cancelledRef = useRef(false);
 
   // Build a long, repeating reel of tasks so the spin looks continuous
@@ -62,6 +67,7 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose }
         return;
       }
       setWinner(chosen);
+      setIsNewSpin(true);
       // Let the spin animation play for ~1.8s before locking in the winner
       window.setTimeout(() => {
         if (cancelledRef.current) return;
@@ -75,17 +81,6 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose }
     }
   };
 
-  // Compute the offset that lands the winner inside the visible window.
-  // The reel is repeated; we land somewhere in the middle for a longer scroll.
-  const finalOffset = useMemo(() => {
-    if (!winner || tasks.length === 0) return 0;
-    const winnerIdx = tasks.findIndex((t) => t.id === winner.id);
-    if (winnerIdx < 0) return 0;
-    const middleRepeat = Math.floor(reel.length / tasks.length / 2);
-    const flatIdx = middleRepeat * tasks.length + winnerIdx;
-    return -(flatIdx * ITEM_HEIGHT);
-  }, [winner, tasks, reel.length]);
-
   const visibleHeight = ITEM_HEIGHT;
 
   return (
@@ -97,7 +92,7 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose }
         className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
         onClick={phase === 'stopped' ? onClose : undefined}
       >
-        {phase === 'stopped' && (
+        {phase === 'stopped' && isNewSpin && (
           <Confetti
             recycle={false}
             numberOfPieces={300}
@@ -138,7 +133,7 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose }
           <p className="text-sm text-gray-600 mb-4">
             {phase === 'idle' && '¡Gira y descubre tu misión 3× monedas!'}
             {phase === 'spinning' && 'Girando…'}
-            {phase === 'stopped' && '¡Tu misión secreta de hoy! 🌟'}
+            {phase === 'stopped' && (isNewSpin ? '¡Tu misión secreta de hoy! 🌟' : '¡Esta es tu misión de hoy! 🌟')}
           </p>
 
           {/* Spin window */}
@@ -152,44 +147,64 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose }
             {/* Selection indicator */}
             <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-[2px] bg-yellow-500/40 z-10" />
 
-            <motion.div
-              initial={{ y: 0 }}
-              animate={
-                phase === 'spinning'
-                  ? { y: [0, -ITEM_HEIGHT * (reel.length - 4)] }
-                  : phase === 'stopped'
-                    ? { y: finalOffset + visibleHeight / 2 - ITEM_HEIGHT / 2 }
-                    : { y: 0 }
-              }
-              transition={
-                phase === 'spinning'
-                  ? { duration: 1.6, ease: [0.22, 0.61, 0.36, 1] }
-                  : phase === 'stopped'
-                    ? { type: 'spring', stiffness: 60, damping: 14 }
-                    : { duration: 0 }
-              }
-            >
-              {reel.map((task, i) => (
-                <div
-                  key={`${task.id}-${i}`}
-                  className="flex items-center justify-center gap-3 px-3"
-                  style={{ height: ITEM_HEIGHT }}
-                >
-                  <IconDisplay
-                    icon={task.emoji}
-                    category={task.skillId}
-                    size={48}
-                    entityType="task"
-                  />
-                  <div className="text-base font-bold text-gray-800 truncate max-w-[180px]">
-                    {task.name}
-                  </div>
-                  <div className="text-yellow-600 font-extrabold whitespace-nowrap">
-                    🪙 {task.coins}
-                  </div>
+            {/* When stopped, show winner directly (no spring from spin end to avoid jump) */}
+            {phase === 'stopped' && winner ? (
+              <motion.div
+                key={winner.id}
+                initial={{ scale: 0.5, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+                className="flex items-center justify-center gap-3 px-3 h-full"
+              >
+                <IconDisplay
+                  icon={winner.emoji}
+                  category={winner.skillId}
+                  size={48}
+                  entityType="task"
+                />
+                <div className="text-base font-bold text-gray-800 truncate max-w-[180px]">
+                  {winner.name}
                 </div>
-              ))}
-            </motion.div>
+                <div className="text-yellow-600 font-extrabold whitespace-nowrap">
+                  🪙 {winner.coins}
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                initial={{ y: 0 }}
+                animate={
+                  phase === 'spinning'
+                    ? { y: [0, -ITEM_HEIGHT * (reel.length - 4)] }
+                    : { y: 0 }
+                }
+                transition={
+                  phase === 'spinning'
+                    ? { duration: 1.6, ease: [0.22, 0.61, 0.36, 1] }
+                    : { duration: 0 }
+                }
+              >
+                {reel.map((task, i) => (
+                  <div
+                    key={`${task.id}-${i}`}
+                    className="flex items-center justify-center gap-3 px-3"
+                    style={{ height: ITEM_HEIGHT }}
+                  >
+                    <IconDisplay
+                      icon={task.emoji}
+                      category={task.skillId}
+                      size={48}
+                      entityType="task"
+                    />
+                    <div className="text-base font-bold text-gray-800 truncate max-w-[180px]">
+                      {task.name}
+                    </div>
+                    <div className="text-yellow-600 font-extrabold whitespace-nowrap">
+                      🪙 {task.coins}
+                    </div>
+                  </div>
+                ))}
+              </motion.div>
+            )}
           </div>
 
           {phase === 'stopped' && winner && (

@@ -115,7 +115,7 @@ const getVariantStyles = (variant: CardVariant) => {
     },
     incentive: {
       iconDisplaySize: 36,
-      titleSize: 'clamp(0.5rem, 1.2vw, 0.7rem)',
+      titleSize: '0.75rem',               // fixed 12px — legible in compact 4-col grid
       buttonSize: 'clamp(1.6rem, 4.5vw, 2.5rem)',
       coinTextSize: '34',
     }
