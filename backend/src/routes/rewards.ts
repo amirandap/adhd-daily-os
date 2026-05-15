@@ -8,6 +8,7 @@ import {
   updateRecord,
   deleteRecord,
   sumField,
+  pool,
   type ActivityLog,
   type UserStats
 } from '../services/database.js';
@@ -51,6 +52,50 @@ const convertToReward = (record: { id: string; fields: any }): Reward => {
     homeAssistantAction
   };
 };
+
+// ============================================
+// 🪙 DYNAMIC PRICING - REWARDS HISTORY
+// (Defined BEFORE /:id routes so the static paths win the routing match)
+// ============================================
+
+// GET /api/rewards/price-history - Latest changes across all rewards (parental view)
+router.get('/price-history', async (req: Request, res: Response) => {
+  try {
+    const limit = Math.min(parseInt(String(req.query.limit ?? '50'), 10) || 50, 500);
+    const [rows] = await pool.execute(
+      `SELECT h.*, r.name AS reward_name, r.emoji AS reward_emoji
+       FROM reward_price_history h
+       LEFT JOIN rewards r ON r.id = h.reward_id
+       WHERE h.child_id = ?
+       ORDER BY h.applied_at DESC
+       LIMIT ?`,
+      [DEFAULT_CHILD_ID, limit]
+    );
+    res.json((rows as any[]).map(row => mapFields<any>({ id: String(row.id), fields: row })));
+  } catch (err) {
+    console.error('Error fetching reward price history:', err);
+    res.status(500).json({ error: 'Failed to fetch reward price history' });
+  }
+});
+
+// GET /api/rewards/:id/price-history - History for a single reward
+router.get('/:id/price-history', validateParams(schemas.idParam), async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const limit = Math.min(parseInt(String(req.query.limit ?? '30'), 10) || 30, 200);
+    const [rows] = await pool.execute(
+      `SELECT * FROM reward_price_history
+       WHERE reward_id = ? AND child_id = ?
+       ORDER BY applied_at DESC
+       LIMIT ?`,
+      [id, DEFAULT_CHILD_ID, limit]
+    );
+    res.json((rows as any[]).map(row => mapFields<any>({ id: String(row.id), fields: row })));
+  } catch (err) {
+    console.error('Error fetching reward price history:', err);
+    res.status(500).json({ error: 'Failed to fetch reward price history' });
+  }
+});
 
 // GET /api/rewards - Get all rewards (ordenados por precio: mayor a menor)
 router.get('/', async (req: Request, res: Response) => {

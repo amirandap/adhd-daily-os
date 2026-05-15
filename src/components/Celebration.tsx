@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useId } from 'react';
+import { useEffect, useState, useRef, useId, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Confetti from 'react-confetti';
 import { getRandomMotivationalPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
@@ -10,6 +10,11 @@ interface CelebrationProps {
   onComplete: () => void;
   customPhrase?: MotivationalPhrase; // Permite pasar una frase específica
 }
+
+// Constantes module-level para evitar recrear arrays en cada render
+const CELEBRATION_EMOJIS = ['🎉', '🎊', '⭐', '✨', '🌟', '💫', '🎈', '🎁'];
+const SPARKLE_COUNT = 12;
+const CONFETTI_COLORS = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#feca57', '#ff9ff3'];
 
 export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, customPhrase }) => {
   const [showConfetti, setShowConfetti] = useState(false);
@@ -25,7 +30,44 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
   const cleanupRef = useRef<(() => void) | null>(null);
   const isRegisteredRef = useRef(false);
 
-  const celebrationEmojis = ['🎉', '🎊', '⭐', '✨', '🌟', '💫', '🎈', '🎁'];
+  // Contador que se incrementa SOLO al pasar de oculto → visible. Se usa como
+  // dependencia de los useMemo de posiciones aleatorias para que se
+  // recalculen una sola vez por celebración (no en cada render ni al cerrar).
+  const [celebrationKey, setCelebrationKey] = useState(0);
+  useEffect(() => {
+    if (isVisible) {
+      setCelebrationKey((k) => k + 1);
+    }
+  }, [isVisible]);
+
+  // Memoizar las posiciones aleatorias de los emojis y sparkles para que NO
+  // se recalculen en cada render (cada parent state change re-randomizaba todo
+  // y forzaba a Framer Motion a reiniciar las animaciones, lo que tira CPU/GPU
+  // en tablets).
+  const flyingEmojis = useMemo(
+    () =>
+      CELEBRATION_EMOJIS.map((emoji, index) => ({
+        emoji,
+        index,
+        x: (Math.random() - 0.5) * 400,
+        y: (Math.random() - 0.5) * 300,
+        rotate: Math.random() * 360,
+      })),
+    // celebrationKey se usa intencionalmente como gatillo de recálculo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [celebrationKey]
+  );
+
+  const sparkles = useMemo(
+    () =>
+      Array.from({ length: SPARKLE_COUNT }, (_, index) => ({
+        index,
+        left: `${Math.random() * 100}%`,
+        top: `${Math.random() * 100}%`,
+      })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [celebrationKey]
+  );
 
   // Cleanup general en unmount o hot reload
   useEffect(() => {
@@ -122,7 +164,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
               numberOfPieces={100}
               recycle={false}
               gravity={0.3}
-              colors={['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#feca57', '#ff9ff3']}
+              colors={CONFETTI_COLORS}
             />
           )}
 
@@ -153,7 +195,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
 
             {/* Flying emojis */}
             <AnimatePresence>
-              {showEmojis && celebrationEmojis.map((emoji, index) => (
+              {showEmojis && flyingEmojis.map(({ emoji, index, x, y, rotate }) => (
                 <motion.div
                   key={index}
                   initial={{ 
@@ -164,9 +206,9 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
                   }}
                   animate={{ 
                     scale: [0, 1.5, 1],
-                    x: [0, (Math.random() - 0.5) * 400],
-                    y: [0, (Math.random() - 0.5) * 300],
-                    rotate: [0, Math.random() * 360]
+                    x: [0, x],
+                    y: [0, y],
+                    rotate: [0, rotate]
                   }}
                   exit={{ 
                     scale: 0,
@@ -260,7 +302,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
             </motion.div>
 
             {/* Sparkles around the screen */}
-            {Array.from({length: 12}).map((_, index) => (
+            {sparkles.map(({ index, left, top }) => (
               <motion.div
                 key={`sparkle-${index}`}
                 initial={{ scale: 0, opacity: 0 }}
@@ -276,8 +318,8 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
                 }}
                 className="absolute text-3xl"
                 style={{
-                  left: `${Math.random() * 100}%`,
-                  top: `${Math.random() * 100}%`,
+                  left,
+                  top,
                 }}
               >
                 ✨

@@ -21,7 +21,11 @@ const defaultQueryConfig = {
     retryDelay: (attemptIndex: number) => Math.min(1000 * 2 ** attemptIndex, 30000),
     
     // Refetch automático en diferentes situaciones
-    refetchOnWindowFocus: true, // Refetch cuando el usuario regresa a la app
+    // refetchOnWindowFocus: deshabilitado a propósito. En tablets, cada vez
+    // que el niño volvía a la app se disparaba un refetch de TODAS las queries
+    // a la vez, causando un pico de CPU/red y re-renderizado masivo. Los
+    // intervalos por-query (`refetchInterval`) ya mantienen los datos frescos.
+    refetchOnWindowFocus: false,
     refetchOnMount: true, // Refetch al montar el componente si los datos están stale
     refetchOnReconnect: true, // Refetch cuando se recupera la conexión
     
@@ -78,6 +82,9 @@ export const queryKeys = {
   calendarEvents: ['calendar', 'events'] as const,
   calendarTodayEvents: ['calendar', 'events', 'today'] as const,
   calendarEventsByDate: (date: string) => ['calendar', 'events', date] as const,
+
+  // Daily Roulette
+  rouletteToday: ['roulette', 'today'] as const,
 } as const;
 
 /**

@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState, useEffect } from 'react';
+import { memo, useState, useEffect, useRef } from 'react';
 import { 
   normalizeSkill
 } from '../utils/skillColors';
@@ -21,6 +21,8 @@ interface UniversalTaskCardProps {
   onClick: () => void;
   index: number;
   variant?: CardVariant; // 'routine' por defecto, 'incentive' para tamaño reducido
+  rouletteMultiplier?: number; // Si > 1, esta tarea fue elegida por la ruleta del día
+  rouletteCompleted?: boolean; // Si true, ya se reclamó el bonus 3× hoy
 }
 
 // Frases motivacionales para el momento de celebración (toast temporal)
@@ -121,17 +123,23 @@ const getVariantStyles = (variant: CardVariant) => {
   return styles[variant];
 };
 
-export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({ 
+export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({ 
   task, 
   isAvailable, 
   isOverdue, 
   onClick, 
   index,
-  variant = 'routine'
+  variant = 'routine',
+  rouletteMultiplier,
+  rouletteCompleted = false,
 }) => {
   const [showCelebration, setShowCelebration] = useState(false);
   const [wasCompleted, setWasCompleted] = useState(task.completed);
   const [celebrationPhrase, setCelebrationPhrase] = useState('');
+  // Ref al timer del toast de celebración para poder limpiarlo
+  // (evita setState sobre componente desmontado y acumulación de timers
+  // si la tarea cambia rápidamente entre completada/no completada)
+  const celebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   
   // Hook personalizado para manejar override de manera consistente
   const override = useTaskOverride({
@@ -149,14 +157,44 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
       setCelebrationPhrase(phrase);
       setShowCelebration(true);
       soundPlayer.playTaskComplete(); // 🔊 Sonido de celebración
-      setTimeout(() => setShowCelebration(false), 1500); // Toast por 1.5s
+      // Limpiar timer previo antes de programar el siguiente
+      if (celebrationTimerRef.current) {
+        clearTimeout(celebrationTimerRef.current);
+      }
+      celebrationTimerRef.current = setTimeout(() => {
+        setShowCelebration(false);
+        celebrationTimerRef.current = null;
+      }, 1500); // Toast por 1.5s
     }
     setWasCompleted(task.completed);
   }, [task.completed, task.skillId, wasCompleted]);
+
+  // Limpiar el timer al desmontar el componente para evitar memory leak
+  useEffect(() => {
+    return () => {
+      if (celebrationTimerRef.current) {
+        clearTimeout(celebrationTimerRef.current);
+        celebrationTimerRef.current = null;
+      }
+    };
+  }, []);
   
   const positiveName = getPositiveTaskName(fixMojibake(task.name));
   const categoryColor = getCategoryColor(task.skillId || 'higiene');
   const variantStyles = getVariantStyles(variant);
+
+  // Tendencia de precio dinámico (badge 🔺/🔻)
+  // Se muestra solo cuando el algoritmo movió el precio respecto a base_coins.
+  const priceTrend: 'up' | 'down' | 'stable' = task.priceTrend ?? 'stable';
+  const showTrendBadge =
+    !task.completed &&
+    priceTrend !== 'stable' &&
+    typeof task.baseCoins === 'number' &&
+    task.baseCoins !== task.coins;
+  const trendTooltip =
+    priceTrend === 'up'
+      ? '¡Esta tarea vale más porque la has saltado!'
+      : '¡Esta tarea vale menos porque la haces siempre!';
   
   // Versión simplificada sin ventanas de tiempo
   // En esta versión simplificada, todas las tareas están dentro de ventana de tiempo
@@ -165,6 +203,10 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
   // En esta versión simplificada, ninguna tarea está fuera de ventana
   const isPostWindow = false;
   
+  const isRouletteTask = !!rouletteMultiplier && rouletteMultiplier > 1;
+  const isRouletteActive = isRouletteTask && !rouletteCompleted;
+  const isRouletteWon = isRouletteTask && rouletteCompleted;
+
   // Estilo base de la tarjeta según estado
   const getCardStyle = () => {
     if (task.completed) {
@@ -178,6 +220,10 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
     }
     if (!isAvailable || (!isInTimeWindow && !override.isOverridden)) {
       return `bg-gray-50 border-gray-300 opacity-50`; // No disponible: gris
+    }
+    if (isRouletteActive) {
+      // Bonus de la ruleta: borde dorado pulsante para destacar la misión del día
+      return `bg-gradient-to-br from-yellow-50 to-orange-50 border-yellow-400 border-4 animate-pulse hover:shadow-xl transition-all duration-200`;
     }
     return `bg-white ${categoryColor} border-2 hover:shadow-lg transition-all duration-200`; // Disponible: color de categoría
   };
@@ -224,6 +270,21 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
       whileHover={(!task.completed && (isInTimeWindow || override.isOverridden) && isAvailable) || task.completed ? { scale: 1.02 } : {}}
       whileTap={(!task.completed && (isInTimeWindow || override.isOverridden) && isAvailable) || task.completed ? { scale: 0.98 } : {}}
     >
+      {/* Badge de tendencia de precio dinámico */}
+      {showTrendBadge && (
+        <div
+          className={`absolute top-1 left-1 z-10 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full shadow text-[10px] font-bold pointer-events-auto ${
+            priceTrend === 'up'
+              ? 'bg-red-500 text-white'
+              : 'bg-green-500 text-white'
+          }`}
+          title={trendTooltip}
+          aria-label={trendTooltip}
+        >
+          <span>{priceTrend === 'up' ? '🔺' : '🔻'}</span>
+        </div>
+      )}
+
       {/* Toast de celebración - Solo aparece temporalmente */}
       <AnimatePresence>
         {showCelebration && (
@@ -239,6 +300,31 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Badge ruleta 3× — solo cuando la tarea es la elegida del día y aún no se reclamó */}
+      {isRouletteActive && !showCelebration && (
+        <motion.div
+          initial={{ scale: 0, rotate: -20 }}
+          animate={{ scale: [1, 1.15, 1], rotate: 0 }}
+          transition={{ scale: { repeat: Infinity, duration: 1.6 }, rotate: { duration: 0.4 } }}
+          className="absolute top-1 right-1 z-20 bg-gradient-to-r from-yellow-400 to-orange-500 text-white px-2 py-0.5 rounded-full shadow-lg pointer-events-none"
+          aria-label={`Bonus ${rouletteMultiplier}x de la ruleta`}
+        >
+          <span className="text-xs font-extrabold whitespace-nowrap">
+            🎡 {rouletteMultiplier}×
+          </span>
+        </motion.div>
+      )}
+
+      {/* Badge ruleta conseguida 🏆 — bonus ya reclamado */}
+      {isRouletteWon && (
+        <div
+          className="absolute top-1 right-1 z-20 bg-yellow-500 text-white px-2 py-0.5 rounded-full shadow-md pointer-events-none"
+          aria-label="Bonus de la ruleta conseguido"
+        >
+          <span className="text-xs font-extrabold whitespace-nowrap">🏆 ¡Bonus!</span>
+        </div>
+      )}
 
       {/* Ícono de recompensa - Solo se muestra durante la celebración, luego se elimina */}
       {!task.completed && showCelebration && (
@@ -461,4 +547,6 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = ({
       />
     </motion.div>
   );
-};
+});
+
+UniversalTaskCard.displayName = 'UniversalTaskCard';

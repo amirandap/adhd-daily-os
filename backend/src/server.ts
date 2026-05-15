@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import type { Request } from 'express';
 import { startSupermercadoScheduler } from './services/scheduler.js';
+import { startDynamicPricingScheduler } from './jobs/dailyPriceAdjustment.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -28,6 +29,8 @@ import supermercadoInvoicesRouter from './routes/supermercado-invoices.js';
 import recetasRouter from './routes/recetas.js';
 import stagesRouter from './routes/stages.js';
 import browserSessionsRouter from './routes/browser-sessions.js';
+import rouletteRouter from './routes/roulette.js';
+import { startDailyRouletteReset } from './jobs/dailyRouletteReset.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -161,6 +164,8 @@ app.use(apiKeyAuth);
 app.use('/api/progress', strictLimiter);
 app.use('/api/rewards/:id/redeem', strictLimiter);
 app.use('/api/papa', strictLimiter);
+app.use('/api/roulette/spin', strictLimiter);
+app.use('/api/roulette/complete', strictLimiter);
 
 app.use('/api/tasks', tasksRouter);
 app.use('/api/task-categories', taskCategoriesRouter);
@@ -177,6 +182,7 @@ app.use('/api/supermercado', supermercadoRouter);
 app.use('/api/supermercado/stages', stagesRouter);
 app.use('/api/recetas', recetasRouter);
 app.use('/api/browser-sessions', browserSessionsRouter);
+app.use('/api/roulette', rouletteRouter);
 
 // ============================================
 // HEALTH CHECK & ERROR HANDLING
@@ -228,4 +234,12 @@ app.listen(PORT, () => {
 
   // Start background reminder scheduler
   startSupermercadoScheduler();
+
+  // Start daily roulette reset/prune job
+  startDailyRouletteReset();
+
+  // Start dynamic pricing daily adjustment job
+  startDynamicPricingScheduler().catch(err =>
+    console.error('[DynamicPricing] Failed to start scheduler:', err)
+  );
 });

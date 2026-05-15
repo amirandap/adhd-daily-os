@@ -47,3 +47,10 @@ export {
   useCalendarEventsByDate,
   useIsCalendarConfigured 
 } from './useCalendar';
+
+// Daily Roulette
+export {
+  useRouletteToday,
+  useSpinRoulette,
+  useCompleteRouletteTask,
+} from './useRoulette';

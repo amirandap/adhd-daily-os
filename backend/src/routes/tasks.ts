@@ -6,12 +6,19 @@ import {
   createRecord,
   updateRecord,
   deleteRecord,
+  pool,
+  DEFAULT_CHILD_ID,
   type ActivityLog
 } from '../services/database.js';
 import type { Task } from '../types.js';
 import { getTodayUTC } from '../utils/dateUtils.js';
 import { mapFields, toSnakeCase } from '../utils/mappers.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
+import {
+  runDailyAdjustmentForAllChildren,
+  reloadDynamicPricingScheduler,
+} from '../jobs/dailyPriceAdjustment.js';
+import cron from 'node-cron';
 
 // Helper to escape single quotes in SQL strings (used when building filterByFormula)
 import { escapeSqlString } from '../services/mysql.js';
@@ -28,6 +35,120 @@ const convertToTask = (
   
   return { ...task, completed: completedToday };
 };
+
+// ============================================
+// 🪙 DYNAMIC PRICING ENDPOINTS
+// (Defined BEFORE /:id routes so the static paths win the routing match)
+// ============================================
+
+// GET /api/tasks/pricing-config - Get the dynamic pricing config for the current child
+router.get('/pricing-config', async (_req: Request, res: Response) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT * FROM dynamic_pricing_config WHERE child_id = ?`,
+      [DEFAULT_CHILD_ID]
+    );
+    const list = rows as any[];
+    if (list.length === 0) {
+      return res.status(404).json({ error: 'No pricing config for this child. Run migration add_dynamic_pricing.sql.' });
+    }
+    res.json(mapFields<any>({ id: String(list[0].id), fields: list[0] }));
+  } catch (err) {
+    console.error('Error fetching pricing config:', err);
+    res.status(500).json({ error: 'Failed to fetch pricing config' });
+  }
+});
+
+// PUT /api/tasks/pricing-config - Update tunable parameters
+router.put('/pricing-config', async (req: Request, res: Response) => {
+  try {
+    const allowed: Record<string, string> = {
+      enabled: 'enabled',
+      rewardsEnabled: 'rewards_enabled',
+      lookbackDays: 'lookback_days',
+      weightCompletion: 'weight_completion',
+      weightDifficulty: 'weight_difficulty',
+      weightRedemption: 'weight_redemption',
+      completionThresholdLow: 'completion_threshold_low',
+      completionThresholdHigh: 'completion_threshold_high',
+      rewardThresholdLow: 'reward_threshold_low',
+      rewardThresholdHigh: 'reward_threshold_high',
+      minMultiplier: 'min_multiplier',
+      maxMultiplier: 'max_multiplier',
+      maxDailyChange: 'max_daily_change',
+      cooldownDays: 'cooldown_days',
+      cooldownStrength: 'cooldown_strength',
+      idleBoostAfterDays: 'idle_boost_after_days',
+      idleBoostStrength: 'idle_boost_strength',
+      cronExpression: 'cron_expression',
+      cronTimezone: 'cron_timezone',
+    };
+
+    const updates: string[] = [];
+    const values: any[] = [];
+
+    for (const [camel, col] of Object.entries(allowed)) {
+      if (req.body[camel] !== undefined) {
+        if (camel === 'cronExpression' && !cron.validate(String(req.body[camel]))) {
+          return res.status(400).json({ error: `Invalid cron expression: "${req.body[camel]}"` });
+        }
+        updates.push(`${col} = ?`);
+        values.push(req.body[camel]);
+      }
+    }
+
+    if (updates.length === 0) {
+      return res.status(400).json({ error: 'No valid fields to update' });
+    }
+
+    values.push(DEFAULT_CHILD_ID);
+    await pool.execute(
+      `UPDATE dynamic_pricing_config SET ${updates.join(', ')} WHERE child_id = ?`,
+      values
+    );
+
+    // Re-register cron jobs in case schedule/timezone/enabled changed
+    reloadDynamicPricingScheduler().catch(err =>
+      console.error('[DynamicPricing] reload failed:', err)
+    );
+
+    res.json({ message: 'Pricing config updated' });
+  } catch (err) {
+    console.error('Error updating pricing config:', err);
+    res.status(500).json({ error: 'Failed to update pricing config' });
+  }
+});
+
+// POST /api/tasks/pricing/run-now - Manual trigger (parental dashboard)
+router.post('/pricing/run-now', async (_req: Request, res: Response) => {
+  try {
+    await runDailyAdjustmentForAllChildren();
+    res.json({ message: 'Dynamic pricing run completed' });
+  } catch (err) {
+    console.error('Error running dynamic pricing:', err);
+    res.status(500).json({ error: 'Failed to run dynamic pricing' });
+  }
+});
+
+// GET /api/tasks/price-history - Latest changes across all tasks (parental view)
+router.get('/price-history', async (req: Request, res: Response) => {
+  try {
+    const limit = Math.min(parseInt(String(req.query.limit ?? '50'), 10) || 50, 500);
+    const [rows] = await pool.execute(
+      `SELECT h.*, t.name AS task_name, t.emoji AS task_emoji
+       FROM task_price_history h
+       LEFT JOIN tasks t ON t.id = h.task_id
+       WHERE h.child_id = ?
+       ORDER BY h.applied_at DESC
+       LIMIT ?`,
+      [DEFAULT_CHILD_ID, limit]
+    );
+    res.json((rows as any[]).map(r => mapFields<any>({ id: String(r.id), fields: r })));
+  } catch (err) {
+    console.error('Error fetching price history:', err);
+    res.status(500).json({ error: 'Failed to fetch price history' });
+  }
+});
 
 // GET /api/tasks - Get all tasks (OPTIMIZED: single query for progress)
 router.get('/', async (req: Request, res: Response) => {
@@ -103,6 +224,25 @@ router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Re
   } catch (error) {
     console.error('Error fetching task from database:', error);
     res.status(500).json({ error: 'Failed to fetch task' });
+  }
+});
+
+// GET /api/tasks/:id/price-history - History of price changes for a single task
+router.get('/:id/price-history', validateParams(schemas.idParam), async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const limit = Math.min(parseInt(String(req.query.limit ?? '30'), 10) || 30, 200);
+    const [rows] = await pool.execute(
+      `SELECT * FROM task_price_history
+       WHERE task_id = ? AND child_id = ?
+       ORDER BY applied_at DESC
+       LIMIT ?`,
+      [id, DEFAULT_CHILD_ID, limit]
+    );
+    res.json((rows as any[]).map(r => mapFields<any>({ id: String(r.id), fields: r })));
+  } catch (err) {
+    console.error('Error fetching task price history:', err);
+    res.status(500).json({ error: 'Failed to fetch task price history' });
   }
 });
 
