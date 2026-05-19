@@ -306,16 +306,16 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
         )}
       </AnimatePresence>
 
-      {/* Badge ruleta 3× — solo cuando la tarea es la elegida del día y aún no se reclamó */}
+      {/* Badge ruleta 3× — bottom-left para no tapar el monto de monedas (que está arriba-derecha) */}
       {isRouletteActive && !showCelebration && (
         <motion.div
           initial={{ scale: 0, rotate: -20 }}
           animate={{ scale: [1, 1.15, 1], rotate: 0 }}
           transition={{ scale: { repeat: Infinity, duration: 1.6 }, rotate: { duration: 0.4 } }}
-          className="absolute top-1 right-1 z-20 bg-gradient-to-r from-yellow-400 to-orange-500 text-white px-2 py-0.5 rounded-full shadow-lg pointer-events-none"
+          className="absolute bottom-1 left-1 z-20 bg-gradient-to-r from-yellow-400 to-orange-500 text-white px-1.5 py-0.5 rounded-full shadow-lg pointer-events-none"
           aria-label={`Bonus ${rouletteMultiplier}x de la ruleta`}
         >
-          <span className="text-xs font-extrabold whitespace-nowrap">
+          <span className="text-[10px] font-extrabold whitespace-nowrap">
             🎡 {rouletteMultiplier}×
           </span>
         </motion.div>
@@ -324,10 +324,10 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
       {/* Badge ruleta conseguida 🏆 — bonus ya reclamado */}
       {isRouletteWon && (
         <div
-          className="absolute top-1 right-1 z-20 bg-yellow-500 text-white px-2 py-0.5 rounded-full shadow-md pointer-events-none"
+          className="absolute bottom-1 left-1 z-20 bg-yellow-500 text-white px-1.5 py-0.5 rounded-full shadow-md pointer-events-none"
           aria-label="Bonus de la ruleta conseguido"
         >
-          <span className="text-xs font-extrabold whitespace-nowrap">🏆 ¡Bonus!</span>
+          <span className="text-[10px] font-extrabold whitespace-nowrap">🏆 ¡Bonus!</span>
         </div>
       )}
 

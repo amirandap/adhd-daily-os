@@ -33,6 +33,7 @@ function getCategoryInfo(timeSlotId: string): { name: string; emoji: string } {
     'modo-sueno': { name: 'Modo Sueño', emoji: '💛' },
     'soy-responsable': { name: 'Soy Responsable', emoji: '🏠' },
     'premios': { name: 'Premios', emoji: '💎' },
+    'weekly-rewards': { name: 'Premios Semanales', emoji: '🌟' },
   };
   
   return categoryIdMap[timeSlotId] || { name: timeSlotId, emoji: '🎯' };
@@ -111,13 +112,18 @@ export function ShopModalKid({
     // El niño puede ver todos los premios organizados por momento del día
     const categories = Array.from(categoryMap.values());
     
-    // Hardcode: Premios siempre primero, luego el resto ordenado alfabéticamente
-    // Usar category_id de MySQL
+    // Premios first, weekly-rewards second, then alphabetical
     const premiosCategory = categories.find(c => c.id === CATEGORY_IDS.PREMIOS);
-    const otherCategories = categories.filter(c => c.id !== CATEGORY_IDS.PREMIOS)
+    const weeklyCategory = categories.find(c => c.id === CATEGORY_IDS.WEEKLY_REWARDS);
+    const otherCategories = categories
+      .filter(c => c.id !== CATEGORY_IDS.PREMIOS && c.id !== CATEGORY_IDS.WEEKLY_REWARDS)
       .sort((a, b) => a.name.localeCompare(b.name));
     
-    return premiosCategory ? [premiosCategory, ...otherCategories] : otherCategories;
+    const ordered = [];
+    if (premiosCategory) ordered.push(premiosCategory);
+    if (weeklyCategory) ordered.push(weeklyCategory);
+    ordered.push(...otherCategories);
+    return ordered;
   }, [rewards]);
 
   // Obtener IDs de categorías activas
@@ -168,9 +174,9 @@ export function ShopModalKid({
           onClick={(e) => e.stopPropagation()}
         >
           {/* HEADER - Estilo HUD/Game */}
-          <div data-section="shop-header" className="flex items-center justify-between p-3 sm:p-4">
+          <div data-section="shop-header" className="flex items-center justify-between p-3 sm:p-4 gap-2">
             {/* Título tipo cartoon */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-shrink-0">
               <span className="text-5xl sm:text-6xl">🏪</span>
               <h2 className="text-4xl sm:text-5xl font-black text-white drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]"
                   style={{ 
@@ -182,22 +188,22 @@ export function ShopModalKid({
             </div>
 
             {/* Saldo en cápsula brillante */}
-            <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full px-5 py-2 sm:px-6 sm:py-3 border-4 border-yellow-600 shadow-lg">
+            <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full px-4 py-2 sm:px-6 sm:py-3 border-4 border-yellow-600 shadow-lg min-w-0 shrink">
               <span className="text-3xl sm:text-4xl">🪙</span>
               <span className="text-3xl sm:text-4xl font-black text-white tabular-nums drop-shadow-md">
                 {balance}
               </span>
             </div>
 
-            {/* Botón cerrar - Solo emoji */}
+            {/* Botón cerrar - flex-shrink-0 garantiza visibilidad en móvil */}
             <motion.button
               onClick={onClose}
               whileHover={{ scale: 1.1, rotate: 90 }}
               whileTap={{ scale: 0.9 }}
-              className="text-4xl sm:text-5xl hover:drop-shadow-xl transition-all"
+              className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center rounded-full bg-red-500 border-4 border-red-700 shadow-lg text-white text-2xl sm:text-3xl hover:bg-red-400 transition-colors"
               aria-label="Cerrar tienda"
             >
-              ❌
+              ✕
             </motion.button>
           </div>
 

@@ -63,6 +63,7 @@ export const CATEGORY_IDS = {
   PRIVILEGIO: 'privilegio',
   EXPERIENCIA: 'experiencia',
   GRAN_PREMIO: 'gran-premio',
+  WEEKLY_REWARDS: 'weekly-rewards',
   ACTIVIDAD_FISICA: 'actividad-fisica',
   ACTIVIDAD_CREATIVA: 'actividad-creativa',
   DIGITAL: 'digital',

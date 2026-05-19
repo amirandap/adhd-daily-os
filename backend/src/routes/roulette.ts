@@ -99,13 +99,19 @@ router.post('/spin', async (_req: Request, res: Response) => {
       return res.json(rowToState(existing));
     }
 
-    // Pick a random incentive task for this child
+    // Pick a random incentive task not completed in the last 7 days
     const [taskRows] = await pool.execute(
       `SELECT id FROM tasks
         WHERE child_id = ? AND task_type_id = 'incentivos'
+          AND id NOT IN (
+            SELECT DISTINCT task_id FROM activity_log
+            WHERE child_id = ? AND action = 'complete'
+              AND task_id IS NOT NULL
+              AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+          )
         ORDER BY RAND()
         LIMIT 1`,
-      [childId]
+      [childId, childId]
     );
     const tasks = taskRows as Array<{ id: string }>;
 

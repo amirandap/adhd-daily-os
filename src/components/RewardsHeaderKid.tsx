@@ -78,7 +78,7 @@ export function RewardsHeaderKid({
             showIcon
             showText={false}
             showPrice
-            categoryIds={['premios']}
+            categoryIds={['premios', 'weekly-rewards']}
             dataSection="rewards-header-reward-carousel"
           />
         </div>
