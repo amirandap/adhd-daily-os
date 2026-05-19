@@ -101,7 +101,10 @@ export const schemas = {
     cost: z.number().int().min(0).max(10000),
     emoji: z.string().max(200).optional(),
     categoryId: z.string().optional(),
-    haAction: z.string().optional()
+    haAction: z.string().optional(),
+    dailyRedeemLimit: z.number().int().min(1).nullable().optional(),
+    weeklyRedeemLimit: z.number().int().min(1).nullable().optional(),
+    globalRedeemLimit: z.number().int().min(1).nullable().optional(),
   }),
 
   // ID parameter

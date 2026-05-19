@@ -232,8 +232,12 @@ app.listen(PORT, () => {
   console.log(`🔒 Security enabled: ${NODE_ENV} mode`);
   console.log(`🌐 CORS origins: ${allowedOrigins.join(', ')}`);
 
-  // Start background reminder scheduler
-  startSupermercadoScheduler();
+  // Start background reminder scheduler (only if enabled via env)
+  if (process.env.SUPERMERCADO_CRON_ENABLED !== 'false') {
+    startSupermercadoScheduler();
+  } else {
+    console.warn('[Scheduler] Supermercado cron DISABLED (SUPERMERCADO_CRON_ENABLED=false).');
+  }
 
   // Start daily roulette reset/prune job
   startDailyRouletteReset();

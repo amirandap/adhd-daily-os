@@ -140,7 +140,7 @@ router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Re
 // POST /api/rewards - Create new reward
 router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Response) => {
   try {
-    const { id, name, type, cost, emoji, categoryId } = req.body;
+    const { id, name, type, cost, emoji, categoryId, dailyRedeemLimit, weeklyRedeemLimit, globalRedeemLimit } = req.body;
 
     if (!id || !name || !type || typeof cost !== 'number' || !emoji) {
       return res.status(400).json({ error: 'Missing required fields' });
@@ -161,6 +161,9 @@ router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Res
       timeSlotId: categoryId || 'premios',
       cost,
       emoji,
+      dailyRedeemLimit: dailyRedeemLimit ?? null,
+      weeklyRedeemLimit: weeklyRedeemLimit ?? null,
+      globalRedeemLimit: globalRedeemLimit ?? null,
       createdAt: now,
       updatedAt: now
     });
@@ -178,7 +181,7 @@ router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Res
 router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardData), async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const { name, type, cost, emoji, categoryId, haAction } = req.body;
+    const { name, type, cost, emoji, categoryId, haAction, dailyRedeemLimit, weeklyRedeemLimit, globalRedeemLimit } = req.body;
 
     if (!name || !type || typeof cost !== 'number' || !emoji) {
       return res.status(400).json({ error: 'Missing required fields' });
@@ -199,6 +202,9 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardD
       cost,
       emoji,
       ...(haAction !== undefined && { haAction }),
+      ...(dailyRedeemLimit !== undefined && { dailyRedeemLimit }),
+      ...(weeklyRedeemLimit !== undefined && { weeklyRedeemLimit }),
+      ...(globalRedeemLimit !== undefined && { globalRedeemLimit }),
       updatedAt: now
     });
 
@@ -247,7 +253,74 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     const cost = rewardFields.cost;
     const rewardName = rewardFields.name;
 
-    // 2. Get current stats
+    // 2. Check redeem limits before deducting coins
+    // Query raw DB fields (snake_case) since the mapper may not include new columns yet
+    const [rawReward] = await pool.execute(
+      `SELECT daily_redeem_limit, weekly_redeem_limit, global_redeem_limit FROM rewards WHERE id = ?`,
+      [rewardId]
+    ) as any[];
+    const rawFields = (rawReward as any[])[0] ?? {};
+    const dailyLimit: number | null = rawFields.daily_redeem_limit ?? null;
+    const weeklyLimit: number | null = rawFields.weekly_redeem_limit ?? null;
+    const globalLimit: number | null = rawFields.global_redeem_limit ?? null;
+
+    if (dailyLimit !== null) {
+      const [dailyRows] = await pool.execute(
+        `SELECT COUNT(*) AS cnt FROM activity_log
+         WHERE reward_id = ? AND child_id = ? AND type = 'reward'
+           AND coins_change < 0
+           AND DATE(timestamp) = CURDATE()`,
+        [rewardId, DEFAULT_CHILD_ID]
+      ) as any[];
+      const dailyCount = Number((dailyRows as any[])[0]?.cnt ?? 0);
+      if (dailyCount >= dailyLimit) {
+        return res.status(429).json({
+          error: 'daily_limit_reached',
+          message: `Ya canjeaste este premio ${dailyLimit} vez hoy. ¡Inténtalo mañana!`,
+          dailyLimit,
+          dailyCount
+        });
+      }
+    }
+
+    if (weeklyLimit !== null) {
+      const [weeklyRows] = await pool.execute(
+        `SELECT COUNT(*) AS cnt FROM activity_log
+         WHERE reward_id = ? AND child_id = ? AND type = 'reward'
+           AND coins_change < 0
+           AND timestamp >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)`,
+        [rewardId, DEFAULT_CHILD_ID]
+      ) as any[];
+      const weeklyCount = Number((weeklyRows as any[])[0]?.cnt ?? 0);
+      if (weeklyCount >= weeklyLimit) {
+        return res.status(429).json({
+          error: 'weekly_limit_reached',
+          message: `Ya canjeaste este premio ${weeklyLimit} veces esta semana.`,
+          weeklyLimit,
+          weeklyCount
+        });
+      }
+    }
+
+    if (globalLimit !== null) {
+      const [globalRows] = await pool.execute(
+        `SELECT COUNT(*) AS cnt FROM activity_log
+         WHERE reward_id = ? AND child_id = ? AND type = 'reward'
+           AND coins_change < 0`,
+        [rewardId, DEFAULT_CHILD_ID]
+      ) as any[];
+      const globalCount = Number((globalRows as any[])[0]?.cnt ?? 0);
+      if (globalCount >= globalLimit) {
+        return res.status(429).json({
+          error: 'global_limit_reached',
+          message: `Este premio ya se canjeó el máximo de veces permitidas.`,
+          globalLimit,
+          globalCount
+        });
+      }
+    }
+
+    // 3. Get current stats
     const statsRecords = await getAllRecords<UserStats>(TABLES.USER_STATS);
     
     if (statsRecords.length === 0) {
@@ -256,11 +329,10 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
 
     const stats = statsRecords[0].fields;
 
-    // 3. Calculate available coins from activity_log (source of truth)
-    // Never use user_stats.total_coins — it can be stale and cause negative balances
+    // 4. Calculate available coins from activity_log (source of truth)
     const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: DEFAULT_CHILD_ID });
 
-    // 4. Check if user has enough coins
+    // 5. Check if user has enough coins
     if (availableCoins < cost) {
       return res.status(400).json({ 
         error: 'Not enough coins',
@@ -269,7 +341,7 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
       });
     }
 
-    // 5. Execute Home Assistant action if exists
+    // 6. Execute Home Assistant action if exists
     let haActionExecuted = false;
     
     if (rewardFields.ha_action) {
@@ -285,15 +357,15 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
         }
       } catch (error) {
         console.error('❌ Error parseando o ejecutando ha_action:', error);
-        // Continuar con la redención aunque falle HA
       }
     }
 
     const now = getNowUTC();
 
-    // 6. Create activity log entry for reward redemption (using mappers)
+    // 7. Create activity log entry for reward redemption
     const activityData = toSnakeCase({
       type: 'reward',
+      action: 'redeem',
       rewardId,
       rewardName,
       coinsChange: -cost,
@@ -302,7 +374,6 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     });
 
     await createRecord<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
-    // NOTE: activity_log is the single source of truth. No write to user_stats.
 
     res.json({
       message: 'Reward redeemed successfully',

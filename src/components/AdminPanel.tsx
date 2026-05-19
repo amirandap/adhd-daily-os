@@ -34,6 +34,9 @@ interface EditFormState {
   type?: string;
   cost?: number;
   categoryId?: string;
+  dailyRedeemLimit?: number | null;
+  weeklyRedeemLimit?: number | null;
+  globalRedeemLimit?: number | null;
 }
 
 interface NewTask {
@@ -151,7 +154,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
       type: reward.rewardTypeId,
       cost: reward.cost,
       emoji: reward.emoji,
-      categoryId: reward.timeSlotId || 'premios'
+      categoryId: reward.timeSlotId || 'premios',
+      dailyRedeemLimit: reward.dailyRedeemLimit ?? null,
+      weeklyRedeemLimit: reward.weeklyRedeemLimit ?? null,
+      globalRedeemLimit: reward.globalRedeemLimit ?? null,
     });
   };
 
@@ -747,6 +753,46 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
                         </select>
                       </div>
 
+                      {/* Límites de canje */}
+                      <div className="border border-orange-200 rounded-lg p-3 bg-orange-50">
+                        <p className="text-xs font-semibold text-orange-700 mb-2">🔒 Límites de canje (vacío = sin límite)</p>
+                        <div className="grid grid-cols-3 gap-2">
+                          <div>
+                            <label className="block text-xs text-gray-600 mb-1">Por día</label>
+                            <input
+                              type="number"
+                              value={editForm.dailyRedeemLimit ?? ''}
+                              onChange={(e) => setEditForm({ ...editForm, dailyRedeemLimit: e.target.value === '' ? null : parseInt(e.target.value) })}
+                              className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
+                              min={1}
+                              placeholder="∞"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs text-gray-600 mb-1">Por semana</label>
+                            <input
+                              type="number"
+                              value={editForm.weeklyRedeemLimit ?? ''}
+                              onChange={(e) => setEditForm({ ...editForm, weeklyRedeemLimit: e.target.value === '' ? null : parseInt(e.target.value) })}
+                              className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
+                              min={1}
+                              placeholder="∞"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs text-gray-600 mb-1">Global</label>
+                            <input
+                              type="number"
+                              value={editForm.globalRedeemLimit ?? ''}
+                              onChange={(e) => setEditForm({ ...editForm, globalRedeemLimit: e.target.value === '' ? null : parseInt(e.target.value) })}
+                              className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
+                              min={1}
+                              placeholder="∞"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
                       <div className="flex gap-2 justify-end">
                         <button
                           onClick={() => {
@@ -782,6 +828,21 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
                             {reward.timeSlotId && (
                               <span className="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-xs font-medium">
                                 {reward.timeSlotId}
+                              </span>
+                            )}
+                            {reward.dailyRedeemLimit != null && (
+                              <span className="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-xs font-medium" title="Límite diario">
+                                🔒 {reward.dailyRedeemLimit}×/día
+                              </span>
+                            )}
+                            {reward.weeklyRedeemLimit != null && (
+                              <span className="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-medium" title="Límite semanal">
+                                📅 {reward.weeklyRedeemLimit}×/sem
+                              </span>
+                            )}
+                            {reward.globalRedeemLimit != null && (
+                              <span className="px-3 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium" title="Límite global">
+                                ⛔ {reward.globalRedeemLimit}×total
                               </span>
                             )}
                           </div>

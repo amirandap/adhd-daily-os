@@ -98,6 +98,11 @@ export interface Reward {
   baseCost?: number;
   priceTrend?: 'up' | 'down' | 'stable';
   lastPriceChange?: string;
+
+  // Redeem limits (NULL = unlimited)
+  dailyRedeemLimit?: number | null;
+  weeklyRedeemLimit?: number | null;
+  globalRedeemLimit?: number | null;
 }
 
 // ============================================
