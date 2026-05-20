@@ -147,6 +147,7 @@ export interface ApiResponse<T> {
   error?: string;
   coinsRemaining?: number;
   homeAssistantActionExecuted?: boolean;
+  homeAssistantDeferredToBrowser?: boolean;
 }
 
 // ============================================

@@ -64,16 +64,21 @@ export function useRedeemReward() {
     onSuccess: (data, rewardId) => {
       Logger.debug('✅ Recompensa redimida en el servidor:', { rewardId });
 
-      // Fallback browser HA: se activa si el backend falló la acción HA,
-      // o si el usuario tiene el browser HA explícitamente habilitado.
+      // Browser HA: fires when:
+      // 1. backend explicitly deferred (mode=internal), OR
+      // 2. backend failed the HA call, OR
+      // 3. user has browser HA enabled
+      const backendDeferred = data?.homeAssistantDeferredToBrowser === true;
       const backendHAFailed = data?.homeAssistantActionExecuted === false;
       const haConfig = getHAConfig();
-      if (backendHAFailed || haConfig.enabled) {
+      if (backendDeferred || backendHAFailed || haConfig.enabled) {
         const rewards = queryClient.getQueryData<Reward[]>(queryKeys.rewards);
         const reward = rewards?.find(r => r.id === rewardId);
         if (reward?.homeAssistantAction) {
-          Logger.debug(`🏠 Intentando HA desde navegador (backendFailed=${backendHAFailed})...`);
-          executeHAAction(reward.homeAssistantAction as unknown as HAAction).then(ok => {
+          Logger.debug(`🏠 Intentando HA desde navegador (deferred=${backendDeferred}, backendFailed=${backendHAFailed})...`);
+          // force=true when backend failed/deferred: fire even if browser HA not manually enabled
+          const force = backendDeferred || backendHAFailed;
+          executeHAAction(reward.homeAssistantAction as unknown as HAAction, force).then(ok => {
             Logger.debug(ok
               ? `🏠 HA browser ejecutada para ${reward.name}`
               : `⚠️  HA browser falló para ${reward.name} (no bloquea)`

@@ -1,7 +1,9 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { AppProvider } from './context/AppContext';
 import { useBrowserSession } from './hooks/useBrowserSession';
+import { initHABrowserConfig } from './services/homeassistant.browser';
+import { environment } from './core/config/environment';
 import './App.css';
 
 // Dynamic imports para code-splitting
@@ -37,6 +39,12 @@ const LoadingScreen = () => (
  */
 function App() {
   useBrowserSession();
+
+  // Auto-initialize browser HA config from server env at startup
+  useEffect(() => {
+    const apiKey = localStorage.getItem('adminToken') || '';
+    initHABrowserConfig(environment.apiUrl, apiKey);
+  }, []);
 
   return (
     <AppProvider>

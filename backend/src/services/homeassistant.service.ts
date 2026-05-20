@@ -20,7 +20,7 @@ export interface HomeAssistantAction {
 }
 
 interface HomeAssistantEndpoint {
-  name: 'external' | 'internal' | 'legacy';
+  name: 'external' | 'internal';
   baseUrl: string;
   token: string;
 }
@@ -64,12 +64,6 @@ export class HomeAssistantService {
       candidates.push({ name: 'internal', baseUrl: internalUrl.replace(/\/$/, ''), token });
     }
 
-    // Legacy HA_URL fallback
-    const legacyUrl = process.env.HA_URL?.trim();
-    if (legacyUrl && token && legacyUrl !== internalUrl) {
-      candidates.push({ name: 'legacy', baseUrl: legacyUrl.replace(/\/$/, ''), token });
-    }
-
     // Deduplicate by URL
     const seen = new Set<string>();
     return candidates.filter(e => {
@@ -86,9 +80,9 @@ export class HomeAssistantService {
     const mode = await this.getNetworkMode();
 
     if (mode === 'external') return all.filter(e => e.name === 'external');
-    if (mode === 'internal') return all.filter(e => e.name === 'internal' || e.name === 'legacy');
-    // 'auto': external first, then internal/legacy
-    return [...all.filter(e => e.name === 'external'), ...all.filter(e => e.name !== 'external')];
+    if (mode === 'internal') return all.filter(e => e.name === 'internal');
+    // 'auto': external first, then internal
+    return [...all.filter(e => e.name === 'external'), ...all.filter(e => e.name === 'internal')];
   }
 
   private static async hasConfiguredEndpoint(): Promise<boolean> {

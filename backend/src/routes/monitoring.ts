@@ -162,7 +162,6 @@ router.get('/homeassistant/env-urls', (req, res) => {
   res.json({
     internalUrl: process.env.HA_URL_INTERNAL?.trim() || null,
     externalUrl: process.env.HA_URL_EXTERNAL?.trim() || null,
-    legacyUrl: process.env.HA_URL?.trim() || null,
     token: process.env.HA_TOKEN?.trim() || null,
   });
 });

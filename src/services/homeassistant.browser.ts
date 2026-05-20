@@ -41,6 +41,34 @@ export function saveHAConfig(config: HABrowserConfig): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
 }
 
+/**
+ * Auto-initialize browser HA config from the server env vars.
+ * Called at app startup — silently applies URL+token from .env if browser
+ * config is blank or still has the old homeassistant.local default.
+ * This enables the browser HA fallback without manual admin panel setup.
+ */
+export async function initHABrowserConfig(apiUrl: string, apiKey: string): Promise<void> {
+  try {
+    const current = getHAConfig();
+    const isDefault = !current.url || current.url.includes('homeassistant.local');
+    if (!isDefault && current.token) return; // already configured
+
+    const res = await fetch(`${apiUrl}/api/monitoring/homeassistant/env-urls`, {
+      headers: { 'x-api-key': apiKey },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return;
+
+    const data = await res.json() as { internalUrl: string | null; externalUrl: string | null; token: string | null };
+    const url = data.internalUrl || data.externalUrl;
+    if (url && data.token) {
+      saveHAConfig({ enabled: true, url, token: data.token });
+    }
+  } catch {
+    // silently ignore — HA is optional
+  }
+}
+
 // ─── Core fetch ────────────────────────────────────────────────────────────
 
 async function haFetch(path: string, init: RequestInit = {}): Promise<Response> {
@@ -89,9 +117,9 @@ export async function getHAStates(): Promise<Array<{ entity_id: string; state: s
 
 // ─── Execute action ────────────────────────────────────────────────────────
 
-export async function executeHAAction(action: HAAction): Promise<boolean> {
+export async function executeHAAction(action: HAAction, force = false): Promise<boolean> {
   const config = getHAConfig();
-  if (!config.enabled || !config.url || !config.token) return false;
+  if ((!force && !config.enabled) || !config.url || !config.token) return false;
 
   try {
     switch (action.type) {
