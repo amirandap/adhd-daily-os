@@ -1034,6 +1034,19 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
 function HAConfigPanel() {
   const { config, updateConfig, testing, testResult, testConnection } = useHomeAssistantConfig();
 
+  // ─── Env-suggested URLs (from server .env) ───────────────────────────────
+  const [envUrls, setEnvUrls] = useState<{ internalUrl: string | null; externalUrl: string | null } | null>(null);
+  const suggestedUrl = envUrls?.internalUrl || envUrls?.externalUrl || null;
+
+  useEffect(() => {
+    fetch(`${environment.apiUrl}/api/monitoring/homeassistant/env-urls`, {
+      headers: { 'x-api-key': localStorage.getItem('adminToken') || '' },
+    })
+      .then(r => r.json())
+      .then((d: { internalUrl: string | null; externalUrl: string | null }) => setEnvUrls(d))
+      .catch(() => {/* silently ignore */});
+  }, []);
+
   // ─── Server-side HA network mode ─────────────────────────────────────────
   const [haNetworkMode, setHaNetworkMode] = useState<'internal' | 'external' | 'auto' | null>(null);
   const [haModeLoading, setHaModeLoading] = useState(false);
@@ -1139,15 +1152,28 @@ function HAConfigPanel() {
           <label className="block text-sm font-medium text-gray-700 mb-1">
             URL de Home Assistant
           </label>
+          {suggestedUrl && config.url !== suggestedUrl && (
+            <div className="flex items-center gap-2 mb-2 p-2 bg-blue-50 border border-blue-200 rounded-lg">
+              <span className="text-xs text-blue-700 flex-1">
+                💡 Sugerido desde .env: <code className="font-mono">{suggestedUrl}</code>
+              </span>
+              <button
+                onClick={() => updateConfig({ url: suggestedUrl })}
+                className="text-xs font-medium text-blue-600 hover:text-blue-800 whitespace-nowrap"
+              >
+                Usar esta URL
+              </button>
+            </div>
+          )}
           <input
             type="url"
             value={config.url}
             onChange={e => updateConfig({ url: e.target.value })}
-            placeholder="http://homeassistant.local:8123"
+            placeholder={suggestedUrl || 'https://home.example.com'}
             className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none font-mono"
           />
           <p className="text-xs text-gray-400 mt-1">
-            El navegador se conecta desde la red local — usa la IP local o homeassistant.local
+            El <strong>navegador</strong> llama a esta URL — debe ser accesible desde la red local (ej: <code className="bg-gray-100 px-0.5 rounded">https://home.example.com</code>)
           </p>
         </div>
 

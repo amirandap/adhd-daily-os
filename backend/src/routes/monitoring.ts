@@ -153,4 +153,17 @@ router.put('/homeassistant/network-mode', async (req, res) => {
   }
 });
 
+/**
+ * GET /api/monitoring/homeassistant/env-urls
+ * Exposes the env-configured HA URLs so the admin panel can pre-fill the browser config.
+ * NOTE: does NOT expose the token — only the URLs.
+ */
+router.get('/homeassistant/env-urls', (req, res) => {
+  res.json({
+    internalUrl: process.env.HA_URL_INTERNAL?.trim() || null,
+    externalUrl: process.env.HA_URL_EXTERNAL?.trim() || null,
+    legacyUrl: process.env.HA_URL?.trim() || null,
+  });
+});
+
 export default router;
