@@ -1035,7 +1035,7 @@ function HAConfigPanel() {
   const { config, updateConfig, testing, testResult, testConnection } = useHomeAssistantConfig();
 
   // ─── Env-suggested URLs (from server .env) ───────────────────────────────
-  const [envUrls, setEnvUrls] = useState<{ internalUrl: string | null; externalUrl: string | null } | null>(null);
+  const [envUrls, setEnvUrls] = useState<{ internalUrl: string | null; externalUrl: string | null; token: string | null } | null>(null);
   const suggestedUrl = envUrls?.internalUrl || envUrls?.externalUrl || null;
 
   useEffect(() => {
@@ -1043,8 +1043,21 @@ function HAConfigPanel() {
       headers: { 'x-api-key': localStorage.getItem('adminToken') || '' },
     })
       .then(r => r.json())
-      .then((d: { internalUrl: string | null; externalUrl: string | null }) => setEnvUrls(d))
+      .then((d: { internalUrl: string | null; externalUrl: string | null; token: string | null }) => {
+        setEnvUrls(d);
+        // Auto-apply if browser config is blank or still has the old homeassistant.local default
+        const url = d.internalUrl || d.externalUrl;
+        const token = d.token;
+        if (url && token) {
+          const currentConfig = JSON.parse(localStorage.getItem('ha_browser_config') || '{}');
+          const isDefault = !currentConfig.url || currentConfig.url === 'http://homeassistant.local:8123';
+          if (isDefault) {
+            updateConfig({ url, token, enabled: true });
+          }
+        }
+      })
       .catch(() => {/* silently ignore */});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ─── Server-side HA network mode ─────────────────────────────────────────
@@ -1158,7 +1171,7 @@ function HAConfigPanel() {
                 💡 Sugerido desde .env: <code className="font-mono">{suggestedUrl}</code>
               </span>
               <button
-                onClick={() => updateConfig({ url: suggestedUrl })}
+                onClick={() => updateConfig({ url: suggestedUrl, ...(envUrls?.token ? { token: envUrls.token } : {}) })}
                 className="text-xs font-medium text-blue-600 hover:text-blue-800 whitespace-nowrap"
               >
                 Usar esta URL
