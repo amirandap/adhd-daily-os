@@ -1034,6 +1034,36 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
 function HAConfigPanel() {
   const { config, updateConfig, testing, testResult, testConnection } = useHomeAssistantConfig();
 
+  // ─── Server-side HA network mode ─────────────────────────────────────────
+  const [haNetworkMode, setHaNetworkMode] = useState<'internal' | 'external' | 'auto' | null>(null);
+  const [haModeLoading, setHaModeLoading] = useState(false);
+
+  useEffect(() => {
+    fetch(`${environment.apiUrl}/api/monitoring/homeassistant/network-mode`, {
+      headers: { 'x-api-key': localStorage.getItem('adminToken') || '' },
+    })
+      .then(r => r.json())
+      .then((d: { networkMode: 'internal' | 'external' | 'auto' }) => setHaNetworkMode(d.networkMode))
+      .catch(() => {/* silently ignore */});
+  }, []);
+
+  const changeHaNetworkMode = async (mode: 'internal' | 'external' | 'auto') => {
+    setHaModeLoading(true);
+    try {
+      await fetch(`${environment.apiUrl}/api/monitoring/homeassistant/network-mode`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': localStorage.getItem('adminToken') || '',
+        },
+        body: JSON.stringify({ mode }),
+      });
+      setHaNetworkMode(mode);
+    } finally {
+      setHaModeLoading(false);
+    }
+  };
+
   // ─── WhatsApp Scheduler toggle ────────────────────────────────────────────
   const [waEnabled, setWaEnabled] = useState<boolean | null>(null);
   const [waLoading, setWaLoading] = useState(false);
@@ -1165,6 +1195,54 @@ function HAConfigPanel() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Server-side HA network mode */}
+      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+        <div className="flex items-center gap-3 mb-4">
+          <span className="text-xl">🌐</span>
+          <div>
+            <h2 className="text-lg font-semibold text-gray-800">Red del servidor → HA</h2>
+            <p className="text-sm text-gray-500">
+              Controla qué URL usa el <strong>servidor</strong> para disparar scripts de HA al canjear premios
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          {(['external', 'internal', 'auto'] as const).map(mode => {
+            const labels = { external: '🌍 External', internal: '🏠 Internal', auto: '🔄 Auto' };
+            const descs = {
+              external: 'HA_URL_EXTERNAL (Nabu Casa / IP pública)',
+              internal: 'HA_URL_INTERNAL (homeassistant.local)',
+              auto: 'Intenta external primero, luego internal',
+            };
+            const active = haNetworkMode === mode;
+            return (
+              <button
+                key={mode}
+                onClick={() => changeHaNetworkMode(mode)}
+                disabled={haModeLoading || haNetworkMode === null}
+                className={`p-3 rounded-lg border-2 text-left transition-all disabled:opacity-50 ${
+                  active
+                    ? 'border-indigo-500 bg-indigo-50'
+                    : 'border-gray-200 bg-gray-50 hover:border-indigo-300'
+                }`}
+              >
+                <p className={`font-semibold text-sm ${active ? 'text-indigo-700' : 'text-gray-700'}`}>
+                  {labels[mode]}
+                </p>
+                <p className="text-xs text-gray-400 mt-0.5 leading-tight">{descs[mode]}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="text-xs text-gray-400 mt-3">
+          Configura las URLs en <code className="bg-gray-100 px-1 rounded">backend/.env</code>:
+          {' '}<code className="bg-gray-100 px-1 rounded">HA_URL_EXTERNAL</code> y{' '}
+          <code className="bg-gray-100 px-1 rounded">HA_URL_INTERNAL</code>
+        </p>
       </div>
 
       {/* WhatsApp Scheduler Toggle */}

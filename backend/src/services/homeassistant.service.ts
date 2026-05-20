@@ -1,7 +1,14 @@
 /**
  * Home Assistant Service
  * Servicio para ejecutar acciones en Home Assistant cuando se canjean premios
+ *
+ * Network mode (controlled via app_config.ha_network_mode in DB):
+ *   'internal' - only use HA_URL_INTERNAL (LAN / homeassistant.local)
+ *   'external' - only use HA_URL_EXTERNAL (cloud / Nabu Casa / public URL)
+ *   'auto'     - try external first, then internal as fallback
  */
+
+import { pool } from '../services/mysql.js';
 
 export interface HomeAssistantAction {
   type: 'increment_sensor' | 'call_service' | 'toggle_entity' | 'disable_automation_temporarily' | 'composite';
@@ -13,73 +20,94 @@ export interface HomeAssistantAction {
 }
 
 interface HomeAssistantEndpoint {
-  name: 'cloud' | 'local' | 'legacy';
+  name: 'external' | 'internal' | 'legacy';
   baseUrl: string;
   token: string;
 }
 
+export type HaNetworkMode = 'internal' | 'external' | 'auto';
+
 export class HomeAssistantService {
-  private static getConfiguredEndpoints(): HomeAssistantEndpoint[] {
-    const candidates: HomeAssistantEndpoint[] = [];
-
-    const cloudUrl = process.env.HA_URL_CLOUD?.trim();
-    const cloudToken = (process.env.HA_TOKEN_CLOUD || process.env.HA_TOKEN || '').trim();
-    if (cloudUrl && cloudToken) {
-      candidates.push({
-        name: 'cloud',
-        baseUrl: cloudUrl.replace(/\/$/, ''),
-        token: cloudToken
-      });
+  /** Read ha_network_mode from DB. Falls back to 'auto' on any error. */
+  static async getNetworkMode(): Promise<HaNetworkMode> {
+    try {
+      const [rows] = await pool.execute(
+        "SELECT config_value FROM app_config WHERE config_key = 'ha_network_mode' LIMIT 1"
+      ) as [Array<{ config_value: string }>, unknown];
+      const val = rows[0]?.config_value?.trim() as HaNetworkMode | undefined;
+      if (val === 'internal' || val === 'external' || val === 'auto') return val;
+      return 'auto';
+    } catch {
+      return 'auto';
     }
-
-    const localUrl = process.env.HA_URL_LOCAL?.trim();
-    const localToken = (process.env.HA_TOKEN_LOCAL || process.env.HA_TOKEN || '').trim();
-    if (localUrl && localToken) {
-      candidates.push({
-        name: 'local',
-        baseUrl: localUrl.replace(/\/$/, ''),
-        token: localToken
-      });
-    }
-
-    const legacyUrl = process.env.HA_URL?.trim();
-    const legacyToken = (process.env.HA_TOKEN || '').trim();
-    if (legacyUrl && legacyToken) {
-      candidates.push({
-        name: 'legacy',
-        baseUrl: legacyUrl.replace(/\/$/, ''),
-        token: legacyToken
-      });
-    }
-
-    // Deduplicate same URL+token combinations while preserving order.
-    const deduped: HomeAssistantEndpoint[] = [];
-    const seen = new Set<string>();
-    for (const endpoint of candidates) {
-      const key = `${endpoint.baseUrl}|${endpoint.token}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        deduped.push(endpoint);
-      }
-    }
-
-    return deduped;
   }
 
-  private static hasConfiguredEndpoint(): boolean {
-    return this.getConfiguredEndpoints().length > 0;
+  /** Update ha_network_mode in DB. */
+  static async setNetworkMode(mode: HaNetworkMode): Promise<void> {
+    await pool.execute(
+      "INSERT INTO app_config (config_key, config_value, description) VALUES ('ha_network_mode', ?, 'Which HA URL to use: internal | external | auto') ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)",
+      [mode]
+    );
+  }
+
+  private static buildAllEndpoints(): HomeAssistantEndpoint[] {
+    const token = process.env.HA_TOKEN?.trim() || '';
+    const candidates: HomeAssistantEndpoint[] = [];
+
+    const externalUrl = process.env.HA_URL_EXTERNAL?.trim();
+    if (externalUrl && token) {
+      candidates.push({ name: 'external', baseUrl: externalUrl.replace(/\/$/, ''), token });
+    }
+
+    const internalUrl = process.env.HA_URL_INTERNAL?.trim();
+    if (internalUrl && token) {
+      candidates.push({ name: 'internal', baseUrl: internalUrl.replace(/\/$/, ''), token });
+    }
+
+    // Legacy HA_URL fallback
+    const legacyUrl = process.env.HA_URL?.trim();
+    if (legacyUrl && token && legacyUrl !== internalUrl) {
+      candidates.push({ name: 'legacy', baseUrl: legacyUrl.replace(/\/$/, ''), token });
+    }
+
+    // Deduplicate by URL
+    const seen = new Set<string>();
+    return candidates.filter(e => {
+      if (seen.has(e.baseUrl)) return false;
+      seen.add(e.baseUrl);
+      return true;
+    });
+  }
+
+  private static async getConfiguredEndpoints(): Promise<HomeAssistantEndpoint[]> {
+    const all = this.buildAllEndpoints();
+    if (all.length === 0) return [];
+
+    const mode = await this.getNetworkMode();
+
+    if (mode === 'external') return all.filter(e => e.name === 'external');
+    if (mode === 'internal') return all.filter(e => e.name === 'internal' || e.name === 'legacy');
+    // 'auto': external first, then internal/legacy
+    return [...all.filter(e => e.name === 'external'), ...all.filter(e => e.name !== 'external')];
+  }
+
+  private static async hasConfiguredEndpoint(): Promise<boolean> {
+    return (await this.getConfiguredEndpoints()).length > 0;
   }
 
   static async getConnectionStatus(): Promise<{
     configured: boolean;
     activeEndpoint: string | null;
+    networkMode: HaNetworkMode;
     endpoints: Array<{ name: string; url: string; ok: boolean; status?: number; error?: string }>;
   }> {
-    const endpoints = this.getConfiguredEndpoints();
+    const mode = await this.getNetworkMode();
+    const endpoints = await this.getConfiguredEndpoints();
     if (endpoints.length === 0) {
       return {
         configured: false,
         activeEndpoint: null,
+        networkMode: mode,
         endpoints: []
       };
     }
@@ -116,6 +144,7 @@ export class HomeAssistantService {
     return {
       configured: true,
       activeEndpoint: active?.name || null,
+      networkMode: mode,
       endpoints: results
     };
   }
@@ -124,10 +153,10 @@ export class HomeAssistantService {
     path: string,
     init: RequestInit
   ): Promise<Response> {
-    const endpoints = this.getConfiguredEndpoints();
+    const endpoints = await this.getConfiguredEndpoints();
 
     if (endpoints.length === 0) {
-      throw new Error('HA token/url not configured. Set HA_URL/HA_TOKEN or HA_URL_LOCAL+HA_URL_CLOUD with tokens.');
+      throw new Error('HA token/url not configured. Set HA_URL_INTERNAL / HA_URL_EXTERNAL with HA_TOKEN.');
     }
 
     const errors: string[] = [];
@@ -161,8 +190,8 @@ export class HomeAssistantService {
    * Ejecuta una acción en Home Assistant
    */
   static async executeAction(action: HomeAssistantAction): Promise<boolean> {
-    if (!this.hasConfiguredEndpoint()) {
-      console.warn('⚠️  Home Assistant no configurado (HA_URL/HA_TOKEN o HA_URL_LOCAL/HA_URL_CLOUD), saltando acción');
+    if (!(await this.hasConfiguredEndpoint())) {
+      console.warn('⚠️  Home Assistant no configurado (HA_URL_INTERNAL / HA_URL_EXTERNAL), saltando acción');
       return false;
     }
 

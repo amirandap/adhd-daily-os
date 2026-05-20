@@ -6,7 +6,7 @@ import express from 'express';
 import { cache } from '../utils/cache.js';
 import { databaseRateLimiter } from '../utils/rateLimiter.js';
 import { batchQueue } from '../utils/batchQueue.js';
-import { HomeAssistantService } from '../services/homeassistant.service.js';
+import { HomeAssistantService, type HaNetworkMode } from '../services/homeassistant.service.js';
 
 const router = express.Router();
 
@@ -106,7 +106,7 @@ router.get('/health', (req, res) => {
 
 /**
  * GET /api/monitoring/homeassistant
- * Verificar conectividad de Home Assistant en endpoints cloud/local configurados
+ * Verificar conectividad de Home Assistant en endpoints configurados
  */
 router.get('/homeassistant', async (req, res) => {
   try {
@@ -118,6 +118,38 @@ router.get('/homeassistant', async (req, res) => {
   } catch (error) {
     console.error('Error getting Home Assistant status:', error);
     res.status(500).json({ error: 'Failed to get Home Assistant status' });
+  }
+});
+
+/**
+ * GET /api/monitoring/homeassistant/network-mode
+ * Obtener el modo de red actual de Home Assistant
+ */
+router.get('/homeassistant/network-mode', async (req, res) => {
+  try {
+    const mode = await HomeAssistantService.getNetworkMode();
+    res.json({ networkMode: mode });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to get HA network mode' });
+  }
+});
+
+/**
+ * PUT /api/monitoring/homeassistant/network-mode
+ * Cambiar el modo de red de Home Assistant
+ * Body: { mode: 'internal' | 'external' | 'auto' }
+ */
+router.put('/homeassistant/network-mode', async (req, res) => {
+  try {
+    const { mode } = req.body as { mode: HaNetworkMode };
+    if (!['internal', 'external', 'auto'].includes(mode)) {
+      return res.status(400).json({ error: 'mode must be: internal | external | auto' });
+    }
+    await HomeAssistantService.setNetworkMode(mode);
+    res.json({ ok: true, networkMode: mode });
+  } catch (error) {
+    console.error('Error setting HA network mode:', error);
+    res.status(500).json({ error: 'Failed to set HA network mode' });
   }
 });
 
