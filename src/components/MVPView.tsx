@@ -209,12 +209,13 @@ export const MVPView: FC = () => {
   }, [taskState.filteredTasks, taskState.todayProgress]);
 
   // Filtrar tareas de RUTINAS para el grid principal (excluir incentivos)
+  // El filtro de ventana horaria ya fue aplicado en TaskProvider/filteredTasks.
   const rutinaTasks = useMemo(() => {
     const rutinas = tasksWithCompletionStatus.filter(task => {
       const taskType = task.taskTypeId;
-      return taskType !== 'incentivos'; // Mostrar todas las tareas EXCEPTO incentivos
+      return taskType !== 'incentivos';
     });
-    
+
     // Ordenar por displayOrder (orden manual) si existe, sino por start_time
     return rutinas.sort((a, b) => {
       // Priorizar displayOrder (orden manual del usuario)

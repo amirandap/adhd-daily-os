@@ -1,7 +1,6 @@
 /**
  * Utilidades para manejar la lógica de activación y estado de tareas
  * Funciones centralizadas para determinar cuándo una tarea puede ser activada
- * Versión simplificada sin manejo de horarios
  */
 
 import type { Task } from '../models';
@@ -12,26 +11,37 @@ interface TaskActivationState {
   requiresOverride: boolean;
 }
 
-// Eliminadas funciones relacionadas con horarios
-// Estas implementaciones simuladas siempre devuelven valores que permiten
-// que las tareas estén disponibles sin restricciones de tiempo
+function getCurrentTimeStr(now: Date = new Date()): string {
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
 
 /**
- * Función simplificada que siempre devuelve true
- * Eliminada funcionalidad de ventana de tiempo
+ * Verifica si la hora actual está dentro de la ventana de tiempo de la tarea.
+ * - Sin startTime ni endTime: siempre visible
+ * - Solo startTime: visible desde startTime en adelante
+ * - Solo endTime: visible hasta endTime
+ * - Ambos: visible solo dentro del rango
  */
-export const isTaskInTimeWindow = (): boolean => {
-  // Siempre disponible sin restricción de horario
+export const isTaskInTimeWindow = (task?: Task, now: Date = new Date()): boolean => {
+  if (!task) return true;
+  const { startTime, endTime } = task;
+  if (!startTime && !endTime) return true;
+
+  const current = getCurrentTimeStr(now);
+
+  if (startTime && endTime) return current >= startTime && current < endTime;
+  if (startTime) return current >= startTime;
+  if (endTime) return current < endTime;
   return true;
 };
 
 /**
- * Función simplificada que siempre devuelve false
- * Eliminada funcionalidad de vencimiento por tiempo
+ * Verifica si una tarea está vencida (pasó su endTime sin completarse).
  */
-export const isTaskOverdue = (): boolean => {
-  // Nunca está vencida por tiempo
-  return false;
+export const isTaskOverdue = (task?: Task, now: Date = new Date()): boolean => {
+  if (!task?.endTime || task.completed) return false;
+  const current = getCurrentTimeStr(now);
+  return current >= task.endTime;
 };
 
 /**

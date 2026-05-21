@@ -40,13 +40,8 @@ export const TaskActivationService = {
    * y ventana de tiempo
    */
   canCompleteTask(task: Task, isOverridden: boolean = false): boolean {
-    // Verificar si está en ventana de tiempo o si hay override
     if (isOverridden) return true;
-    
-    // Si no tiene restricción de tiempo, siempre está disponible
-    if (!task.startTime && !task.endTime) return true;
-    
-    return this.isTaskInTimeWindow();
+    return this.isTaskInTimeWindow(task);
   },
   
   /**
