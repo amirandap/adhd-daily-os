@@ -31,6 +31,7 @@ import { getTaskCompletionPhrase, getExtraCoinsPhrase, type MotivationalPhrase }
 import { useTaskContext } from '../state/tasks';
 import { useRewardContext } from '../context/useRewardContext';
 import { SoundService, TaskActivationService } from '../services';
+import { isTaskInTimeWindow } from '../utils/taskActivation';
 import { useUpdateTaskCategory } from '../hooks/reactQuery';
 // Import the necessary types from models
 import type { Reward } from '../models/interfaces';
@@ -186,6 +187,13 @@ export const MVPView: FC = () => {
   // Extraer datos del context
   const { loading } = taskState;
   const totalCoins = userStats?.availableCoins || userStats?.totalCoins || 0;
+
+  // Reloj que se actualiza cada minuto para re-evaluar ventanas de tiempo
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const tick = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(tick);
+  }, []);
   
   // OPTIMIZED: Reutilizar tareas del contexto en lugar de hacer request duplicado
   // Filtrar tareas de incentivos directamente desde el contexto
@@ -212,9 +220,13 @@ export const MVPView: FC = () => {
   const rutinaTasks = useMemo(() => {
     const rutinas = tasksWithCompletionStatus.filter(task => {
       const taskType = task.taskTypeId;
-      return taskType !== 'incentivos'; // Mostrar todas las tareas EXCEPTO incentivos
+      if (taskType === 'incentivos') return false;
+      // Tareas ya completadas siempre se muestran aunque salga de su horario
+      if (task.completed) return true;
+      // Ocultar tareas fuera de su ventana de tiempo
+      return isTaskInTimeWindow(task, now);
     });
-    
+
     // Ordenar por displayOrder (orden manual) si existe, sino por start_time
     return rutinas.sort((a, b) => {
       // Priorizar displayOrder (orden manual del usuario)
@@ -228,7 +240,7 @@ export const MVPView: FC = () => {
       const timeB = (b as any).start_time || b.startTime || '23:59';
       return timeA.localeCompare(timeB);
     });
-  }, [tasksWithCompletionStatus]);
+  }, [tasksWithCompletionStatus, now]);
 
   // Filtrar tareas de INCENTIVOS para la columna derecha (con estado de completado)
   const incentivoTasksWithStatus = useMemo(() => {
