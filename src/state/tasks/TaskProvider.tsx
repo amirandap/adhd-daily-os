@@ -4,7 +4,7 @@
  * Mantiene backward compatibility con la interfaz anterior
  */
 
-import React, { useState, useCallback, useMemo, useReducer } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
 
 import { TaskContext } from './context';
@@ -12,7 +12,6 @@ import type { TaskContextType } from './taskTypes';
 import type { DifficultyFeedback, Task, ProgressRecord } from '../../models/interfaces';
 import { TaskActivationService } from '../../services/task-activation.service';
 import { isTaskInTimeWindow } from '../../utils/taskActivation';
-import { useNextBoundaryRefresh } from '../../hooks/useNextBoundaryRefresh';
 
 // React Query hooks
 import {
@@ -132,14 +131,8 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     setFilters(prev => ({ ...prev, sortBy: method }));
   }, []);
 
-  // Tick que se incrementa cada vez que una frontera horaria es alcanzada,
-  // forzando que filteredTasks se recompute exactamente cuando es necesario.
-  const [boundaryTick, advanceTick] = useReducer((n: number) => n + 1, 0);
-  useNextBoundaryRefresh(tasks, advanceTick);
-
   // Tareas filtradas
   const filteredTasks = useMemo(() => {
-    void boundaryTick; // incluir en deps para re-evaluar ventanas de tiempo
     if (!Array.isArray(tasks) || tasks.length === 0) {
       return [];
     }
@@ -189,7 +182,7 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
             return (a.displayOrder || a.order || 0) - (b.displayOrder || b.order || 0);
         }
       });
-  }, [tasks, filters, todayProgress, boundaryTick]);
+  }, [tasks, filters, todayProgress]);
 
   // Helper functions
   const getTaskById = useCallback(
