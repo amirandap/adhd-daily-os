@@ -103,9 +103,10 @@ jobs:
               echo "✅ Remote actualizado: $(git remote get-url origin)"
             fi
 
-            # Pull latest changes
+            # Pull latest changes (fetch + reset to avoid divergent branches issue)
             echo "📥 Pulling latest changes..."
-            git pull origin main || exit 1
+            git fetch origin main || exit 1
+            git reset --hard origin/main || exit 1
             NEW_COMMIT=$(git rev-parse HEAD)
             echo "🆕 New commit: $NEW_COMMIT"
             
