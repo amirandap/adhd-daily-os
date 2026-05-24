@@ -341,13 +341,11 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
       });
     }
 
-    // 6. Execute Home Assistant action if exists
-    // When ha_network_mode='internal' the server can't reach HA (LAN only).
-    // Skip here and let the browser handle it.
+    // 6. Execute Home Assistant action if exists.
+    // Always try server-side first; browser fallback is only for failed executions.
     let haActionExecuted = false;
-    const haMode = await HomeAssistantService.getNetworkMode();
     
-    if (rewardFields.ha_action && haMode !== 'internal') {
+    if (rewardFields.ha_action) {
       try {
         const haAction = JSON.parse(rewardFields.ha_action);
         console.log(`🏠 Ejecutando acción de Home Assistant para premio ${rewardName}:`, haAction);
@@ -361,8 +359,6 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
       } catch (error) {
         console.error('❌ Error parseando o ejecutando ha_action:', error);
       }
-    } else if (rewardFields.ha_action && haMode === 'internal') {
-      console.log(`🏠 HA mode=internal: skipping server-side call, browser will handle it`);
     }
 
     const now = getNowUTC();
@@ -389,7 +385,7 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
       },
       coinsRemaining: availableCoins - cost,
       homeAssistantActionExecuted: haActionExecuted,
-      homeAssistantDeferredToBrowser: haMode === 'internal' && !!rewardFields.ha_action
+      homeAssistantDeferredToBrowser: !!rewardFields.ha_action && !haActionExecuted
     });
   } catch (error) {
     console.error('Error redeeming reward:', error);

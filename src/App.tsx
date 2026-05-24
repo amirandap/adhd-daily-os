@@ -42,7 +42,7 @@ function App() {
 
   // Auto-initialize browser HA config from server env at startup
   useEffect(() => {
-    const apiKey = localStorage.getItem('adminToken') || '';
+    const apiKey = localStorage.getItem('adminToken') || import.meta.env.VITE_API_KEY || '';
     initHABrowserConfig(environment.apiUrl, apiKey);
   }, []);
 
