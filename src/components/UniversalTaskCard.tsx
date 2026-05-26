@@ -331,18 +331,6 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
         </div>
       )}
 
-      {/* Badge ventana horaria — solo si tiene startTime o endTime */}
-      {(task.startTime || task.endTime) && !task.completed && (
-        <div
-          className="absolute top-1 right-1 z-10 bg-blue-100 text-blue-700 px-1 py-0.5 rounded-md shadow-sm pointer-events-none"
-          title={`Horario: ${task.startTime ?? '?'}–${task.endTime ?? '?'}`}
-        >
-          <span className="text-[9px] font-bold whitespace-nowrap leading-none">
-            ⏰ {task.startTime?.slice(0, 5) ?? ''}{task.startTime && task.endTime ? '–' : ''}{task.endTime?.slice(0, 5) ?? ''}
-          </span>
-        </div>
-      )}
-
       {/* Ícono de recompensa - Solo se muestra durante la celebración, luego se elimina */}
       {!task.completed && showCelebration && (
         <motion.div
