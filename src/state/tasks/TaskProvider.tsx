@@ -11,8 +11,6 @@ import { TaskContext } from './context';
 import type { TaskContextType } from './taskTypes';
 import type { DifficultyFeedback, Task, ProgressRecord } from '../../models/interfaces';
 import { TaskActivationService } from '../../services/task-activation.service';
-import { isTaskInTimeWindow } from '../../utils/taskActivation';
-import { useNow } from '../../hooks/useNow';
 
 // React Query hooks
 import {
@@ -36,7 +34,6 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
   // React Query hooks reemplazan useState + useEffect + fetch manual
   const { data: tasks = [], isLoading, error: queryError, refetch: refetchTasks } = useTasks();
   const { data: todayProgress = {} } = useTodayProgress();
-  const now = useNow();
   
   // Mutations con optimistic updates automáticos
   const completeTaskMutation = useCompleteTask();
@@ -142,11 +139,7 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     return tasks
       .filter(task => !filters.category || task.skillId === filters.category)
       .filter(task => TaskActivationService.isTaskActiveToday(task))
-      // Ocultar tareas fuera de su ventana horaria; las completadas siempre se muestran
-      .filter(task => {
-        const isCompleted = todayProgress[task.id]?.completed || false;
-        return isCompleted || isTaskInTimeWindow(task, now);
-      })
+      // Todas las tareas del día siempre visibles, sin importar ventana horaria
       .filter(task => {
         if (!filters.searchQuery) return true;
         const query = filters.searchQuery.toLowerCase();
@@ -184,7 +177,7 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
             return (a.displayOrder || a.order || 0) - (b.displayOrder || b.order || 0);
         }
       });
-  }, [tasks, filters, todayProgress, now]);
+  }, [tasks, filters, todayProgress]);
 
   // Helper functions
   const getTaskById = useCallback(
