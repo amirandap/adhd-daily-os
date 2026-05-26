@@ -139,14 +139,12 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
       return [];
     }
 
-    return tasks
+    const MIN_VISIBLE = 12;
+
+    // Paso 1: filtros básicos (categoría, día de la semana, búsqueda)
+    const dayFiltered = tasks
       .filter(task => !filters.category || task.skillId === filters.category)
       .filter(task => TaskActivationService.isTaskActiveToday(task))
-      // Ocultar tareas fuera de su ventana horaria; las completadas siempre se muestran
-      .filter(task => {
-        const isCompleted = todayProgress[task.id]?.completed || false;
-        return isCompleted || isTaskInTimeWindow(task, now);
-      })
       .filter(task => {
         if (!filters.searchQuery) return true;
         const query = filters.searchQuery.toLowerCase();
@@ -154,36 +152,72 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
           task.name.toLowerCase().includes(query) ||
           (task.description || '').toLowerCase().includes(query)
         );
-      })
-      .filter(task => {
-        if (filters.showCompleted) return true;
-        const isCompleted = todayProgress[task.id]?.completed || false;
-        return !isCompleted;
-      })
-      .sort((a, b) => {
-        switch (filters.sortBy) {
-          case 'time':
-            if (a.displayOrder !== undefined && b.displayOrder !== undefined) {
-              return a.displayOrder - b.displayOrder;
-            } else if (a.startTime && b.startTime) {
-              return a.startTime.localeCompare(b.startTime);
-            } else if (a.startTime) {
-              return -1;
-            } else if (b.startTime) {
-              return 1;
-            }
-            return (a.displayOrder || a.order || 0) - (b.displayOrder || b.order || 0);
-
-          case 'name':
-            return a.name.localeCompare(b.name);
-
-          case 'coins':
-            return (b.coins || 0) - (a.coins || 0);
-
-          default:
-            return (a.displayOrder || a.order || 0) - (b.displayOrder || b.order || 0);
-        }
       });
+
+    // Paso 2: filtro de ventana horaria con mínimo garantizado de MIN_VISIBLE
+    let timeFiltered: Task[];
+
+    if (dayFiltered.length <= MIN_VISIBLE) {
+      // Hay pocas tareas: mostrar todas sin importar la ventana horaria
+      timeFiltered = dayFiltered;
+    } else {
+      const isCompleted = (t: Task) => !!(todayProgress[t.id]?.completed);
+      const inWindow = (t: Task) => isCompleted(t) || isTaskInTimeWindow(t, now);
+
+      const inWindowTasks = dayFiltered.filter(t => inWindow(t));
+
+      if (inWindowTasks.length >= MIN_VISIBLE) {
+        // Hay suficientes tareas en ventana: aplicar filtro estricto
+        timeFiltered = inWindowTasks;
+      } else {
+        // No hay suficientes en ventana: agregar las más recientes fuera de ventana
+        // hasta completar MIN_VISIBLE (se añaden primero las de endTime más reciente)
+        const outOfWindow = dayFiltered
+          .filter(t => !inWindow(t))
+          .sort((a, b) => {
+            // Ordenar por endTime descendente: la más reciente primero (menos "vieja")
+            const endA = a.endTime ?? '99:99';
+            const endB = b.endTime ?? '99:99';
+            return endB.localeCompare(endA);
+          });
+
+        const needed = MIN_VISIBLE - inWindowTasks.length;
+        timeFiltered = [...inWindowTasks, ...outOfWindow.slice(0, needed)];
+      }
+    }
+
+    // Paso 3: filtro showCompleted
+    const result = timeFiltered.filter(task => {
+      if (filters.showCompleted) return true;
+      const completed = todayProgress[task.id]?.completed || false;
+      return !completed;
+    });
+
+    // Paso 4: ordenar
+    return result.sort((a, b) => {
+      switch (filters.sortBy) {
+        case 'time':
+          if (a.displayOrder !== undefined && b.displayOrder !== undefined) {
+            return a.displayOrder - b.displayOrder;
+          } else if (a.startTime && b.startTime) {
+            return a.startTime.localeCompare(b.startTime);
+          } else if (a.startTime) {
+            return -1;
+          } else if (b.startTime) {
+            return 1;
+          }
+          return (a.displayOrder || a.order || 0) - (b.displayOrder || b.order || 0);
+
+        case 'name':
+          return a.name.localeCompare(b.name);
+
+        case 'coins':
+          return (b.coins || 0) - (a.coins || 0);
+
+        default:
+          return (a.displayOrder || a.order || 0) - (b.displayOrder || b.order || 0);
+      }
+    });
   }, [tasks, filters, todayProgress, now]);
 
   // Helper functions
