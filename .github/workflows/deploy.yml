@@ -139,8 +139,9 @@ jobs:
             
             # Install frontend dependencies
             echo "📦 Installing frontend dependencies..."
-            # Fix permissions on .tmp dir created by previous sudo runs
-            sudo rm -rf /opt/chichirutinas/node_modules/.tmp 2>/dev/null || true
+            # Move root-owned .tmp dir aside (mv only needs write on parent dir, not on .tmp itself)
+            mv /opt/chichirutinas/node_modules/.tmp /tmp/.chichirutinas-old-tmp 2>/dev/null || true
+            sudo rm -rf /tmp/.chichirutinas-old-tmp 2>/dev/null &
             npm ci --production=false || rollback
             
             # Build frontend
