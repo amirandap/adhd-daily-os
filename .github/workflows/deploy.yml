@@ -139,6 +139,8 @@ jobs:
             
             # Install frontend dependencies
             echo "📦 Installing frontend dependencies..."
+            # Fix permissions on .tmp dir created by previous sudo runs
+            sudo rm -rf /opt/chichirutinas/node_modules/.tmp 2>/dev/null || true
             npm ci --production=false || rollback
             
             # Build frontend

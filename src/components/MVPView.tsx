@@ -42,6 +42,15 @@ export const MVPView: FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [showNavMenu, setShowNavMenu] = useState(false);
+  // Incentivos sort: 'coins-desc' | 'coins-asc' | 'manual', persisted in localStorage
+  type IncentivoSort = 'coins-desc' | 'coins-asc' | 'manual';
+  const [incentivosSort, setIncentivosSort] = useState<IncentivoSort>(() => {
+    return (localStorage.getItem('incentivos_sort') as IncentivoSort) ?? 'coins-desc';
+  });
+  const updateIncentivosSort = (sort: IncentivoSort) => {
+    setIncentivosSort(sort);
+    localStorage.setItem('incentivos_sort', sort);
+  };
   
   // Contexts - Using new TaskContext structure
   const { 
@@ -239,14 +248,15 @@ export const MVPView: FC = () => {
       completed: taskState.todayProgress[task.id]?.completed || false
     }));
     
-    // Ordenar por displayOrder si existe, luego por coins de mayor a menor
     return tasksWithStatus.sort((a, b) => {
-      if (a.displayOrder !== undefined && b.displayOrder !== undefined) {
-        return a.displayOrder - b.displayOrder;
+      if (incentivosSort === 'manual') {
+        return (a.displayOrder ?? 0) - (b.displayOrder ?? 0);
       }
-      return b.coins - a.coins;
+      if (incentivosSort === 'coins-asc') return (a.coins ?? 0) - (b.coins ?? 0);
+      // coins-desc (default)
+      return (b.coins ?? 0) - (a.coins ?? 0);
     });
-  }, [incentivoTasks, taskState.todayProgress]);
+  }, [incentivoTasks, taskState.todayProgress, incentivosSort]);
 
   // Crear map de disponibilidad para las tareas
   const isAvailableMap = useMemo(() => {
@@ -899,6 +909,25 @@ export const MVPView: FC = () => {
             animate={{ opacity: 1, x: 0 }}
             className="bg-white rounded-2xl p-1.5 sm:p-2 shadow-xl flex-1 flex flex-col min-h-0"
           >
+            {/* Sort toggle — small, tucked at top-right of incentivos panel */}
+            {incentivoTasksWithStatus.length > 1 && (
+              <div className="flex justify-end gap-0.5 mb-1">
+                {([['coins-desc','🔽💰'],['coins-asc','🔼💰'],['manual','✋']] as [typeof incentivosSort, string][]).map(([val, label]) => (
+                  <button
+                    key={val}
+                    onClick={() => updateIncentivosSort(val)}
+                    className={`text-[9px] px-1.5 py-0.5 rounded font-bold transition-colors ${
+                      incentivosSort === val
+                        ? 'bg-purple-500 text-white'
+                        : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
+                    }`}
+                    title={val === 'coins-desc' ? 'Mayor a menor' : val === 'coins-asc' ? 'Menor a mayor' : 'Manual'}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             {loadingIncentivos ? (
               <div className="flex items-center justify-center h-20 text-sm text-gray-400">
                 Cargando...

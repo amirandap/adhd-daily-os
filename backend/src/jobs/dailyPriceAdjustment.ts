@@ -412,13 +412,30 @@ export async function runDailyAdjustmentForChild(
 
     for (const reward of rewards) {
       try {
-        const baseCost = reward.base_cost ?? reward.cost;
+        const baseCost = Number(reward.base_cost ?? reward.cost ?? 0);
+
+        // Skip free rewards — no meaningful pricing on 0-cost items
+        if (baseCost <= 0) continue;
+
         if (reward.base_cost === null) {
           await pool.execute(
             `UPDATE rewards SET base_cost = ? WHERE id = ?`,
             [baseCost, reward.id]
           );
         }
+
+        // Guard against null/corrupted cost (treat 0 when baseCost>0 as uninitialized → restore to baseCost)
+        const currentCostRaw = Number(reward.cost ?? 0);
+        if (currentCostRaw <= 0) {
+          // First-time initialization: set cost = baseCost, don't run pricing yet
+          await pool.execute(
+            `UPDATE rewards SET cost = ?, base_cost = ?, last_price_change = NOW() WHERE id = ?`,
+            [baseCost, baseCost, reward.id]
+          );
+          rewardsChanged++;
+          continue;
+        }
+        const currentCost = currentCostRaw;
 
         const rSignal = await loadRewardSignals(reward.id, reward.child_id, config.lookbackDays);
         const redemptionRate = config.lookbackDays > 0
@@ -429,7 +446,7 @@ export async function runDailyAdjustmentForChild(
           {
             rewardId: reward.id,
             baseCost,
-            currentCost: reward.cost,
+            currentCost,
             redemptionRate,
             daysSinceLastRedemption: rSignal.days_since_last_redemption,
             daysSinceLastPriceChange: daysSince(reward.last_price_change),
@@ -485,6 +502,32 @@ const scheduledTasks = new Map<number, ScheduledTask>();
  * re-registrar los jobs.
  */
 export async function startDynamicPricingScheduler(): Promise<void> {
+  // Ensure reward_price_history table exists (may not exist on older deployments)
+  try {
+    await pool.execute(`
+      CREATE TABLE IF NOT EXISTS reward_price_history (
+        id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+        reward_id VARCHAR(50) NOT NULL,
+        child_id BIGINT UNSIGNED NOT NULL,
+        old_cost SMALLINT UNSIGNED NOT NULL,
+        new_cost SMALLINT UNSIGNED NOT NULL,
+        reason ENUM(
+          'low_completion','high_completion','difficult_feedback','easy_feedback',
+          'high_redemption','low_redemption','idle_boost','cooldown_to_base',
+          'combined','no_change'
+        ) NOT NULL,
+        redemption_rate_7d DECIMAL(5,2) NULL,
+        delta DECIMAL(5,2) NULL,
+        applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_reward_history (reward_id, applied_at DESC),
+        INDEX idx_child_history  (child_id, applied_at DESC),
+        FOREIGN KEY (reward_id) REFERENCES rewards(id) ON DELETE CASCADE ON UPDATE CASCADE
+      )
+    `);
+  } catch (err) {
+    console.warn('[DynamicPricing] Could not ensure reward_price_history table:', err);
+  }
+
   let configs: ChildConfigRow[];
   try {
     configs = await loadConfigs();
