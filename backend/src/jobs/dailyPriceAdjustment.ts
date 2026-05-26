@@ -58,6 +58,7 @@ interface TaskRow {
   coins: number;
   base_coins: number | null;
   last_price_change: Date | string | null;
+  days_of_week: string | null;
 }
 
 interface RewardRow {
@@ -123,10 +124,35 @@ async function loadConfigs(): Promise<ChildConfigRow[]> {
 
 async function loadTasksForChild(childId: number): Promise<TaskRow[]> {
   const [rows] = await pool.execute(
-    `SELECT id, child_id, coins, base_coins, last_price_change FROM tasks WHERE child_id = ?`,
+    `SELECT id, child_id, coins, base_coins, last_price_change, days_of_week FROM tasks WHERE child_id = ?`,
     [childId]
   );
   return rows as TaskRow[];
+}
+
+/**
+ * Calcula cuántos días dentro de la ventana de lookback coinciden
+ * con los días programados de la tarea (daysOfWeek: '1,2,3,4,5,6,7'
+ * donde 1=Lunes…7=Domingo, igual que en el frontend).
+ * Si daysOfWeek es null/vacío, devuelve lookbackDays (cualquier día vale).
+ */
+function scheduledDaysInLookback(daysOfWeek: string | null, lookbackDays: number): number {
+  if (!daysOfWeek || daysOfWeek.trim() === '') return lookbackDays;
+
+  const scheduled = new Set(daysOfWeek.split(',').map(d => parseInt(d.trim(), 10)));
+  const today = new Date();
+  let count = 0;
+
+  for (let i = 0; i < lookbackDays; i++) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    // JS getDay: 0=Sunday → convert to 1=Mon…7=Sun format used by the app
+    const jsDay = d.getDay();
+    const appDay = jsDay === 0 ? 7 : jsDay;
+    if (scheduled.has(appDay)) count++;
+  }
+
+  return Math.max(1, count);
 }
 
 async function loadRewardsForChild(childId: number): Promise<RewardRow[]> {
@@ -142,11 +168,17 @@ async function loadRewardsForChild(childId: number): Promise<RewardRow[]> {
  *  - completed                  = días distintos con al menos un complete
  *  - avg_diff                   = promedio numérico del difficulty_feedback
  *  - days_since_last_completion = (now - max(timestamp)) en días, null si nunca
+ *
+ * @param scheduledDays  Denominador para la tasa de completación.
+ *   Para tareas con daysOfWeek, usa el número de días programados
+ *   en la ventana de lookback. Esto evita penalizar tareas como Fútbol
+ *   (solo Mar/Jue) por los días en que nunca estuvieron programadas.
  */
 async function loadSignals(
   taskId: string,
   childId: number,
-  lookbackDays: number
+  lookbackDays: number,
+  scheduledDays: number = lookbackDays
 ): Promise<SignalRow> {
   const [rows] = await pool.execute(
     `
@@ -181,7 +213,7 @@ async function loadSignals(
   const lastTs = (lastRows as any[])[0]?.last_ts ?? null;
 
   return {
-    total: lookbackDays,
+    total: scheduledDays, // usa días programados como denominador, no días totales
     completed: Number(r?.completed ?? 0),
     avg_diff: r?.avg_diff === null || r?.avg_diff === undefined ? null : Number(r.avg_diff),
     days_since_last_completion: daysSince(lastTs),
@@ -341,7 +373,9 @@ export async function runDailyAdjustmentForChild(
         );
       }
 
-      const signal = await loadSignals(task.id, task.child_id, config.lookbackDays);
+      // Ajustar el denominador para tareas con días restringidos (daysOfWeek)
+      const scheduledDays = scheduledDaysInLookback(task.days_of_week, config.lookbackDays);
+      const signal = await loadSignals(task.id, task.child_id, config.lookbackDays, scheduledDays);
       const completionRate = signal.total > 0 ? signal.completed / signal.total : 0;
 
       const result = calculateNewPrice(
