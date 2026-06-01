@@ -139,7 +139,12 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
       return [];
     }
 
-    const MIN_VISIBLE = 12;
+    // MIN_VISIBLE aplica SOLO a rutinas (taskTypeId !== 'incentivos').
+    // Los incentivos siempre se muestran si están en ventana, sin mínimo garantizado.
+    // Esto evita que los 20 incentivos (siempre in-window) inflen el conteo y
+    // anulen el override de horario para las rutinas.
+    const MIN_VISIBLE_RUTINAS = 12;
+    const INCENTIVOS_TYPE = 'incentivos';
 
     // Paso 1: filtros básicos (categoría, día de la semana, búsqueda)
     const dayFiltered = tasks
@@ -154,37 +159,45 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
         );
       });
 
-    // Paso 2: filtro de ventana horaria con mínimo garantizado de MIN_VISIBLE
-    let timeFiltered: Task[];
+    const isCompleted = (t: Task) => !!(todayProgress[t.id]?.completed);
+    const inWindow   = (t: Task) => isCompleted(t) || isTaskInTimeWindow(t, now);
 
-    if (dayFiltered.length <= MIN_VISIBLE) {
-      // Hay pocas tareas: mostrar todas sin importar la ventana horaria
-      timeFiltered = dayFiltered;
+    // Paso 2a: incentivos — mostrar solo los in-window (sin mínimo)
+    const incentivosFiltered = dayFiltered.filter(
+      t => t.taskTypeId === INCENTIVOS_TYPE && inWindow(t)
+    );
+
+    // Paso 2b: rutinas — aplicar ventana horaria con mínimo garantizado
+    const rutinasDay = dayFiltered.filter(t => t.taskTypeId !== INCENTIVOS_TYPE);
+    let rutinasFiltered: Task[];
+
+    if (rutinasDay.length <= MIN_VISIBLE_RUTINAS) {
+      // Pocas rutinas en total: mostrar todas sin filtro horario
+      rutinasFiltered = rutinasDay;
     } else {
-      const isCompleted = (t: Task) => !!(todayProgress[t.id]?.completed);
-      const inWindow = (t: Task) => isCompleted(t) || isTaskInTimeWindow(t, now);
+      const inWindowRutinas = rutinasDay.filter(t => inWindow(t));
 
-      const inWindowTasks = dayFiltered.filter(t => inWindow(t));
-
-      if (inWindowTasks.length >= MIN_VISIBLE) {
-        // Hay suficientes tareas en ventana: aplicar filtro estricto
-        timeFiltered = inWindowTasks;
+      if (inWindowRutinas.length >= MIN_VISIBLE_RUTINAS) {
+        // Suficientes rutinas en ventana: filtro estricto
+        rutinasFiltered = inWindowRutinas;
       } else {
-        // No hay suficientes en ventana: agregar las más recientes fuera de ventana
-        // hasta completar MIN_VISIBLE (se añaden primero las de endTime más reciente)
-        const outOfWindow = dayFiltered
+        // Menos de 12 rutinas en ventana: rellenar con las que están fuera
+        // Prioridad: las que empiezan próximamente (startTime ASC), luego las ya pasadas
+        const outOfWindow = rutinasDay
           .filter(t => !inWindow(t))
           .sort((a, b) => {
-            // Ordenar por endTime descendente: la más reciente primero (menos "vieja")
-            const endA = a.endTime ?? '99:99';
-            const endB = b.endTime ?? '99:99';
-            return endB.localeCompare(endA);
+            const startA = a.startTime ?? '00:00';
+            const startB = b.startTime ?? '00:00';
+            return startA.localeCompare(startB);
           });
 
-        const needed = MIN_VISIBLE - inWindowTasks.length;
-        timeFiltered = [...inWindowTasks, ...outOfWindow.slice(0, needed)];
+        const needed = MIN_VISIBLE_RUTINAS - inWindowRutinas.length;
+        rutinasFiltered = [...inWindowRutinas, ...outOfWindow.slice(0, needed)];
       }
     }
+
+    // Combinar: rutinas primero, incentivos al final (MVPView los separará por tipo)
+    const timeFiltered = [...rutinasFiltered, ...incentivosFiltered];
 
     // Paso 3: filtro showCompleted
     const result = timeFiltered.filter(task => {
