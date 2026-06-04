@@ -376,6 +376,48 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
 
     await createRecord<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
 
+    // ── Immediate price spike: ×1.5 on every redeem (anti-binge) ─────────────
+    // Price is updated right now so the next redeem in the same session already
+    // costs more. The nightly cron does the reverse (÷1.5) if unused that day.
+    try {
+      const REDEEM_MULTIPLIER = 1.5;
+      const MAX_MULTIPLIER    = 3.0;   // cap at 3× base_cost
+
+      const [priceRows] = await pool.execute(
+        `SELECT cost, base_cost FROM rewards WHERE id = ?`,
+        [rewardId]
+      ) as any[];
+      const pr = (priceRows as any[])[0];
+
+      if (pr && Number(pr.base_cost) > 0) {
+        const oldCost = Number(pr.cost);
+        const baseCost = Number(pr.base_cost);
+        const newCost  = Math.min(
+          Math.round(oldCost * REDEEM_MULTIPLIER),
+          Math.round(baseCost * MAX_MULTIPLIER)
+        );
+
+        if (newCost !== oldCost) {
+          await pool.execute(
+            `UPDATE rewards SET cost = ?, price_trend = 'up', last_price_change = NOW() WHERE id = ?`,
+            [newCost, rewardId]
+          );
+          // Audit trail
+          await pool.execute(
+            `INSERT INTO reward_price_history
+               (reward_id, child_id, old_cost, new_cost, reason, delta)
+             VALUES (?, ?, ?, ?, 'high_redemption', ?)`,
+            [rewardId, DEFAULT_CHILD_ID, oldCost, newCost,
+             ((newCost - oldCost) / oldCost).toFixed(4)]
+          );
+        }
+      }
+    } catch (priceErr) {
+      // Non-fatal — redemption already recorded, just log
+      console.warn(`[RewardPricing] Could not apply spike for ${rewardId}:`, priceErr);
+    }
+    // ─────────────────────────────────────────────────────────────────────────
+
     res.json({
       message: 'Reward redeemed successfully',
       data: {
