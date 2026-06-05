@@ -75,6 +75,7 @@ export const MVPView: FC = () => {
     showCelebration: boolean;
     celebrationPhrase: MotivationalPhrase | null;
     selectedReward: Reward | null;
+    redeemError: string | null;
     showFeedbackModal: boolean;
     pendingTaskId: string | null;
     showRewardAnimation: boolean;
@@ -108,6 +109,7 @@ export const MVPView: FC = () => {
     showCelebration: false,
     celebrationPhrase: null,
     selectedReward: null,
+    redeemError: null,
     showFeedbackModal: false,
     pendingTaskId: null,
     showRewardAnimation: false,
@@ -128,6 +130,7 @@ export const MVPView: FC = () => {
     showCelebration,
     celebrationPhrase,
     selectedReward,
+    redeemError,
     showFeedbackModal,
     pendingTaskId,
     showRewardAnimation,
@@ -148,6 +151,7 @@ export const MVPView: FC = () => {
   const setShowCelebration = (v: boolean) => dispatchUI({ type: 'SET', key: 'showCelebration', value: v });
   const setCelebrationPhrase = (v: MotivationalPhrase | null) => dispatchUI({ type: 'SET', key: 'celebrationPhrase', value: v });
   const setSelectedReward = (v: Reward | null) => dispatchUI({ type: 'SET', key: 'selectedReward', value: v });
+  const setRedeemError = (v: string | null) => dispatchUI({ type: 'SET', key: 'redeemError', value: v });
   const setShowFeedbackModal = (v: boolean) => dispatchUI({ type: 'SET', key: 'showFeedbackModal', value: v });
   const setPendingTaskId = (v: string | null) => dispatchUI({ type: 'SET', key: 'pendingTaskId', value: v });
   const setShowRewardAnimation = (v: boolean) => dispatchUI({ type: 'SET', key: 'showRewardAnimation', value: v });
@@ -491,27 +495,34 @@ export const MVPView: FC = () => {
   }, [rutinaTasks, incentivoTasksWithStatus, getTaskById, handleTaskReorder, updateTaskCategoryMutation]);
 
   const redeemReward = async (reward: Reward) => {
+    setRedeemError(null);
     try {
-      // Llamada al contexto para redimir la recompensa
       const updatedStats = await redeemRewardAction(reward.id);
-      
+
       if (updatedStats) {
-        // 🔊 Sonido de compra exitosa
         SoundService.playPurchase();
-        
-        // Activar animación de recompensa
         setRewardAnimationData({
           name: reward.name,
-          emoji: reward.emoji || '🎁', // Usar emoji con fallback
+          emoji: reward.emoji || '🎁',
           cost: reward.cost
         });
         setShowRewardAnimation(true);
       }
+      // Close modal only after success
+      setSelectedReward(null);
     } catch (error) {
       Logger.error('Error redeeming reward:', error);
       const msg = error instanceof Error ? error.message : String(error);
       if (msg.includes('cooldown_active') || msg.includes('5 minutos')) {
-        alert('⏳ ¡Ya canjeaste este premio hace menos de 5 minutos! Espera un poco antes de volver a canjear.');
+        setRedeemError('⏳ Debes esperar 5 minutos antes de volver a canjear este premio.');
+        // Auto-close the modal after showing the message
+        setTimeout(() => {
+          setRedeemError(null);
+          setSelectedReward(null);
+        }, 3500);
+      } else {
+        // Other errors: close modal
+        setSelectedReward(null);
       }
     }
   };
@@ -965,6 +976,7 @@ export const MVPView: FC = () => {
         {selectedReward && (() => {
           const canAffordSelected = totalCoins >= selectedReward.cost;
           const coinsNeeded = selectedReward.cost - totalCoins;
+          const isRedeeming = !!redeeming[selectedReward.id];
           // Top 4 incomplete tasks sorted by coins desc — to suggest when can't afford
           const suggestedTasks = tasksWithCompletionStatus
             .filter(t => !t.completed && (t.coins || 0) > 0)
@@ -977,15 +989,71 @@ export const MVPView: FC = () => {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
-              onClick={() => setSelectedReward(null)}
+              onClick={() => !isRedeeming && setSelectedReward(null)}
             >
               <motion.div
                 initial={{ scale: 0.8, opacity: 0, y: 20 }}
                 animate={{ scale: 1, opacity: 1, y: 0 }}
                 exit={{ scale: 0.8, opacity: 0, y: 20 }}
-                className="bg-white rounded-3xl max-w-sm w-full shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+                className="bg-white rounded-3xl max-w-sm w-full shadow-2xl overflow-hidden max-h-[90vh] flex flex-col relative"
                 onClick={(e) => e.stopPropagation()}
               >
+                {/* Loading overlay — shown while the redeem request is in flight */}
+                <AnimatePresence>
+                  {isRedeeming && (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="absolute inset-0 bg-white/95 rounded-3xl z-10 flex flex-col items-center justify-center gap-3"
+                    >
+                      <motion.div
+                        animate={{ scale: [1, 1.2, 1], rotate: [0, 10, -10, 0] }}
+                        transition={{ repeat: Infinity, duration: 1.2 }}
+                        className="text-6xl"
+                      >
+                        {selectedReward.emoji}
+                      </motion.div>
+                      <p className="text-xl font-black text-green-600">Canjeando…</p>
+                      <div className="flex gap-1.5">
+                        {[0, 1, 2].map(i => (
+                          <motion.div
+                            key={i}
+                            animate={{ y: [0, -8, 0] }}
+                            transition={{ repeat: Infinity, duration: 0.6, delay: i * 0.15 }}
+                            className="w-2.5 h-2.5 bg-green-400 rounded-full"
+                          />
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* Cooldown / error overlay */}
+                <AnimatePresence>
+                  {redeemError && (
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="absolute inset-0 bg-amber-50/97 rounded-3xl z-10 flex flex-col items-center justify-center gap-4 px-6 text-center"
+                    >
+                      <div className="text-6xl">⏳</div>
+                      <p className="text-xl font-black text-amber-700">¡Espera un poco!</p>
+                      <p className="text-sm font-semibold text-amber-600">{redeemError}</p>
+                      <div className="flex gap-1.5 mt-2">
+                        {[0, 1, 2].map(i => (
+                          <motion.div
+                            key={i}
+                            animate={{ opacity: [1, 0.3, 1] }}
+                            transition={{ repeat: Infinity, duration: 1, delay: i * 0.3 }}
+                            className="w-2 h-2 bg-amber-400 rounded-full"
+                          />
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
                 {/* Header con gradiente */}
                 <div className={`px-6 pt-6 pb-4 text-center ${canAffordSelected ? 'bg-gradient-to-b from-green-50 to-white' : 'bg-gradient-to-b from-amber-50 to-white'}`}>
                   <motion.div
@@ -1045,33 +1113,30 @@ export const MVPView: FC = () => {
                 {/* Botones */}
                 <div className="flex gap-3 px-6 py-4 border-t border-gray-100">
                   <button
-                    onClick={() => setSelectedReward(null)}
-                    className="flex-1 px-4 py-2.5 bg-gray-100 text-gray-700 rounded-xl font-bold hover:bg-gray-200 transition-colors"
+                    disabled={isRedeeming}
+                    onClick={() => !isRedeeming && setSelectedReward(null)}
+                    className={`flex-1 px-4 py-2.5 rounded-xl font-bold transition-colors ${isRedeeming ? 'bg-gray-50 text-gray-300 cursor-not-allowed' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
                   >
                     Cerrar
                   </button>
-                  {canAffordSelected && (() => {
-                    const isRedeeming = !!redeeming[selectedReward.id];
-                    return (
-                      <motion.button
-                        whileHover={isRedeeming ? undefined : { scale: 1.05 }}
-                        whileTap={isRedeeming ? undefined : { scale: 0.95 }}
-                        disabled={isRedeeming}
-                        onClick={() => {
-                          if (isRedeeming) return;
-                          redeemReward(selectedReward);
-                          setSelectedReward(null);
-                        }}
-                        className={`flex-1 px-4 py-2.5 rounded-xl font-bold transition-colors shadow-lg ${
-                          isRedeeming
-                            ? 'bg-green-300 text-white cursor-not-allowed'
-                            : 'bg-green-500 text-white hover:bg-green-600'
-                        }`}
-                      >
-                        {isRedeeming ? '⏳ Canjeando…' : '🛒 ¡Canjear!'}
-                      </motion.button>
-                    );
-                  })()}
+                  {canAffordSelected && (
+                    <motion.button
+                      whileHover={isRedeeming ? undefined : { scale: 1.05 }}
+                      whileTap={isRedeeming ? undefined : { scale: 0.95 }}
+                      disabled={isRedeeming}
+                      onClick={() => {
+                        if (isRedeeming) return;
+                        redeemReward(selectedReward);
+                      }}
+                      className={`flex-1 px-4 py-2.5 rounded-xl font-bold transition-colors shadow-lg ${
+                        isRedeeming
+                          ? 'bg-green-300 text-white cursor-not-allowed'
+                          : 'bg-green-500 text-white hover:bg-green-600'
+                      }`}
+                    >
+                      🛒 ¡Canjear!
+                    </motion.button>
+                  )}
                 </div>
               </motion.div>
             </motion.div>
