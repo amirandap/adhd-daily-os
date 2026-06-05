@@ -60,10 +60,11 @@ export const MVPView: FC = () => {
     getTaskById,
     reorderTasks,
   } = useTaskContext();
-  const { 
-    rewards, 
-    userStats, 
-    redeemReward: redeemRewardAction 
+  const {
+    rewards,
+    userStats,
+    redeeming,
+    redeemReward: redeemRewardAction
   } = useRewardContext();
 
   // Mutation for cross-section drag (category change)
@@ -508,6 +509,10 @@ export const MVPView: FC = () => {
       }
     } catch (error) {
       Logger.error('Error redeeming reward:', error);
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.includes('cooldown_active') || msg.includes('5 minutos')) {
+        alert('⏳ ¡Ya canjeaste este premio hace menos de 5 minutos! Espera un poco antes de volver a canjear.');
+      }
     }
   };
 
@@ -1045,19 +1050,28 @@ export const MVPView: FC = () => {
                   >
                     Cerrar
                   </button>
-                  {canAffordSelected && (
-                    <motion.button
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => {
-                        redeemReward(selectedReward);
-                        setSelectedReward(null);
-                      }}
-                      className="flex-1 px-4 py-2.5 bg-green-500 text-white rounded-xl font-bold hover:bg-green-600 transition-colors shadow-lg"
-                    >
-                      🛒 ¡Canjear!
-                    </motion.button>
-                  )}
+                  {canAffordSelected && (() => {
+                    const isRedeeming = !!redeeming[selectedReward.id];
+                    return (
+                      <motion.button
+                        whileHover={isRedeeming ? undefined : { scale: 1.05 }}
+                        whileTap={isRedeeming ? undefined : { scale: 0.95 }}
+                        disabled={isRedeeming}
+                        onClick={() => {
+                          if (isRedeeming) return;
+                          redeemReward(selectedReward);
+                          setSelectedReward(null);
+                        }}
+                        className={`flex-1 px-4 py-2.5 rounded-xl font-bold transition-colors shadow-lg ${
+                          isRedeeming
+                            ? 'bg-green-300 text-white cursor-not-allowed'
+                            : 'bg-green-500 text-white hover:bg-green-600'
+                        }`}
+                      >
+                        {isRedeeming ? '⏳ Canjeando…' : '🛒 ¡Canjear!'}
+                      </motion.button>
+                    );
+                  })()}
                 </div>
               </motion.div>
             </motion.div>

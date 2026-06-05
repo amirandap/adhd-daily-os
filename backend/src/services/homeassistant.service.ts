@@ -114,7 +114,8 @@ export class HomeAssistantService {
           headers: {
             'Authorization': `Bearer ${endpoint.token}`,
             'Content-Type': 'application/json'
-          }
+          },
+          signal: AbortSignal.timeout(3000),
         });
 
         results.push({
@@ -163,7 +164,8 @@ export class HomeAssistantService {
             'Authorization': `Bearer ${endpoint.token}`,
             'Content-Type': 'application/json',
             ...(init.headers || {})
-          }
+          },
+          signal: AbortSignal.timeout(3000),
         });
 
         if (response.ok) {

@@ -320,6 +320,23 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
       }
     }
 
+    // 2b. Anti-double-tap cooldown: same reward can't be redeemed within 5 minutes.
+    // This prevents multiple charges from a slow connection or repeated taps.
+    const [cooldownRows] = await pool.execute(
+      `SELECT COUNT(*) AS cnt FROM activity_log
+       WHERE reward_id = ? AND child_id = ? AND type = 'reward' AND action = 'redeem'
+         AND timestamp > NOW() - INTERVAL 5 MINUTE`,
+      [rewardId, DEFAULT_CHILD_ID]
+    ) as any[];
+    const recentRedeems = Number((cooldownRows as any[])[0]?.cnt ?? 0);
+    if (recentRedeems > 0) {
+      return res.status(429).json({
+        error: 'cooldown_active',
+        message: '¡Ya canjeaste este premio hace menos de 5 minutos! Espera un poco antes de volver a canjear.',
+        cooldownMinutes: 5
+      });
+    }
+
     // 3. Get current stats
     const statsRecords = await getAllRecords<UserStats>(TABLES.USER_STATS);
     
