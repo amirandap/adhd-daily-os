@@ -123,7 +123,7 @@ jobs:
         run: |
           rsync -az --delete \
             ./artifacts/dist/ \
-            ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:/home/linuxuser/chichirutinas/dist/
+            ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:/opt/chichirutinas/dist/
 
       - name: 📤 Deploy backend dist/ + ecosystem
         run: |
