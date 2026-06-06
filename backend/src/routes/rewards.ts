@@ -20,6 +20,12 @@ import { mapFields, toSnakeCase } from '../utils/mappers.js';
 
 const router = Router();
 
+// In-memory cooldown map: rewardId:childId → last redeem timestamp (ms)
+// Synchronous check prevents the async race where multiple concurrent requests
+// all pass the DB SELECT before any of them has done the INSERT.
+const redeemCooldownMap = new Map<string, number>();
+const COOLDOWN_MS = 5 * 60 * 1000;
+
 // Convert database record to Reward interface (using mappers)
 const convertToReward = (record: { id: string; fields: any }): Reward => {
   const reward = mapFields<Reward>(record);
@@ -321,7 +327,21 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     }
 
     // 2b. Anti-double-tap cooldown: same reward can't be redeemed within 5 minutes.
-    // This prevents multiple charges from a slow connection or repeated taps.
+    // First check is synchronous (in-memory Map) to catch concurrent requests that
+    // arrive before any of them has written to the DB. DB check is the persistent
+    // fallback for server restarts.
+    const cooldownKey = `${rewardId}:${DEFAULT_CHILD_ID}`;
+    const lastRedeemMs = redeemCooldownMap.get(cooldownKey) ?? 0;
+    if (Date.now() - lastRedeemMs < COOLDOWN_MS) {
+      return res.status(429).json({
+        error: 'cooldown_active',
+        message: '¡Ya canjeaste este premio hace menos de 5 minutos! Espera un poco antes de volver a canjear.',
+        cooldownMinutes: 5
+      });
+    }
+    // Mark immediately (before any await) so concurrent requests see it
+    redeemCooldownMap.set(cooldownKey, Date.now());
+
     const [cooldownRows] = await pool.execute(
       `SELECT COUNT(*) AS cnt FROM activity_log
        WHERE reward_id = ? AND child_id = ? AND type = 'reward' AND action = 'redeem'
@@ -330,6 +350,8 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     ) as any[];
     const recentRedeems = Number((cooldownRows as any[])[0]?.cnt ?? 0);
     if (recentRedeems > 0) {
+      // DB confirms cooldown active (e.g. after server restart); reset map entry
+      redeemCooldownMap.set(cooldownKey, Date.now());
       return res.status(429).json({
         error: 'cooldown_active',
         message: '¡Ya canjeaste este premio hace menos de 5 minutos! Espera un poco antes de volver a canjear.',
