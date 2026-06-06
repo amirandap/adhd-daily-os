@@ -155,8 +155,8 @@ jobs:
 
             # Reload PM2 (zero-downtime if already running, start if first time)
             cd /opt/chichirutinas
-            sudo pm2 startOrRestart ecosystem.config.cjs --update-env
-            sudo pm2 save
+            pm2 startOrRestart ecosystem.config.cjs --update-env
+            pm2 save
 
             # Health check
             echo "⏳ Waiting for backend..."
@@ -166,13 +166,13 @@ jobs:
                 echo "✅ Health check passed"
                 break
               fi
-              [ "$i" -eq 10 ] && { echo "❌ Health check failed"; sudo pm2 logs --nostream --lines 30; exit 1; }
+              [ "$i" -eq 10 ] && { echo "❌ Health check failed"; pm2 logs --nostream --lines 30; exit 1; }
               sleep 2
             done
 
             echo ""
             echo "✅ Deploy completo — $(date)"
-            sudo pm2 list
+            pm2 list
 
       - name: 🎉 Done
         run: echo "::notice::Deployed to https://app.example.com (commit ${{ github.sha }})"
