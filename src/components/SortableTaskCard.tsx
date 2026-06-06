@@ -40,7 +40,7 @@ export const SortableTaskCard: FC<SortableTaskCardProps> = (props) => {
       style={{
         ...style,
         height: '100%',
-        minHeight: props.variant === 'incentive' ? '90px' : 'clamp(90px, 12vw, 110px)',
+        minHeight: props.variant === 'incentive' ? 'clamp(100px, 14vw, 140px)' : 'clamp(100px, 14vw, 150px)',
       }}
       {...attributes}
       {...listeners}
