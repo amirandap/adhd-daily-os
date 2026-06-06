@@ -12,285 +12,167 @@ on:
         default: 'false'
 
 jobs:
-  # Validación pre-deploy (se puede saltar solo manualmente)
-  pre-deploy-checks:
-    name: 🔍 Pre-Deploy Validations
+  # ── 1. Build frontend ────────────────────────────────────────────────────────
+  build-frontend:
+    name: 🎨 Build Frontend
     runs-on: ubuntu-latest
     if: github.event.inputs.skip_checks != 'true'
-    
+
     steps:
-      - name: 📥 Checkout code
-        uses: actions/checkout@v4
-      
-      - name: 🔧 Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
-      
-      - name: 📦 Install frontend dependencies
+
+      - name: 📦 Install dependencies
         run: npm ci --production=false
-      
-      - name: 🏗️ Test frontend build
+
+      - name: 🔍 Lint + TypeCheck
+        run: npm run lint && npm run type-check
+
+      - name: 🏗️ Build
         run: npm run build
         env:
           NODE_ENV: production
-      
-      - name: 📦 Install backend dependencies
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          VITE_API_KEY: ${{ secrets.VITE_API_KEY }}
+
+      - name: 📤 Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: dist/
+          retention-days: 3
+
+  # ── 2. Build backend ─────────────────────────────────────────────────────────
+  build-backend:
+    name: 🔌 Build Backend
+    runs-on: ubuntu-latest
+    if: github.event.inputs.skip_checks != 'true'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+          cache-dependency-path: 'backend/package-lock.json'
+
+      - name: 📦 Install dependencies
         working-directory: ./backend
         run: npm ci --production=false
-      
-      - name: 🔨 Test backend build
+
+      - name: 🔍 TypeCheck
+        working-directory: ./backend
+        run: npm run type-check
+
+      - name: 🏗️ Build
         working-directory: ./backend
         run: npm run build
 
+      - name: 📤 Upload backend artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-dist
+          path: |
+            backend/dist/
+            backend/package.json
+            backend/package-lock.json
+          retention-days: 3
+
+  # ── 3. Deploy artifacts to DO droplet ────────────────────────────────────────
   deploy:
-    name: 🚀 Deploy Application
+    name: 🚀 Deploy to Server
     runs-on: ubuntu-latest
-    needs: [pre-deploy-checks]
-    permissions:
-      issues: write
-      contents: read
+    needs: [build-frontend, build-backend]
     if: |
-      always() && 
-      (needs.pre-deploy-checks.result == 'success' || 
-       needs.pre-deploy-checks.result == 'skipped')
-    
+      always() &&
+      (needs.build-frontend.result == 'success' || needs.build-frontend.result == 'skipped') &&
+      (needs.build-backend.result == 'success'  || needs.build-backend.result == 'skipped')
+
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-      
-      - name: Deploy to Server
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ecosystem.config.cjs
+
+      - name: 📥 Download frontend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: ./artifacts/dist
+
+      - name: 📥 Download backend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-dist
+          path: ./artifacts/backend
+
+      - name: 🔑 Setup SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_KEY }}
+
+      - name: 🌐 Add server to known_hosts
+        run: ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
+
+      - name: 📤 Deploy frontend (rsync dist/)
+        run: |
+          rsync -az --delete \
+            ./artifacts/dist/ \
+            ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:/home/linuxuser/chichirutinas/dist/
+
+      - name: 📤 Deploy backend dist/ + ecosystem
+        run: |
+          rsync -az --delete \
+            ./artifacts/backend/dist/ \
+            ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:/opt/chichirutinas/backend/dist/
+
+          rsync -az \
+            ./artifacts/backend/package.json \
+            ./artifacts/backend/package-lock.json \
+            ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:/opt/chichirutinas/backend/
+
+          rsync -az \
+            ./ecosystem.config.cjs \
+            ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:/opt/chichirutinas/
+
+      - name: 🔄 Reload backend (PM2) + install prod deps if needed
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USERNAME }}
           key: ${{ secrets.SSH_KEY }}
           script: |
-            echo "🚀 Starting deployment..."
-            
-            # Navigate to project directory
-            cd /opt/chichirutinas
-            
-            # Store current commit for potential rollback
-            CURRENT_COMMIT=$(git rev-parse HEAD)
-            echo "📌 Current commit: $CURRENT_COMMIT"
-            
-            # Ensure SSH key is loaded for git operations
-            echo "🔑 Loading SSH key for git operations..."
-            
-            # Check if SSH key exists
-            if [ ! -f ~/.ssh/id_ed25519 ]; then
-              echo "❌ Error: SSH key ~/.ssh/id_ed25519 not found!"
-              exit 1
-            fi
-            
-            # Start SSH agent and load key
-            eval $(ssh-agent -s)
-            ssh-add ~/.ssh/id_ed25519
-            
-            # Verify SSH connection to GitHub
-            echo "🔍 Testing SSH connection to GitHub..."
-            ssh -T git@github.com || echo "✅ SSH authentication confirmed"
-            
-            echo "✅ SSH agent configured and key loaded"
+            set -e
+            cd /opt/chichirutinas/backend
 
-            # Asegurar que el remote usa SSH (no HTTPS) para git pull sin credenciales
-            CURRENT_REMOTE=$(git remote get-url origin)
-            if echo "$CURRENT_REMOTE" | grep -q "https://"; then
-              echo "🔧 Convirtiendo remote de HTTPS a SSH..."
-              git remote set-url origin git@github.com:amirandap/chichirutinas.git
-              echo "✅ Remote actualizado: $(git remote get-url origin)"
-            fi
+            # Install/update production deps only (no rebuild)
+            npm ci --omit=dev
 
-            # Pull latest changes (fetch + reset to avoid divergent branches issue)
-            echo "📥 Pulling latest changes..."
-            git fetch origin main || exit 1
-            git reset --hard origin/main || exit 1
-            NEW_COMMIT=$(git rev-parse HEAD)
-            echo "🆕 New commit: $NEW_COMMIT"
-            
-            # Ensure correct Node.js version
-            echo "🔧 Checking Node.js version..."
-            export NVM_DIR="$HOME/.nvm"
-            [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-            nvm use || echo "⚠️ NVM not found, using system Node.js"
-            
-            # Verify environment files
-            echo "🔐 Checking environment files..."
-            if [ ! -f ".env" ]; then
-              echo "❌ Error: Frontend .env file not found!"
-              exit 1
-            fi
-            if [ ! -f "backend/.env" ]; then
-              echo "❌ Error: Backend .env file not found!"
-              exit 1
-            fi
-            
-            # Function to rollback on failure
-            rollback() {
-              echo "⚠️ Deployment failed, rolling back to $CURRENT_COMMIT..."
-              cd /opt/chichirutinas
-              git reset --hard $CURRENT_COMMIT
-              echo "🔄 Restarting services with previous version..."
-              sudo pm2 startOrRestart /opt/chichirutinas/ecosystem.config.cjs --update-env || true
-              exit 1
-            }
-            
-            # Install frontend dependencies
-            echo "📦 Installing frontend dependencies..."
-            # Move root-owned .tmp dir aside (mv only needs write on parent dir, not on .tmp itself)
-            mv /opt/chichirutinas/node_modules/.tmp /tmp/.chichirutinas-old-tmp 2>/dev/null || true
-            sudo rm -rf /tmp/.chichirutinas-old-tmp 2>/dev/null &
-            npm ci --production=false || rollback
-            
-            # Build frontend
-            echo "🏗️ Building frontend..."
-            NODE_ENV=production npm run build || rollback
-            
-            # Verify frontend build
-            if [ ! -d "dist" ] || [ ! -f "dist/index.html" ]; then
-              echo "❌ Frontend build verification failed!"
-              rollback
-            fi
-            echo "✅ Frontend build verified"
-            
-            # Reload nginx to serve new static files
-            echo "🔁 Reloading nginx..."
-            if command -v systemctl &> /dev/null; then
-              sudo systemctl reload nginx || echo "⚠️ nginx reload failed (non-critical)"
-            else
-              sudo nginx -s reload || echo "⚠️ nginx reload failed (non-critical)"
-            fi
-            
-            # Install backend dependencies
-            echo "📦 Installing backend dependencies..."
-            cd backend
-            npm ci --production=false || rollback
-            
-            # Build backend
-            echo "🔨 Building backend (TypeScript)..."
-            npm run build || rollback
-            
-            # Verify backend build
-            if [ ! -d "dist" ] || [ ! -f "dist/server.js" ]; then
-              echo "❌ Backend build verification failed!"
-              cd ..
-              rollback
-            fi
-            echo "✅ Backend build verified"
-            
-            # Restart backend with PM2 (startOrRestart handles first-time deploy)
-            echo "🔄 Restarting backend with PM2..."
+            # Reload PM2 (zero-downtime if already running, start if first time)
             cd /opt/chichirutinas
-            sudo pm2 startOrRestart /opt/chichirutinas/ecosystem.config.cjs --update-env || rollback
-            
-            # Wait for backend to start
-            echo "⏳ Waiting for backend to start..."
-            sleep 5
-            
-            # Health check with retries
-            echo "🏥 Running health check..."
-            HEALTH_CHECK_PASSED=false
-            for i in {1..10}; do
-              if curl -f -s http://localhost:3001/health > /dev/null 2>&1; then
-                echo "✅ Health check passed (attempt $i)"
-                HEALTH_CHECK_PASSED=true
+            sudo pm2 startOrRestart ecosystem.config.cjs --update-env
+            sudo pm2 save
+
+            # Health check
+            echo "⏳ Waiting for backend..."
+            sleep 4
+            for i in $(seq 1 10); do
+              if curl -fs http://localhost:3001/health > /dev/null; then
+                echo "✅ Health check passed"
                 break
               fi
-              echo "⏳ Health check attempt $i/10 failed, retrying..."
+              [ "$i" -eq 10 ] && { echo "❌ Health check failed"; sudo pm2 logs --nostream --lines 30; exit 1; }
               sleep 2
             done
-            
-            if [ "$HEALTH_CHECK_PASSED" = false ]; then
-              echo "❌ Backend health check failed after 10 attempts!"
-              rollback
-            fi
-            
-            # Display PM2 status
-            echo "📊 PM2 Status:"
-            sudo pm2 list
-            
-            # Clear old PM2 logs
-            echo "🧹 Clearing old PM2 logs..."
-            sudo pm2 flush
-            
-            # Deployment summary
+
             echo ""
-            echo "✨ ═══════════════════════════════════════════"
-            echo "✅ Deployment completed successfully!"
-            echo "═══════════════════════════════════════════"
-            echo "🆕 Deployed commit: $NEW_COMMIT"
-            echo "🌐 Frontend: https://app.example.com"
-            echo "🔌 Backend API: https://app.example.com/api"
-            echo "🏥 Health: https://app.example.com/api/health"
-            echo "🔐 Security: API Key authentication enabled"
-            echo "═══════════════════════════════════════════"
-      
-      - name: 🎉 Notify Success
-        if: success()
-        run: |
-          echo "::notice::Deployment successful to https://app.example.com"
-      
-      - name: 🐛 Create Copilot Issue on Failure
-        if: failure()
-        uses: actions/github-script@v7
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const shortSha = context.sha.substring(0, 7);
-            const branch = context.ref.replace('refs/heads/', '');
+            echo "✅ Deploy completo — $(date)"
+            sudo pm2 list
 
-            const body = [
-              '## 🚨 Deploy Fallido — Chore Auto-generado',
-              '',
-              `**Commit:** [\`${shortSha}\`](https://github.com/${context.repo.owner}/${context.repo.repo}/commit/${context.sha})`,
-              `**Rama:** \`${branch}\``,
-              `**Workflow Run:** [Ver logs completos](${runUrl})`,
-              `**Fecha:** ${new Date().toISOString()}`,
-              '',
-              '## 🔍 Qué revisar',
-              '',
-              '1. Abre el [log del workflow fallido](' + runUrl + ')',
-              '2. Identifica el step que falló (build frontend, backend, health check, etc.)',
-              '3. Corrige el error en el código o configuración',
-              '4. Haz push a `main` para re-disparar el deploy',
-              '',
-              '> Este issue fue creado automáticamente por el workflow de deploy.',
-            ].join('\n');
-
-            // Crear issue sin assignee (la asignación a Copilot requiere
-            // agent_assignment, que no está soportado por el cliente REST de octokit)
-            const issue = await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title: `🚨 chore: deploy fallido en commit ${shortSha}`,
-              body,
-              labels: ['bug', 'chore'],
-            });
-
-            core.notice(`Issue creado: ${issue.data.html_url}`);
-
-            // Asignar a Copilot usando la REST API directa con agent_assignment
-            // Requiere el username correcto "copilot-swe-agent[bot]" y el campo
-            // agent_assignment para activar el Copilot cloud agent.
-            try {
-              await github.request('POST /repos/{owner}/{repo}/issues/{issue_number}/assignees', {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: issue.data.number,
-                assignees: ['copilot-swe-agent[bot]'],
-                agent_assignment: {
-                  target_repo: `${context.repo.owner}/${context.repo.repo}`,
-                  base_branch: 'main',
-                  custom_instructions: `El deploy falló en el commit ${shortSha}. Revisa los logs del workflow (${runUrl}), identifica la causa del fallo y propón un fix.`,
-                },
-                headers: {
-                  'X-GitHub-Api-Version': '2022-11-28',
-                },
-              });
-              core.notice('✅ Issue asignado a Copilot para investigación automática.');
-            } catch (assignErr) {
-              core.warning(`⚠️ No se pudo asignar a Copilot (puede que el agente no esté habilitado en el repo): ${assignErr.message}`);
-            }
+      - name: 🎉 Done
+        run: echo "::notice::Deployed to https://app.example.com (commit ${{ github.sha }})"

@@ -6,7 +6,7 @@ import { Logger } from '../utils/logger';
 import CreateTaskModal from './CreateTaskModal';
 import CreateRewardModal from './CreateRewardModal';
 import CreateCategoryModal from './CreateCategoryModal';
-import { ApiService } from '../core/services/api.service';
+import { ApiService, ApiClient } from '../core/services/api.service';
 import { useTasks, useRewards, useRewardCategories, useTaskCategories } from '../hooks/reactQuery';
 import {
   useCreateTask,
@@ -1399,11 +1399,8 @@ function ActivityHistoryPanel() {
     });
     if (filter !== 'all') params.set('type', filter);
 
-    fetch(`${environment.apiUrl}/api/timeline?${params}`, {
-      headers: { 'x-api-key': localStorage.getItem('adminToken') || '' },
-    })
-      .then(r => r.json())
-      .then((d: HistoryResponse) => setData(d))
+    ApiClient.get<HistoryResponse>(`/api/timeline?${params}`)
+      .then(d => setData(d))
       .catch(() => setError('No se pudo cargar el historial'))
       .finally(() => setLoading(false));
   }, [filter, page]);
