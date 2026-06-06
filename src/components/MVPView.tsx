@@ -911,8 +911,27 @@ export const MVPView: FC = () => {
                   );
                 }
 
-                /* Fallback si no se encuentra la tarea */
-                return null;
+                /* Fallback: tarea no encontrada — mostrar botón de ruleta igualmente */
+                return (
+                  <motion.button
+                    type="button"
+                    onClick={() => setShowRouletteModal(true)}
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.97 }}
+                    className="rounded-2xl shadow-lg border-4 border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 hover:shadow-xl transition-all duration-200 p-1.5 cursor-pointer"
+                    style={{ fontFamily: '"Comic Sans MS", "Fredoka", sans-serif' }}
+                  >
+                    <div className="grid gap-0.5" style={{ gridTemplateColumns: '1fr 1fr', gridTemplateRows: 'auto auto' }}>
+                      <div className="flex items-center justify-center" style={{ fontSize: '36px' }}>🎡</div>
+                      <div className="flex items-center justify-center">
+                        <span className="text-xs font-extrabold bg-gradient-to-r from-yellow-400 to-orange-500 text-white px-2 py-0.5 rounded-full shadow">3× 🪙</span>
+                      </div>
+                      <div className="col-span-2 text-center font-extrabold text-orange-700" style={{ fontSize: 'clamp(0.5rem, 1.2vw, 0.7rem)' }}>
+                        ¡Ruleta del Día!
+                      </div>
+                    </div>
+                  </motion.button>
+                );
               })()}
             />
           </motion.div>
