@@ -155,7 +155,7 @@ jobs:
 
             # Reload PM2 (zero-downtime if already running, start if first time)
             cd /opt/chichirutinas
-            pm2 startOrRestart ecosystem.config.cjs --update-env
+            pm2 reload chichirutinas-backend --update-env
             pm2 save
 
             # Health check

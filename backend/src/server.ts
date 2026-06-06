@@ -142,6 +142,7 @@ app.use(hpp());
 // 6. HTTPS redirect in production
 if (NODE_ENV === 'production') {
   app.use((req, res, next) => {
+    if (req.path === '/health' || req.path === '/api/health') return next();
     if (req.header('x-forwarded-proto') !== 'https') {
       res.redirect(`https://${req.header('host')}${req.url}`);
     } else {
