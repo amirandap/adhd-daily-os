@@ -437,25 +437,63 @@ export async function runDailyAdjustmentForChild(
         }
         const currentCost = currentCostRaw;
 
-        const rSignal = await loadRewardSignals(reward.id, reward.child_id, config.lookbackDays);
-        const redemptionRate = config.lookbackDays > 0
-          ? rSignal.redemptions / config.lookbackDays
-          : 0;
+        // ── New reward pricing model: ÷1.5 nightly cooldown ─────────────
+        // The ×1.5 spike happens instantly at redemption time (rewards.ts).
+        // Here we only run the COOLDOWN: if the reward was NOT redeemed in
+        // the last 24 h, divide its price by 1.5 (floor = base_cost).
+        // This makes the cooldown the exact inverse of the spike.
 
-        const rResult = calculateNewRewardPrice(
-          {
-            rewardId: reward.id,
-            baseCost,
-            currentCost,
-            redemptionRate,
-            daysSinceLastRedemption: rSignal.days_since_last_redemption,
-            daysSinceLastPriceChange: daysSince(reward.last_price_change),
-          },
-          config
+        // Check for a redemption in the last 24 hours
+        const [recentRows] = await pool.execute(
+          `SELECT COUNT(*) AS cnt
+           FROM activity_log
+           WHERE reward_id = ? AND child_id = ?
+             AND type = 'reward' AND action = 'redeem'
+             AND timestamp >= NOW() - INTERVAL 24 HOUR`,
+          [reward.id, reward.child_id]
         );
+        const redeemedToday = Number((recentRows as any[])[0]?.cnt ?? 0) > 0;
 
-        await persistRewardAdjustment(reward, rResult, rSignal, config.lookbackDays);
-        if (rResult.changed) rewardsChanged++;
+        if (redeemedToday) {
+          // Price was already bumped at redemption time; skip cooldown
+          continue;
+        }
+
+        if (currentCost <= baseCost) {
+          // Already at floor; nothing to do
+          continue;
+        }
+
+        // Apply ÷1.5 cooldown (same ratio as the spike, reversed)
+        const COOLDOWN_DIVISOR = 1.5;
+        const newCost = Math.max(baseCost, Math.round(currentCost / COOLDOWN_DIVISOR));
+
+        if (newCost === currentCost) continue; // rounding absorbed the change
+
+        const trend = priceTrendOf(currentCost, newCost);
+        const conn  = await pool.getConnection();
+        try {
+          await conn.beginTransaction();
+          await conn.execute(
+            `UPDATE rewards SET cost = ?, price_trend = ?, last_price_change = NOW() WHERE id = ?`,
+            [newCost, trend, reward.id]
+          );
+          await conn.execute(
+            `INSERT INTO reward_price_history
+               (reward_id, child_id, old_cost, new_cost, reason, delta)
+             VALUES (?, ?, ?, ?, 'cooldown_to_base', ?)`,
+            [reward.id, reward.child_id, currentCost, newCost,
+             ((newCost - currentCost) / currentCost).toFixed(4)]
+          );
+          await conn.commit();
+        } catch (err) {
+          await conn.rollback();
+          throw err;
+        } finally {
+          conn.release();
+        }
+        rewardsChanged++;
+        // ─────────────────────────────────────────────────────────────────
       } catch (err) {
         console.error(
           `[DynamicPricing] Error en reward ${reward.id} (child ${configRow.child_id}):`,

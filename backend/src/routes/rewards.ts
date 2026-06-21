@@ -20,6 +20,12 @@ import { mapFields, toSnakeCase } from '../utils/mappers.js';
 
 const router = Router();
 
+// In-memory cooldown map: rewardId:childId → last redeem timestamp (ms)
+// Synchronous check prevents the async race where multiple concurrent requests
+// all pass the DB SELECT before any of them has done the INSERT.
+const redeemCooldownMap = new Map<string, number>();
+const COOLDOWN_MS = 5 * 60 * 1000;
+
 // Convert database record to Reward interface (using mappers)
 const convertToReward = (record: { id: string; fields: any }): Reward => {
   const reward = mapFields<Reward>(record);
@@ -320,6 +326,39 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
       }
     }
 
+    // 2b. Anti-double-tap cooldown: same reward can't be redeemed within 5 minutes.
+    // First check is synchronous (in-memory Map) to catch concurrent requests that
+    // arrive before any of them has written to the DB. DB check is the persistent
+    // fallback for server restarts.
+    const cooldownKey = `${rewardId}:${DEFAULT_CHILD_ID}`;
+    const lastRedeemMs = redeemCooldownMap.get(cooldownKey) ?? 0;
+    if (Date.now() - lastRedeemMs < COOLDOWN_MS) {
+      return res.status(429).json({
+        error: 'cooldown_active',
+        message: '¡Ya canjeaste este premio hace menos de 5 minutos! Espera un poco antes de volver a canjear.',
+        cooldownMinutes: 5
+      });
+    }
+    // Mark immediately (before any await) so concurrent requests see it
+    redeemCooldownMap.set(cooldownKey, Date.now());
+
+    const [cooldownRows] = await pool.execute(
+      `SELECT COUNT(*) AS cnt FROM activity_log
+       WHERE reward_id = ? AND child_id = ? AND type = 'reward' AND action = 'redeem'
+         AND timestamp > NOW() - INTERVAL 5 MINUTE`,
+      [rewardId, DEFAULT_CHILD_ID]
+    ) as any[];
+    const recentRedeems = Number((cooldownRows as any[])[0]?.cnt ?? 0);
+    if (recentRedeems > 0) {
+      // DB confirms cooldown active (e.g. after server restart); reset map entry
+      redeemCooldownMap.set(cooldownKey, Date.now());
+      return res.status(429).json({
+        error: 'cooldown_active',
+        message: '¡Ya canjeaste este premio hace menos de 5 minutos! Espera un poco antes de volver a canjear.',
+        cooldownMinutes: 5
+      });
+    }
+
     // 3. Get current stats
     const statsRecords = await getAllRecords<UserStats>(TABLES.USER_STATS);
     
@@ -375,6 +414,48 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     });
 
     await createRecord<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
+
+    // ── Immediate price spike: ×1.5 on every redeem (anti-binge) ─────────────
+    // Price is updated right now so the next redeem in the same session already
+    // costs more. The nightly cron does the reverse (÷1.5) if unused that day.
+    try {
+      const REDEEM_MULTIPLIER = 1.5;
+      const MAX_MULTIPLIER    = 3.0;   // cap at 3× base_cost
+
+      const [priceRows] = await pool.execute(
+        `SELECT cost, base_cost FROM rewards WHERE id = ?`,
+        [rewardId]
+      ) as any[];
+      const pr = (priceRows as any[])[0];
+
+      if (pr && Number(pr.base_cost) > 0) {
+        const oldCost = Number(pr.cost);
+        const baseCost = Number(pr.base_cost);
+        const newCost  = Math.min(
+          Math.round(oldCost * REDEEM_MULTIPLIER),
+          Math.round(baseCost * MAX_MULTIPLIER)
+        );
+
+        if (newCost !== oldCost) {
+          await pool.execute(
+            `UPDATE rewards SET cost = ?, price_trend = 'up', last_price_change = NOW() WHERE id = ?`,
+            [newCost, rewardId]
+          );
+          // Audit trail
+          await pool.execute(
+            `INSERT INTO reward_price_history
+               (reward_id, child_id, old_cost, new_cost, reason, delta)
+             VALUES (?, ?, ?, ?, 'high_redemption', ?)`,
+            [rewardId, DEFAULT_CHILD_ID, oldCost, newCost,
+             ((newCost - oldCost) / oldCost).toFixed(4)]
+          );
+        }
+      }
+    } catch (priceErr) {
+      // Non-fatal — redemption already recorded, just log
+      console.warn(`[RewardPricing] Could not apply spike for ${rewardId}:`, priceErr);
+    }
+    // ─────────────────────────────────────────────────────────────────────────
 
     res.json({
       message: 'Reward redeemed successfully',
