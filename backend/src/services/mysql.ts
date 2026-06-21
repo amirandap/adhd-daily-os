@@ -73,7 +73,8 @@ export const TABLES = {
   CHILD_STATS: 'child_stats',        // Multi-tenant stats
   REGISTRO_INCIDENTES: 'registro_incidentes',
   USERS: 'users',                    // Multi-tenant: padres
-  CHILDREN: 'children'               // Multi-tenant: perfiles niños
+  CHILDREN: 'children',              // Multi-tenant: perfiles niños
+  PUNISHMENTS: 'punishments'         // Sistema de castigos
 } as const;
 
 /**
@@ -83,7 +84,8 @@ const MULTI_TENANT_TABLES = [
   TABLES.TASKS,
   TABLES.REWARDS,
   TABLES.ACTIVITY_LOG,
-  TABLES.CHILD_STATS
+  TABLES.CHILD_STATS,
+  TABLES.PUNISHMENTS
 ] as const;
 
 // =====================================================
@@ -168,12 +170,14 @@ export interface UserStats extends FieldSet {
 
 export interface ActivityLog extends FieldSet {
   activity_id?: string;
-  type: 'task' | 'reward';
-  action?: 'complete' | 'uncomplete' | 'redeem';
+  type: 'task' | 'reward' | 'punishment';
+  action?: 'complete' | 'uncomplete' | 'redeem' | 'apply';
   task_id?: string;
   reward_id?: string;
   task_name?: string;
   reward_name?: string;
+  punishment_id?: string;
+  punishment_name?: string;
   coins_change: number;
   difficulty_feedback?: 'angry' | 'neutral' | 'happy';
   timestamp: string;

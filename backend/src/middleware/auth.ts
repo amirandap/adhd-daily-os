@@ -1,5 +1,40 @@
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
+import jwt from 'jsonwebtoken';
+
+// Augment Express Request type to include childId from JWT
+declare module 'express-serve-static-core' {
+  interface Request {
+    childId?: number;
+    userId?: number;
+    userRole?: 'child' | 'parent';
+  }
+}
+
+const JWT_SECRET = process.env.JWT_SECRET || 'chichirutinas-dev-secret-change-in-prod';
+
+/**
+ * Optional middleware: extracts childId/userId/role from Bearer JWT.
+ * Does NOT reject requests without a JWT — falls through silently.
+ * Routes use `req.childId ?? DEFAULT_CHILD_ID` to get the effective child.
+ */
+export const extractChildId = (req: Request, _res: Response, next: NextFunction) => {
+  const authHeader = req.headers.authorization;
+  if (authHeader?.startsWith('Bearer ')) {
+    const token = authHeader.slice(7);
+    try {
+      const decoded = jwt.verify(token, JWT_SECRET) as any;
+      if (decoded.childId !== null && decoded.childId !== undefined) {
+        req.childId = Number(decoded.childId);
+      }
+      req.userId = decoded.userId;
+      req.userRole = decoded.role;
+    } catch {
+      // Invalid/expired JWT — ignore, continue with DEFAULT_CHILD_ID
+    }
+  }
+  next();
+};
 
 /**
  * Middleware de autenticación con API Key

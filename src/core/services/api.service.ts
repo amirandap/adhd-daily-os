@@ -3,13 +3,13 @@
  * Servicio centralizado para todas las interacciones con la API backend.
  * Implementa patrón de diseño Singleton para asegurar una única instancia.
  */
-import type { 
-  Task, 
+import type {
+  Task,
   Reward,
   RewardCategory,
   Category,
-  ProgressRecord, 
-  UserStats, 
+  ProgressRecord,
+  UserStats,
   TimelineEvent,
   CompleteTaskDTO,
   RedeemRewardDTO,
@@ -18,7 +18,10 @@ import type {
   DifficultyFeedback,
   PriceHistoryEntry,
   PricingConfigDTO,
-  RewardPriceHistoryEntry
+  RewardPriceHistoryEntry,
+  Punishment,
+  AuthUser,
+  LoginResponse
 } from '../../models';
 import { environment } from '../config/environment';
 import { Logger } from '../../utils/logger';
@@ -46,9 +49,11 @@ class ApiServiceClass {
    * Obtiene los headers con autenticación
    */
   private getHeaders(): HeadersInit {
+    const token = localStorage.getItem('authToken');
     return {
       'Content-Type': 'application/json',
-      'X-API-Key': this.apiKey
+      'X-API-Key': this.apiKey,
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
     };
   }
   
@@ -538,6 +543,36 @@ export const ProgressRepository = {
   }
 };
 
+export const PunishmentRepository = {
+  getAll: async (): Promise<Punishment[]> => {
+    return ApiClient.get<Punishment[]>('/api/punishments');
+  },
+  create: async (punishment: Partial<Punishment>): Promise<{ message: string }> => {
+    return ApiClient.post<{ message: string }, Partial<Punishment>>('/api/punishments', punishment);
+  },
+  update: async (id: string, updates: Partial<Punishment>): Promise<{ message: string }> => {
+    return ApiClient.put<{ message: string }, Partial<Punishment>>(`/api/punishments/${id}`, updates);
+  },
+  delete: async (id: string): Promise<{ message: string }> => {
+    return ApiClient.delete<{ message: string }>(`/api/punishments/${id}`);
+  },
+  apply: async (id: string): Promise<{ message: string; coinsDeducted: number; coinsRemaining: number }> => {
+    return ApiClient.post(`/api/punishments/${id}/apply`, {});
+  },
+};
+
+export const AuthRepository = {
+  getUsers: async (): Promise<AuthUser[]> => {
+    return ApiClient.get<AuthUser[]>('/api/auth/users');
+  },
+  login: async (userId: number, pin: string): Promise<LoginResponse> => {
+    return ApiClient.post<LoginResponse, { userId: number; pin: string }>('/api/auth/login', { userId, pin });
+  },
+  me: async (): Promise<{ user: AuthUser }> => {
+    return ApiClient.get<{ user: AuthUser }>('/api/auth/me');
+  },
+};
+
 // Repositorio de la ruleta diaria
 export const RouletteRepository = {
   /**
@@ -582,4 +617,6 @@ export const ApiService = {
   Progress: ProgressRepository,
   Health: HealthRepository,
   Roulette: RouletteRepository,
+  Punishments: PunishmentRepository,
+  Auth: AuthRepository,
 };

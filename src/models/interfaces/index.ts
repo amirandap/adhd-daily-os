@@ -112,10 +112,38 @@ export interface UserStats {
   currentStreak?: number;
 }
 
+// Modelo de castigo (punishment)
+export interface Punishment {
+  id: string;
+  name: string;
+  emoji: string;
+  cost: number;
+  description?: string;
+  active?: boolean;
+  displayOrder?: number;
+  childId?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+// Auth / login
+export interface AuthUser {
+  id: number;
+  name: string;
+  role: 'child' | 'parent';
+  avatarEmoji: string;
+  childId: number | null;
+}
+
+export interface LoginResponse {
+  token: string;
+  user: AuthUser;
+}
+
 // Evento de timeline
 export interface TimelineEvent {
   id: number;
-  type: 'task_complete' | 'task_uncomplete' | 'reward_redemption';
+  type: 'task_complete' | 'task_uncomplete' | 'reward_redemption' | 'punishment_apply';
   timestamp: string;
   hour: string;
   emoji: string;

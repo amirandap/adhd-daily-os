@@ -17,7 +17,7 @@ export function AdminView() {
 
   // Validate tab parameter (only used for future deep-linking)
   useEffect(() => {
-    const validTabs = ['tasks', 'rewards', 'categories'];
+    const validTabs = ['tasks', 'rewards', 'categories', 'castigos'];
     if (tab && !validTabs.includes(tab)) {
       navigate('/admin', { replace: true });
     }

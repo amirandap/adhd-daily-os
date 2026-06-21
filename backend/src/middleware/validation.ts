@@ -107,6 +107,23 @@ export const schemas = {
     globalRedeemLimit: z.number().int().min(1).nullable().optional(),
   }),
 
+  // Create/Update Punishment
+  punishmentData: z.object({
+    id: z.string().optional(),
+    name: z.string().min(1, 'Punishment name is required').max(100),
+    emoji: z.string().max(10).optional(),
+    cost: z.number().int().min(1).max(1000),
+    description: z.string().max(500).optional(),
+    active: z.boolean().optional(),
+    displayOrder: z.number().int().min(0).optional(),
+  }),
+
+  // Auth - login
+  loginData: z.object({
+    userId: z.number().int().min(1),
+    pin: z.string().length(4).regex(/^\d{4}$/, 'PIN must be 4 digits'),
+  }),
+
   // ID parameter
   idParam: z.object({
     id: z.string().min(1)

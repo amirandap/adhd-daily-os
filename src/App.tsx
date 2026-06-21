@@ -1,6 +1,9 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { lazy, Suspense, useEffect } from 'react';
 import { AppProvider } from './context/AppContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { FamilyProvider } from './context/FamilyContext';
+import { ProtectedRoute } from './components/ProtectedRoute';
 import { useBrowserSession } from './hooks/useBrowserSession';
 import { initHABrowserConfig } from './services/homeassistant.browser';
 import { environment } from './core/config/environment';
@@ -18,6 +21,17 @@ const SupermercadoProductsView = lazy(() => import('./components/SupermercadoPro
 const SupermercadoScanView = lazy(() => import('./components/SupermercadoScanView').then(m => ({ default: m.SupermercadoScanView })));
 const SupermercadoAnalyticsView = lazy(() => import('./components/SupermercadoAnalyticsView').then(m => ({ default: m.SupermercadoAnalyticsView })));
 const SupermercadoInvoicesView = lazy(() => import('./components/SupermercadoInvoicesView').then(m => ({ default: m.SupermercadoInvoicesView })));
+const LoginView = lazy(() => import('./components/LoginView').then(m => ({ default: m.LoginView })));
+const SignupView = lazy(() => import('./components/SignupView').then(m => ({ default: m.SignupView })));
+const SlugView = lazy(() => import('./components/SlugView').then(m => ({ default: m.SlugView })));
+const LandingView = lazy(() => import('./components/LandingView').then(m => ({ default: m.LandingView })));
+
+// Root route: landing for unauthenticated, MVPView for authenticated
+function RootRoute() {
+  const { isAuthenticated, isLoading } = useAuth();
+  if (isLoading) return null;
+  return isAuthenticated ? <MVPView /> : <LandingView />;
+}
 
 // Loading component simple
 const LoadingScreen = () => (
@@ -47,12 +61,20 @@ function App() {
   }, []);
 
   return (
-    <AppProvider>
+    <AuthProvider>
+      <FamilyProvider>
+      <AppProvider>
       <Router>
         <Suspense fallback={<LoadingScreen />}>
           <Routes>
-            {/* Ruta principal para el niño (cards) */}
-            <Route path="/" element={<MVPView />} />
+            {/* Login */}
+            <Route path="/login" element={<LoginView />} />
+
+            {/* Public signup */}
+            <Route path="/signup" element={<SignupView />} />
+
+            {/* Ruta principal: landing si no autenticado, app si autenticado */}
+            <Route path="/" element={<RootRoute />} />
             
             {/* Rutas de modales via URL — abren MVPView con modal activo */}
             <Route path="/tienda" element={<MVPView />} />
@@ -65,11 +87,11 @@ function App() {
             <Route path="/calendario" element={<CalendarTimelineView />} />
             
             {/* Ruta para papá/mamá - timeline */}
-            <Route path="/papa" element={<PapaView />} />
+            <Route path="/papa" element={<ProtectedRoute requiredRole="parent"><PapaView /></ProtectedRoute>} />
 
             {/* Admin CRUD — gestión de tareas, premios y extras */}
-            <Route path="/admin" element={<AdminView />} />
-            <Route path="/admin/:tab" element={<AdminView />} />
+            <Route path="/admin" element={<ProtectedRoute requiredRole="parent"><AdminView /></ProtectedRoute>} />
+            <Route path="/admin/:tab" element={<ProtectedRoute requiredRole="parent"><AdminView /></ProtectedRoute>} />
             
             {/* Módulo Supermercado - Vista Nana */}
             <Route path="/supermercado" element={<SupermercadoView />} />
@@ -92,12 +114,17 @@ function App() {
             {/* Módulo Supermercado - Importar facturas PDF */}
             <Route path="/supermercado/invoices" element={<SupermercadoInvoicesView />} />
             
+            {/* Slug-based family routes — must be AFTER all specific routes */}
+            <Route path="/:slug" element={<SlugView />} />
+
             {/* Fallback a la ruta principal */}
             <Route path="*" element={<MVPView />} />
           </Routes>
         </Suspense>
       </Router>
-    </AppProvider>
+      </AppProvider>
+      </FamilyProvider>
+    </AuthProvider>
   );
 }
 

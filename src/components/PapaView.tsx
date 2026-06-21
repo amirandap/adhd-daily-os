@@ -6,6 +6,7 @@ import { IconDisplay } from './IconDisplay';
 import AdminPanel from './AdminPanel';
 import CreateTaskModal from './CreateTaskModal';
 import PriceHistoryModal from './PriceHistoryModal';
+import { PunishmentModal } from './PunishmentModal';
 import { useUserStats } from '../hooks/queries/useUserStats';
 import { useTimelineByDate } from '../hooks/queries/useTimeline';
 import { useCreateTask } from '../hooks/reactQuery';
@@ -53,6 +54,7 @@ export const PapaView: React.FC = () => {
   const [showAdminPanel, setShowAdminPanel] = useState<boolean>(false);
   const [showCreateTaskModal, setShowCreateTaskModal] = useState<boolean>(false);
   const [showPriceHistoryModal, setShowPriceHistoryModal] = useState<boolean>(false);
+  const [showPunishmentModal, setShowPunishmentModal] = useState<boolean>(false);
 
   // ============================================
   // REACT QUERY — única fuente de verdad
@@ -211,7 +213,14 @@ export const PapaView: React.FC = () => {
             >
               <TrendingUp className="w-5 h-5 text-white" />
             </button>
-            <button 
+            <button
+              onClick={() => setShowPunishmentModal(true)}
+              className="p-2 bg-red-500/20 hover:bg-red-500/30 rounded-xl transition-all"
+              title="Aplicar castigo"
+            >
+              ⚡
+            </button>
+            <button
               onClick={() => setShowAdminPanel(true)}
               className="bg-white/20 backdrop-blur-sm rounded-full p-3 shadow-lg hover:bg-white/30 transition-all"
             >
@@ -412,6 +421,10 @@ export const PapaView: React.FC = () => {
         <div className="fixed inset-0 z-[9999] bg-white">
           <AdminPanel onClose={() => setShowAdminPanel(false)} />
         </div>
+      )}
+
+      {showPunishmentModal && (
+        <PunishmentModal onClose={() => setShowPunishmentModal(false)} />
       )}
     </div>
   );

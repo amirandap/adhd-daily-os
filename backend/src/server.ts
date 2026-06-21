@@ -31,6 +31,12 @@ import stagesRouter from './routes/stages.js';
 import browserSessionsRouter from './routes/browser-sessions.js';
 import rouletteRouter from './routes/roulette.js';
 import { startDailyRouletteReset } from './jobs/dailyRouletteReset.js';
+import authRouter from './routes/auth.js';
+import punishmentsRouter from './routes/punishments.js';
+import { extractChildId } from './middleware/auth.js';
+import { toNodeHandler } from 'better-auth/node';
+import { auth } from './services/better-auth.js';
+import familyRouter from './routes/family.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -150,8 +156,19 @@ if (NODE_ENV === 'production') {
   });
 }
 
+// Better Auth handler (public — no API key required)
+// Handles: /api/auth/sign-up/email, /api/auth/sign-in/email, /api/auth/sign-out,
+//          /api/auth/get-session, /api/auth/organization/*, /api/auth/admin/*, etc.
+app.all('/api/auth/*', toNodeHandler(auth));
+
+// Legacy PIN-based child auth (public — no API key required, kept for children's login)
+app.use('/api/child-auth', authRouter);
+
 // 7. API Key Authentication (all routes except health check)
 app.use(apiKeyAuth);
+
+// Extract childId from JWT (optional — does not reject requests without JWT)
+app.use(extractChildId);
 
 // ============================================
 // ROUTES
@@ -183,6 +200,9 @@ app.use('/api/supermercado/stages', stagesRouter);
 app.use('/api/recetas', recetasRouter);
 app.use('/api/browser-sessions', browserSessionsRouter);
 app.use('/api/roulette', rouletteRouter);
+app.use('/api/punishments/:id/apply', strictLimiter);
+app.use('/api/punishments', punishmentsRouter);
+app.use('/api/family', familyRouter);
 
 // ============================================
 // HEALTH CHECK & ERROR HANDLING
