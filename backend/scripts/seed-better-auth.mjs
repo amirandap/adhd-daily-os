@@ -11,7 +11,7 @@
 import 'dotenv/config';
 import mysql from 'mysql2/promise';
 import crypto from 'crypto';
-import bcrypt from 'bcryptjs';
+import { scrypt, randomBytes } from 'crypto';
 
 const pool = mysql.createPool({
   host: process.env.MYSQL_HOST || 'localhost',
@@ -37,10 +37,15 @@ async function seed() {
     const adminId = newId();
     const adminEmail = process.env.ADMIN_EMAIL || 'amp@example.com';
     const adminPassword = process.env.ADMIN_PASSWORD || '***REMOVED***';
-    const adminPasswordHash = await bcrypt.hash(adminPassword, 10);
+    // Use better-auth's scrypt format: "salt:key"
+    const adminPasswordHash = await new Promise((resolve, reject) => {
+      const salt = randomBytes(16).toString('hex');
+      scrypt(adminPassword.normalize('NFKC'), salt, 64, { N: 16384, r: 16, p: 1, maxmem: 128 * 16384 * 16 * 2 },
+        (err, key) => err ? reject(err) : resolve(`${salt}:${key.toString('hex')}`));
+    });
 
     await conn.execute(
-      `INSERT INTO \`user\` (id, name, email, email_verified, role, created_at, updated_at)
+      `INSERT INTO \`user\` (id, name, email, emailVerified, role, createdAt, updatedAt)
        VALUES (?, 'Alejandro Miranda', ?, TRUE, 'admin', NOW(), NOW())
        ON DUPLICATE KEY UPDATE name = VALUES(name), role = 'admin'`,
       [adminId, adminEmail]
@@ -53,7 +58,7 @@ async function seed() {
     // Create account record for email/password
     const accountId = newId();
     await conn.execute(
-      `INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at)
+      `INSERT INTO account (id, accountId, providerId, userId, password, createdAt, updatedAt)
        VALUES (?, ?, 'credential', ?, ?, NOW(), NOW())
        ON DUPLICATE KEY UPDATE password = VALUES(password)`,
       [accountId, adminEmail, actualUserId, adminPasswordHash]
@@ -63,7 +68,7 @@ async function seed() {
     // 3. Create "chichi" organization (the main family)
     const orgId = newId();
     await conn.execute(
-      `INSERT INTO organization (id, name, slug, created_at)
+      `INSERT INTO organization (id, name, slug, createdAt)
        VALUES (?, 'Familia Chichi', 'chichi', NOW())
        ON DUPLICATE KEY UPDATE id = id`,
       [orgId]
@@ -76,7 +81,7 @@ async function seed() {
     // Add admin as owner of the org
     const memberId = newId();
     await conn.execute(
-      `INSERT INTO member (id, organization_id, user_id, role, created_at)
+      `INSERT INTO member (id, organizationId, userId, role, createdAt)
        VALUES (?, ?, ?, 'owner', NOW())
        ON DUPLICATE KEY UPDATE role = 'owner'`,
       [memberId, actualOrgId, actualUserId]
