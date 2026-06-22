@@ -347,10 +347,10 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
         </motion.div>
       )}
 
-      {/* ── LAYOUT COMPACTO: tablet/móvil (< lg) ── */}
+      {/* ── LAYOUT COMPACTO: siempre para incentivos, tablet/móvil para tareas ── */}
       {/* Grid 2 columnas: emoji | moneda arriba, título abajo col-span-2 */}
       <div
-        className="p-1.5 grid gap-1 w-full lg:hidden"
+        className={`p-1.5 grid gap-1 w-full ${variant === 'incentive' ? '' : 'lg:hidden'}`}
         style={{
           gridTemplateColumns: '1fr 1fr',
           gridTemplateRows: 'auto auto',
@@ -447,9 +447,9 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
         </h3>
       </div>
 
-      {/* ── LAYOUT ESTÉTICO: desktop (lg+) ── */}
+      {/* ── LAYOUT ESTÉTICO: desktop (lg+), solo para tareas ── */}
       {/* Vertical: emoji arriba centrado, título en medio, moneda abajo */}
-      <div className="hidden lg:flex flex-col items-center gap-2 p-3 w-full">
+      <div className={`${variant === 'incentive' ? 'hidden' : 'hidden lg:flex'} flex-col items-center gap-2 p-3 w-full`}>
         {/* Emoji/ícono centrado arriba */}
         <IconDisplay
           icon={task.emoji}
