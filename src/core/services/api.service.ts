@@ -371,8 +371,8 @@ export const RewardRepository = {
    * Redime una recompensa
    * Stats se actualizan vía React Query invalidation en onSettled, no aquí.
    */
-  redeem: async (rewardId: string): Promise<ApiResponse<{ coinsRemaining: number }>> => {
-    return ApiClient.post<ApiResponse<{ coinsRemaining: number }>, RedeemRewardDTO>(
+  redeem: async (rewardId: string): Promise<ApiResponse<{ totalCoins: number; tasksCompleted: number; currentStreak: number }>> => {
+    return ApiClient.post<ApiResponse<{ totalCoins: number; tasksCompleted: number; currentStreak: number }>, RedeemRewardDTO>(
       `/api/rewards/${rewardId}/redeem`,
       { rewardId }
     );
@@ -563,13 +563,13 @@ export const PunishmentRepository = {
 
 export const AuthRepository = {
   getUsers: async (): Promise<AuthUser[]> => {
-    return ApiClient.get<AuthUser[]>('/api/auth/users');
+    return ApiClient.get<AuthUser[]>('/api/child-auth/users');
   },
   login: async (userId: number, pin: string): Promise<LoginResponse> => {
-    return ApiClient.post<LoginResponse, { userId: number; pin: string }>('/api/auth/login', { userId, pin });
+    return ApiClient.post<LoginResponse, { userId: number; pin: string }>('/api/child-auth/login', { userId, pin });
   },
   me: async (): Promise<{ user: AuthUser }> => {
-    return ApiClient.get<{ user: AuthUser }>('/api/auth/me');
+    return ApiClient.get<{ user: AuthUser }>('/api/child-auth/me');
   },
 };
 

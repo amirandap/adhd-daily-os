@@ -1161,7 +1161,7 @@ function HAConfigPanel() {
 
   useEffect(() => {
     fetch(`${environment.apiUrl}/api/monitoring/homeassistant/env-urls`, {
-      headers: { 'x-api-key': localStorage.getItem('adminToken') || '' },
+      headers: { 'x-api-key': import.meta.env.VITE_API_KEY || '' },
     })
       .then(r => r.json())
       .then((d: { internalUrl: string | null; externalUrl: string | null; token: string | null }) => {
@@ -1187,7 +1187,7 @@ function HAConfigPanel() {
 
   useEffect(() => {
     fetch(`${environment.apiUrl}/api/monitoring/homeassistant/network-mode`, {
-      headers: { 'x-api-key': localStorage.getItem('adminToken') || '' },
+      headers: { 'x-api-key': import.meta.env.VITE_API_KEY || '' },
     })
       .then(r => r.json())
       .then((d: { networkMode: 'internal' | 'external' | 'auto' }) => setHaNetworkMode(d.networkMode))
@@ -1201,7 +1201,7 @@ function HAConfigPanel() {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': localStorage.getItem('adminToken') || '',
+          'x-api-key': import.meta.env.VITE_API_KEY || '',
         },
         body: JSON.stringify({ mode }),
       });
@@ -1218,7 +1218,7 @@ function HAConfigPanel() {
 
   useEffect(() => {
     fetch(`${environment.apiUrl}/api/supermercado/stages/scheduler-config`, {
-      headers: { 'x-api-key': localStorage.getItem('adminToken') || '' },
+      headers: { 'x-api-key': import.meta.env.VITE_API_KEY || '' },
     })
       .then(r => r.json())
       .then((d: { whatsappEnabled: boolean }) => setWaEnabled(d.whatsappEnabled))
@@ -1235,7 +1235,7 @@ function HAConfigPanel() {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': localStorage.getItem('adminToken') || '',
+          'x-api-key': import.meta.env.VITE_API_KEY || '',
         },
         body: JSON.stringify({ whatsappEnabled: next }),
       });
