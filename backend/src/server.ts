@@ -165,6 +165,9 @@ app.all('/api/auth/*', toNodeHandler(auth));
 // Legacy PIN-based child auth (public — no API key required, kept for children's login)
 app.use('/api/child-auth', authRouter);
 
+// Family slug lookup (public — used during signup to check availability)
+app.use('/api/family', familyRouter);
+
 // 7. API Key Authentication (all routes except health check)
 app.use(apiKeyAuth);
 
@@ -203,7 +206,6 @@ app.use('/api/browser-sessions', browserSessionsRouter);
 app.use('/api/roulette', rouletteRouter);
 app.use('/api/punishments/:id/apply', strictLimiter);
 app.use('/api/punishments', punishmentsRouter);
-app.use('/api/family', familyRouter);
 
 // ============================================
 // HEALTH CHECK & ERROR HANDLING
