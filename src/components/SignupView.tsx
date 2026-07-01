@@ -190,7 +190,7 @@ export function SignupView() {
                   onChange={handleChange('slug')}
                   onBlur={handleSlugBlur}
                   placeholder="mi-familia"
-                  pattern="[a-z0-9-]+"
+                  pattern="[-a-z0-9]+"
                   className="flex-1 px-3 py-3 text-sm focus:outline-none"
                 />
                 {checkingSlug && <span className="px-3 text-gray-400 text-xs">...</span>}
