@@ -40,3 +40,6 @@ check-*.js
 check-*.mjs
 check-*.cjs
 test-emoji*.js
+
+# Claude Code agent worktrees (transient parallel-work checkouts, not repo content)
+.claude/worktrees/
