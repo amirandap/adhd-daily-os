@@ -9,199 +9,231 @@ import {
   type Category as Category
 } from '../services/database.js';
 import { mapFields } from '../utils/mappers.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { buildUpdateSet } from '../utils/sqlUpdateBuilder.js';
 
 const router = Router();
 
-// GET /api/categories - Get all categories
-router.get('/', async (req: Request, res: Response) => {
-  try {
-    const records = await getAllRecords<Category>(TABLES.CATEGORIES, {
-      sort: [
-        { field: 'type', direction: 'asc' },
-        { field: 'order_index', direction: 'asc' }
-      ]
-    });
+const VALID_CATEGORY_TYPES = ['skill', 'task_type', 'reward_type', 'time_slot'];
 
-    const categories = records.map(r => {
-      const cat = mapFields<any>(r);
-      return {
-        id: cat.categoryId,
-        name: cat.name,
-        emoji: cat.emoji,
-        type: cat.type,
-        applicableTo: cat.applicableTo,
-        orderIndex: cat.orderIndex,
-        metadata: cat.metadata ? JSON.parse(cat.metadata) : undefined
-      };
-    });
+export interface CategoryDTO {
+  id: string;
+  name: string;
+  emoji: string;
+  type: string;
+  applicableTo: string;
+  orderIndex: number;
+  metadata: any;
+}
 
-    res.json(categories);
-  } catch (error) {
-    console.error('Error fetching categories from database:', error);
-    res.status(500).json({ error: 'Failed to fetch categories' });
+/**
+ * Fetches categories from the unified `categories` table, optionally
+ * filtered by `type` and/or `applicableTo`.
+ *
+ * This is the single source of truth for reading `categories` — it backs
+ * GET /api/categories (with optional ?type= / ?applicable_to= query params)
+ * and is reused by the thin reward-categories.ts (type='time_slot') and
+ * task-categories.ts (applicableTo='tasks') routers, which used to
+ * duplicate this query-building logic with their own hand-rolled
+ * filterByFormula strings against the same table.
+ */
+export async function fetchCategories(
+  filter: { type?: string; applicableTo?: string } = {}
+): Promise<CategoryDTO[]> {
+  const records = filter.type
+    ? await findRecordsByField<Category>(TABLES.CATEGORIES, 'type', filter.type)
+    : await getAllRecords<Category>(TABLES.CATEGORIES, {
+        sort: [
+          { field: 'type', direction: 'asc' },
+          { field: 'order_index', direction: 'asc' }
+        ]
+      });
+
+  let categories: CategoryDTO[] = records.map(r => {
+    const cat = mapFields<any>(r);
+    return {
+      id: cat.categoryId,
+      name: cat.name,
+      emoji: cat.emoji,
+      type: cat.type,
+      applicableTo: cat.applicableTo,
+      orderIndex: cat.orderIndex,
+      metadata: cat.metadata ? JSON.parse(cat.metadata) : undefined
+    };
+  });
+
+  if (filter.applicableTo) {
+    categories = categories.filter(
+      c => c.applicableTo === filter.applicableTo || c.applicableTo === 'both'
+    );
   }
-});
+
+  // Unfiltered reads are already sorted (type, order_index) at the DB level.
+  // Filtered reads (by type and/or applicableTo) are re-sorted by
+  // orderIndex only, matching the previous behavior of /type/:type,
+  // reward-categories and task-categories.
+  if (filter.type || filter.applicableTo) {
+    categories.sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+  }
+
+  return categories;
+}
+
+// GET /api/categories - Get all categories
+// Optional query params: ?type=skill|task_type|reward_type|time_slot
+//                         ?applicable_to=tasks|rewards (matches 'both' too)
+router.get('/', asyncHandler(async (req: Request, res: Response) => {
+  const { type, applicable_to: applicableTo } = req.query as { type?: string; applicable_to?: string };
+
+  if (type && !VALID_CATEGORY_TYPES.includes(type)) {
+    res.status(400).json({ error: 'Invalid category type' });
+    return;
+  }
+
+  const categories = await fetchCategories({ type, applicableTo });
+  res.json(categories);
+}));
 
 // GET /api/categories/type/:type - Get categories by type
-router.get('/type/:type', async (req: Request, res: Response) => {
-  try {
-    const { type } = req.params;
-    
-    // Validar tipo
-    const validTypes = ['skill', 'task_type', 'reward_type', 'time_slot'];
-    if (!validTypes.includes(type)) {
-      return res.status(400).json({ error: 'Invalid category type' });
-    }
+router.get('/type/:type', asyncHandler(async (req: Request, res: Response) => {
+  const { type } = req.params;
 
-    const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'type', type);
-
-    const categories = records.map(r => ({
-      id: r.fields.category_id,
-      name: r.fields.name,
-      emoji: r.fields.emoji,
-      type: r.fields.type,
-      applicableTo: r.fields.applicable_to,
-      orderIndex: r.fields.order_index,
-      metadata: r.fields.metadata ? JSON.parse(r.fields.metadata) : undefined
-    })).sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
-
-    res.json(categories);
-  } catch (error) {
-    console.error('Error fetching categories by type from database:', error);
-    res.status(500).json({ error: 'Failed to fetch categories' });
+  if (!VALID_CATEGORY_TYPES.includes(type)) {
+    res.status(400).json({ error: 'Invalid category type' });
+    return;
   }
-});
+
+  const categories = await fetchCategories({ type });
+  res.json(categories);
+}));
 
 // GET /api/categories/:id - Get category by ID
-router.get('/:id', async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'category_id', id);
+router.get('/:id', asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'category_id', id);
 
-    if (records.length === 0) {
-      return res.status(404).json({ error: 'Category not found' });
-    }
-
-    const r = records[0];
-    const category = {
-      id: r.fields.category_id,
-      name: r.fields.name,
-      emoji: r.fields.emoji,
-      type: r.fields.type,
-      applicableTo: r.fields.applicable_to,
-      orderIndex: r.fields.order_index,
-      metadata: r.fields.metadata ? JSON.parse(r.fields.metadata) : undefined
-    };
-
-    res.json(category);
-  } catch (error) {
-    console.error('Error fetching category from database:', error);
-    res.status(500).json({ error: 'Failed to fetch category' });
+  if (records.length === 0) {
+    res.status(404).json({ error: 'Category not found' });
+    return;
   }
-});
+
+  const r = records[0];
+  const category = {
+    id: r.fields.category_id,
+    name: r.fields.name,
+    emoji: r.fields.emoji,
+    type: r.fields.type,
+    applicableTo: r.fields.applicable_to,
+    orderIndex: r.fields.order_index,
+    metadata: r.fields.metadata ? JSON.parse(r.fields.metadata) : undefined
+  };
+
+  res.json(category);
+}));
 
 // POST /api/categories - Create new category
-router.post('/', async (req: Request, res: Response) => {
-  try {
-    const { id, name, emoji, type, applicableTo, orderIndex, metadata } = req.body;
+router.post('/', asyncHandler(async (req: Request, res: Response) => {
+  const { id, name, emoji, type, applicableTo, orderIndex, metadata } = req.body;
 
-    if (!id || !name || !emoji || !type || !applicableTo) {
-      return res.status(400).json({ error: 'Missing required fields' });
-    }
-
-    // Validar tipo
-    const validTypes = ['skill', 'task_type', 'reward_type', 'time_slot'];
-    if (!validTypes.includes(type)) {
-      return res.status(400).json({ error: 'Invalid category type' });
-    }
-
-    const newRecord = await createRecord<Category>(TABLES.CATEGORIES, {
-      category_id: id,
-      name,
-      emoji,
-      type,
-      applicable_to: applicableTo,
-      order_index: orderIndex || 0,
-      metadata: metadata ? JSON.stringify(metadata) : undefined
-    });
-
-    const category = {
-      id: newRecord.fields.category_id,
-      name: newRecord.fields.name,
-      emoji: newRecord.fields.emoji,
-      type: newRecord.fields.type,
-      applicableTo: newRecord.fields.applicable_to,
-      orderIndex: newRecord.fields.order_index,
-      metadata: newRecord.fields.metadata ? JSON.parse(newRecord.fields.metadata) : undefined
-    };
-
-    res.status(201).json(category);
-  } catch (error) {
-    console.error('Error creating category in database:', error);
-    res.status(500).json({ error: 'Failed to create category' });
+  if (!id || !name || !emoji || !type || !applicableTo) {
+    res.status(400).json({ error: 'Missing required fields' });
+    return;
   }
-});
 
-// PUT /api/categories/:id - Update category
-router.put('/:id', async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const { name, emoji, orderIndex, metadata } = req.body;
-
-    // Buscar el record existente
-    const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'category_id', id);
-
-    if (records.length === 0) {
-      return res.status(404).json({ error: 'Category not found' });
-    }
-
-    const recordId = records[0].id;
-    const updates: Partial<Category> = {};
-
-    if (name !== undefined) updates.name = name;
-    if (emoji !== undefined) updates.emoji = emoji;
-    if (orderIndex !== undefined) updates.order_index = orderIndex;
-    if (metadata !== undefined) updates.metadata = JSON.stringify(metadata);
-
-    const updatedRecord = await updateRecord<Category>(TABLES.CATEGORIES, recordId, updates);
-
-    const category = {
-      id: updatedRecord.fields.category_id,
-      name: updatedRecord.fields.name,
-      emoji: updatedRecord.fields.emoji,
-      type: updatedRecord.fields.type,
-      applicableTo: updatedRecord.fields.applicable_to,
-      orderIndex: updatedRecord.fields.order_index,
-      metadata: updatedRecord.fields.metadata ? JSON.parse(updatedRecord.fields.metadata) : undefined
-    };
-
-    res.json(category);
-  } catch (error) {
-    console.error('Error updating category in database:', error);
-    res.status(500).json({ error: 'Failed to update category' });
+  if (!VALID_CATEGORY_TYPES.includes(type)) {
+    res.status(400).json({ error: 'Invalid category type' });
+    return;
   }
-});
+
+  const newRecord = await createRecord<Category>(TABLES.CATEGORIES, {
+    category_id: id,
+    name,
+    emoji,
+    type,
+    applicable_to: applicableTo,
+    order_index: orderIndex || 0,
+    metadata: metadata ? JSON.stringify(metadata) : undefined
+  });
+
+  const category = {
+    id: newRecord.fields.category_id,
+    name: newRecord.fields.name,
+    emoji: newRecord.fields.emoji,
+    type: newRecord.fields.type,
+    applicableTo: newRecord.fields.applicable_to,
+    orderIndex: newRecord.fields.order_index,
+    metadata: newRecord.fields.metadata ? JSON.parse(newRecord.fields.metadata) : undefined
+  };
+
+  res.status(201).json(category);
+}));
+
+// PATCH /api/categories/:id - Update category (partial update; was PUT — only
+// whatever fields are present in the body get updated, which is PATCH
+// semantics, not full-resource-replacement PUT semantics)
+router.patch('/:id', asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+
+  // Buscar el record existente
+  const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'category_id', id);
+
+  if (records.length === 0) {
+    res.status(404).json({ error: 'Category not found' });
+    return;
+  }
+
+  const recordId = records[0].id;
+
+  // metadata necesita serializarse antes de armar el SET dinámico
+  const bodyForUpdate = {
+    ...req.body,
+    metadata: req.body.metadata !== undefined ? JSON.stringify(req.body.metadata) : undefined
+  };
+
+  const { sets, vals } = buildUpdateSet(bodyForUpdate, {
+    name: 'name',
+    emoji: 'emoji',
+    orderIndex: 'order_index',
+    metadata: 'metadata'
+  });
+
+  // updateRecord() espera un objeto de campos (no una cláusula SQL cruda),
+  // así que reconstruimos el objeto a partir de sets/vals.
+  const updates: Partial<Category> = Object.fromEntries(
+    sets.map((set, i) => [set.slice(0, set.indexOf(' = ')), vals[i]])
+  );
+
+  const updatedRecord = await updateRecord<Category>(TABLES.CATEGORIES, recordId, updates);
+
+  const category = {
+    id: updatedRecord.fields.category_id,
+    name: updatedRecord.fields.name,
+    emoji: updatedRecord.fields.emoji,
+    type: updatedRecord.fields.type,
+    applicableTo: updatedRecord.fields.applicable_to,
+    orderIndex: updatedRecord.fields.order_index,
+    metadata: updatedRecord.fields.metadata ? JSON.parse(updatedRecord.fields.metadata) : undefined
+  };
+
+  res.json(category);
+}));
 
 // DELETE /api/categories/:id - Delete category
-router.delete('/:id', async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
+router.delete('/:id', asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
 
-    // Buscar el record existente
-    const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'category_id', id);
+  // Buscar el record existente
+  const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'category_id', id);
 
-    if (records.length === 0) {
-      return res.status(404).json({ error: 'Category not found' });
-    }
-
-    const recordId = records[0].id;
-    await deleteRecord(TABLES.CATEGORIES, recordId);
-
-    res.json({ success: true, message: 'Category deleted successfully' });
-  } catch (error) {
-    console.error('Error deleting category from database:', error);
-    res.status(500).json({ error: 'Failed to delete category' });
+  if (records.length === 0) {
+    res.status(404).json({ error: 'Category not found' });
+    return;
   }
-});
+
+  const recordId = records[0].id;
+  await deleteRecord(TABLES.CATEGORIES, recordId);
+
+  res.json({ success: true, message: 'Category deleted successfully' });
+}));
 
 export default router;
