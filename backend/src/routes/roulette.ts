@@ -153,7 +153,6 @@ router.post('/spin', async (req: Request, res: Response) => {
 const completeRouletteSchema = z.object({
   taskId: z.string().min(1),
   taskName: z.string().min(1),
-  coins: z.number().int().min(0),
   difficultyFeedback: z.string().optional(),
 });
 
@@ -165,10 +164,9 @@ router.post('/complete', validateBody(completeRouletteSchema), async (req: Reque
   try {
     const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const today = getTodayUTC();
-    const { taskId, taskName, coins, difficultyFeedback } = req.body as {
+    const { taskId, taskName, difficultyFeedback } = req.body as {
       taskId: string;
       taskName: string;
-      coins: number;
       difficultyFeedback?: string;
     };
 
@@ -182,6 +180,18 @@ router.post('/complete', validateBody(completeRouletteSchema), async (req: Reque
     if (entry.completed_at) {
       return res.status(409).json({ error: 'Bonus de la ruleta ya conseguido hoy' });
     }
+
+    // SECURITY: never trust a client-supplied coin value — look up the task's
+    // real base coins from the DB, scoped to this child, before multiplying.
+    const [taskRows] = await pool.execute(
+      `SELECT coins FROM tasks WHERE id = ? AND child_id = ?`,
+      [taskId, childId]
+    ) as any[];
+    const task = (taskRows as any[])[0];
+    if (!task) {
+      return res.status(404).json({ error: 'Task not found' });
+    }
+    const coins = Number(task.coins);
 
     const multiplier = entry.multiplier || DEFAULT_MULTIPLIER;
     const totalCoins = coins * multiplier;

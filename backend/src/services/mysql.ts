@@ -365,6 +365,13 @@ export async function getAllRecords<T extends FieldSet>(
 /**
  * Find records by field value
  * WITH CACHE from getAllRecords
+ *
+ * SECURITY: `value` is untrusted in most call sites (often a raw req.params.id).
+ * It is always emitted as a single-quoted, escaped SQL string literal via
+ * escapeSqlString — never interpolated raw — even for numeric values, since
+ * `col = '123'` is valid SQL and safe regardless of the column's real type.
+ * `fieldName` is restricted to identifier characters as defense-in-depth
+ * (every current call site passes a hardcoded literal, never user input).
  */
 export async function findRecordsByField<T extends FieldSet>(
   tableName: string,
@@ -373,7 +380,10 @@ export async function findRecordsByField<T extends FieldSet>(
   useCache: boolean = true,
   childId?: number
 ): Promise<Records<T>> {
-  const valueStr = typeof value === 'string' ? `"${value}"` : value;
+  if (!/^[a-zA-Z0-9_]+$/.test(fieldName)) {
+    throw new Error(`Invalid field name: ${fieldName}`);
+  }
+  const valueStr = escapeSqlString(String(value));
   const formula = `{${fieldName}}=${valueStr}`;
 
   return await getAllRecords<T>(tableName, { filterByFormula: formula, useCache, childId });

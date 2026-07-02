@@ -4,6 +4,7 @@ import {
   DEFAULT_CHILD_ID,
   getAllRecords,
   sumField,
+  pool,
   type ActivityLog as ActivityLog
 } from '../services/database.js';
 import { batchQueue } from '../utils/batchQueue.js';
@@ -17,7 +18,21 @@ const router = Router();
 const completeTaskHandler = async (req: Request, res: Response) => {
   try {
     const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
-    const { taskId, taskName, coins, difficultyFeedback } = req.body;
+    const { taskId, taskName, difficultyFeedback } = req.body;
+
+    // SECURITY: never trust a client-supplied coin value for what gets written
+    // to activity_log (the sole source of truth for balance) — always look up
+    // the task's real coins from the DB, scoped to this child, so a forged
+    // request body can't mint arbitrary coins.
+    const [taskRows] = await pool.execute(
+      `SELECT coins FROM tasks WHERE id = ? AND child_id = ?`,
+      [taskId, childId]
+    ) as any[];
+    const task = (taskRows as any[])[0];
+    if (!task) {
+      return res.status(404).json({ error: 'Task not found' });
+    }
+    const coins = Number(task.coins);
 
     const now = getNowUTC();
 
@@ -56,7 +71,19 @@ router.post('/complete', validateBody(schemas.completeTask), completeTaskHandler
 router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Request, res: Response) => {
   try {
     const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
-    const { taskId, taskName, coins } = req.body;
+    const { taskId, taskName } = req.body;
+
+    // SECURITY: same as /complete — derive the coin amount from the DB task,
+    // never trust the client-supplied value.
+    const [taskRows] = await pool.execute(
+      `SELECT coins FROM tasks WHERE id = ? AND child_id = ?`,
+      [taskId, childId]
+    ) as any[];
+    const task = (taskRows as any[])[0];
+    if (!task) {
+      return res.status(404).json({ error: 'Task not found' });
+    }
+    const coins = Number(task.coins);
 
     // Guard: only allow uncomplete if balance won't go negative
     const currentBalance = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: childId });

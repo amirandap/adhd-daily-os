@@ -66,7 +66,16 @@ router.get('/', async (req: Request, res: Response) => {
     // ── Timeline mode: keep existing mapped format ───────────────────────
     let filterFormula = '';
     if (date && typeof date === 'string') {
-      filterFormula = `IS_SAME({timestamp}, '${date}', 'day')`;
+      // Strict YYYY-MM-DD validation: `date` is interpolated into a SQL-adjacent
+      // formula string below (convertFormulaToWhere has no bind-param support),
+      // so anything that isn't exactly this shape is rejected rather than escaped.
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return res.status(400).json({ error: 'Invalid date format, expected YYYY-MM-DD' });
+      }
+      // NOTE: was `IS_SAME(...)`, a non-existent SQL function — this filter was
+      // silently failing (query error) for every ?date= request. DATE(...) = '...'
+      // is the real MySQL equivalent.
+      filterFormula = `DATE({timestamp}) = '${date}'`;
     }
 
     const activities = await getAllRecords<ActivityLog>(

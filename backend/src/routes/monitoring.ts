@@ -155,8 +155,22 @@ router.put('/homeassistant/network-mode', async (req, res) => {
 
 /**
  * GET /api/monitoring/homeassistant/env-urls
- * Exposes the env-configured HA URLs and token so the admin panel can auto-fill
- * the browser localStorage config. Protected by API key auth.
+ * Exposes the env-configured HA URLs and long-lived access token so the admin
+ * panel / browser bootstrap can auto-fill localStorage config.
+ *
+ * SECURITY (not fixed here, flagged for follow-up): HA_TOKEN grants control
+ * over the physical household's smart-home devices, and it's process-wide
+ * (one set of env vars for the whole server), not per-tenant. Today it's
+ * protected the same way every other route is — the shared X-API-Key — but
+ * that key is a single global secret baked into every tenant's frontend
+ * bundle (see VITE_API_KEY), so once a second real organization exists on
+ * this deployment, they'd be able to read the first household's HA token too.
+ * Both current callers (AdminPanel.tsx, homeassistant.browser.ts) call this
+ * with only the API key, no JWT — so gating this on req.userRole/organizationId
+ * isn't possible without first threading a Bearer token through those two
+ * frontend call sites. Real fix is per-tenant API keys/HA config, tracked
+ * separately rather than half-done here in a way that breaks the one real
+ * household currently relying on this endpoint.
  */
 router.get('/homeassistant/env-urls', (req, res) => {
   res.json({
