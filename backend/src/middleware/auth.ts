@@ -1,6 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
+import { fromNodeHeaders } from 'better-auth/node';
+import { auth } from '../services/better-auth.js';
+import { pool } from '../services/mysql.js';
 
 // Augment Express Request type to include childId/organizationId from JWT
 declare module 'express-serve-static-core' {
@@ -20,10 +23,42 @@ if (!process.env.JWT_SECRET) {
 const JWT_SECRET = process.env.JWT_SECRET;
 
 /**
- * Optional middleware: extracts childId/organizationId/userId/role from Bearer JWT.
- * Does NOT reject requests without a JWT — falls through silently.
- * Routes use `req.childId ?? DEFAULT_CHILD_ID` / `req.organizationId ?? DEFAULT_ORGANIZATION_ID`
- * to get the effective child/organization.
+ * Resolves organizationId for a request with no legacy JWT, from the
+ * better-auth session cookie (the real login path — parent signup/login via
+ * email+password). Tries the session's activeOrganizationId first; if a
+ * signed-in user has no active org set, falls back to their first
+ * membership row. Returns undefined if there's no valid session at all.
+ *
+ * Deliberately NOT called from `extractChildId` (which runs on every API
+ * request) — it does a better-auth session lookup (its own DB query), so
+ * it's only worth paying for on routes that actually need organizationId.
+ * Called lazily from `requireOrganization`, and directly from
+ * browser-sessions.ts's anonymous POST handler as a best-effort lookup.
+ */
+export const resolveOrganizationIdFromSession = async (req: Request): Promise<string | undefined> => {
+  try {
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+    if (!session) return undefined;
+
+    const activeOrgId = (session.session as { activeOrganizationId?: string | null }).activeOrganizationId;
+    if (activeOrgId) return activeOrgId;
+
+    const [rows] = await pool.execute(
+      'SELECT organizationId FROM member WHERE userId = ? ORDER BY createdAt ASC LIMIT 1',
+      [session.user.id]
+    ) as any[];
+    return rows[0]?.organizationId;
+  } catch {
+    // No valid session, or better-auth/db error — treat as unauthenticated.
+    return undefined;
+  }
+};
+
+/**
+ * Extracts childId/organizationId/userId/role from a Bearer JWT (legacy PIN
+ * login). Does NOT reject requests without one — falls through silently.
+ * Runs on every API request, so it stays JWT-only/synchronous; the
+ * better-auth session fallback is resolved lazily by `requireOrganization`.
  */
 export const extractChildId = (req: Request, _res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization;
@@ -40,8 +75,27 @@ export const extractChildId = (req: Request, _res: Response, next: NextFunction)
       req.userId = decoded.userId;
       req.userRole = decoded.role;
     } catch {
-      // Invalid/expired JWT — ignore, continue with DEFAULT_CHILD_ID
+      // Invalid/expired JWT — ignore.
     }
+  }
+  next();
+};
+
+/**
+ * Mounted in front of org-scoped routers (recetas, supermercado, stages,
+ * browser-sessions admin actions). Falls back to the better-auth session
+ * cookie when no legacy JWT set req.organizationId; 401s if neither
+ * resolves one — there is no default-organization fallback anymore.
+ */
+export const requireOrganization = async (req: Request, res: Response, next: NextFunction) => {
+  if (!req.organizationId) {
+    req.organizationId = await resolveOrganizationIdFromSession(req);
+  }
+  if (!req.organizationId) {
+    return res.status(401).json({
+      error: 'Unauthorized',
+      message: 'Debes iniciar sesión para acceder a este recurso.',
+    });
   }
   next();
 };

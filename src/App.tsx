@@ -93,26 +93,29 @@ function App() {
             <Route path="/admin" element={<ProtectedRoute requiredRole="parent"><AdminView /></ProtectedRoute>} />
             <Route path="/admin/:tab" element={<ProtectedRoute requiredRole="parent"><AdminView /></ProtectedRoute>} />
             
+            {/* Módulo Supermercado — requiere sesión (organizationId se resuelve desde
+                el session cookie de better-auth; sin login no hay forma de scopear
+                estos datos a la familia correcta). */}
             {/* Módulo Supermercado - Vista Nana */}
-            <Route path="/supermercado" element={<SupermercadoView />} />
+            <Route path="/supermercado" element={<ProtectedRoute><SupermercadoView /></ProtectedRoute>} />
 
             {/* Módulo Supermercado - Vista Asistente (copia y hace el pedido) */}
-            <Route path="/asistente" element={<SupermercadoView mode="asistente" />} />
+            <Route path="/asistente" element={<ProtectedRoute><SupermercadoView mode="asistente" /></ProtectedRoute>} />
 
             {/* Módulo Supermercado - Admin: gestión de pedidos y snooze */}
-            <Route path="/supermercado/admin" element={<SupermercadoAdminView />} />
+            <Route path="/supermercado/admin" element={<ProtectedRoute><SupermercadoAdminView /></ProtectedRoute>} />
 
             {/* Módulo Supermercado - CRUD de productos */}
-            <Route path="/supermercado/products" element={<SupermercadoProductsView />} />
+            <Route path="/supermercado/products" element={<ProtectedRoute><SupermercadoProductsView /></ProtectedRoute>} />
 
             {/* Módulo Supermercado - Escáner de códigos de barra */}
-            <Route path="/supermercado/scan" element={<SupermercadoScanView />} />
+            <Route path="/supermercado/scan" element={<ProtectedRoute><SupermercadoScanView /></ProtectedRoute>} />
 
             {/* Módulo Supermercado - Análisis predictivo */}
-            <Route path="/supermercado/analytics" element={<SupermercadoAnalyticsView />} />
+            <Route path="/supermercado/analytics" element={<ProtectedRoute><SupermercadoAnalyticsView /></ProtectedRoute>} />
 
             {/* Módulo Supermercado - Importar facturas PDF */}
-            <Route path="/supermercado/invoices" element={<SupermercadoInvoicesView />} />
+            <Route path="/supermercado/invoices" element={<ProtectedRoute><SupermercadoInvoicesView /></ProtectedRoute>} />
             
             {/* Slug-based family routes — must be AFTER all specific routes */}
             <Route path="/:slug" element={<SlugView />} />

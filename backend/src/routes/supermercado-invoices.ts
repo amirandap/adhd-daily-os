@@ -19,7 +19,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { pool } from '../services/mysql.js';
 import { parsePdfInvoice } from '../services/pdfParser.js';
 import { toBaseValue } from '../services/units.js';
-import { DEFAULT_ORGANIZATION_ID } from '../services/database.js';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
 
@@ -168,7 +167,7 @@ router.post('/upload', upload.single('pdf'), async (req: Request, res: Response)
     return;
   }
 
-  const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+  const organizationId = req.organizationId!;
   const storedFilename = req.file.filename;
   const originalName   = req.file.originalname;
   const filePath       = req.file.path;
@@ -277,7 +276,7 @@ router.post('/upload', upload.single('pdf'), async (req: Request, res: Response)
 
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const [rows] = await pool.execute(
       `SELECT id, original_name, vendor, invoice_number, invoice_date,
               total_amount, currency, parse_status, parse_error,
@@ -301,7 +300,7 @@ router.get('/', async (req: Request, res: Response) => {
 
 router.get('/products', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const [rows] = await pool.execute(
       `SELECT id, name, alias, default_unit
        FROM supermercado_products
@@ -319,7 +318,7 @@ router.get('/products', async (req: Request, res: Response) => {
 // ─── GET /:id — detalle con ítems ─────────────────────────────────────────────
 
 router.get('/:id', async (req: Request, res: Response): Promise<void> => {
-  const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+  const organizationId = req.organizationId!;
   const invoiceId = parseInt(req.params.id);
   if (isNaN(invoiceId)) { res.status(400).json({ error: 'ID inválido' }); return; }
 
@@ -456,7 +455,7 @@ async function findOrCreateVariant(
 }
 
 router.put('/:id/items/:itemId', async (req: Request, res: Response): Promise<void> => {
-  const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+  const organizationId = req.organizationId!;
   const invoiceId = parseInt(req.params.id);
   const itemId    = parseInt(req.params.itemId);
   if (isNaN(invoiceId) || isNaN(itemId)) {
@@ -573,7 +572,7 @@ router.put('/:id/items/:itemId', async (req: Request, res: Response): Promise<vo
  *  5. Actualiza la factura (imported_at, cycle_id, items_created).
  */
 router.post('/:id/import', async (req: Request, res: Response): Promise<void> => {
-  const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+  const organizationId = req.organizationId!;
   const invoiceId = parseInt(req.params.id);
   if (isNaN(invoiceId)) { res.status(400).json({ error: 'ID inválido' }); return; }
 
@@ -764,7 +763,7 @@ router.post('/:id/import', async (req: Request, res: Response): Promise<void> =>
 // ─── GET /:id/pdf — servir archivo PDF ───────────────────────────────────────
 
 router.get('/:id/pdf', async (req: Request, res: Response): Promise<void> => {
-  const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+  const organizationId = req.organizationId!;
   const invoiceId = parseInt(req.params.id);
   if (isNaN(invoiceId)) { res.status(400).json({ error: 'ID inválido' }); return; }
 
@@ -795,7 +794,7 @@ router.get('/:id/pdf', async (req: Request, res: Response): Promise<void> => {
 // ─── DELETE /:id — eliminar factura ─────────────────────────────────────────
 
 router.delete('/:id', async (req: Request, res: Response): Promise<void> => {
-  const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+  const organizationId = req.organizationId!;
   const invoiceId = parseInt(req.params.id);
   if (isNaN(invoiceId)) { res.status(400).json({ error: 'ID inválido' }); return; }
 
