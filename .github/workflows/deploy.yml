@@ -153,19 +153,14 @@ jobs:
             # Install/update production deps only (no rebuild)
             npm ci --omit=dev
 
-            # The deploy SSH user (github-deploy) is NOT root, and PM2 stores its
-            # daemon per-user under $HOME/.pm2 — running plain `pm2 reload` here
-            # would talk to github-deploy's OWN separate (empty) PM2 daemon, not
-            # the one actually holding port 3001, silently no-op'ing the deploy
-            # while `curl` health-checks the untouched old process and reports
-            # success. Use the pre-authorized sudo (see /etc/sudoers.d) to
-            # operate on root's real daemon instead. startOrRestart is
-            # idempotent — starts fresh on a first-ever deploy, restarts if
-            # already running — replacing the old reload-or-start fallback.
-            # NOTE: sudoers matches this command literally, argument string and
-            # all — must be the exact absolute path, not a relative one after cd.
-            sudo /usr/bin/pm2 startOrRestart /opt/chichirutinas/ecosystem.config.cjs --update-env
-            sudo /usr/bin/pm2 save
+            # chichirutinas-backend runs under github-deploy's OWN PM2 daemon
+            # (least privilege — the app process itself is not root; only this
+            # deploy user's narrow sudoers grants elevate for the one thing that
+            # genuinely needs it, nginx reload). No sudo needed for pm2 itself:
+            # this SSH session already IS github-deploy, so plain `pm2` talks
+            # directly to its own daemon that owns port 3001.
+            pm2 startOrRestart /opt/chichirutinas/ecosystem.config.cjs --update-env
+            pm2 save
 
             # Health check
             echo "⏳ Waiting for backend..."
@@ -175,17 +170,13 @@ jobs:
                 echo "✅ Health check passed"
                 break
               fi
-              # `pm2 logs` isn't in the NOPASSWD sudoers allowlist (only status/
-              # save/list/restart/startOrRestart are) — don't call it here, it'd
-              # just fail on a password prompt and mask the real error. Check
-              # `sudo pm2 logs chichirutinas-backend` manually over SSH instead.
-              [ "$i" -eq 10 ] && { echo "❌ Health check failed — SSH in and run: sudo pm2 logs chichirutinas-backend"; exit 1; }
+              [ "$i" -eq 10 ] && { echo "❌ Health check failed — SSH in and run: pm2 logs chichirutinas-backend"; exit 1; }
               sleep 2
             done
 
             echo ""
             echo "✅ Deploy completo — $(date)"
-            sudo /usr/bin/pm2 list
+            pm2 list
 
       - name: 🎉 Done
         run: echo "::notice::Deployed to https://app.example.com (commit ${{ github.sha }})"
