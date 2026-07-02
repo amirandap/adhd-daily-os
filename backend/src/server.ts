@@ -162,17 +162,27 @@ if (NODE_ENV === 'production') {
 //          /api/auth/get-session, /api/auth/organization/*, /api/auth/admin/*, etc.
 app.all('/api/auth/*', toNodeHandler(auth));
 
-// Legacy PIN-based child auth (public — no API key required, kept for children's login)
-app.use('/api/child-auth', authRouter);
-
-// Family slug lookup (public — used during signup to check availability)
-app.use('/api/family', familyRouter);
-
-// 7. API Key Authentication (all routes except health check)
+// 7. API Key Authentication (all routes below this line except health check)
+// /api/child-auth and /api/family used to be mounted BEFORE this, i.e.
+// completely public: /api/child-auth/users leaked every family's parent/child
+// names+PINs-accounts, and /login never verified the PIN belonged to the
+// requesting family. They now require the shared API key like everything
+// else — not full tenant isolation (the key is still shared across
+// families), but it closes off anonymous internet-wide access.
 app.use(apiKeyAuth);
 
-// Extract childId from JWT (optional — does not reject requests without JWT)
+// Extract childId/organizationId from JWT (optional — does not reject requests without JWT)
 app.use(extractChildId);
+
+// Stricter rate limit specifically on PIN login to slow down brute-force
+// attempts against the 4-digit PIN (10,000 possible values).
+app.use('/api/child-auth/login', strictLimiter);
+
+// Legacy PIN-based child auth (kept for children's login)
+app.use('/api/child-auth', authRouter);
+
+// Family slug lookup (used during signup to check availability)
+app.use('/api/family', familyRouter);
 
 // ============================================
 // ROUTES

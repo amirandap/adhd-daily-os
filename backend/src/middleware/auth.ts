@@ -2,21 +2,28 @@ import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 
-// Augment Express Request type to include childId from JWT
+// Augment Express Request type to include childId/organizationId from JWT
 declare module 'express-serve-static-core' {
   interface Request {
     childId?: number;
+    organizationId?: string;
     userId?: number;
     userRole?: 'child' | 'parent';
   }
 }
 
-const JWT_SECRET = process.env.JWT_SECRET || 'chichirutinas-dev-secret-change-in-prod';
+// JWT_SECRET must be explicitly configured — no fallback. A guessable default
+// would let anyone forge a token with an arbitrary childId/role/organizationId.
+if (!process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET env var is not configured. Refusing to start with an insecure default.');
+}
+const JWT_SECRET = process.env.JWT_SECRET;
 
 /**
- * Optional middleware: extracts childId/userId/role from Bearer JWT.
+ * Optional middleware: extracts childId/organizationId/userId/role from Bearer JWT.
  * Does NOT reject requests without a JWT — falls through silently.
- * Routes use `req.childId ?? DEFAULT_CHILD_ID` to get the effective child.
+ * Routes use `req.childId ?? DEFAULT_CHILD_ID` / `req.organizationId ?? DEFAULT_ORGANIZATION_ID`
+ * to get the effective child/organization.
  */
 export const extractChildId = (req: Request, _res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization;
@@ -26,6 +33,9 @@ export const extractChildId = (req: Request, _res: Response, next: NextFunction)
       const decoded = jwt.verify(token, JWT_SECRET) as any;
       if (decoded.childId !== null && decoded.childId !== undefined) {
         req.childId = Number(decoded.childId);
+      }
+      if (decoded.organizationId !== null && decoded.organizationId !== undefined) {
+        req.organizationId = String(decoded.organizationId);
       }
       req.userId = decoded.userId;
       req.userRole = decoded.role;
