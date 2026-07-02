@@ -63,6 +63,7 @@ interface Stage {
 
 interface ActiveCycle {
   id: number;
+  organization_id: string;
   status: string;
   status_changed_at: string | null;
   last_reminder_at: string | null;
@@ -79,10 +80,10 @@ const SUPERMERCADO_LINK = 'www.example.com/chichi/supermercado';
 // Stage loader (reads from DB every tick — stays fresh without restart)
 // ─────────────────────────────────────────────────────────────
 
-async function getStage(name: string): Promise<Stage | null> {
+async function getStage(name: string, organizationId: string): Promise<Stage | null> {
   const [rows] = await pool.execute(
-    `SELECT * FROM supermercado_stages WHERE name = ? AND active = 1 LIMIT 1`,
-    [name]
+    `SELECT * FROM supermercado_stages WHERE name = ? AND organization_id = ? AND active = 1 LIMIT 1`,
+    [name, organizationId]
   );
   const list = rows as Stage[];
   return list.length > 0 ? list[0] : null;
@@ -175,13 +176,29 @@ function minutesAgo(dt: Date): number {
 // DB helpers
 // ─────────────────────────────────────────────────────────────
 
-async function getActiveCycle(): Promise<ActiveCycle | null> {
+/**
+ * Orgs with a currently-open cycle. The scheduler ticks for every org
+ * independently — reminders/messages must never cross organization_id, or
+ * one household's WhatsApp group gets another household's shopping list.
+ */
+async function getActiveOrganizationIds(): Promise<string[]> {
   const [rows] = await pool.execute(
-    `SELECT c.id, st.name AS status, c.status_changed_at, c.last_reminder_at, c.snoozed_until
+    `SELECT DISTINCT c.organization_id AS organizationId
      FROM supermercado_cycles c
      JOIN supermercado_stages st ON c.stage_id = st.id
-     WHERE st.name NOT IN ('CLOSED')
-     ORDER BY c.id DESC LIMIT 1`
+     WHERE st.name NOT IN ('CLOSED') AND c.organization_id IS NOT NULL`
+  );
+  return (rows as Array<{ organizationId: string }>).map(r => r.organizationId);
+}
+
+async function getActiveCycle(organizationId: string): Promise<ActiveCycle | null> {
+  const [rows] = await pool.execute(
+    `SELECT c.id, c.organization_id, st.name AS status, c.status_changed_at, c.last_reminder_at, c.snoozed_until
+     FROM supermercado_cycles c
+     JOIN supermercado_stages st ON c.stage_id = st.id
+     WHERE st.name NOT IN ('CLOSED') AND c.organization_id = ?
+     ORDER BY c.id DESC LIMIT 1`,
+    [organizationId]
   );
   const list = rows as ActiveCycle[];
   return list.length > 0 ? list[0] : null;
@@ -216,11 +233,23 @@ function buildPayload(recipient: string, message: string) {
 // Core reminder logic (runs every 5 min)
 // ─────────────────────────────────────────────────────────────
 
+/**
+ * Runs the reminder check for every organization with an open cycle,
+ * independently — one org's grace/interval timing or missing stage config
+ * must never block or leak into another org's check.
+ */
 async function runReminderCheck(): Promise<void> {
-  try {
-    if (!_whatsappEnabled) return;
+  if (!_whatsappEnabled) return;
 
-    const cycle = await getActiveCycle();
+  const organizationIds = await getActiveOrganizationIds();
+  for (const organizationId of organizationIds) {
+    await runReminderCheckForOrg(organizationId);
+  }
+}
+
+async function runReminderCheckForOrg(organizationId: string): Promise<void> {
+  try {
+    const cycle = await getActiveCycle(organizationId);
     if (!cycle) return;
 
     const { id, status, status_changed_at, last_reminder_at, snoozed_until } = cycle;
@@ -228,14 +257,14 @@ async function runReminderCheck(): Promise<void> {
 
     // Skip reminders while snoozed
     if (snoozed_until && new Date(snoozed_until + 'Z') > new Date()) {
-      console.log(`[Scheduler] Cycle ${id} snoozed until ${snoozed_until} UTC — skipping.`);
+      console.log(`[Scheduler] Cycle ${id} (org ${organizationId}) snoozed until ${snoozed_until} UTC — skipping.`);
       return;
     }
 
     // Load stage config from DB (fresh every tick)
-    const stage = await getStage(status);
+    const stage = await getStage(status, organizationId);
     if (!stage) {
-      console.warn(`[Scheduler] No active stage config found for status: ${status}`);
+      console.warn(`[Scheduler] No active stage config found for status: ${status} (org ${organizationId})`);
       return;
     }
 
@@ -293,7 +322,7 @@ async function runReminderCheck(): Promise<void> {
     await sendWaliMessage(buildPayload(recipient, message));
     await stampLastReminder(id);
   } catch (err) {
-    console.error('[Scheduler] Error in reminder check:', err);
+    console.error(`[Scheduler] Error in reminder check (org ${organizationId}):`, err);
   }
 }
 
@@ -302,35 +331,42 @@ async function runReminderCheck(): Promise<void> {
 // ─────────────────────────────────────────────────────────────
 
 export function startSupermercadoScheduler(): void {
-  // ── Daily 8:45 AM: send shopping list if cycle is still DRAFT ──
+  // ── Daily 8:45 AM: send shopping list if cycle is still DRAFT (per org) ──
   cron.schedule('45 8 * * *', async () => {
-    try {
-      if (!_whatsappEnabled) return;
+    if (!_whatsappEnabled) return;
 
-      const cycle = await getActiveCycle();
-      if (!cycle || cycle.status !== 'DRAFT') return;
+    const organizationIds = await getActiveOrganizationIds().catch(err => {
+      console.error('[Scheduler] Daily 8:45 AM job — failed to list active orgs:', err);
+      return [] as string[];
+    });
 
-      const stage = await getStage('DRAFT');
-      if (!stage) return;
+    for (const organizationId of organizationIds) {
+      try {
+        const cycle = await getActiveCycle(organizationId);
+        if (!cycle || cycle.status !== 'DRAFT') continue;
 
-      const names = await fetchDraftItemNames(cycle.id);
-      const itemsBlock = names.length > 0
-        ? `📋 *Artículos a pedir (${names.length}):*\n` + names.map(n => `• ${n}`).join('\n')
-        : '';
+        const stage = await getStage('DRAFT', organizationId);
+        if (!stage) continue;
 
-      const remindId = makeReminderId();
-      const message  = applyTemplate(stage.remind_message, {
-        tag:   phoneToTag(stage.phone_tag),
-        link:  SUPERMERCADO_LINK,
-        items: itemsBlock,
-        count: names.length,
-        id:    remindId,
-      });
+        const names = await fetchDraftItemNames(cycle.id);
+        const itemsBlock = names.length > 0
+          ? `📋 *Artículos a pedir (${names.length}):*\n` + names.map(n => `• ${n}`).join('\n')
+          : '';
 
-      await sendWaliMessage(buildPayload(stage.whatsapp_group_id, message));
-      await stampLastReminder(cycle.id);
-    } catch (err) {
-      console.error('[Scheduler] Daily 8:45 AM job error:', err);
+        const remindId = makeReminderId();
+        const message  = applyTemplate(stage.remind_message, {
+          tag:   phoneToTag(stage.phone_tag),
+          link:  SUPERMERCADO_LINK,
+          items: itemsBlock,
+          count: names.length,
+          id:    remindId,
+        });
+
+        await sendWaliMessage(buildPayload(stage.whatsapp_group_id, message));
+        await stampLastReminder(cycle.id);
+      } catch (err) {
+        console.error(`[Scheduler] Daily 8:45 AM job error (org ${organizationId}):`, err);
+      }
     }
   }, { timezone: 'America/Santo_Domingo' });
 

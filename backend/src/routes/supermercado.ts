@@ -230,7 +230,7 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
       );
       const [updated] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
       // Fire WhatsApp notification (non-blocking)
-      notifyStateChange(to, cycleId).catch(err => console.error('[WaliChat] notify error:', err));
+      notifyStateChange(to, organizationId, cycleId).catch(err => console.error('[WaliChat] notify error:', err));
       return res.json((updated as any[])[0]);
     }
 
@@ -295,10 +295,10 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
       // 4. Create new DRAFT cycle
       const newCycle = await createDraftCycle(organizationId);
       // Fire WhatsApp notification for CLOSED (non-blocking)
-      notifyStateChange('CLOSED', cycleId).catch(err => console.error('[WaliChat] notify error:', err));
+      notifyStateChange('CLOSED', organizationId, cycleId).catch(err => console.error('[WaliChat] notify error:', err));
       // If any items were not received, notify the group (non-blocking)
       if (pendingNames.length > 0) {
-        notifyPendingItems(pendingNames).catch(err => console.error('[WaliChat] pending notify error:', err));
+        notifyPendingItems(pendingNames, organizationId).catch(err => console.error('[WaliChat] pending notify error:', err));
       }
       return res.json({ closed_cycle_id: cycleId, new_cycle: newCycle });
     }
@@ -363,7 +363,7 @@ router.post('/cycle/:id/snooze', async (req: Request, res: Response) => {
       );
       // Notify the WhatsApp group (non-blocking)
       const snoozedUntil = new Date(Date.now() + minutes * 60_000);
-      notifySnooze(cycle.status, cycleId, snoozedUntil)
+      notifySnooze(cycle.status, organizationId, cycleId, snoozedUntil)
         .catch(err => console.error('[Snooze] notify error:', err));
     }
 

@@ -90,11 +90,11 @@ interface Stage {
   active: number;
 }
 
-async function getStage(name: string): Promise<Stage | null> {
+async function getStage(name: string, organizationId: string): Promise<Stage | null> {
   const [rows] = await pool.execute(
     `SELECT name, display_name, whatsapp_group_id, phone_tag, announce_message, snooze_message, active
-     FROM supermercado_stages WHERE name = ? AND active = 1 LIMIT 1`,
-    [name]
+     FROM supermercado_stages WHERE name = ? AND organization_id = ? AND active = 1 LIMIT 1`,
+    [name, organizationId]
   );
   const list = rows as Stage[];
   return list.length > 0 ? list[0] : null;
@@ -114,16 +114,18 @@ const SUPERMERCADO_LINK = 'www.example.com/chichi/supermercado';
  * Send a WhatsApp announcement when the cycle transitions to a new state.
  * The message template and WhatsApp group come from `supermercado_stages`.
  *
- * @param newState  - The new cycle state (PENDING_ORDER, RECEIVING, CLOSED, …)
- * @param cycleId   - Optional. If provided and state is PENDING_ORDER, appends
- *                    the list of items to buy.
+ * @param newState       - The new cycle state (PENDING_ORDER, RECEIVING, CLOSED, …)
+ * @param organizationId - Org whose supermercado_stages config/WhatsApp group to use.
+ * @param cycleId        - Optional. If provided and state is PENDING_ORDER, appends
+ *                         the list of items to buy.
  */
 export async function notifyStateChange(
   newState: string,
+  organizationId: string,
   cycleId?: number
 ): Promise<void> {
   try {
-    const stage = await getStage(newState);
+    const stage = await getStage(newState, organizationId);
     if (!stage || !stage.announce_message) return; // DRAFT has null announce_message
 
     // Build items list suffix only for PENDING_ORDER
@@ -160,7 +162,8 @@ export async function notifyStateChange(
  * listing what is still missing.
  */
 export async function notifyPendingItems(
-  pendingProductNames: string[]
+  pendingProductNames: string[],
+  organizationId: string
 ): Promise<void> {
   if (pendingProductNames.length === 0) return;
 
@@ -173,7 +176,7 @@ export async function notifyPendingItems(
   ].join('\n');
 
   try {
-    const stage = await getStage('PENDING_ORDER');
+    const stage = await getStage('PENDING_ORDER', organizationId);
     if (!stage) return;
 
     await sendWaliMessage(buildPayload(stage.whatsapp_group_id, message));
@@ -190,17 +193,19 @@ export async function notifyPendingItems(
  * Send a WhatsApp message when reminders for a cycle are snoozed.
  * Uses the group from the stage matching the cycle's current status.
  *
- * @param cycleStatus   - Current cycle status (used to pick the group)
- * @param cycleId       - Cycle ID for reference
- * @param snoozedUntil  - UTC Date when the snooze expires
+ * @param cycleStatus    - Current cycle status (used to pick the group)
+ * @param organizationId - Org whose supermercado_stages config/WhatsApp group to use.
+ * @param cycleId        - Cycle ID for reference
+ * @param snoozedUntil   - UTC Date when the snooze expires
  */
 export async function notifySnooze(
   cycleStatus: string,
+  organizationId: string,
   cycleId: number,
   snoozedUntil: Date
 ): Promise<void> {
   try {
-    const stage = await getStage(cycleStatus) ?? await getStage('PENDING_ORDER');
+    const stage = await getStage(cycleStatus, organizationId) ?? await getStage('PENDING_ORDER', organizationId);
     if (!stage || !stage.whatsapp_group_id) return;
 
     const localTime = snoozedUntil.toLocaleString('es-DO', {
