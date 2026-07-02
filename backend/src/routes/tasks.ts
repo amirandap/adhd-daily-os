@@ -7,12 +7,12 @@ import {
   updateRecord,
   deleteRecord,
   pool,
-  DEFAULT_CHILD_ID,
   type ActivityLog
 } from '../services/database.js';
 import type { Task } from '../types.js';
 import { getTodayUTC } from '../utils/dateUtils.js';
 import { mapFields, toSnakeCase } from '../utils/mappers.js';
+import { isDuplicateKeyError } from '../utils/dbErrors.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
 import {
   runDailyAdjustmentForAllChildren,
@@ -45,7 +45,7 @@ const convertToTask = (
 
 // GET /api/tasks/pricing-config - Get the dynamic pricing config for the current child
 router.get('/pricing-config', asyncHandler(async (req: Request, res: Response) => {
-  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const childId = req.childId!;
   const [rows] = await pool.execute(
     `SELECT * FROM dynamic_pricing_config WHERE child_id = ?`,
     [childId]
@@ -62,7 +62,7 @@ router.get('/pricing-config', asyncHandler(async (req: Request, res: Response) =
 // (was PUT — only whatever tunable fields are present in the body get
 // updated, which is PATCH semantics, not full-resource-replacement PUT)
 router.patch('/pricing-config', asyncHandler(async (req: Request, res: Response) => {
-  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const childId = req.childId!;
   const allowed: Record<string, string> = {
     enabled: 'enabled',
     rewardsEnabled: 'rewards_enabled',
@@ -119,7 +119,7 @@ router.post('/pricing/run-now', asyncHandler(async (_req: Request, res: Response
 
 // GET /api/tasks/price-history - Latest changes across all tasks (parental view)
 router.get('/price-history', asyncHandler(async (req: Request, res: Response) => {
-  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const childId = req.childId!;
   const limit = Math.min(parseInt(String(req.query.limit ?? '50'), 10) || 50, 500);
   const [rows] = await pool.execute(
     `SELECT h.*, t.name AS task_name, t.emoji AS task_emoji
@@ -135,7 +135,7 @@ router.get('/price-history', asyncHandler(async (req: Request, res: Response) =>
 
 // GET /api/tasks - Get all tasks (OPTIMIZED: single query for progress)
 router.get('/', asyncHandler(async (req: Request, res: Response) => {
-  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const childId = req.childId!;
   console.log('Fetching tasks from database...');
 
   // 1. Fetch all tasks ordered by display_order (1 request)
@@ -175,7 +175,7 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
 
 // GET /api/tasks/:id - Get task by ID (OPTIMIZED)
 router.get('/:id', validateParams(schemas.idParam), asyncHandler(async (req: Request, res: Response) => {
-  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const childId = req.childId!;
   const { id } = req.params;
 
   // Buscar por id field
@@ -208,7 +208,7 @@ router.get('/:id', validateParams(schemas.idParam), asyncHandler(async (req: Req
 
 // GET /api/tasks/:id/price-history - History of price changes for a single task
 router.get('/:id/price-history', validateParams(schemas.idParam), asyncHandler(async (req: Request, res: Response) => {
-  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const childId = req.childId!;
   const { id } = req.params;
   const limit = Math.min(parseInt(String(req.query.limit ?? '30'), 10) || 30, 200);
   const [rows] = await pool.execute(
@@ -223,7 +223,7 @@ router.get('/:id/price-history', validateParams(schemas.idParam), asyncHandler(a
 
 // POST /api/tasks - Create new task
 router.post('/', validateBody(schemas.taskData), asyncHandler(async (req: Request, res: Response) => {
-  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const childId = req.childId!;
   const { id, name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime } = req.body;
 
   if (!id || !name || !description || !skill || typeof coins !== 'number' || !emoji) {
@@ -257,7 +257,17 @@ router.post('/', validateBody(schemas.taskData), asyncHandler(async (req: Reques
     })
   };
 
-  await createRecord(TABLES.TASKS, dbRecord, childId);
+  try {
+    await createRecord(TABLES.TASKS, dbRecord, childId);
+  } catch (err) {
+    if (isDuplicateKeyError(err)) {
+      // id is unique table-wide, not just per-child — this id is already
+      // taken by a different child/family.
+      res.status(409).json({ error: 'Task with this ID already exists' });
+      return;
+    }
+    throw err;
+  }
 
   res.status(201).json({ message: 'Task created successfully' });
 }));
@@ -267,7 +277,7 @@ router.post('/', validateBody(schemas.taskData), asyncHandler(async (req: Reques
 // check below require the full resource shape, i.e. true replacement
 // semantics — not a partial update, so PUT is the correct verb here)
 router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.taskData), asyncHandler(async (req: Request, res: Response) => {
-  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const childId = req.childId!;
   const { id } = req.params;
   const { name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime } = req.body;
 
@@ -306,7 +316,7 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.taskDat
 
 // DELETE /api/tasks/:id - Delete task
 router.delete('/:id', validateParams(schemas.idParam), asyncHandler(async (req: Request, res: Response) => {
-  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const childId = req.childId!;
   const { id } = req.params;
 
   // Buscar el registro existente
@@ -332,7 +342,7 @@ router.delete('/:id', validateParams(schemas.idParam), asyncHandler(async (req: 
 // today. If a PATCH '/:id' route is ever added, it MUST be registered after
 // this one (or exclude 'reorder' explicitly) to keep that safety.
 router.patch('/reorder', asyncHandler(async (req: Request, res: Response) => {
-  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const childId = req.childId!;
   const { tasks } = req.body;
 
   if (!Array.isArray(tasks) || tasks.length === 0) {

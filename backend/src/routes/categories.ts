@@ -11,6 +11,7 @@ import {
 import { mapFields } from '../utils/mappers.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { buildUpdateSet } from '../utils/sqlUpdateBuilder.js';
+import { requireChild } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -132,7 +133,12 @@ router.get('/:id', asyncHandler(async (req: Request, res: Response) => {
 }));
 
 // POST /api/categories - Create new category
-router.post('/', asyncHandler(async (req: Request, res: Response) => {
+// requireChild: categories are a shared taxonomy (no organization_id column
+// of their own), but writes still require a resolved identity — otherwise
+// anyone holding the shared API key, unauthenticated as any specific
+// family, could create/edit/delete categories that other families' tasks
+// and rewards reference.
+router.post('/', requireChild, asyncHandler(async (req: Request, res: Response) => {
   const { id, name, emoji, type, applicableTo, orderIndex, metadata } = req.body;
 
   if (!id || !name || !emoji || !type || !applicableTo) {
@@ -171,7 +177,7 @@ router.post('/', asyncHandler(async (req: Request, res: Response) => {
 // PATCH /api/categories/:id - Update category (partial update; was PUT — only
 // whatever fields are present in the body get updated, which is PATCH
 // semantics, not full-resource-replacement PUT semantics)
-router.patch('/:id', asyncHandler(async (req: Request, res: Response) => {
+router.patch('/:id', requireChild, asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
 
   // Buscar el record existente
@@ -219,7 +225,7 @@ router.patch('/:id', asyncHandler(async (req: Request, res: Response) => {
 }));
 
 // DELETE /api/categories/:id - Delete category
-router.delete('/:id', asyncHandler(async (req: Request, res: Response) => {
+router.delete('/:id', requireChild, asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
 
   // Buscar el record existente

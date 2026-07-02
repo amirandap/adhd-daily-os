@@ -12,7 +12,7 @@ interface FamilyInfo {
   slug: string;
   logo?: string;
   children: FamilyChild[];
-  defaultChildId: number;
+  defaultChildId: number | null;
 }
 
 interface FamilyContextValue {

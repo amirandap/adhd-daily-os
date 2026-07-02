@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { pool, DEFAULT_CHILD_ID } from '../services/database.js';
+import { pool } from '../services/database.js';
 
 const router = Router();
 
@@ -21,7 +21,7 @@ router.get('/:slug', async (req: Request, res: Response) => {
 
     // Get children associated with this organization
     const [childRows] = await pool.execute(
-      `SELECT id, name, emoji FROM children WHERE organization_id = ? AND active = TRUE ORDER BY id ASC`,
+      `SELECT id, name, avatar_emoji AS emoji FROM children WHERE organization_id = ? AND active = TRUE ORDER BY id ASC`,
       [org.id]
     ) as any[];
 
@@ -31,29 +31,14 @@ router.get('/:slug', async (req: Request, res: Response) => {
       slug: org.slug,
       logo: org.logo,
       children: childRows,
-      // defaultChildId: first child in this org, or global default
-      defaultChildId: (childRows as any[])[0]?.id ?? DEFAULT_CHILD_ID,
+      // defaultChildId: first active child in this org, or null if none exist yet
+      // (no cross-tenant fallback — a stale global default would point at a
+      // different organization's child).
+      defaultChildId: (childRows as any[])[0]?.id ?? null,
     });
   } catch (err) {
     console.error('Error resolving family slug:', err);
     res.status(500).json({ error: 'Failed to resolve family' });
-  }
-});
-
-// GET /api/family — list all families (admin only, currently just public for demo)
-router.get('/', async (_req: Request, res: Response) => {
-  try {
-    const [rows] = await pool.execute(
-      `SELECT o.id, o.name, o.slug, o.logo, o.created_at,
-              COUNT(m.id) as member_count
-       FROM \`organization\` o
-       LEFT JOIN \`member\` m ON m.organization_id = o.id
-       GROUP BY o.id ORDER BY o.created_at DESC`
-    ) as any[];
-    res.json(rows);
-  } catch (err) {
-    console.error('Error fetching families:', err);
-    res.status(500).json({ error: 'Failed to fetch families' });
   }
 });
 

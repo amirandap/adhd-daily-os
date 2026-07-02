@@ -2,7 +2,6 @@ import { Router, Request, Response } from 'express';
 import {
   TABLES,
   getAllRecords,
-  DEFAULT_CHILD_ID,
   pool,
   type ActivityLog as ActivityLog
 } from '../services/database.js';
@@ -22,7 +21,7 @@ const router = Router();
  */
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const { date, type, mode } = req.query;
     const isHistory = mode === 'history';
     const limit  = req.query.limit  ? parseInt(req.query.limit  as string) : (isHistory ? 50 : 500);

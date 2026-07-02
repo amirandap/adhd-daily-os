@@ -33,7 +33,7 @@ import rouletteRouter from './routes/roulette.js';
 import { startDailyRouletteReset } from './jobs/dailyRouletteReset.js';
 import authRouter from './routes/auth.js';
 import punishmentsRouter from './routes/punishments.js';
-import { extractChildId, requireOrganization } from './middleware/auth.js';
+import { extractChildId, requireOrganization, requireChild } from './middleware/auth.js';
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './services/better-auth.js';
 import familyRouter from './routes/family.js';
@@ -198,15 +198,18 @@ app.use('/api/papa', strictLimiter);
 app.use('/api/roulette/spin', strictLimiter);
 app.use('/api/roulette/complete', strictLimiter);
 
-app.use('/api/tasks', tasksRouter);
+// These are child-scoped resources (tasks/rewards/progress/stats/timeline/
+// papa/punishments/roulette) — require a resolved childId (legacy JWT or
+// the better-auth session's organization), no default-child fallback.
+app.use('/api/tasks', requireChild, tasksRouter);
 app.use('/api/task-categories', taskCategoriesRouter);
-app.use('/api/rewards', rewardsRouter);
+app.use('/api/rewards', requireChild, rewardsRouter);
 app.use('/api/reward-categories', rewardCategoriesRouter);
 app.use('/api/categories', categoriesRouter);
-app.use('/api/progress', progressRouter);
-app.use('/api/stats', statsRouter);
-app.use('/api/timeline', timelineRouter);
-app.use('/api/papa', papaRouter);
+app.use('/api/progress', requireChild, progressRouter);
+app.use('/api/stats', requireChild, statsRouter);
+app.use('/api/timeline', requireChild, timelineRouter);
+app.use('/api/papa', requireChild, papaRouter);
 app.use('/api/monitoring', monitoringRouter);
 // These are household-shared resources scoped by organizationId (not
 // child_id) — require a resolved organization (legacy JWT or better-auth
@@ -219,9 +222,9 @@ app.use('/api/recetas', requireOrganization, recetasRouter);
 // (fire-and-forget fingerprint reporting for HA network detection, before
 // any login exists) — its own router gates only the admin-facing GET/PATCH.
 app.use('/api/browser-sessions', browserSessionsRouter);
-app.use('/api/roulette', rouletteRouter);
+app.use('/api/roulette', requireChild, rouletteRouter);
 app.use('/api/punishments/:id/apply', strictLimiter);
-app.use('/api/punishments', punishmentsRouter);
+app.use('/api/punishments', requireChild, punishmentsRouter);
 
 // ============================================
 // HEALTH CHECK & ERROR HANDLING

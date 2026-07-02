@@ -101,6 +101,62 @@ export const requireOrganization = async (req: Request, res: Response, next: Nex
 };
 
 /**
+ * Resolves childId for a request with no legacy JWT, from the better-auth
+ * session (parent login via email+password). A better-auth session only
+ * carries an organizationId, not a childId directly — so this resolves the
+ * session's organization (active org, or first membership) and then picks
+ * that organization's first active child, mirroring the defaultChildId
+ * logic in routes/family.ts. Returns undefined if there's no session, no
+ * resolvable organization, or the organization has no active children yet.
+ */
+export const resolveChildIdFromSession = async (req: Request): Promise<number | undefined> => {
+  try {
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+    if (!session) return undefined;
+
+    let organizationId = (session.session as { activeOrganizationId?: string | null }).activeOrganizationId;
+    if (!organizationId) {
+      const [memberRows] = await pool.execute(
+        'SELECT organizationId FROM member WHERE userId = ? ORDER BY createdAt ASC LIMIT 1',
+        [session.user.id]
+      ) as any[];
+      organizationId = memberRows[0]?.organizationId;
+    }
+    if (!organizationId) return undefined;
+
+    const [childRows] = await pool.execute(
+      'SELECT id FROM children WHERE organization_id = ? AND active = TRUE ORDER BY id ASC LIMIT 1',
+      [organizationId]
+    ) as any[];
+    return childRows[0]?.id;
+  } catch {
+    // No valid session, or db error — treat as unauthenticated.
+    return undefined;
+  }
+};
+
+/**
+ * Mounted in front of child-scoped routers (tasks, rewards, progress,
+ * stats, timeline, papa, punishments, roulette). Resolves req.childId from
+ * the legacy JWT (extractChildId, already run) or, failing that, from the
+ * better-auth session's organization. 401s if neither resolves one — there
+ * is no DEFAULT_CHILD_ID fallback here, since silently serving one child's
+ * data to any unauthenticated caller defeats multi-tenant isolation.
+ */
+export const requireChild = async (req: Request, res: Response, next: NextFunction) => {
+  if (req.childId === undefined || req.childId === null) {
+    req.childId = await resolveChildIdFromSession(req);
+  }
+  if (req.childId === undefined || req.childId === null) {
+    return res.status(401).json({
+      error: 'Unauthorized',
+      message: 'Debes iniciar sesión para acceder a este recurso.',
+    });
+  }
+  next();
+};
+
+/**
  * Middleware de autenticación con API Key
  * Verifica que el request tenga el header X-API-Key correcto
  */

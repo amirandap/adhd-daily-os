@@ -1,7 +1,6 @@
 import { Router, Request, Response } from 'express';
 import {
   TABLES,
-  DEFAULT_CHILD_ID,
   getAllRecords,
   sumField,
   pool,
@@ -17,7 +16,7 @@ const router = Router();
 // Handler function for task completion
 const completeTaskHandler = async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const { taskId, taskName, difficultyFeedback } = req.body;
 
     // SECURITY: never trust a client-supplied coin value for what gets written
@@ -70,7 +69,7 @@ router.post('/complete', validateBody(schemas.completeTask), completeTaskHandler
 // POST /api/progress/uncomplete - Mark task as incomplete
 router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const { taskId, taskName } = req.body;
 
     // SECURITY: same as /complete — derive the coin amount from the DB task,
@@ -125,7 +124,7 @@ router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Req
 // GET /api/progress - Get all progress records from Activity_Log
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const records = await getAllRecords<ActivityLog>(TABLES.ACTIVITY_LOG, {
       filterByFormula: "{type} = 'task'",
       sort: [{ field: 'timestamp', direction: 'desc' }],

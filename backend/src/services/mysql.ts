@@ -168,6 +168,19 @@ export interface UserStats extends FieldSet {
   last_updated: string;
 }
 
+export interface ChildStats extends FieldSet {
+  child_id: number;
+  total_coins: number;
+  tasks_completed: number;
+  rewards_redeemed: number;
+  current_streak: number;
+  best_streak: number;
+  last_activity_date?: string;
+  level: number;
+  experience_points: number;
+  last_updated: string;
+}
+
 export interface ActivityLog extends FieldSet {
   activity_id?: string;
   type: 'task' | 'reward' | 'punishment';

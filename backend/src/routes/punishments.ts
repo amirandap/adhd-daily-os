@@ -1,7 +1,6 @@
 import { Router, Request, Response } from 'express';
 import {
   TABLES,
-  DEFAULT_CHILD_ID,
   getAllRecords,
   findRecordsByField,
   createRecord,
@@ -13,6 +12,7 @@ import {
 import { getNowUTC } from '../utils/dateUtils.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
 import { toSnakeCase } from '../utils/mappers.js';
+import { isDuplicateKeyError } from '../utils/dbErrors.js';
 
 const router = Router();
 
@@ -48,7 +48,7 @@ function convertToPunishment(record: { id: string; fields: any }): Punishment {
 // GET /api/punishments — list all punishments for the child
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const records = await getAllRecords<any>(TABLES.PUNISHMENTS, {
       sort: [{ field: 'display_order', direction: 'asc' }],
       childId,
@@ -63,9 +63,9 @@ router.get('/', async (req: Request, res: Response) => {
 // GET /api/punishments/:id
 router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
-    const records = await findRecordsByField<any>(TABLES.PUNISHMENTS, 'id', req.params.id);
-    const rec = records.find(r => (r.fields as any).child_id === childId);
+    const childId = req.childId!;
+    const records = await findRecordsByField<any>(TABLES.PUNISHMENTS, 'id', req.params.id, true, childId);
+    const rec = records[0];
     if (!rec) return res.status(404).json({ error: 'Punishment not found' });
     res.json(convertToPunishment(rec));
   } catch (err) {
@@ -77,12 +77,14 @@ router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Re
 // POST /api/punishments — create
 router.post('/', validateBody(schemas.punishmentData), async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const { id, name, emoji, cost, description, active, displayOrder } = req.body;
     const now = getNowUTC();
-    const punId = id || `punishment-${Date.now()}`;
+    const punId = id || `punishment-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
-    const existing = await findRecordsByField<any>(TABLES.PUNISHMENTS, 'id', punId);
+    // Scoped to this child — was checking against DEFAULT_CHILD_ID's records
+    // regardless of who's actually calling.
+    const existing = await findRecordsByField<any>(TABLES.PUNISHMENTS, 'id', punId, true, childId);
     if (existing.length > 0) return res.status(409).json({ error: 'Punishment with this ID already exists' });
 
     await createRecord(TABLES.PUNISHMENTS, toSnakeCase({
@@ -99,6 +101,11 @@ router.post('/', validateBody(schemas.punishmentData), async (req: Request, res:
 
     res.status(201).json({ message: 'Punishment created successfully' });
   } catch (err) {
+    if (isDuplicateKeyError(err)) {
+      // id is unique table-wide, not just per-child — this id is already
+      // taken by a different child/family.
+      return res.status(409).json({ error: 'Punishment with this ID already exists' });
+    }
     console.error('Error creating punishment:', err);
     res.status(500).json({ error: 'Failed to create punishment' });
   }
@@ -107,12 +114,12 @@ router.post('/', validateBody(schemas.punishmentData), async (req: Request, res:
 // PUT /api/punishments/:id — update
 router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.punishmentData), async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const { id } = req.params;
     const { name, emoji, cost, description, active, displayOrder } = req.body;
 
-    const records = await findRecordsByField<any>(TABLES.PUNISHMENTS, 'id', id);
-    const rec = records.find(r => (r.fields as any).child_id === childId);
+    const records = await findRecordsByField<any>(TABLES.PUNISHMENTS, 'id', id, true, childId);
+    const rec = records[0];
     if (!rec) return res.status(404).json({ error: 'Punishment not found' });
 
     await updateRecord(TABLES.PUNISHMENTS, rec.id, toSnakeCase({
@@ -135,10 +142,10 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.punishm
 // DELETE /api/punishments/:id
 router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const { id } = req.params;
-    const records = await findRecordsByField<any>(TABLES.PUNISHMENTS, 'id', id);
-    const rec = records.find(r => (r.fields as any).child_id === childId);
+    const records = await findRecordsByField<any>(TABLES.PUNISHMENTS, 'id', id, true, childId);
+    const rec = records[0];
     if (!rec) return res.status(404).json({ error: 'Punishment not found' });
     await deleteRecord(TABLES.PUNISHMENTS, rec.id, childId);
     res.json({ message: 'Punishment deleted successfully' });
@@ -151,11 +158,11 @@ router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res:
 // POST /api/punishments/:id/apply — apply a punishment (deducts coins)
 router.post('/:id/apply', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const { id: punishmentId } = req.params;
 
-    const records = await findRecordsByField<any>(TABLES.PUNISHMENTS, 'id', punishmentId);
-    const rec = records.find(r => (r.fields as any).child_id === childId);
+    const records = await findRecordsByField<any>(TABLES.PUNISHMENTS, 'id', punishmentId, true, childId);
+    const rec = records[0];
     if (!rec) return res.status(404).json({ error: 'Punishment not found' });
 
     const { name: punishmentName, cost } = rec.fields;

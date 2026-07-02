@@ -12,7 +12,7 @@
  */
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
-import { pool, DEFAULT_CHILD_ID, TABLES, sumField, type ActivityLog } from '../services/database.js';
+import { pool, TABLES, sumField, type ActivityLog } from '../services/database.js';
 import { batchQueue } from '../utils/batchQueue.js';
 import { getNowUTC, getTodayUTC } from '../utils/dateUtils.js';
 import { validateBody } from '../middleware/validation.js';
@@ -70,7 +70,7 @@ async function getTodayEntry(childId: number, date: string): Promise<DailyRoulet
  */
 router.get('/today', async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const today = getTodayUTC();
     const entry = await getTodayEntry(childId, today);
     if (!entry) {
@@ -90,7 +90,7 @@ router.get('/today', async (req: Request, res: Response) => {
  */
 router.post('/spin', async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const today = getTodayUTC();
 
     // Idempotency: return existing entry if any
@@ -162,7 +162,7 @@ const completeRouletteSchema = z.object({
  */
 router.post('/complete', validateBody(completeRouletteSchema), async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const today = getTodayUTC();
     const { taskId, taskName, difficultyFeedback } = req.body as {
       taskId: string;

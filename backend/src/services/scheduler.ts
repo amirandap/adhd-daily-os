@@ -29,15 +29,26 @@ import { pool } from './mysql.js';
 import { sendWaliMessage } from './waliChat.js';
 
 // ─────────────────────────────────────────────────────────────
-// Runtime toggle — starts DISABLED. Toggle via API.
+// Per-organization toggle — starts DISABLED for a new org (`organization`.
+// `whatsapp_enabled` default FALSE). Stored in the DB, not in memory, so
+// one organization's on/off switch can never affect another's — unlike the
+// old process-wide in-memory flag this replaced.
 // ─────────────────────────────────────────────────────────────
-let _whatsappEnabled = false;
+export async function getWhatsappEnabledForOrg(organizationId: string): Promise<boolean> {
+  const [rows] = await pool.execute(
+    `SELECT whatsapp_enabled FROM \`organization\` WHERE id = ?`,
+    [organizationId]
+  );
+  const row = (rows as Array<{ whatsapp_enabled: number }>)[0];
+  return !!row?.whatsapp_enabled;
+}
 
-export function getWhatsappEnabled(): boolean { return _whatsappEnabled; }
-
-export function setWhatsappEnabled(val: boolean): void {
-  _whatsappEnabled = val;
-  console.warn(`[Scheduler] WhatsApp notifications ${val ? 'ENABLED ✅' : 'DISABLED 🔕'}.`);
+export async function setWhatsappEnabledForOrg(organizationId: string, val: boolean): Promise<void> {
+  await pool.execute(
+    `UPDATE \`organization\` SET whatsapp_enabled = ? WHERE id = ?`,
+    [val, organizationId]
+  );
+  console.warn(`[Scheduler] WhatsApp notifications ${val ? 'ENABLED ✅' : 'DISABLED 🔕'} for org ${organizationId}.`);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -186,7 +197,9 @@ async function getActiveOrganizationIds(): Promise<string[]> {
     `SELECT DISTINCT c.organization_id AS organizationId
      FROM supermercado_cycles c
      JOIN supermercado_stages st ON c.stage_id = st.id
-     WHERE st.name NOT IN ('CLOSED') AND c.organization_id IS NOT NULL`
+     JOIN \`organization\` o ON o.id = c.organization_id
+     WHERE st.name NOT IN ('CLOSED') AND c.organization_id IS NOT NULL
+       AND o.whatsapp_enabled = 1`
   );
   return (rows as Array<{ organizationId: string }>).map(r => r.organizationId);
 }
@@ -239,8 +252,7 @@ function buildPayload(recipient: string, message: string) {
  * must never block or leak into another org's check.
  */
 async function runReminderCheck(): Promise<void> {
-  if (!_whatsappEnabled) return;
-
+  // getActiveOrganizationIds already filters to orgs with whatsapp_enabled = 1
   const organizationIds = await getActiveOrganizationIds();
   for (const organizationId of organizationIds) {
     await runReminderCheckForOrg(organizationId);
@@ -333,8 +345,7 @@ async function runReminderCheckForOrg(organizationId: string): Promise<void> {
 export function startSupermercadoScheduler(): void {
   // ── Daily 8:45 AM: send shopping list if cycle is still DRAFT (per org) ──
   cron.schedule('45 8 * * *', async () => {
-    if (!_whatsappEnabled) return;
-
+    // getActiveOrganizationIds already filters to orgs with whatsapp_enabled = 1
     const organizationIds = await getActiveOrganizationIds().catch(err => {
       console.error('[Scheduler] Daily 8:45 AM job — failed to list active orgs:', err);
       return [] as string[];

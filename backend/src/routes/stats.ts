@@ -1,52 +1,36 @@
 import { Router, Request, Response } from 'express';
 import {
   TABLES,
-  DEFAULT_CHILD_ID,
   getAllRecords,
   updateRecord,
   sumField,
-  type UserStats as UserStats
+  type ChildStats
 } from '../services/database.js';
 import { mapFields, toSnakeCase } from '../utils/mappers.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 const router = Router();
 
-// GET /api/stats - Get user stats
+// GET /api/stats - Get stats for the resolved child (per-child, multi-tenant)
 router.get('/', asyncHandler(async (req: Request, res: Response) => {
-  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
-  let records: Awaited<ReturnType<typeof getAllRecords<UserStats>>>;
-  try {
-    records = await getAllRecords<UserStats>(TABLES.USER_STATS);
-  } catch (error) {
-    // If table doesn't exist, return default values instead of a 500
-    if (error instanceof Error && error.message && error.message.includes('user_stats')) {
-      console.warn('user_stats table not found, returning default stats');
-      res.json({
-        totalCoins: 0,
-        tasksCompleted: 0,
-        currentStreak: 0,
-        availableCoins: 0
-      });
-      return;
-    }
-    throw error;
-  }
+  const childId = req.childId!;
+
+  const records = await getAllRecords<ChildStats>(TABLES.CHILD_STATS, { childId });
+
+  // activity_log is the single source of truth — filter by child_id
+  const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: childId });
 
   if (records.length === 0) {
     res.json({
-      totalCoins: 0,
+      totalCoins: availableCoins,
       tasksCompleted: 0,
       currentStreak: 0,
-      availableCoins: 0
+      availableCoins
     });
     return;
   }
 
   const stats = mapFields<any>(records[0]);
-
-  // activity_log is the single source of truth — filter by child_id
-  const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: childId });
 
   res.json({
     totalCoins: availableCoins,
@@ -56,31 +40,25 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
   });
 }));
 
-// PATCH /api/stats - Update non-coin user stats (streak, tasks_completed only)
-// (was PUT — this only ever updates 2 of the singleton's fields, which is
-// partial-update/PATCH semantics, not full-resource-replacement PUT semantics)
+// PATCH /api/stats - Update non-coin stats (streak, tasks_completed only) for the resolved child
 // totalCoins is NOT accepted here — activity_log is the single source of truth
 router.patch('/', asyncHandler(async (req: Request, res: Response) => {
+  const childId = req.childId!;
   const { tasksCompleted, currentStreak } = req.body;
 
-  const records = await getAllRecords<UserStats>(TABLES.USER_STATS);
+  const records = await getAllRecords<ChildStats>(TABLES.CHILD_STATS, { childId });
 
   if (records.length === 0) {
-    console.warn('user_stats table not found or empty, cannot update stats');
-    res.status(404).json({ error: 'Stats not found - database table may not exist' });
+    res.status(404).json({ error: 'Stats not found for this child' });
     return;
   }
 
-  const recordId = records[0].id;
-  const now = new Date().toISOString();
-
   const dbUpdate = toSnakeCase({
     tasksCompleted,
-    currentStreak,
-    lastUpdated: now
+    currentStreak
   });
 
-  await updateRecord<UserStats>(TABLES.USER_STATS, recordId, dbUpdate);
+  await updateRecord<ChildStats>(TABLES.CHILD_STATS, records[0].id, dbUpdate, false, childId);
 
   res.json({ message: 'Stats updated successfully' });
 }));
