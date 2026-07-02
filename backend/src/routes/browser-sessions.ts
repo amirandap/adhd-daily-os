@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { pool } from '../services/mysql.js';
+import { requireOrganization, resolveOrganizationIdFromSession } from '../middleware/auth.js';
 import { RowDataPacket, ResultSetHeader } from 'mysql2';
-import { DEFAULT_ORGANIZATION_ID } from '../services/database.js';
 
 interface DbBrowserSession extends RowDataPacket {
   id: number;
@@ -36,10 +36,16 @@ interface SessionPayload {
 
 const router = Router();
 
-// POST /api/browser-sessions — Upsert a browser session
+// POST /api/browser-sessions — Upsert a browser session.
+// Reached anonymously (kid device on the home screen, before any login), so
+// organizationId may genuinely be absent — organization_id is nullable in
+// the schema for exactly this case. Best-effort resolves from a better-auth
+// session (a logged-in parent's browser should still tie to their real org),
+// but does not require one. Uses MySQL's null-safe `<=>` so the lookup
+// matches NULL-to-NULL correctly (`=` never matches NULL).
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId ?? (await resolveOrganizationIdFromSession(req)) ?? null;
     const body = req.body as SessionPayload;
 
     if (!body.fingerprint || typeof body.fingerprint !== 'string' || body.fingerprint.length > 64) {
@@ -54,7 +60,7 @@ router.post('/', async (req: Request, res: Response) => {
     // collide in practice, but if the same fingerprint were ever seen under a
     // different org the INSERT below would still fail on the unique key.
     const [existing] = await pool.execute<DbBrowserSession[]>(
-      'SELECT id FROM browser_sessions WHERE fingerprint = ? AND organization_id = ?',
+      'SELECT id FROM browser_sessions WHERE fingerprint = ? AND organization_id <=> ?',
       [body.fingerprint, organizationId]
     );
 
@@ -73,7 +79,7 @@ router.post('/', async (req: Request, res: Response) => {
           max_touch_points = ?,
           last_seen_at = UTC_TIMESTAMP(),
           visit_count = visit_count + 1
-        WHERE fingerprint = ? AND organization_id = ?`,
+        WHERE fingerprint = ? AND organization_id <=> ?`,
         [
           body.userAgent ?? null,
           body.screenWidth ?? null,
@@ -120,10 +126,11 @@ router.post('/', async (req: Request, res: Response) => {
   }
 });
 
-// GET /api/browser-sessions — List all sessions (debug/admin)
-router.get('/', async (req: Request, res: Response) => {
+// GET /api/browser-sessions — List all sessions (debug/admin) — requires a
+// resolved organization; unlike POST this reads/enumerates device data.
+router.get('/', requireOrganization, async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const [rows] = await pool.execute<DbBrowserSession[]>(
       `SELECT * FROM browser_sessions WHERE organization_id = ? ORDER BY last_seen_at DESC`,
       [organizationId]
@@ -135,10 +142,10 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
-// PATCH /api/browser-sessions/:id/label — Set a descriptive label
-router.patch('/:id/label', async (req: Request, res: Response) => {
+// PATCH /api/browser-sessions/:id/label — Set a descriptive label (admin action).
+router.patch('/:id/label', requireOrganization, async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const { label } = req.body as { label: string };
     if (!label || typeof label !== 'string' || label.length > 100) {
       res.status(400).json({ error: 'label is required (max 100 chars)' });

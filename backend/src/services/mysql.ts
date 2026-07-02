@@ -22,16 +22,7 @@ export type FieldSet = Record<string, any>;
  */
 export const DEFAULT_CHILD_ID = parseInt(process.env.DEFAULT_CHILD_ID || '1');
 
-/**
- * MULTI-TENANT: organization_id por defecto para recursos de hogar
- * (recetas, supermercado, stages, browser_sessions) que se comparten entre
- * todos los hijos de una familia en vez de aislarse por child_id.
- * Debe coincidir con el organization_id de respaldo creado por la migración
- * 003_organization_scoping.sql.
- */
-export const DEFAULT_ORGANIZATION_ID = process.env.DEFAULT_ORGANIZATION_ID || 'default-org-chichirutinas';
-
-const pool = mysql.createPool({
+export const pool = mysql.createPool({
   host: process.env.MYSQL_HOST || 'localhost',
   port: parseInt(process.env.MYSQL_PORT || '3306'),
   user: process.env.MYSQL_USER || 'root',
@@ -681,5 +672,3 @@ export async function sumField(
   }
 }
 
-// Export pool for advanced queries if needed
-export { pool };

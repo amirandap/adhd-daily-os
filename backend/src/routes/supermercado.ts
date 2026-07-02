@@ -7,7 +7,6 @@
 import { Router, Request, Response } from 'express';
 import { pool } from '../services/mysql.js';
 import { notifyStateChange, notifyPendingItems, notifySnooze } from '../services/waliChat.js';
-import { DEFAULT_ORGANIZATION_ID } from '../services/database.js';
 
 const router = Router();
 
@@ -77,7 +76,7 @@ async function createDraftCycle(organizationId: string): Promise<any> {
 // ─────────────────────────────────────────────
 router.get('/cycle', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     let cycle = await getActiveCycle(organizationId);
     if (!cycle) {
       cycle = await createDraftCycle(organizationId);
@@ -94,7 +93,7 @@ router.get('/cycle', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.get('/products', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const [rows] = await pool.execute(
       `SELECT p.*, s.name AS section_name, s.sort_order AS section_sort_order
        FROM supermercado_products p
@@ -115,7 +114,7 @@ router.get('/products', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.get('/cycle/:id/items', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const cycleId = parseInt(req.params.id, 10);
     if (isNaN(cycleId)) return res.status(400).json({ error: 'Invalid cycle id' });
 
@@ -151,7 +150,7 @@ router.get('/cycle/:id/items', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.put('/cycle/:id/items', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const cycleId = parseInt(req.params.id, 10);
     if (isNaN(cycleId)) return res.status(400).json({ error: 'Invalid cycle id' });
 
@@ -194,7 +193,7 @@ router.put('/cycle/:id/items', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const cycleId = parseInt(req.params.id, 10);
     if (isNaN(cycleId)) return res.status(400).json({ error: 'Invalid cycle id' });
 
@@ -316,7 +315,7 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.get('/cycles', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const [rows] = await pool.execute(
       `${CYCLE_SELECT} WHERE c.organization_id = ? ORDER BY c.id DESC LIMIT 50`,
       [organizationId]
@@ -334,7 +333,7 @@ router.get('/cycles', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.post('/cycle/:id/snooze', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const cycleId = parseInt(req.params.id, 10);
     if (isNaN(cycleId)) return res.status(400).json({ error: 'Invalid cycle id' });
 
@@ -381,7 +380,7 @@ router.post('/cycle/:id/snooze', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.get('/sections', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const [rows] = await pool.execute(
       `SELECT * FROM supermercado_sections WHERE organization_id = ? ORDER BY sort_order`,
       [organizationId]
@@ -399,7 +398,7 @@ router.get('/sections', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.get('/products/by-barcode/:code', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const code = req.params.code?.trim();
     if (!code) return res.status(400).json({ error: 'code is required' });
 
@@ -426,7 +425,7 @@ router.get('/products/by-barcode/:code', async (req: Request, res: Response) => 
 // ─────────────────────────────────────────────
 router.get('/products/all', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const [rows] = await pool.execute(
       `SELECT p.*, s.name AS section_name, s.sort_order AS section_sort_order
        FROM supermercado_products p
@@ -445,7 +444,7 @@ router.get('/products/all', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.post('/products', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const {
       section_id,
       name,
@@ -495,7 +494,7 @@ router.post('/products', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.put('/products/:id', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) return res.status(400).json({ error: 'Invalid product id' });
 
@@ -558,7 +557,7 @@ router.put('/products/:id', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.get('/analytics', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
 
     // 1. Product-level stats (ahora agregado a nivel de producto genérico)
     // ri/r/c are child tables joined transitively via p.id (globally-unique
@@ -682,7 +681,7 @@ router.get('/analytics', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.get('/products/:id/history', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) return res.status(400).json({ error: 'Invalid product id' });
 
@@ -720,7 +719,7 @@ router.get('/products/:id/history', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.delete('/products/:id', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) return res.status(400).json({ error: 'Invalid product id' });
 
@@ -739,7 +738,7 @@ router.delete('/products/:id', async (req: Request, res: Response) => {
 // GET /api/supermercado/variants  — todas las variantes activas con info del producto
 router.get('/variants', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const [rows] = await pool.execute(
       `SELECT spv.*, sp.name AS product_name, sp.section_id, s.name AS section_name
        FROM supermercado_product_variants spv
@@ -759,7 +758,7 @@ router.get('/variants', async (req: Request, res: Response) => {
 // GET /api/supermercado/variants/by-product/:product_id  — variantes de un producto
 router.get('/variants/by-product/:product_id', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const product_id = parseInt(req.params.product_id, 10);
     if (isNaN(product_id)) return res.status(400).json({ error: 'Invalid product_id' });
 
@@ -781,7 +780,7 @@ router.get('/variants/by-product/:product_id', async (req: Request, res: Respons
 // GET /api/supermercado/variants/:id  — variante específica
 router.get('/variants/:id', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) return res.status(400).json({ error: 'Invalid variant id' });
 
@@ -805,7 +804,7 @@ router.get('/variants/:id', async (req: Request, res: Response) => {
 // POST /api/supermercado/variants  — crear variante
 router.post('/variants', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const {
       product_id,
       name,
@@ -868,7 +867,7 @@ router.post('/variants', async (req: Request, res: Response) => {
 // PUT /api/supermercado/variants/:id  — actualizar variante
 router.put('/variants/:id', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) return res.status(400).json({ error: 'Invalid variant id' });
 
@@ -921,7 +920,7 @@ router.put('/variants/:id', async (req: Request, res: Response) => {
 // DELETE /api/supermercado/variants/:id  — desactivar variante (soft-delete)
 router.delete('/variants/:id', async (req: Request, res: Response) => {
   try {
-    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    const organizationId = req.organizationId!;
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) return res.status(400).json({ error: 'Invalid variant id' });
 

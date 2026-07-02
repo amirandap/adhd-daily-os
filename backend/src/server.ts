@@ -33,7 +33,7 @@ import rouletteRouter from './routes/roulette.js';
 import { startDailyRouletteReset } from './jobs/dailyRouletteReset.js';
 import authRouter from './routes/auth.js';
 import punishmentsRouter from './routes/punishments.js';
-import { extractChildId } from './middleware/auth.js';
+import { extractChildId, requireOrganization } from './middleware/auth.js';
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './services/better-auth.js';
 import familyRouter from './routes/family.js';
@@ -208,10 +208,16 @@ app.use('/api/stats', statsRouter);
 app.use('/api/timeline', timelineRouter);
 app.use('/api/papa', papaRouter);
 app.use('/api/monitoring', monitoringRouter);
-app.use('/api/supermercado/invoices', supermercadoInvoicesRouter);
-app.use('/api/supermercado/stages', stagesRouter);
-app.use('/api/supermercado', supermercadoRouter);
-app.use('/api/recetas', recetasRouter);
+// These are household-shared resources scoped by organizationId (not
+// child_id) — require a resolved organization (legacy JWT or better-auth
+// session), no default-organization fallback.
+app.use('/api/supermercado/invoices', requireOrganization, supermercadoInvoicesRouter);
+app.use('/api/supermercado/stages', requireOrganization, stagesRouter);
+app.use('/api/supermercado', requireOrganization, supermercadoRouter);
+app.use('/api/recetas', requireOrganization, recetasRouter);
+// browser-sessions is reached anonymously by every device on page load
+// (fire-and-forget fingerprint reporting for HA network detection, before
+// any login exists) — its own router gates only the admin-facing GET/PATCH.
 app.use('/api/browser-sessions', browserSessionsRouter);
 app.use('/api/roulette', rouletteRouter);
 app.use('/api/punishments/:id/apply', strictLimiter);
