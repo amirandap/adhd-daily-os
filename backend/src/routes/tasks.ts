@@ -19,6 +19,8 @@ import {
   reloadDynamicPricingScheduler,
 } from '../jobs/dailyPriceAdjustment.js';
 import cron from 'node-cron';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { buildUpdateSet } from '../utils/sqlUpdateBuilder.js';
 
 // Helper to escape single quotes in SQL strings (used when building filterByFormula)
 import { escapeSqlString } from '../services/mysql.js';
@@ -32,7 +34,7 @@ const convertToTask = (
 ): Task => {
   const task = mapFields<Task>(record);
   const completedToday = progressMap.get(task.id) || false;
-  
+
   return { ...task, completed: completedToday };
 };
 
@@ -42,273 +44,205 @@ const convertToTask = (
 // ============================================
 
 // GET /api/tasks/pricing-config - Get the dynamic pricing config for the current child
-router.get('/pricing-config', async (_req: Request, res: Response) => {
-  try {
-    const [rows] = await pool.execute(
-      `SELECT * FROM dynamic_pricing_config WHERE child_id = ?`,
-      [DEFAULT_CHILD_ID]
-    );
-    const list = rows as any[];
-    if (list.length === 0) {
-      return res.status(404).json({ error: 'No pricing config for this child. Run migration add_dynamic_pricing.sql.' });
-    }
-    res.json(mapFields<any>({ id: String(list[0].id), fields: list[0] }));
-  } catch (err) {
-    console.error('Error fetching pricing config:', err);
-    res.status(500).json({ error: 'Failed to fetch pricing config' });
+router.get('/pricing-config', asyncHandler(async (req: Request, res: Response) => {
+  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const [rows] = await pool.execute(
+    `SELECT * FROM dynamic_pricing_config WHERE child_id = ?`,
+    [childId]
+  );
+  const list = rows as any[];
+  if (list.length === 0) {
+    res.status(404).json({ error: 'No pricing config for this child. Run migration add_dynamic_pricing.sql.' });
+    return;
   }
-});
+  res.json(mapFields<any>({ id: String(list[0].id), fields: list[0] }));
+}));
 
-// PUT /api/tasks/pricing-config - Update tunable parameters
-router.put('/pricing-config', async (req: Request, res: Response) => {
-  try {
-    const allowed: Record<string, string> = {
-      enabled: 'enabled',
-      rewardsEnabled: 'rewards_enabled',
-      lookbackDays: 'lookback_days',
-      weightCompletion: 'weight_completion',
-      weightDifficulty: 'weight_difficulty',
-      weightRedemption: 'weight_redemption',
-      completionThresholdLow: 'completion_threshold_low',
-      completionThresholdHigh: 'completion_threshold_high',
-      rewardThresholdLow: 'reward_threshold_low',
-      rewardThresholdHigh: 'reward_threshold_high',
-      minMultiplier: 'min_multiplier',
-      maxMultiplier: 'max_multiplier',
-      maxDailyChange: 'max_daily_change',
-      cooldownDays: 'cooldown_days',
-      cooldownStrength: 'cooldown_strength',
-      idleBoostAfterDays: 'idle_boost_after_days',
-      idleBoostStrength: 'idle_boost_strength',
-      cronExpression: 'cron_expression',
-      cronTimezone: 'cron_timezone',
-    };
+// PATCH /api/tasks/pricing-config - Update tunable parameters
+// (was PUT — only whatever tunable fields are present in the body get
+// updated, which is PATCH semantics, not full-resource-replacement PUT)
+router.patch('/pricing-config', asyncHandler(async (req: Request, res: Response) => {
+  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const allowed: Record<string, string> = {
+    enabled: 'enabled',
+    rewardsEnabled: 'rewards_enabled',
+    lookbackDays: 'lookback_days',
+    weightCompletion: 'weight_completion',
+    weightDifficulty: 'weight_difficulty',
+    weightRedemption: 'weight_redemption',
+    completionThresholdLow: 'completion_threshold_low',
+    completionThresholdHigh: 'completion_threshold_high',
+    rewardThresholdLow: 'reward_threshold_low',
+    rewardThresholdHigh: 'reward_threshold_high',
+    minMultiplier: 'min_multiplier',
+    maxMultiplier: 'max_multiplier',
+    maxDailyChange: 'max_daily_change',
+    cooldownDays: 'cooldown_days',
+    cooldownStrength: 'cooldown_strength',
+    idleBoostAfterDays: 'idle_boost_after_days',
+    idleBoostStrength: 'idle_boost_strength',
+    cronExpression: 'cron_expression',
+    cronTimezone: 'cron_timezone',
+  };
 
-    const updates: string[] = [];
-    const values: any[] = [];
-
-    for (const [camel, col] of Object.entries(allowed)) {
-      if (req.body[camel] !== undefined) {
-        if (camel === 'cronExpression' && !cron.validate(String(req.body[camel]))) {
-          return res.status(400).json({ error: `Invalid cron expression: "${req.body[camel]}"` });
-        }
-        updates.push(`${col} = ?`);
-        values.push(req.body[camel]);
-      }
-    }
-
-    if (updates.length === 0) {
-      return res.status(400).json({ error: 'No valid fields to update' });
-    }
-
-    values.push(DEFAULT_CHILD_ID);
-    await pool.execute(
-      `UPDATE dynamic_pricing_config SET ${updates.join(', ')} WHERE child_id = ?`,
-      values
-    );
-
-    // Re-register cron jobs in case schedule/timezone/enabled changed
-    reloadDynamicPricingScheduler().catch(err =>
-      console.error('[DynamicPricing] reload failed:', err)
-    );
-
-    res.json({ message: 'Pricing config updated' });
-  } catch (err) {
-    console.error('Error updating pricing config:', err);
-    res.status(500).json({ error: 'Failed to update pricing config' });
+  if (req.body.cronExpression !== undefined && !cron.validate(String(req.body.cronExpression))) {
+    res.status(400).json({ error: `Invalid cron expression: "${req.body.cronExpression}"` });
+    return;
   }
-});
+
+  const { sets, vals } = buildUpdateSet(req.body, allowed);
+
+  if (sets.length === 0) {
+    res.status(400).json({ error: 'No valid fields to update' });
+    return;
+  }
+
+  vals.push(childId);
+  await pool.execute(
+    `UPDATE dynamic_pricing_config SET ${sets.join(', ')} WHERE child_id = ?`,
+    vals
+  );
+
+  // Re-register cron jobs in case schedule/timezone/enabled changed
+  reloadDynamicPricingScheduler().catch(err =>
+    console.error('[DynamicPricing] reload failed:', err)
+  );
+
+  res.json({ message: 'Pricing config updated' });
+}));
 
 // POST /api/tasks/pricing/run-now - Manual trigger (parental dashboard)
-router.post('/pricing/run-now', async (_req: Request, res: Response) => {
-  try {
-    await runDailyAdjustmentForAllChildren();
-    res.json({ message: 'Dynamic pricing run completed' });
-  } catch (err) {
-    console.error('Error running dynamic pricing:', err);
-    res.status(500).json({ error: 'Failed to run dynamic pricing' });
-  }
-});
+router.post('/pricing/run-now', asyncHandler(async (_req: Request, res: Response) => {
+  await runDailyAdjustmentForAllChildren();
+  res.json({ message: 'Dynamic pricing run completed' });
+}));
 
 // GET /api/tasks/price-history - Latest changes across all tasks (parental view)
-router.get('/price-history', async (req: Request, res: Response) => {
-  try {
-    const limit = Math.min(parseInt(String(req.query.limit ?? '50'), 10) || 50, 500);
-    const [rows] = await pool.execute(
-      `SELECT h.*, t.name AS task_name, t.emoji AS task_emoji
-       FROM task_price_history h
-       LEFT JOIN tasks t ON t.id = h.task_id
-       WHERE h.child_id = ?
-       ORDER BY h.applied_at DESC
-       LIMIT ?`,
-      [DEFAULT_CHILD_ID, limit]
-    );
-    res.json((rows as any[]).map(r => mapFields<any>({ id: String(r.id), fields: r })));
-  } catch (err) {
-    console.error('Error fetching price history:', err);
-    res.status(500).json({ error: 'Failed to fetch price history' });
-  }
-});
+router.get('/price-history', asyncHandler(async (req: Request, res: Response) => {
+  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const limit = Math.min(parseInt(String(req.query.limit ?? '50'), 10) || 50, 500);
+  const [rows] = await pool.execute(
+    `SELECT h.*, t.name AS task_name, t.emoji AS task_emoji
+     FROM task_price_history h
+     LEFT JOIN tasks t ON t.id = h.task_id
+     WHERE h.child_id = ?
+     ORDER BY h.applied_at DESC
+     LIMIT ?`,
+    [childId, limit]
+  );
+  res.json((rows as any[]).map(r => mapFields<any>({ id: String(r.id), fields: r })));
+}));
 
 // GET /api/tasks - Get all tasks (OPTIMIZED: single query for progress)
-router.get('/', async (req: Request, res: Response) => {
-  try {
-    console.log('Fetching tasks from database...');
-    
-    // 1. Fetch all tasks ordered by display_order (1 request)
-    const records = await getAllRecords<Task>(TABLES.TASKS, {
-      sort: [{ field: 'display_order', direction: 'asc' }]
-    });
-    console.log('Raw records from database:', records.length);
+router.get('/', asyncHandler(async (req: Request, res: Response) => {
+  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  console.log('Fetching tasks from database...');
 
-    // 2. Fetch ALL today's progress in a single query (1 request instead of N)
-    const today = getTodayUTC();
-    const allProgress = await getAllRecords<ActivityLog>(
-      TABLES.ACTIVITY_LOG,
-      { 
-        filterByFormula: `AND({timestamp} >= '${today}', {type} = 'task', {action} = 'complete')`,
-        useCache: true
-      }
-    );
-    console.log('Today progress records:', allProgress.length);
+  // 1. Fetch all tasks ordered by display_order (1 request)
+  const records = await getAllRecords<Task>(TABLES.TASKS, {
+    sort: [{ field: 'display_order', direction: 'asc' }],
+    childId
+  });
+  console.log('Raw records from database:', records.length);
 
-    // 3. Create lookup map for O(1) access (using mappers)
-    const progressMap = new Map<string, boolean>(
-      allProgress.map(p => {
-        const log = mapFields<any>(p);
-        return [log.taskId || '', true];
-      })
-    );
+  // 2. Fetch ALL today's progress in a single query (1 request instead of N)
+  const today = getTodayUTC();
+  const allProgress = await getAllRecords<ActivityLog>(
+    TABLES.ACTIVITY_LOG,
+    {
+      filterByFormula: `AND({timestamp} >= '${today}', {type} = 'task', {action} = 'complete')`,
+      useCache: true,
+      childId
+    }
+  );
+  console.log('Today progress records:', allProgress.length);
 
-    // 4. Map tasks without additional queries
-    const tasks: Task[] = records.map(record => convertToTask(record, progressMap));
+  // 3. Create lookup map for O(1) access (using mappers)
+  const progressMap = new Map<string, boolean>(
+    allProgress.map(p => {
+      const log = mapFields<any>(p);
+      return [log.taskId || '', true];
+    })
+  );
 
-    console.log('Mapped tasks:', tasks.length);
-    console.log('✅ Optimization: 2 requests instead of', records.length + 1);
-    res.json(tasks);
-  } catch (error) {
-    console.error('Error fetching tasks from database:', error);
-    res.status(500).json({ error: 'Failed to fetch tasks' });
-  }
-});
+  // 4. Map tasks without additional queries
+  const tasks: Task[] = records.map(record => convertToTask(record, progressMap));
+
+  console.log('Mapped tasks:', tasks.length);
+  console.log('✅ Optimization: 2 requests instead of', records.length + 1);
+  res.json(tasks);
+}));
 
 // GET /api/tasks/:id - Get task by ID (OPTIMIZED)
-router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    
-    // Buscar por id field
-    const records = await findRecordsByField<Task>(TABLES.TASKS, 'id', id);
+router.get('/:id', validateParams(schemas.idParam), asyncHandler(async (req: Request, res: Response) => {
+  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const { id } = req.params;
 
-    if (records.length === 0) {
-      return res.status(404).json({ error: 'Task not found' });
-    }
+  // Buscar por id field
+  const records = await findRecordsByField<Task>(TABLES.TASKS, 'id', id, true, childId);
 
-    // Obtener progreso de hoy en una sola query
-    const today = getTodayUTC();
-    // escape values to eliminate quotes
-    const safeId = escapeSqlString(id);
-    const safeToday = escapeSqlString(today);
-    const progressRecords = await getAllRecords<ActivityLog>(
-      TABLES.ACTIVITY_LOG,
-      { 
-        filterByFormula: `AND({task_id} = '${safeId}', {timestamp} >= ${safeToday}, {type} = 'task', {action} = 'complete')`,
-        useCache: true
-      }
-    );
-    
-    const progressMap = new Map([[id, progressRecords.length > 0]]);
-    const task = convertToTask(records[0], progressMap);
-
-    res.json(task);
-  } catch (error) {
-    console.error('Error fetching task from database:', error);
-    res.status(500).json({ error: 'Failed to fetch task' });
+  if (records.length === 0) {
+    res.status(404).json({ error: 'Task not found' });
+    return;
   }
-});
+
+  // Obtener progreso de hoy en una sola query
+  const today = getTodayUTC();
+  // escape values to eliminate quotes
+  const safeId = escapeSqlString(id);
+  const safeToday = escapeSqlString(today);
+  const progressRecords = await getAllRecords<ActivityLog>(
+    TABLES.ACTIVITY_LOG,
+    {
+      filterByFormula: `AND({task_id} = '${safeId}', {timestamp} >= ${safeToday}, {type} = 'task', {action} = 'complete')`,
+      useCache: true,
+      childId
+    }
+  );
+
+  const progressMap = new Map([[id, progressRecords.length > 0]]);
+  const task = convertToTask(records[0], progressMap);
+
+  res.json(task);
+}));
 
 // GET /api/tasks/:id/price-history - History of price changes for a single task
-router.get('/:id/price-history', validateParams(schemas.idParam), async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const limit = Math.min(parseInt(String(req.query.limit ?? '30'), 10) || 30, 200);
-    const [rows] = await pool.execute(
-      `SELECT * FROM task_price_history
-       WHERE task_id = ? AND child_id = ?
-       ORDER BY applied_at DESC
-       LIMIT ?`,
-      [id, DEFAULT_CHILD_ID, limit]
-    );
-    res.json((rows as any[]).map(r => mapFields<any>({ id: String(r.id), fields: r })));
-  } catch (err) {
-    console.error('Error fetching task price history:', err);
-    res.status(500).json({ error: 'Failed to fetch task price history' });
-  }
-});
+router.get('/:id/price-history', validateParams(schemas.idParam), asyncHandler(async (req: Request, res: Response) => {
+  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const { id } = req.params;
+  const limit = Math.min(parseInt(String(req.query.limit ?? '30'), 10) || 30, 200);
+  const [rows] = await pool.execute(
+    `SELECT * FROM task_price_history
+     WHERE task_id = ? AND child_id = ?
+     ORDER BY applied_at DESC
+     LIMIT ?`,
+    [id, childId, limit]
+  );
+  res.json((rows as any[]).map(r => mapFields<any>({ id: String(r.id), fields: r })));
+}));
 
 // POST /api/tasks - Create new task
-router.post('/', validateBody(schemas.taskData), async (req: Request, res: Response) => {
-  try {
-    const { id, name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime } = req.body;
+router.post('/', validateBody(schemas.taskData), asyncHandler(async (req: Request, res: Response) => {
+  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const { id, name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime } = req.body;
 
-    if (!id || !name || !description || !skill || typeof coins !== 'number' || !emoji) {
-      return res.status(400).json({ error: 'Missing required fields' });
-    }
-
-    // Verificar si ya existe
-    const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id);
-    if (existing.length > 0) {
-      return res.status(409).json({ error: 'Task with this ID already exists' });
-    }
-
-    const now = new Date().toISOString();
-    
-    const dbRecord = {
-      id,
-      ...toSnakeCase({
-        name,
-        description,
-        skillId: skill,
-        taskTypeId: categoryId || 'rutinas',
-        coins,
-        emoji,
-        startTime: startTime || null,
-        endTime: endTime || null,
-        bonusTime: bonusTime || null,
-        createdAt: now,
-        updatedAt: now
-      })
-    };
-    
-    await createRecord(TABLES.TASKS, dbRecord);
-
-    res.status(201).json({ message: 'Task created successfully' });
-  } catch (error) {
-    console.error('Error creating task in database:', error);
-    res.status(500).json({ error: 'Failed to create task' });
+  if (!id || !name || !description || !skill || typeof coins !== 'number' || !emoji) {
+    res.status(400).json({ error: 'Missing required fields' });
+    return;
   }
-});
 
-// PUT /api/tasks/:id - Update task
-router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.taskData), async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const { name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime } = req.body;
+  // Verificar si ya existe
+  const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id, true, childId);
+  if (existing.length > 0) {
+    res.status(409).json({ error: 'Task with this ID already exists' });
+    return;
+  }
 
-    if (!name || !description || !skill || typeof coins !== 'number' || !emoji) {
-      return res.status(400).json({ error: 'Missing required fields' });
-    }
+  const now = new Date().toISOString();
 
-    // Buscar el registro existente
-    const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id);
-    if (existing.length === 0) {
-      return res.status(404).json({ error: 'Task not found' });
-    }
-
-    const recordId = existing[0].id;
-    const now = new Date().toISOString();
-
-    const dbUpdate = toSnakeCase({
+  const dbRecord = {
+    id,
+    ...toSnakeCase({
       name,
       description,
       skillId: skill,
@@ -318,77 +252,118 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.taskDat
       startTime: startTime || null,
       endTime: endTime || null,
       bonusTime: bonusTime || null,
+      createdAt: now,
+      updatedAt: now
+    })
+  };
+
+  await createRecord(TABLES.TASKS, dbRecord, childId);
+
+  res.status(201).json({ message: 'Task created successfully' });
+}));
+
+// PUT /api/tasks/:id - Update task
+// (kept as PUT: validateBody(schemas.taskData) + the manual required-field
+// check below require the full resource shape, i.e. true replacement
+// semantics — not a partial update, so PUT is the correct verb here)
+router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.taskData), asyncHandler(async (req: Request, res: Response) => {
+  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const { id } = req.params;
+  const { name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime } = req.body;
+
+  if (!name || !description || !skill || typeof coins !== 'number' || !emoji) {
+    res.status(400).json({ error: 'Missing required fields' });
+    return;
+  }
+
+  // Buscar el registro existente
+  const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id, true, childId);
+  if (existing.length === 0) {
+    res.status(404).json({ error: 'Task not found' });
+    return;
+  }
+
+  const recordId = existing[0].id;
+  const now = new Date().toISOString();
+
+  const dbUpdate = toSnakeCase({
+    name,
+    description,
+    skillId: skill,
+    taskTypeId: categoryId || 'rutinas',
+    coins,
+    emoji,
+    startTime: startTime || null,
+    endTime: endTime || null,
+    bonusTime: bonusTime || null,
+    updatedAt: now
+  });
+
+  await updateRecord(TABLES.TASKS, recordId, dbUpdate, false, childId);
+
+  res.json({ message: 'Task updated successfully' });
+}));
+
+// DELETE /api/tasks/:id - Delete task
+router.delete('/:id', validateParams(schemas.idParam), asyncHandler(async (req: Request, res: Response) => {
+  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const { id } = req.params;
+
+  // Buscar el registro existente
+  const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id, true, childId);
+  if (existing.length === 0) {
+    res.status(404).json({ error: 'Task not found' });
+    return;
+  }
+
+  const recordId = existing[0].id;
+
+  await deleteRecord(TABLES.TASKS, recordId, childId);
+
+  res.json({ message: 'Task deleted successfully' });
+}));
+
+// PATCH /api/tasks/reorder - Reorder tasks (update display_order)
+// Route-shadowing note: this is a literal/static path registered with
+// router.patch(), and there is no router.patch('/:id', ...) registered
+// anywhere in this file (only .get/.put/.delete use '/:id'), so there's no
+// method+path combination under which an earlier ':id' route could ever
+// swallow a PATCH /reorder request — safe regardless of declaration order
+// today. If a PATCH '/:id' route is ever added, it MUST be registered after
+// this one (or exclude 'reorder' explicitly) to keep that safety.
+router.patch('/reorder', asyncHandler(async (req: Request, res: Response) => {
+  const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+  const { tasks } = req.body;
+
+  if (!Array.isArray(tasks) || tasks.length === 0) {
+    res.status(400).json({ error: 'Tasks array is required' });
+    return;
+  }
+
+  console.log(`Updating display_order for ${tasks.length} tasks...`);
+
+  // Actualizar cada tarea con su nuevo display_order
+  const updatePromises = tasks.map(async (task: { id: string; displayOrder: number }) => {
+    if (!task.id || typeof task.displayOrder !== 'number') {
+      throw new Error('Invalid task data: id and displayOrder are required');
+    }
+
+    const now = new Date().toISOString();
+
+    const dbUpdate = toSnakeCase({
+      displayOrder: task.displayOrder,
       updatedAt: now
     });
 
-    await updateRecord(TABLES.TASKS, recordId, dbUpdate);
+    await updateRecord(TABLES.TASKS, task.id, dbUpdate, false, childId);
 
-    res.json({ message: 'Task updated successfully' });
-  } catch (error) {
-    console.error('Error updating task in database:', error);
-    res.status(500).json({ error: 'Failed to update task' });
-  }
-});
+    return task.id;
+  });
 
-// DELETE /api/tasks/:id - Delete task
-router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
+  await Promise.all(updatePromises);
 
-    // Buscar el registro existente
-    const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id);
-    if (existing.length === 0) {
-      return res.status(404).json({ error: 'Task not found' });
-    }
-
-    const recordId = existing[0].id;
-
-    await deleteRecord(TABLES.TASKS, recordId);
-
-    res.json({ message: 'Task deleted successfully' });
-  } catch (error) {
-    console.error('Error deleting task from database:', error);
-    res.status(500).json({ error: 'Failed to delete task' });
-  }
-});
-
-// PATCH /api/tasks/reorder - Reorder tasks (update display_order)
-router.patch('/reorder', async (req: Request, res: Response) => {
-  try {
-    const { tasks } = req.body;
-
-    if (!Array.isArray(tasks) || tasks.length === 0) {
-      return res.status(400).json({ error: 'Tasks array is required' });
-    }
-
-    console.log(`Updating display_order for ${tasks.length} tasks...`);
-
-    // Actualizar cada tarea con su nuevo display_order
-    const updatePromises = tasks.map(async (task: { id: string; displayOrder: number }) => {
-      if (!task.id || typeof task.displayOrder !== 'number') {
-        throw new Error('Invalid task data: id and displayOrder are required');
-      }
-
-      const now = new Date().toISOString();
-
-      const dbUpdate = toSnakeCase({
-        displayOrder: task.displayOrder,
-        updatedAt: now
-      });
-
-      await updateRecord(TABLES.TASKS, task.id, dbUpdate);
-
-      return task.id;
-    });
-
-    await Promise.all(updatePromises);
-
-    console.log('✅ Tasks reordered successfully');
-    res.json({ message: 'Tasks reordered successfully' });
-  } catch (error) {
-    console.error('Error reordering tasks:', error);
-    res.status(500).json({ error: 'Failed to reorder tasks' });
-  }
-});
+  console.log('✅ Tasks reordered successfully');
+  res.json({ message: 'Tasks reordered successfully' });
+}));
 
 export default router;

@@ -22,6 +22,7 @@ const router = Router();
  */
 router.get('/', async (req: Request, res: Response) => {
   try {
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const { date, type, mode } = req.query;
     const isHistory = mode === 'history';
     const limit  = req.query.limit  ? parseInt(req.query.limit  as string) : (isHistory ? 50 : 500);
@@ -30,7 +31,7 @@ router.get('/', async (req: Request, res: Response) => {
     // ── History mode: raw SQL with full control ──────────────────────────
     if (isHistory) {
       const whereParts: string[] = ['child_id = ?'];
-      const params: any[] = [DEFAULT_CHILD_ID];
+      const params: any[] = [childId];
 
       if (type === 'reward') {
         whereParts.push("type = 'reward'");
@@ -65,7 +66,16 @@ router.get('/', async (req: Request, res: Response) => {
     // ── Timeline mode: keep existing mapped format ───────────────────────
     let filterFormula = '';
     if (date && typeof date === 'string') {
-      filterFormula = `IS_SAME({timestamp}, '${date}', 'day')`;
+      // Strict YYYY-MM-DD validation: `date` is interpolated into a SQL-adjacent
+      // formula string below (convertFormulaToWhere has no bind-param support),
+      // so anything that isn't exactly this shape is rejected rather than escaped.
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return res.status(400).json({ error: 'Invalid date format, expected YYYY-MM-DD' });
+      }
+      // NOTE: was `IS_SAME(...)`, a non-existent SQL function — this filter was
+      // silently failing (query error) for every ?date= request. DATE(...) = '...'
+      // is the real MySQL equivalent.
+      filterFormula = `DATE({timestamp}) = '${date}'`;
     }
 
     const activities = await getAllRecords<ActivityLog>(
@@ -74,6 +84,7 @@ router.get('/', async (req: Request, res: Response) => {
         filterByFormula: filterFormula || undefined,
         sort: [{ field: 'timestamp', direction: 'desc' }],
         ...(limit < 500 ? { maxRecords: limit } : {}),
+        childId,
       }
     );
 

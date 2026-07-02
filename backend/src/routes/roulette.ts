@@ -70,7 +70,7 @@ async function getTodayEntry(childId: number, date: string): Promise<DailyRoulet
  */
 router.get('/today', async (req: Request, res: Response) => {
   try {
-    const childId = DEFAULT_CHILD_ID;
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const today = getTodayUTC();
     const entry = await getTodayEntry(childId, today);
     if (!entry) {
@@ -88,9 +88,9 @@ router.get('/today', async (req: Request, res: Response) => {
  * Idempotent: if today's entry already exists it is returned unchanged.
  * Otherwise picks a random active incentive task and persists it.
  */
-router.post('/spin', async (_req: Request, res: Response) => {
+router.post('/spin', async (req: Request, res: Response) => {
   try {
-    const childId = DEFAULT_CHILD_ID;
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const today = getTodayUTC();
 
     // Idempotency: return existing entry if any
@@ -153,7 +153,6 @@ router.post('/spin', async (_req: Request, res: Response) => {
 const completeRouletteSchema = z.object({
   taskId: z.string().min(1),
   taskName: z.string().min(1),
-  coins: z.number().int().min(0),
   difficultyFeedback: z.string().optional(),
 });
 
@@ -163,12 +162,11 @@ const completeRouletteSchema = z.object({
  */
 router.post('/complete', validateBody(completeRouletteSchema), async (req: Request, res: Response) => {
   try {
-    const childId = DEFAULT_CHILD_ID;
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const today = getTodayUTC();
-    const { taskId, taskName, coins, difficultyFeedback } = req.body as {
+    const { taskId, taskName, difficultyFeedback } = req.body as {
       taskId: string;
       taskName: string;
-      coins: number;
       difficultyFeedback?: string;
     };
 
@@ -182,6 +180,18 @@ router.post('/complete', validateBody(completeRouletteSchema), async (req: Reque
     if (entry.completed_at) {
       return res.status(409).json({ error: 'Bonus de la ruleta ya conseguido hoy' });
     }
+
+    // SECURITY: never trust a client-supplied coin value — look up the task's
+    // real base coins from the DB, scoped to this child, before multiplying.
+    const [taskRows] = await pool.execute(
+      `SELECT coins FROM tasks WHERE id = ? AND child_id = ?`,
+      [taskId, childId]
+    ) as any[];
+    const task = (taskRows as any[])[0];
+    if (!task) {
+      return res.status(404).json({ error: 'Task not found' });
+    }
+    const coins = Number(task.coins);
 
     const multiplier = entry.multiplier || DEFAULT_MULTIPLIER;
     const totalCoins = coins * multiplier;
@@ -198,7 +208,7 @@ router.post('/complete', validateBody(completeRouletteSchema), async (req: Reque
       timestamp: now,
       createdAt: now,
     });
-    await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
+    await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData, childId);
 
     // Mark roulette as completed
     await pool.execute(

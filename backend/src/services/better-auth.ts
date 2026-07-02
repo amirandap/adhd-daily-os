@@ -15,6 +15,12 @@ const pool = mysql.createPool({
   connectionLimit: 5,
 });
 
+// No insecure fallback: a guessable secret lets anyone forge a session/org token.
+const BETTER_AUTH_SECRET = process.env.BETTER_AUTH_SECRET || process.env.JWT_SECRET;
+if (!BETTER_AUTH_SECRET) {
+  throw new Error('BETTER_AUTH_SECRET (or JWT_SECRET) env var is not configured.');
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const auth: Auth<any> = betterAuth({
   // mysql2 pool has `getConnection`, so better-auth detects it as MySQL automatically
@@ -33,7 +39,7 @@ export const auth: Auth<any> = betterAuth({
     'http://localhost:4010',
     'http://localhost:4011',
   ]),
-  secret: process.env.BETTER_AUTH_SECRET || process.env.JWT_SECRET || 'chichirutinas-dev-secret',
+  secret: BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL || 'http://localhost:3001',
 });
 

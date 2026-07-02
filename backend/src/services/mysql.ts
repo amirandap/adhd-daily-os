@@ -22,6 +22,15 @@ export type FieldSet = Record<string, any>;
  */
 export const DEFAULT_CHILD_ID = parseInt(process.env.DEFAULT_CHILD_ID || '1');
 
+/**
+ * MULTI-TENANT: organization_id por defecto para recursos de hogar
+ * (recetas, supermercado, stages, browser_sessions) que se comparten entre
+ * todos los hijos de una familia en vez de aislarse por child_id.
+ * Debe coincidir con el organization_id de respaldo creado por la migración
+ * 003_organization_scoping.sql.
+ */
+export const DEFAULT_ORGANIZATION_ID = process.env.DEFAULT_ORGANIZATION_ID || 'default-org-chichirutinas';
+
 const pool = mysql.createPool({
   host: process.env.MYSQL_HOST || 'localhost',
   port: parseInt(process.env.MYSQL_PORT || '3306'),
@@ -356,17 +365,28 @@ export async function getAllRecords<T extends FieldSet>(
 /**
  * Find records by field value
  * WITH CACHE from getAllRecords
+ *
+ * SECURITY: `value` is untrusted in most call sites (often a raw req.params.id).
+ * It is always emitted as a single-quoted, escaped SQL string literal via
+ * escapeSqlString — never interpolated raw — even for numeric values, since
+ * `col = '123'` is valid SQL and safe regardless of the column's real type.
+ * `fieldName` is restricted to identifier characters as defense-in-depth
+ * (every current call site passes a hardcoded literal, never user input).
  */
 export async function findRecordsByField<T extends FieldSet>(
   tableName: string,
   fieldName: string,
   value: string | number,
-  useCache: boolean = true
+  useCache: boolean = true,
+  childId?: number
 ): Promise<Records<T>> {
-  const valueStr = typeof value === 'string' ? `"${value}"` : value;
+  if (!/^[a-zA-Z0-9_]+$/.test(fieldName)) {
+    throw new Error(`Invalid field name: ${fieldName}`);
+  }
+  const valueStr = escapeSqlString(String(value));
   const formula = `{${fieldName}}=${valueStr}`;
-  
-  return await getAllRecords<T>(tableName, { filterByFormula: formula, useCache });
+
+  return await getAllRecords<T>(tableName, { filterByFormula: formula, useCache, childId });
 }
 
 /**
@@ -564,7 +584,7 @@ export async function updateRecords<T extends FieldSet>(
  */
 export async function createRecords<T extends FieldSet>(
   tableName: string,
-  records: Array<{ fields: Partial<T> }>
+  records: Array<{ fields: Partial<T>; childId?: number }>
 ): Promise<Records<T>> {
   const connection = await pool.getConnection();
   try {
@@ -573,7 +593,7 @@ export async function createRecords<T extends FieldSet>(
     const createdRecords: Records<T> = [];
 
     for (const record of records) {
-      const result = await createRecord<T>(tableName, record.fields);
+      const result = await createRecord<T>(tableName, record.fields, record.childId ?? DEFAULT_CHILD_ID);
       createdRecords.push(result);
     }
 

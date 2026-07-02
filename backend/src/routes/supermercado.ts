@@ -7,6 +7,7 @@
 import { Router, Request, Response } from 'express';
 import { pool } from '../services/mysql.js';
 import { notifyStateChange, notifyPendingItems, notifySnooze } from '../services/waliChat.js';
+import { DEFAULT_ORGANIZATION_ID } from '../services/database.js';
 
 const router = Router();
 
@@ -17,38 +18,42 @@ const router = Router();
 /** Shared SELECT fragment: JOIN stages so every result has `status` (stage name) + `stage_display_name` */
 const CYCLE_SELECT = `SELECT c.*, st.name AS status, st.display_name AS stage_display_name
   FROM supermercado_cycles c
-  JOIN supermercado_stages st ON c.stage_id = st.id`;
+  JOIN supermercado_stages st ON c.stage_id = st.id AND st.organization_id = c.organization_id`;
 
-async function getActiveCycle(): Promise<any | null> {
+async function getActiveCycle(organizationId: string): Promise<any | null> {
   const [rows] = await pool.execute(
-    `${CYCLE_SELECT} WHERE st.name != 'CLOSED' ORDER BY c.id DESC LIMIT 1`
+    `${CYCLE_SELECT} WHERE c.organization_id = ? AND st.name != 'CLOSED' ORDER BY c.id DESC LIMIT 1`,
+    [organizationId]
   );
   const list = rows as any[];
   return list.length > 0 ? list[0] : null;
 }
 
-async function getPendingProductIds(): Promise<number[]> {
+async function getPendingProductIds(organizationId: string): Promise<number[]> {
   const [rows] = await pool.execute(
-    `SELECT id FROM supermercado_products WHERE pending = 1 AND active = 1`
+    `SELECT id FROM supermercado_products WHERE pending = 1 AND active = 1 AND organization_id = ?`,
+    [organizationId]
   );
   return (rows as any[]).map(r => r.id);
 }
 
-async function createDraftCycle(): Promise<any> {
+async function createDraftCycle(organizationId: string): Promise<any> {
   const [result] = await pool.execute(
-    `INSERT INTO supermercado_cycles (stage_id, status_changed_at)
-     VALUES ((SELECT id FROM supermercado_stages WHERE name = 'DRAFT' LIMIT 1), UTC_TIMESTAMP())`
+    `INSERT INTO supermercado_cycles (stage_id, status_changed_at, organization_id)
+     VALUES ((SELECT id FROM supermercado_stages WHERE name = 'DRAFT' AND organization_id = ? LIMIT 1), UTC_TIMESTAMP(), ?)`,
+    [organizationId, organizationId]
   ) as any[];
   const cycleId: number = result.insertId;
 
   // Pre-populate items for all active products
   const [products] = await pool.execute(
-    `SELECT id, default_quantity FROM supermercado_products WHERE active = 1`
+    `SELECT id, default_quantity FROM supermercado_products WHERE active = 1 AND organization_id = ?`,
+    [organizationId]
   );
   const productList = products as any[];
 
   // Get pending product ids
-  const pendingIds = await getPendingProductIds();
+  const pendingIds = await getPendingProductIds(organizationId);
   const pendingSet = new Set(pendingIds);
 
   if (productList.length > 0) {
@@ -63,18 +68,19 @@ async function createDraftCycle(): Promise<any> {
     );
   }
 
-  const [rows] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ?`, [cycleId]);
+  const [rows] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
   return (rows as any[])[0];
 }
 
 // ─────────────────────────────────────────────
 // GET /api/supermercado/cycle  — ciclo activo (o crear DRAFT)
 // ─────────────────────────────────────────────
-router.get('/cycle', async (_req: Request, res: Response) => {
+router.get('/cycle', async (req: Request, res: Response) => {
   try {
-    let cycle = await getActiveCycle();
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+    let cycle = await getActiveCycle(organizationId);
     if (!cycle) {
-      cycle = await createDraftCycle();
+      cycle = await createDraftCycle(organizationId);
     }
     res.json(cycle);
   } catch (error) {
@@ -86,14 +92,16 @@ router.get('/cycle', async (_req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 // GET /api/supermercado/products  — todos los productos con sección
 // ─────────────────────────────────────────────
-router.get('/products', async (_req: Request, res: Response) => {
+router.get('/products', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const [rows] = await pool.execute(
       `SELECT p.*, s.name AS section_name, s.sort_order AS section_sort_order
        FROM supermercado_products p
-       JOIN supermercado_sections s ON p.section_id = s.id
-       WHERE p.active = 1
-       ORDER BY s.sort_order, p.sort_order`
+       JOIN supermercado_sections s ON p.section_id = s.id AND s.organization_id = p.organization_id
+       WHERE p.active = 1 AND p.organization_id = ?
+       ORDER BY s.sort_order, p.sort_order`,
+      [organizationId]
     );
     res.json(rows);
   } catch (error) {
@@ -107,19 +115,28 @@ router.get('/products', async (_req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.get('/cycle/:id/items', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const cycleId = parseInt(req.params.id, 10);
     if (isNaN(cycleId)) return res.status(400).json({ error: 'Invalid cycle id' });
+
+    // supermercado_cycle_items has no organization_id of its own — verify the
+    // parent cycle belongs to this org before returning its items.
+    const [cycleRows] = await pool.execute(
+      `SELECT id FROM supermercado_cycles WHERE id = ? AND organization_id = ?`,
+      [cycleId, organizationId]
+    );
+    if ((cycleRows as any[]).length === 0) return res.status(404).json({ error: 'Cycle not found' });
 
     const [rows] = await pool.execute(
       `SELECT ci.*, p.name AS product_name, p.default_quantity,
               p.preferred_store, p.max_price,
               s.name AS section_name, s.sort_order AS section_sort_order, p.sort_order AS product_sort_order
        FROM supermercado_cycle_items ci
-       JOIN supermercado_products p ON ci.product_id = p.id
+       JOIN supermercado_products p ON ci.product_id = p.id AND p.organization_id = ?
        JOIN supermercado_sections s ON p.section_id = s.id
        WHERE ci.cycle_id = ?
        ORDER BY s.sort_order, p.sort_order`,
-      [cycleId]
+      [organizationId, cycleId]
     );
     res.json(rows);
   } catch (error) {
@@ -134,8 +151,16 @@ router.get('/cycle/:id/items', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.put('/cycle/:id/items', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const cycleId = parseInt(req.params.id, 10);
     if (isNaN(cycleId)) return res.status(400).json({ error: 'Invalid cycle id' });
+
+    // Verify the cycle belongs to this org before mutating its items.
+    const [cycleRows] = await pool.execute(
+      `SELECT id FROM supermercado_cycles WHERE id = ? AND organization_id = ?`,
+      [cycleId, organizationId]
+    );
+    if ((cycleRows as any[]).length === 0) return res.status(404).json({ error: 'Cycle not found' });
 
     const updates: Array<{ product_id: number; to_buy?: number; requested_quantity?: number }> = req.body;
     if (!Array.isArray(updates) || updates.length === 0) {
@@ -169,6 +194,7 @@ router.put('/cycle/:id/items', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const cycleId = parseInt(req.params.id, 10);
     if (isNaN(cycleId)) return res.status(400).json({ error: 'Invalid cycle id' });
 
@@ -178,8 +204,8 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
     };
 
     const [cycleRows] = await pool.execute(
-      `${CYCLE_SELECT} WHERE c.id = ?`,
-      [cycleId]
+      `${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`,
+      [cycleId, organizationId]
     );
     const cycle = (cycleRows as any[])[0];
     if (!cycle) return res.status(404).json({ error: 'Cycle not found' });
@@ -198,12 +224,12 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
       }
       await pool.execute(
         `UPDATE supermercado_cycles
-         SET stage_id = (SELECT id FROM supermercado_stages WHERE name = ? LIMIT 1),
+         SET stage_id = (SELECT id FROM supermercado_stages WHERE name = ? AND organization_id = ? LIMIT 1),
              status_changed_at = UTC_TIMESTAMP(), last_reminder_at = NULL
-         WHERE id = ?`,
-        [to, cycleId]
+         WHERE id = ? AND organization_id = ?`,
+        [to, organizationId, cycleId, organizationId]
       );
-      const [updated] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ?`, [cycleId]);
+      const [updated] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
       // Fire WhatsApp notification (non-blocking)
       notifyStateChange(to, cycleId).catch(err => console.error('[WaliChat] notify error:', err));
       return res.json((updated as any[])[0]);
@@ -220,10 +246,10 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
       // 1. Close cycle
       await pool.execute(
         `UPDATE supermercado_cycles
-         SET stage_id = (SELECT id FROM supermercado_stages WHERE name = 'CLOSED' LIMIT 1),
+         SET stage_id = (SELECT id FROM supermercado_stages WHERE name = 'CLOSED' AND organization_id = ? LIMIT 1),
              closed_at = UTC_TIMESTAMP(), status_changed_at = UTC_TIMESTAMP(), last_reminder_at = NULL
-         WHERE id = ?`,
-        [cycleId]
+         WHERE id = ? AND organization_id = ?`,
+        [organizationId, cycleId, organizationId]
       );
 
       // 2. Create receipt
@@ -249,17 +275,18 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
         );
 
         // Update pending flag: not received → pending=1, received → pending=0
+        // item.product_id is client-supplied — scope the update to this org's products.
         const newPending = item.received_quantity === 0 ? 1 : 0;
         await pool.execute(
-          `UPDATE supermercado_products SET pending = ? WHERE id = ?`,
-          [newPending, item.product_id]
+          `UPDATE supermercado_products SET pending = ? WHERE id = ? AND organization_id = ?`,
+          [newPending, item.product_id, organizationId]
         );
 
         // Collect names of items not received
         if (item.received_quantity === 0) {
           const [pRows] = await pool.execute(
-            `SELECT name FROM supermercado_products WHERE id = ?`,
-            [item.product_id]
+            `SELECT name FROM supermercado_products WHERE id = ? AND organization_id = ?`,
+            [item.product_id, organizationId]
           );
           const pName = (pRows as Array<{ name: string }>)[0]?.name;
           if (pName) pendingNames.push(pName);
@@ -267,7 +294,7 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
       }
 
       // 4. Create new DRAFT cycle
-      const newCycle = await createDraftCycle();
+      const newCycle = await createDraftCycle(organizationId);
       // Fire WhatsApp notification for CLOSED (non-blocking)
       notifyStateChange('CLOSED', cycleId).catch(err => console.error('[WaliChat] notify error:', err));
       // If any items were not received, notify the group (non-blocking)
@@ -287,10 +314,12 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 // GET /api/supermercado/cycles  — todos los ciclos (admin)
 // ─────────────────────────────────────────────
-router.get('/cycles', async (_req: Request, res: Response) => {
+router.get('/cycles', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const [rows] = await pool.execute(
-      `${CYCLE_SELECT} ORDER BY c.id DESC LIMIT 50`
+      `${CYCLE_SELECT} WHERE c.organization_id = ? ORDER BY c.id DESC LIMIT 50`,
+      [organizationId]
     );
     res.json(rows);
   } catch (error) {
@@ -305,6 +334,7 @@ router.get('/cycles', async (_req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.post('/cycle/:id/snooze', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const cycleId = parseInt(req.params.id, 10);
     if (isNaN(cycleId)) return res.status(400).json({ error: 'Invalid cycle id' });
 
@@ -315,8 +345,8 @@ router.post('/cycle/:id/snooze', async (req: Request, res: Response) => {
 
     // Fetch cycle to get current status
     const [cycleRows] = await pool.execute(
-      `${CYCLE_SELECT} WHERE c.id = ?`,
-      [cycleId]
+      `${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`,
+      [cycleId, organizationId]
     );
     const cycle = (cycleRows as any[])[0];
     if (!cycle) return res.status(404).json({ error: 'Cycle not found' });
@@ -324,13 +354,13 @@ router.post('/cycle/:id/snooze', async (req: Request, res: Response) => {
     if (minutes === 0) {
       // Clear snooze
       await pool.execute(
-        `UPDATE supermercado_cycles SET snoozed_until = NULL WHERE id = ?`,
-        [cycleId]
+        `UPDATE supermercado_cycles SET snoozed_until = NULL WHERE id = ? AND organization_id = ?`,
+        [cycleId, organizationId]
       );
     } else {
       await pool.execute(
-        `UPDATE supermercado_cycles SET snoozed_until = DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MINUTE) WHERE id = ?`,
-        [minutes, cycleId]
+        `UPDATE supermercado_cycles SET snoozed_until = DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MINUTE) WHERE id = ? AND organization_id = ?`,
+        [minutes, cycleId, organizationId]
       );
       // Notify the WhatsApp group (non-blocking)
       const snoozedUntil = new Date(Date.now() + minutes * 60_000);
@@ -338,7 +368,7 @@ router.post('/cycle/:id/snooze', async (req: Request, res: Response) => {
         .catch(err => console.error('[Snooze] notify error:', err));
     }
 
-    const [rows] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ?`, [cycleId]);
+    const [rows] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
     res.json((rows as any[])[0]);
   } catch (error) {
     console.error('Error snoozing cycle:', error);
@@ -349,10 +379,12 @@ router.post('/cycle/:id/snooze', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 // GET /api/supermercado/sections  — todas las secciones
 // ─────────────────────────────────────────────
-router.get('/sections', async (_req: Request, res: Response) => {
+router.get('/sections', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const [rows] = await pool.execute(
-      `SELECT * FROM supermercado_sections ORDER BY sort_order`
+      `SELECT * FROM supermercado_sections WHERE organization_id = ? ORDER BY sort_order`,
+      [organizationId]
     );
     res.json(rows);
   } catch (error) {
@@ -367,6 +399,7 @@ router.get('/sections', async (_req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.get('/products/by-barcode/:code', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const code = req.params.code?.trim();
     if (!code) return res.status(400).json({ error: 'code is required' });
 
@@ -376,9 +409,9 @@ router.get('/products/by-barcode/:code', async (req: Request, res: Response) => 
        FROM supermercado_product_variants spv
        JOIN supermercado_products sp ON sp.id = spv.product_id
        JOIN supermercado_sections s ON s.id = sp.section_id
-       WHERE spv.barcode = ? AND spv.active = 1 AND sp.active = 1
+       WHERE spv.barcode = ? AND spv.active = 1 AND sp.active = 1 AND spv.organization_id = ?
        LIMIT 1`,
-      [code]
+      [code, organizationId]
     );
     const variant = (rows as any[])[0];
     if (!variant) return res.status(404).json({ found: false });
@@ -391,12 +424,14 @@ router.get('/products/by-barcode/:code', async (req: Request, res: Response) => 
 
 // GET /api/supermercado/products/all  — todos los productos (incl. inactivos)
 // ─────────────────────────────────────────────
-router.get('/products/all', async (_req: Request, res: Response) => {
+router.get('/products/all', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const [rows] = await pool.execute(
       `SELECT p.*, s.name AS section_name, s.sort_order AS section_sort_order
        FROM supermercado_products p
-       JOIN supermercado_sections s ON p.section_id = s.id       WHERE p.active = 1       ORDER BY s.sort_order, p.sort_order, p.name`
+       JOIN supermercado_sections s ON p.section_id = s.id       WHERE p.active = 1 AND p.organization_id = ?       ORDER BY s.sort_order, p.sort_order, p.name`,
+      [organizationId]
     );
     res.json(rows);
   } catch (error) {
@@ -410,6 +445,7 @@ router.get('/products/all', async (_req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.post('/products', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const {
       section_id,
       name,
@@ -425,18 +461,27 @@ router.post('/products', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'section_id and name are required' });
     }
 
+    // Verify the section belongs to this org before attaching a product to it.
+    const [sectionRows] = await pool.execute(
+      `SELECT id FROM supermercado_sections WHERE id = ? AND organization_id = ?`,
+      [section_id, organizationId]
+    );
+    if ((sectionRows as any[]).length === 0) {
+      return res.status(400).json({ error: 'Invalid section_id' });
+    }
+
     const [result] = await pool.execute(
       `INSERT INTO supermercado_products
-        (section_id, name, active, sort_order, default_quantity, frequency_days, pending, preferred_variant_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        (section_id, name, active, sort_order, default_quantity, frequency_days, pending, preferred_variant_id, organization_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [section_id, name.trim(), active ? 1 : 0, sort_order, default_quantity,
-       frequency_days ?? null, pending ? 1 : 0, preferred_variant_id ?? null]
+       frequency_days ?? null, pending ? 1 : 0, preferred_variant_id ?? null, organizationId]
     ) as any[];
 
     const [rows] = await pool.execute(
       `SELECT p.*, s.name AS section_name FROM supermercado_products p
-       JOIN supermercado_sections s ON p.section_id = s.id WHERE p.id = ?`,
-      [result.insertId]
+       JOIN supermercado_sections s ON p.section_id = s.id WHERE p.id = ? AND p.organization_id = ?`,
+      [result.insertId, organizationId]
     );
     res.status(201).json((rows as any[])[0]);
   } catch (error) {
@@ -450,6 +495,7 @@ router.post('/products', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.put('/products/:id', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) return res.status(400).json({ error: 'Invalid product id' });
 
@@ -462,6 +508,16 @@ router.put('/products/:id', async (req: Request, res: Response) => {
       frequency_days,
       pending,
     } = req.body;
+
+    if (section_id !== undefined) {
+      const [sectionRows] = await pool.execute(
+        `SELECT id FROM supermercado_sections WHERE id = ? AND organization_id = ?`,
+        [section_id, organizationId]
+      );
+      if ((sectionRows as any[]).length === 0) {
+        return res.status(400).json({ error: 'Invalid section_id' });
+      }
+    }
 
     const sets: string[] = [];
     const vals: any[] = [];
@@ -480,13 +536,13 @@ router.put('/products/:id', async (req: Request, res: Response) => {
 
     if (sets.length === 0) return res.status(400).json({ error: 'No fields to update' });
 
-    vals.push(id);
-    await pool.execute(`UPDATE supermercado_products SET ${sets.join(', ')} WHERE id = ?`, vals);
+    vals.push(id, organizationId);
+    await pool.execute(`UPDATE supermercado_products SET ${sets.join(', ')} WHERE id = ? AND organization_id = ?`, vals);
 
     const [rows] = await pool.execute(
       `SELECT p.*, s.name AS section_name FROM supermercado_products p
-       JOIN supermercado_sections s ON p.section_id = s.id WHERE p.id = ?`,
-      [id]
+       JOIN supermercado_sections s ON p.section_id = s.id WHERE p.id = ? AND p.organization_id = ?`,
+      [id, organizationId]
     );
     const updated = (rows as any[])[0];
     if (!updated) return res.status(404).json({ error: 'Product not found' });
@@ -500,9 +556,13 @@ router.put('/products/:id', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 // GET /api/supermercado/analytics  — estadísticas de pedidos para análisis predictivo
 // ─────────────────────────────────────────────
-router.get('/analytics', async (_req: Request, res: Response) => {
+router.get('/analytics', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
+
     // 1. Product-level stats (ahora agregado a nivel de producto genérico)
+    // ri/r/c are child tables joined transitively via p.id (globally-unique
+    // product ids), so restricting p.organization_id is sufficient scoping.
     const [productRows] = await pool.execute(
       `SELECT
          p.id,
@@ -530,11 +590,12 @@ router.get('/analytics', async (_req: Request, res: Response) => {
        LEFT JOIN supermercado_receipt_items ri ON ri.product_id = p.id
        LEFT JOIN supermercado_receipts r ON ri.receipt_id = r.id
        LEFT JOIN supermercado_cycles c ON r.cycle_id = c.id AND c.closed_at IS NOT NULL
-       WHERE p.active = 1
+       WHERE p.active = 1 AND p.organization_id = ?
        GROUP BY p.id, p.name, p.active, p.pending, p.frequency_days,
                 p.default_quantity, p.preferred_variant_id,
                 s.name, s.sort_order
-       ORDER BY s.sort_order, order_count DESC, p.sort_order`
+       ORDER BY s.sort_order, order_count DESC, p.sort_order`,
+      [organizationId]
     );
 
     // 2. Cycle-level stats (closed cycles only)
@@ -555,10 +616,11 @@ router.get('/analytics', async (_req: Request, res: Response) => {
        FROM supermercado_cycles c
        JOIN supermercado_receipts r ON r.cycle_id = c.id
        JOIN supermercado_receipt_items ri ON ri.receipt_id = r.id
-       WHERE c.closed_at IS NOT NULL
+       WHERE c.closed_at IS NOT NULL AND c.organization_id = ?
        GROUP BY c.id, c.created_at, c.closed_at
        ORDER BY c.id DESC
-       LIMIT 50`
+       LIMIT 50`,
+      [organizationId]
     );
 
     // 3. Gap analysis per product (days between consecutive orders)
@@ -570,7 +632,8 @@ router.get('/analytics', async (_req: Request, res: Response) => {
        FROM supermercado_receipt_items ri
        JOIN supermercado_receipts r ON ri.receipt_id = r.id
        JOIN supermercado_cycles c ON r.cycle_id = c.id
-       WHERE c.closed_at IS NOT NULL`
+       WHERE c.closed_at IS NOT NULL AND c.organization_id = ?`,
+      [organizationId]
     );
 
     // Compute avg gap per product in JS
@@ -619,8 +682,16 @@ router.get('/analytics', async (_req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.get('/products/:id/history', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) return res.status(400).json({ error: 'Invalid product id' });
+
+    // Verify the product belongs to this org before returning its history.
+    const [productRows] = await pool.execute(
+      `SELECT id FROM supermercado_products WHERE id = ? AND organization_id = ?`,
+      [id, organizationId]
+    );
+    if ((productRows as any[]).length === 0) return res.status(404).json({ error: 'Product not found' });
 
     const [rows] = await pool.execute(
       `SELECT
@@ -632,10 +703,10 @@ router.get('/products/:id/history', async (req: Request, res: Response) => {
        FROM supermercado_receipt_items ri
        JOIN supermercado_receipts r ON ri.receipt_id = r.id
        JOIN supermercado_cycles   c ON r.cycle_id    = c.id
-       WHERE ri.product_id = ?
+       WHERE ri.product_id = ? AND c.organization_id = ?
        ORDER BY c.closed_at DESC
        LIMIT 30`,
-      [id]
+      [id, organizationId]
     );
     res.json(rows);
   } catch (error) {
@@ -649,10 +720,11 @@ router.get('/products/:id/history', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────
 router.delete('/products/:id', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) return res.status(400).json({ error: 'Invalid product id' });
 
-    await pool.execute(`UPDATE supermercado_products SET active = 0 WHERE id = ?`, [id]);
+    await pool.execute(`UPDATE supermercado_products SET active = 0 WHERE id = ? AND organization_id = ?`, [id, organizationId]);
     res.json({ ok: true });
   } catch (error) {
     console.error('Error deleting product:', error);
@@ -665,15 +737,17 @@ router.delete('/products/:id', async (req: Request, res: Response) => {
 // ═════════════════════════════════════════════════════════════════════════════
 
 // GET /api/supermercado/variants  — todas las variantes activas con info del producto
-router.get('/variants', async (_req: Request, res: Response) => {
+router.get('/variants', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const [rows] = await pool.execute(
       `SELECT spv.*, sp.name AS product_name, sp.section_id, s.name AS section_name
        FROM supermercado_product_variants spv
-       JOIN supermercado_products sp ON sp.id = spv.product_id
+       JOIN supermercado_products sp ON sp.id = spv.product_id AND sp.organization_id = spv.organization_id
        JOIN supermercado_sections s ON s.id = sp.section_id
-       WHERE spv.active = 1 AND sp.active = 1
-       ORDER BY s.sort_order, sp.sort_order, spv.name`
+       WHERE spv.active = 1 AND sp.active = 1 AND spv.organization_id = ?
+       ORDER BY s.sort_order, sp.sort_order, spv.name`,
+      [organizationId]
     );
     res.json(rows);
   } catch (error) {
@@ -685,6 +759,7 @@ router.get('/variants', async (_req: Request, res: Response) => {
 // GET /api/supermercado/variants/by-product/:product_id  — variantes de un producto
 router.get('/variants/by-product/:product_id', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const product_id = parseInt(req.params.product_id, 10);
     if (isNaN(product_id)) return res.status(400).json({ error: 'Invalid product_id' });
 
@@ -692,9 +767,9 @@ router.get('/variants/by-product/:product_id', async (req: Request, res: Respons
       `SELECT spv.*, sp.name AS product_name
        FROM supermercado_product_variants spv
        JOIN supermercado_products sp ON sp.id = spv.product_id
-       WHERE spv.product_id = ? AND spv.active = 1
+       WHERE spv.product_id = ? AND spv.active = 1 AND spv.organization_id = ? AND sp.organization_id = ?
        ORDER BY spv.name`,
-      [product_id]
+      [product_id, organizationId, organizationId]
     );
     res.json(rows);
   } catch (error) {
@@ -706,6 +781,7 @@ router.get('/variants/by-product/:product_id', async (req: Request, res: Respons
 // GET /api/supermercado/variants/:id  — variante específica
 router.get('/variants/:id', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) return res.status(400).json({ error: 'Invalid variant id' });
 
@@ -714,8 +790,8 @@ router.get('/variants/:id', async (req: Request, res: Response) => {
        FROM supermercado_product_variants spv
        JOIN supermercado_products sp ON sp.id = spv.product_id
        JOIN supermercado_sections s ON s.id = sp.section_id
-       WHERE spv.id = ?`,
-      [id]
+       WHERE spv.id = ? AND spv.organization_id = ?`,
+      [id, organizationId]
     );
     const variant = (rows as any[])[0];
     if (!variant) return res.status(404).json({ error: 'Variant not found' });
@@ -729,6 +805,7 @@ router.get('/variants/:id', async (req: Request, res: Response) => {
 // POST /api/supermercado/variants  — crear variante
 router.post('/variants', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const {
       product_id,
       name,
@@ -747,10 +824,19 @@ router.post('/variants', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'product_id and name are required' });
     }
 
+    // Verify the parent product belongs to this org before attaching a variant to it.
+    const [productRows] = await pool.execute(
+      `SELECT id FROM supermercado_products WHERE id = ? AND organization_id = ?`,
+      [product_id, organizationId]
+    );
+    if ((productRows as any[]).length === 0) {
+      return res.status(400).json({ error: 'Invalid product_id' });
+    }
+
     const [result] = await pool.execute(
       `INSERT INTO supermercado_product_variants
-        (product_id, name, brand, barcode, pack_size, pack_size_unit, pack_size_base_value, pack_size_base_unit, max_price, preferred_store, active)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (product_id, name, brand, barcode, pack_size, pack_size_unit, pack_size_base_value, pack_size_base_unit, max_price, preferred_store, active, organization_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         product_id,
         name.trim(),
@@ -763,13 +849,14 @@ router.post('/variants', async (req: Request, res: Response) => {
         max_price ?? null,
         preferred_store?.trim() || null,
         active ? 1 : 0,
+        organizationId,
       ]
     ) as any[];
 
     const [rows] = await pool.execute(
       `SELECT spv.*, sp.name AS product_name FROM supermercado_product_variants spv
-       JOIN supermercado_products sp ON sp.id = spv.product_id WHERE spv.id = ?`,
-      [result.insertId]
+       JOIN supermercado_products sp ON sp.id = spv.product_id WHERE spv.id = ? AND spv.organization_id = ?`,
+      [result.insertId, organizationId]
     );
     res.status(201).json((rows as any[])[0]);
   } catch (error) {
@@ -781,6 +868,7 @@ router.post('/variants', async (req: Request, res: Response) => {
 // PUT /api/supermercado/variants/:id  — actualizar variante
 router.put('/variants/:id', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) return res.status(400).json({ error: 'Invalid variant id' });
 
@@ -813,13 +901,13 @@ router.put('/variants/:id', async (req: Request, res: Response) => {
 
     if (sets.length === 0) return res.status(400).json({ error: 'No fields to update' });
 
-    vals.push(id);
-    await pool.execute(`UPDATE supermercado_product_variants SET ${sets.join(', ')} WHERE id = ?`, vals);
+    vals.push(id, organizationId);
+    await pool.execute(`UPDATE supermercado_product_variants SET ${sets.join(', ')} WHERE id = ? AND organization_id = ?`, vals);
 
     const [rows] = await pool.execute(
       `SELECT spv.*, sp.name AS product_name FROM supermercado_product_variants spv
-       JOIN supermercado_products sp ON sp.id = spv.product_id WHERE spv.id = ?`,
-      [id]
+       JOIN supermercado_products sp ON sp.id = spv.product_id WHERE spv.id = ? AND spv.organization_id = ?`,
+      [id, organizationId]
     );
     const updated = (rows as any[])[0];
     if (!updated) return res.status(404).json({ error: 'Variant not found' });
@@ -833,10 +921,11 @@ router.put('/variants/:id', async (req: Request, res: Response) => {
 // DELETE /api/supermercado/variants/:id  — desactivar variante (soft-delete)
 router.delete('/variants/:id', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) return res.status(400).json({ error: 'Invalid variant id' });
 
-    await pool.execute(`UPDATE supermercado_product_variants SET active = 0 WHERE id = ?`, [id]);
+    await pool.execute(`UPDATE supermercado_product_variants SET active = 0 WHERE id = ? AND organization_id = ?`, [id, organizationId]);
     res.json({ ok: true });
   } catch (error) {
     console.error('Error deleting variant:', error);
@@ -845,4 +934,3 @@ router.delete('/variants/:id', async (req: Request, res: Response) => {
 });
 
 export default router;
-

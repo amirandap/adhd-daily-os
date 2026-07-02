@@ -9,10 +9,14 @@
 import { Router, Request, Response } from 'express';
 import { pool } from '../services/mysql.js';
 import { getWhatsappEnabled, setWhatsappEnabled } from '../services/scheduler.js';
+import { DEFAULT_ORGANIZATION_ID } from '../services/database.js';
 
 const router = Router();
 
 // ─── GET /scheduler-config ───────────────────────────────────
+// NOTE: whatsappEnabled lives in an in-memory flag (services/scheduler.js),
+// not in a DB table, so there is no organization_id to scope here. Left
+// as a single process-wide setting.
 router.get('/scheduler-config', (_req: Request, res: Response) => {
   res.json({ whatsappEnabled: getWhatsappEnabled() });
 });
@@ -28,10 +32,12 @@ router.put('/scheduler-config', (req: Request, res: Response) => {
 });
 
 // ─── GET /stages ─────────────────────────────────────────────
-router.get('/', async (_req: Request, res: Response) => {
+router.get('/', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const [rows] = await pool.execute(
-      `SELECT * FROM supermercado_stages ORDER BY id`
+      `SELECT * FROM supermercado_stages WHERE organization_id = ? ORDER BY id`,
+      [organizationId]
     );
     res.json(rows);
   } catch (err) {
@@ -43,9 +49,10 @@ router.get('/', async (_req: Request, res: Response) => {
 // ─── GET /stages/:name ───────────────────────────────────────
 router.get('/:name', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const [rows] = await pool.execute(
-      `SELECT * FROM supermercado_stages WHERE name = ?`,
-      [req.params.name.toUpperCase()]
+      `SELECT * FROM supermercado_stages WHERE name = ? AND organization_id = ?`,
+      [req.params.name.toUpperCase(), organizationId]
     );
     const list = rows as any[];
     if (list.length === 0) return res.status(404).json({ error: 'Stage not found' });
@@ -75,6 +82,7 @@ const ALLOWED_FIELDS = new Set([
 ]);
 
 router.put('/:name', async (req: Request, res: Response) => {
+  const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
   const name = req.params.name.toUpperCase();
   const body = req.body as Record<string, unknown>;
 
@@ -90,10 +98,10 @@ router.put('/:name', async (req: Request, res: Response) => {
 
   try {
     const setClauses = Object.keys(updates).map(k => `\`${k}\` = ?`).join(', ');
-    const values = [...Object.values(updates), name];
+    const values = [...Object.values(updates), name, organizationId];
 
     const [result] = await pool.execute(
-      `UPDATE supermercado_stages SET ${setClauses} WHERE name = ?`,
+      `UPDATE supermercado_stages SET ${setClauses} WHERE name = ? AND organization_id = ?`,
       values
     ) as any[];
 
@@ -102,8 +110,8 @@ router.put('/:name', async (req: Request, res: Response) => {
     }
 
     const [updated] = await pool.execute(
-      `SELECT * FROM supermercado_stages WHERE name = ?`,
-      [name]
+      `SELECT * FROM supermercado_stages WHERE name = ? AND organization_id = ?`,
+      [name, organizationId]
     );
     res.json((updated as any[])[0]);
   } catch (err) {

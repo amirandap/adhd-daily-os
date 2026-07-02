@@ -6,7 +6,11 @@ import { validateBody, schemas } from '../middleware/validation.js';
 
 const router = Router();
 
-const JWT_SECRET = process.env.JWT_SECRET || 'chichirutinas-dev-secret-change-in-prod';
+// No insecure fallback: middleware/auth.ts already refuses to boot if this is unset.
+if (!process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET env var is not configured.');
+}
+const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = '7d';
 
 // GET /api/auth/users — list users for the login screen (NO detailed auth needed, but requires API key which is checked globally)
@@ -28,7 +32,7 @@ router.post('/login', validateBody(schemas.loginData), async (req: Request, res:
     const { userId, pin } = req.body;
 
     const [rows] = await pool.execute(
-      `SELECT id, name, role, avatar_emoji, child_id, pin_hash FROM users WHERE id = ? AND active = TRUE`,
+      `SELECT id, name, role, avatar_emoji, child_id, organization_id, pin_hash FROM users WHERE id = ? AND active = TRUE`,
       [userId]
     ) as any[];
 
@@ -41,6 +45,7 @@ router.post('/login', validateBody(schemas.loginData), async (req: Request, res:
     const payload = {
       userId: user.id,
       childId: user.child_id,
+      organizationId: user.organization_id,
       role: user.role,
       name: user.name,
     };
@@ -55,6 +60,7 @@ router.post('/login', validateBody(schemas.loginData), async (req: Request, res:
         role: user.role,
         avatarEmoji: user.avatar_emoji,
         childId: user.child_id,
+        organizationId: user.organization_id,
       },
     });
   } catch (err) {

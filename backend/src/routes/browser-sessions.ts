@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { pool } from '../services/mysql.js';
 import { RowDataPacket, ResultSetHeader } from 'mysql2';
+import { DEFAULT_ORGANIZATION_ID } from '../services/database.js';
 
 interface DbBrowserSession extends RowDataPacket {
   id: number;
@@ -38,6 +39,7 @@ const router = Router();
 // POST /api/browser-sessions — Upsert a browser session
 router.post('/', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const body = req.body as SessionPayload;
 
     if (!body.fingerprint || typeof body.fingerprint !== 'string' || body.fingerprint.length > 64) {
@@ -45,10 +47,15 @@ router.post('/', async (req: Request, res: Response) => {
       return;
     }
 
-    // Check if session already exists
+    // Check if session already exists for this org.
+    // NOTE: `fingerprint` has a table-wide UNIQUE constraint (not scoped by
+    // organization_id, see create_browser_sessions.sql) — a device fingerprint
+    // is expected to belong to exactly one household/org, so this shouldn't
+    // collide in practice, but if the same fingerprint were ever seen under a
+    // different org the INSERT below would still fail on the unique key.
     const [existing] = await pool.execute<DbBrowserSession[]>(
-      'SELECT id FROM browser_sessions WHERE fingerprint = ?',
-      [body.fingerprint]
+      'SELECT id FROM browser_sessions WHERE fingerprint = ? AND organization_id = ?',
+      [body.fingerprint, organizationId]
     );
 
     if (existing.length > 0) {
@@ -66,7 +73,7 @@ router.post('/', async (req: Request, res: Response) => {
           max_touch_points = ?,
           last_seen_at = UTC_TIMESTAMP(),
           visit_count = visit_count + 1
-        WHERE fingerprint = ?`,
+        WHERE fingerprint = ? AND organization_id = ?`,
         [
           body.userAgent ?? null,
           body.screenWidth ?? null,
@@ -77,7 +84,8 @@ router.post('/', async (req: Request, res: Response) => {
           body.orientation ?? null,
           body.touchSupport ? 1 : 0,
           body.maxTouchPoints ?? 0,
-          body.fingerprint
+          body.fingerprint,
+          organizationId
         ]
       );
 
@@ -87,8 +95,8 @@ router.post('/', async (req: Request, res: Response) => {
       const [result] = await pool.execute<ResultSetHeader>(
         `INSERT INTO browser_sessions
           (fingerprint, user_agent, screen_width, screen_height, viewport_width, viewport_height,
-           device_pixel_ratio, orientation, touch_support, max_touch_points)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           device_pixel_ratio, orientation, touch_support, max_touch_points, organization_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           body.fingerprint,
           body.userAgent ?? null,
@@ -99,7 +107,8 @@ router.post('/', async (req: Request, res: Response) => {
           body.devicePixelRatio ?? null,
           body.orientation ?? null,
           body.touchSupport ? 1 : 0,
-          body.maxTouchPoints ?? 0
+          body.maxTouchPoints ?? 0,
+          organizationId
         ]
       );
 
@@ -112,10 +121,12 @@ router.post('/', async (req: Request, res: Response) => {
 });
 
 // GET /api/browser-sessions — List all sessions (debug/admin)
-router.get('/', async (_req: Request, res: Response) => {
+router.get('/', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const [rows] = await pool.execute<DbBrowserSession[]>(
-      `SELECT * FROM browser_sessions ORDER BY last_seen_at DESC`
+      `SELECT * FROM browser_sessions WHERE organization_id = ? ORDER BY last_seen_at DESC`,
+      [organizationId]
     );
     res.json(rows);
   } catch (err) {
@@ -127,6 +138,7 @@ router.get('/', async (_req: Request, res: Response) => {
 // PATCH /api/browser-sessions/:id/label — Set a descriptive label
 router.patch('/:id/label', async (req: Request, res: Response) => {
   try {
+    const organizationId = req.organizationId ?? DEFAULT_ORGANIZATION_ID;
     const { label } = req.body as { label: string };
     if (!label || typeof label !== 'string' || label.length > 100) {
       res.status(400).json({ error: 'label is required (max 100 chars)' });
@@ -134,8 +146,8 @@ router.patch('/:id/label', async (req: Request, res: Response) => {
     }
 
     const [result] = await pool.execute<ResultSetHeader>(
-      'UPDATE browser_sessions SET label = ? WHERE id = ?',
-      [label, req.params.id]
+      'UPDATE browser_sessions SET label = ? WHERE id = ? AND organization_id = ?',
+      [label, req.params.id, organizationId]
     );
 
     if (result.affectedRows === 0) {

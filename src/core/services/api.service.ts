@@ -275,7 +275,7 @@ export const TaskRepository = {
     return ApiClient.get<PricingConfigDTO>('/api/tasks/pricing-config');
   },
   updatePricingConfig: async (updates: Partial<PricingConfigDTO>): Promise<{ message: string }> => {
-    return ApiClient.put<{ message: string }, Partial<PricingConfigDTO>>('/api/tasks/pricing-config', updates);
+    return ApiClient.patch<{ message: string }, Partial<PricingConfigDTO>>('/api/tasks/pricing-config', updates);
   },
   /**
    * Dispara el algoritmo manualmente (botón "ejecutar ahora")
@@ -443,7 +443,7 @@ export const CategoryRepository = {
    * Actualiza una categoría existente
    */
   update: async (id: string, updates: Partial<Category>): Promise<Category> => {
-    return ApiClient.put<Category, Partial<Category>>(`/api/categories/${id}`, updates);
+    return ApiClient.patch<Category, Partial<Category>>(`/api/categories/${id}`, updates);
   },
   
   /**
