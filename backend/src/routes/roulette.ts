@@ -70,7 +70,7 @@ async function getTodayEntry(childId: number, date: string): Promise<DailyRoulet
  */
 router.get('/today', async (req: Request, res: Response) => {
   try {
-    const childId = DEFAULT_CHILD_ID;
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const today = getTodayUTC();
     const entry = await getTodayEntry(childId, today);
     if (!entry) {
@@ -88,9 +88,9 @@ router.get('/today', async (req: Request, res: Response) => {
  * Idempotent: if today's entry already exists it is returned unchanged.
  * Otherwise picks a random active incentive task and persists it.
  */
-router.post('/spin', async (_req: Request, res: Response) => {
+router.post('/spin', async (req: Request, res: Response) => {
   try {
-    const childId = DEFAULT_CHILD_ID;
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const today = getTodayUTC();
 
     // Idempotency: return existing entry if any
@@ -163,7 +163,7 @@ const completeRouletteSchema = z.object({
  */
 router.post('/complete', validateBody(completeRouletteSchema), async (req: Request, res: Response) => {
   try {
-    const childId = DEFAULT_CHILD_ID;
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const today = getTodayUTC();
     const { taskId, taskName, coins, difficultyFeedback } = req.body as {
       taskId: string;
@@ -198,7 +198,7 @@ router.post('/complete', validateBody(completeRouletteSchema), async (req: Reque
       timestamp: now,
       createdAt: now,
     });
-    await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
+    await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData, childId);
 
     // Mark roulette as completed
     await pool.execute(

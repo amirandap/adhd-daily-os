@@ -14,8 +14,9 @@ const router = Router();
 // GET /api/stats - Get user stats
 router.get('/', async (req: Request, res: Response) => {
   try {
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const records = await getAllRecords<UserStats>(TABLES.USER_STATS);
-    
+
     if (records.length === 0) {
       return res.json({
         totalCoins: 0,
@@ -26,9 +27,9 @@ router.get('/', async (req: Request, res: Response) => {
     }
 
     const stats = mapFields<any>(records[0]);
-    
+
     // activity_log is the single source of truth — filter by child_id
-    const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: DEFAULT_CHILD_ID });
+    const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: childId });
     
     res.json({
       totalCoins: availableCoins,

@@ -22,6 +22,7 @@ const router = Router();
  */
 router.get('/', async (req: Request, res: Response) => {
   try {
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const { date, type, mode } = req.query;
     const isHistory = mode === 'history';
     const limit  = req.query.limit  ? parseInt(req.query.limit  as string) : (isHistory ? 50 : 500);
@@ -30,7 +31,7 @@ router.get('/', async (req: Request, res: Response) => {
     // ── History mode: raw SQL with full control ──────────────────────────
     if (isHistory) {
       const whereParts: string[] = ['child_id = ?'];
-      const params: any[] = [DEFAULT_CHILD_ID];
+      const params: any[] = [childId];
 
       if (type === 'reward') {
         whereParts.push("type = 'reward'");
@@ -74,6 +75,7 @@ router.get('/', async (req: Request, res: Response) => {
         filterByFormula: filterFormula || undefined,
         sort: [{ field: 'timestamp', direction: 'desc' }],
         ...(limit < 500 ? { maxRecords: limit } : {}),
+        childId,
       }
     );
 

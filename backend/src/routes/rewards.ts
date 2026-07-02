@@ -67,6 +67,7 @@ const convertToReward = (record: { id: string; fields: any }): Reward => {
 // GET /api/rewards/price-history - Latest changes across all rewards (parental view)
 router.get('/price-history', async (req: Request, res: Response) => {
   try {
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const limit = Math.min(parseInt(String(req.query.limit ?? '50'), 10) || 50, 500);
     const [rows] = await pool.execute(
       `SELECT h.*, r.name AS reward_name, r.emoji AS reward_emoji
@@ -75,7 +76,7 @@ router.get('/price-history', async (req: Request, res: Response) => {
        WHERE h.child_id = ?
        ORDER BY h.applied_at DESC
        LIMIT ?`,
-      [DEFAULT_CHILD_ID, limit]
+      [childId, limit]
     );
     res.json((rows as any[]).map(row => mapFields<any>({ id: String(row.id), fields: row })));
   } catch (err) {
@@ -87,6 +88,7 @@ router.get('/price-history', async (req: Request, res: Response) => {
 // GET /api/rewards/:id/price-history - History for a single reward
 router.get('/:id/price-history', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const { id } = req.params;
     const limit = Math.min(parseInt(String(req.query.limit ?? '30'), 10) || 30, 200);
     const [rows] = await pool.execute(
@@ -94,7 +96,7 @@ router.get('/:id/price-history', validateParams(schemas.idParam), async (req: Re
        WHERE reward_id = ? AND child_id = ?
        ORDER BY applied_at DESC
        LIMIT ?`,
-      [id, DEFAULT_CHILD_ID, limit]
+      [id, childId, limit]
     );
     res.json((rows as any[]).map(row => mapFields<any>({ id: String(row.id), fields: row })));
   } catch (err) {
@@ -106,11 +108,13 @@ router.get('/:id/price-history', validateParams(schemas.idParam), async (req: Re
 // GET /api/rewards - Get all rewards (ordenados por precio: mayor a menor)
 router.get('/', async (req: Request, res: Response) => {
   try {
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     console.log('Fetching rewards from database...');
     const records = await getAllRecords<Reward>(TABLES.REWARDS, {
       sort: [
         { field: 'cost', direction: 'desc' }
-      ]
+      ],
+      childId
     });
 
     const rewards: Reward[] = records.map(convertToReward);
@@ -126,9 +130,10 @@ router.get('/', async (req: Request, res: Response) => {
 // GET /api/rewards/:id - Get reward by ID
 router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const { id } = req.params;
-    
-    const records = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id);
+
+    const records = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id, true, childId);
 
     if (records.length === 0) {
       return res.status(404).json({ error: 'Reward not found' });
@@ -146,6 +151,7 @@ router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Re
 // POST /api/rewards - Create new reward
 router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Response) => {
   try {
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const { id, name, type, cost, emoji, categoryId, dailyRedeemLimit, weeklyRedeemLimit, globalRedeemLimit } = req.body;
 
     if (!id || !name || !type || typeof cost !== 'number' || !emoji) {
@@ -153,7 +159,7 @@ router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Res
     }
 
     // Verificar si ya existe
-    const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id);
+    const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id, true, childId);
     if (existing.length > 0) {
       return res.status(409).json({ error: 'Reward with this ID already exists' });
     }
@@ -174,7 +180,7 @@ router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Res
       updatedAt: now
     });
     
-    await createRecord(TABLES.REWARDS, dbRecord);
+    await createRecord(TABLES.REWARDS, dbRecord, childId);
 
     res.status(201).json({ message: 'Reward created successfully' });
   } catch (error) {
@@ -186,6 +192,7 @@ router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Res
 // PUT /api/rewards/:id - Update reward
 router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardData), async (req: Request, res: Response) => {
   try {
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const { id } = req.params;
     const { name, type, cost, emoji, categoryId, haAction, dailyRedeemLimit, weeklyRedeemLimit, globalRedeemLimit } = req.body;
 
@@ -193,7 +200,7 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardD
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
-    const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id);
+    const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id, true, childId);
     if (existing.length === 0) {
       return res.status(404).json({ error: 'Reward not found' });
     }
@@ -214,7 +221,7 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardD
       updatedAt: now
     });
 
-    await updateRecord(TABLES.REWARDS, recordId, dbUpdate);
+    await updateRecord(TABLES.REWARDS, recordId, dbUpdate, false, childId);
 
     res.json({ message: 'Reward updated successfully' });
   } catch (error) {
@@ -226,16 +233,17 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardD
 // DELETE /api/rewards/:id - Delete reward
 router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const { id } = req.params;
 
-    const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id);
+    const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id, true, childId);
     if (existing.length === 0) {
       return res.status(404).json({ error: 'Reward not found' });
     }
 
     const recordId = existing[0].id;
 
-    await deleteRecord(TABLES.REWARDS, recordId);
+    await deleteRecord(TABLES.REWARDS, recordId, childId);
 
     res.json({ message: 'Reward deleted successfully' });
   } catch (error) {
@@ -247,10 +255,11 @@ router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res:
 // POST /api/rewards/:id/redeem - Redeem a reward
 router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const { id: rewardId } = req.params;
 
     // 1. Get reward info
-    const rewardRecords = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', rewardId);
+    const rewardRecords = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', rewardId, true, childId);
     if (rewardRecords.length === 0) {
       return res.status(404).json({ error: 'Reward not found' });
     }
@@ -262,8 +271,8 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     // 2. Check redeem limits before deducting coins
     // Query raw DB fields (snake_case) since the mapper may not include new columns yet
     const [rawReward] = await pool.execute(
-      `SELECT daily_redeem_limit, weekly_redeem_limit, global_redeem_limit FROM rewards WHERE id = ?`,
-      [rewardId]
+      `SELECT daily_redeem_limit, weekly_redeem_limit, global_redeem_limit FROM rewards WHERE id = ? AND child_id = ?`,
+      [rewardId, childId]
     ) as any[];
     const rawFields = (rawReward as any[])[0] ?? {};
     const dailyLimit: number | null = rawFields.daily_redeem_limit ?? null;
@@ -276,7 +285,7 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
          WHERE reward_id = ? AND child_id = ? AND type = 'reward'
            AND coins_change < 0
            AND DATE(timestamp) = CURDATE()`,
-        [rewardId, DEFAULT_CHILD_ID]
+        [rewardId, childId]
       ) as any[];
       const dailyCount = Number((dailyRows as any[])[0]?.cnt ?? 0);
       if (dailyCount >= dailyLimit) {
@@ -295,7 +304,7 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
          WHERE reward_id = ? AND child_id = ? AND type = 'reward'
            AND coins_change < 0
            AND timestamp >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)`,
-        [rewardId, DEFAULT_CHILD_ID]
+        [rewardId, childId]
       ) as any[];
       const weeklyCount = Number((weeklyRows as any[])[0]?.cnt ?? 0);
       if (weeklyCount >= weeklyLimit) {
@@ -313,7 +322,7 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
         `SELECT COUNT(*) AS cnt FROM activity_log
          WHERE reward_id = ? AND child_id = ? AND type = 'reward'
            AND coins_change < 0`,
-        [rewardId, DEFAULT_CHILD_ID]
+        [rewardId, childId]
       ) as any[];
       const globalCount = Number((globalRows as any[])[0]?.cnt ?? 0);
       if (globalCount >= globalLimit) {
@@ -330,7 +339,7 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     // First check is synchronous (in-memory Map) to catch concurrent requests that
     // arrive before any of them has written to the DB. DB check is the persistent
     // fallback for server restarts.
-    const cooldownKey = `${rewardId}:${DEFAULT_CHILD_ID}`;
+    const cooldownKey = `${rewardId}:${childId}`;
     const lastRedeemMs = redeemCooldownMap.get(cooldownKey) ?? 0;
     if (Date.now() - lastRedeemMs < COOLDOWN_MS) {
       return res.status(429).json({
@@ -346,7 +355,7 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
       `SELECT COUNT(*) AS cnt FROM activity_log
        WHERE reward_id = ? AND child_id = ? AND type = 'reward' AND action = 'redeem'
          AND timestamp > NOW() - INTERVAL 5 MINUTE`,
-      [rewardId, DEFAULT_CHILD_ID]
+      [rewardId, childId]
     ) as any[];
     const recentRedeems = Number((cooldownRows as any[])[0]?.cnt ?? 0);
     if (recentRedeems > 0) {
@@ -369,7 +378,7 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     const stats = statsRecords[0].fields;
 
     // 4. Calculate available coins from activity_log (source of truth)
-    const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: DEFAULT_CHILD_ID });
+    const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: childId });
 
     // 5. Check if user has enough coins
     if (availableCoins < cost) {
@@ -413,7 +422,7 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
       createdAt: now
     });
 
-    await createRecord<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
+    await createRecord<ActivityLog>(TABLES.ACTIVITY_LOG, activityData, childId);
 
     // ── Immediate price spike: ×1.5 on every redeem (anti-binge) ─────────────
     // Price is updated right now so the next redeem in the same session already
@@ -423,8 +432,8 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
       const MAX_MULTIPLIER    = 3.0;   // cap at 3× base_cost
 
       const [priceRows] = await pool.execute(
-        `SELECT cost, base_cost FROM rewards WHERE id = ?`,
-        [rewardId]
+        `SELECT cost, base_cost FROM rewards WHERE id = ? AND child_id = ?`,
+        [rewardId, childId]
       ) as any[];
       const pr = (priceRows as any[])[0];
 
@@ -438,15 +447,15 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
 
         if (newCost !== oldCost) {
           await pool.execute(
-            `UPDATE rewards SET cost = ?, price_trend = 'up', last_price_change = NOW() WHERE id = ?`,
-            [newCost, rewardId]
+            `UPDATE rewards SET cost = ?, price_trend = 'up', last_price_change = NOW() WHERE id = ? AND child_id = ?`,
+            [newCost, rewardId, childId]
           );
           // Audit trail
           await pool.execute(
             `INSERT INTO reward_price_history
                (reward_id, child_id, old_cost, new_cost, reason, delta)
              VALUES (?, ?, ?, ?, 'high_redemption', ?)`,
-            [rewardId, DEFAULT_CHILD_ID, oldCost, newCost,
+            [rewardId, childId, oldCost, newCost,
              ((newCost - oldCost) / oldCost).toFixed(4)]
           );
         }

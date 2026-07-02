@@ -361,12 +361,13 @@ export async function findRecordsByField<T extends FieldSet>(
   tableName: string,
   fieldName: string,
   value: string | number,
-  useCache: boolean = true
+  useCache: boolean = true,
+  childId?: number
 ): Promise<Records<T>> {
   const valueStr = typeof value === 'string' ? `"${value}"` : value;
   const formula = `{${fieldName}}=${valueStr}`;
-  
-  return await getAllRecords<T>(tableName, { filterByFormula: formula, useCache });
+
+  return await getAllRecords<T>(tableName, { filterByFormula: formula, useCache, childId });
 }
 
 /**
@@ -564,7 +565,7 @@ export async function updateRecords<T extends FieldSet>(
  */
 export async function createRecords<T extends FieldSet>(
   tableName: string,
-  records: Array<{ fields: Partial<T> }>
+  records: Array<{ fields: Partial<T>; childId?: number }>
 ): Promise<Records<T>> {
   const connection = await pool.getConnection();
   try {
@@ -573,7 +574,7 @@ export async function createRecords<T extends FieldSet>(
     const createdRecords: Records<T> = [];
 
     for (const record of records) {
-      const result = await createRecord<T>(tableName, record.fields);
+      const result = await createRecord<T>(tableName, record.fields, record.childId ?? DEFAULT_CHILD_ID);
       createdRecords.push(result);
     }
 

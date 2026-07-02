@@ -16,6 +16,7 @@ const router = Router();
 // Handler function for task completion
 const completeTaskHandler = async (req: Request, res: Response) => {
   try {
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const { taskId, taskName, coins, difficultyFeedback } = req.body;
 
     const now = getNowUTC();
@@ -32,7 +33,7 @@ const completeTaskHandler = async (req: Request, res: Response) => {
       createdAt: now
     });
 
-    await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
+    await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData, childId);
     // NOTE: activity_log is the single source of truth for coins.
     // No write to user_stats — balance is always SUM(coins_change) from activity_log.
 
@@ -54,10 +55,11 @@ router.post('/complete', validateBody(schemas.completeTask), completeTaskHandler
 // POST /api/progress/uncomplete - Mark task as incomplete
 router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Request, res: Response) => {
   try {
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const { taskId, taskName, coins } = req.body;
 
     // Guard: only allow uncomplete if balance won't go negative
-    const currentBalance = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: DEFAULT_CHILD_ID });
+    const currentBalance = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: childId });
     if (currentBalance < coins) {
       return res.status(400).json({
         error: 'Balance insuficiente para descompletar esta tarea',
@@ -79,7 +81,7 @@ router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Req
       createdAt: now
     });
 
-    await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData);
+    await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData, childId);
     // NOTE: activity_log is the single source of truth for coins.
 
     console.log('✅ Task uncompleted');
@@ -96,9 +98,11 @@ router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Req
 // GET /api/progress - Get all progress records from Activity_Log
 router.get('/', async (req: Request, res: Response) => {
   try {
+    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
     const records = await getAllRecords<ActivityLog>(TABLES.ACTIVITY_LOG, {
       filterByFormula: "{type} = 'task'",
-      sort: [{ field: 'timestamp', direction: 'desc' }]
+      sort: [{ field: 'timestamp', direction: 'desc' }],
+      childId
     });
 
     const progress = records.map(r => {
