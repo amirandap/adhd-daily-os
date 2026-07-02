@@ -10,7 +10,10 @@ CREATE TABLE IF NOT EXISTS `user` (
   `image` TEXT,
   `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  `role` VARCHAR(50) DEFAULT 'user'
+  `role` VARCHAR(50) DEFAULT 'user',
+  `banned` BOOLEAN DEFAULT FALSE,
+  `banReason` TEXT,
+  `banExpires` DATETIME
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `session` (
@@ -22,6 +25,8 @@ CREATE TABLE IF NOT EXISTS `session` (
   `ipAddress` VARCHAR(50),
   `userAgent` TEXT,
   `userId` VARCHAR(36) NOT NULL,
+  `impersonatedBy` VARCHAR(36),
+  `activeOrganizationId` VARCHAR(36),
   FOREIGN KEY (`userId`) REFERENCES `user`(`id`) ON DELETE CASCADE
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
@@ -86,3 +91,12 @@ CREATE TABLE IF NOT EXISTS `invitation` (
 -- Link organizations to existing children data
 ALTER TABLE children ADD COLUMN IF NOT EXISTS organization_id VARCHAR(36) DEFAULT NULL;
 ALTER TABLE children ADD COLUMN IF NOT EXISTS slug VARCHAR(100) DEFAULT NULL;
+
+-- Columns required by better-auth's admin/organization plugins, missing from
+-- the original CREATE TABLE statements above (safe to re-run on a DB that
+-- already has `user`/`session` from an earlier run of this migration).
+ALTER TABLE `user` ADD COLUMN IF NOT EXISTS `banned` BOOLEAN DEFAULT FALSE;
+ALTER TABLE `user` ADD COLUMN IF NOT EXISTS `banReason` TEXT;
+ALTER TABLE `user` ADD COLUMN IF NOT EXISTS `banExpires` DATETIME;
+ALTER TABLE `session` ADD COLUMN IF NOT EXISTS `impersonatedBy` VARCHAR(36);
+ALTER TABLE `session` ADD COLUMN IF NOT EXISTS `activeOrganizationId` VARCHAR(36);

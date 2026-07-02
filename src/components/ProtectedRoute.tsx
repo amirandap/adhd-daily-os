@@ -8,7 +8,7 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) {
-  const { isAuthenticated, isLoading, user } = useAuth();
+  const { isAuthenticated, isLoading, user, betterAuthSession } = useAuth();
 
   if (isLoading) {
     return (
@@ -22,7 +22,14 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
     return <Navigate to="/login" replace />;
   }
 
-  if (requiredRole && user?.role !== requiredRole) {
+  // better-auth sessions (email/password login) only exist for parents — kids
+  // never sign up that way — so any better-auth session satisfies "parent".
+  // The legacy `user.role` field covers the PIN-login path instead.
+  const hasRequiredRole =
+    user?.role === requiredRole ||
+    (requiredRole === 'parent' && !!betterAuthSession?.user);
+
+  if (requiredRole && !hasRequiredRole) {
     return <Navigate to="/" replace />;
   }
 
