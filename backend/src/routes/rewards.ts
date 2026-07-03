@@ -1,7 +1,6 @@
 import { Router, Request, Response } from 'express';
 import {
   TABLES,
-  DEFAULT_CHILD_ID,
   getAllRecords,
   findRecordsByField,
   createRecord,
@@ -10,13 +9,14 @@ import {
   sumField,
   pool,
   type ActivityLog,
-  type UserStats
+  type ChildStats
 } from '../services/database.js';
 import type { Reward } from '../types.js';
 import { getNowUTC } from '../utils/dateUtils.js';
 import { HomeAssistantService } from '../services/homeassistant.service.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
 import { mapFields, toSnakeCase } from '../utils/mappers.js';
+import { isDuplicateKeyError } from '../utils/dbErrors.js';
 
 const router = Router();
 
@@ -67,7 +67,7 @@ const convertToReward = (record: { id: string; fields: any }): Reward => {
 // GET /api/rewards/price-history - Latest changes across all rewards (parental view)
 router.get('/price-history', async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const limit = Math.min(parseInt(String(req.query.limit ?? '50'), 10) || 50, 500);
     const [rows] = await pool.execute(
       `SELECT h.*, r.name AS reward_name, r.emoji AS reward_emoji
@@ -88,7 +88,7 @@ router.get('/price-history', async (req: Request, res: Response) => {
 // GET /api/rewards/:id/price-history - History for a single reward
 router.get('/:id/price-history', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const { id } = req.params;
     const limit = Math.min(parseInt(String(req.query.limit ?? '30'), 10) || 30, 200);
     const [rows] = await pool.execute(
@@ -108,7 +108,7 @@ router.get('/:id/price-history', validateParams(schemas.idParam), async (req: Re
 // GET /api/rewards - Get all rewards (ordenados por precio: mayor a menor)
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     console.log('Fetching rewards from database...');
     const records = await getAllRecords<Reward>(TABLES.REWARDS, {
       sort: [
@@ -130,7 +130,7 @@ router.get('/', async (req: Request, res: Response) => {
 // GET /api/rewards/:id - Get reward by ID
 router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const { id } = req.params;
 
     const records = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id, true, childId);
@@ -151,7 +151,7 @@ router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Re
 // POST /api/rewards - Create new reward
 router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const { id, name, type, cost, emoji, categoryId, dailyRedeemLimit, weeklyRedeemLimit, globalRedeemLimit } = req.body;
 
     if (!id || !name || !type || typeof cost !== 'number' || !emoji) {
@@ -184,6 +184,11 @@ router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Res
 
     res.status(201).json({ message: 'Reward created successfully' });
   } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      // id is unique table-wide, not just per-child — this id is already
+      // taken by a different child/family.
+      return res.status(409).json({ error: 'Reward with this ID already exists' });
+    }
     console.error('Error creating reward in database:', error);
     res.status(500).json({ error: 'Failed to create reward' });
   }
@@ -192,7 +197,7 @@ router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Res
 // PUT /api/rewards/:id - Update reward
 router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardData), async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const { id } = req.params;
     const { name, type, cost, emoji, categoryId, haAction, dailyRedeemLimit, weeklyRedeemLimit, globalRedeemLimit } = req.body;
 
@@ -233,7 +238,7 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardD
 // DELETE /api/rewards/:id - Delete reward
 router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const { id } = req.params;
 
     const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id, true, childId);
@@ -255,7 +260,7 @@ router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res:
 // POST /api/rewards/:id/redeem - Redeem a reward
 router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
-    const childId = (req as any).childId ?? DEFAULT_CHILD_ID;
+    const childId = req.childId!;
     const { id: rewardId } = req.params;
 
     // 1. Get reward info
@@ -368,14 +373,9 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
       });
     }
 
-    // 3. Get current stats
-    const statsRecords = await getAllRecords<UserStats>(TABLES.USER_STATS);
-    
-    if (statsRecords.length === 0) {
-      return res.status(500).json({ error: 'User stats not found' });
-    }
-
-    const stats = statsRecords[0].fields;
+    // 3. Get current stats (per-child, multi-tenant)
+    const statsRecords = await getAllRecords<ChildStats>(TABLES.CHILD_STATS, { childId });
+    const stats = statsRecords[0]?.fields ?? { tasks_completed: 0, current_streak: 0 };
 
     // 4. Calculate available coins from activity_log (source of truth)
     const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: childId });

@@ -8,25 +8,25 @@
 
 import { Router, Request, Response } from 'express';
 import { pool } from '../services/mysql.js';
-import { getWhatsappEnabled, setWhatsappEnabled } from '../services/scheduler.js';
+import { getWhatsappEnabledForOrg, setWhatsappEnabledForOrg } from '../services/scheduler.js';
 
 const router = Router();
 
 // ─── GET /scheduler-config ───────────────────────────────────
-// NOTE: whatsappEnabled lives in an in-memory flag (services/scheduler.js),
-// not in a DB table, so there is no organization_id to scope here. Left
-// as a single process-wide setting.
-router.get('/scheduler-config', (_req: Request, res: Response) => {
-  res.json({ whatsappEnabled: getWhatsappEnabled() });
+router.get('/scheduler-config', async (req: Request, res: Response) => {
+  const organizationId = req.organizationId!;
+  const whatsappEnabled = await getWhatsappEnabledForOrg(organizationId);
+  res.json({ whatsappEnabled });
 });
 
 // ─── PUT /scheduler-config ───────────────────────────────────
-router.put('/scheduler-config', (req: Request, res: Response) => {
+router.put('/scheduler-config', async (req: Request, res: Response) => {
+  const organizationId = req.organizationId!;
   const { whatsappEnabled } = req.body as { whatsappEnabled?: boolean };
   if (typeof whatsappEnabled !== 'boolean') {
     return res.status(400).json({ error: 'whatsappEnabled debe ser boolean' });
   }
-  setWhatsappEnabled(whatsappEnabled);
+  await setWhatsappEnabledForOrg(organizationId, whatsappEnabled);
   res.json({ whatsappEnabled });
 });
 

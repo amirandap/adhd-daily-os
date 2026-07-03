@@ -3,7 +3,7 @@
 -- ============================================
 CREATE TABLE IF NOT EXISTS punishments (
   id VARCHAR(36) PRIMARY KEY,
-  child_id INT NOT NULL,
+  child_id BIGINT UNSIGNED NOT NULL,
   name VARCHAR(255) NOT NULL,
   emoji VARCHAR(10) NOT NULL DEFAULT '⚠️',
   cost INT NOT NULL DEFAULT 5,
@@ -37,7 +37,7 @@ ALTER TABLE activity_log MODIFY COLUMN type ENUM('task', 'reward', 'punishment')
 -- ============================================
 CREATE TABLE IF NOT EXISTS users (
   id INT PRIMARY KEY AUTO_INCREMENT,
-  child_id INT DEFAULT NULL COMMENT 'NULL for parent users',
+  child_id BIGINT UNSIGNED DEFAULT NULL COMMENT 'NULL for parent users',
   name VARCHAR(100) NOT NULL,
   role ENUM('child', 'parent') NOT NULL,
   pin_hash VARCHAR(255) NOT NULL COMMENT 'bcrypt hash of 4-digit PIN',
