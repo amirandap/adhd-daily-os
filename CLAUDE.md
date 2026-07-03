@@ -70,8 +70,10 @@ El CI en PRs corre solo lint+build (sin deploy) — `.github/workflows/ci.yml`.
 
 | child_id | nombre | notas |
 |----------|--------|-------|
-| 1 | Demo Child | Solo 2 movimientos huérfanos (24 mayo 2026). Ignorar. |
-| 2 | **Chichi** | **Producción real.** `DEFAULT_CHILD_ID=2` en el `.env` del servidor. |
+| 1 | Demo Child | Solo 2 movimientos huérfanos (24 mayo 2026). `active=FALSE` (jul 2026) para que no compita como "hijo por defecto" del org de Chichi. Ignorar. |
+| 2 | **Chichi** | **Producción real.** Único hijo `active=TRUE` en el org de Chichi. |
+
+`DEFAULT_CHILD_ID` (env var) ya no existe — el fallback fue eliminado de `mysql.ts` (jul 2026). La resolución de child ahora es: JWT legacy → sesión better-auth resuelta contra el único hijo `active=TRUE` del org (sin default si hay 0 o >1). Ver `middleware/auth.ts`'s `resolveChildIdFromSession`.
 
 Siempre verificar con: `SELECT child_id, COUNT(*), SUM(coins_change) FROM activity_log GROUP BY child_id`
 

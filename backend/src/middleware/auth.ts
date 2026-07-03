@@ -104,10 +104,12 @@ export const requireOrganization = async (req: Request, res: Response, next: Nex
  * Resolves childId for a request with no legacy JWT, from the better-auth
  * session (parent login via email+password). A better-auth session only
  * carries an organizationId, not a childId directly — so this resolves the
- * session's organization (active org, or first membership) and then picks
- * that organization's first active child, mirroring the defaultChildId
- * logic in routes/family.ts. Returns undefined if there's no session, no
- * resolvable organization, or the organization has no active children yet.
+ * session's organization (active org, or first membership) and looks up its
+ * active children. There is no default child: if the organization has zero
+ * active children (not onboarded yet) or more than one (ambiguous — picking
+ * one silently could show a parent the wrong kid's data), this returns
+ * undefined rather than guessing, mirroring routes/family.ts's
+ * defaultChildId. Only resolves automatically when exactly one exists.
  */
 export const resolveChildIdFromSession = async (req: Request): Promise<number | undefined> => {
   try {
@@ -125,10 +127,11 @@ export const resolveChildIdFromSession = async (req: Request): Promise<number | 
     if (!organizationId) return undefined;
 
     const [childRows] = await pool.execute(
-      'SELECT id FROM children WHERE organization_id = ? AND active = TRUE ORDER BY id ASC LIMIT 1',
+      'SELECT id FROM children WHERE organization_id = ? AND active = TRUE',
       [organizationId]
     ) as any[];
-    return childRows[0]?.id;
+    if (childRows.length !== 1) return undefined;
+    return childRows[0].id;
   } catch {
     // No valid session, or db error — treat as unauthenticated.
     return undefined;

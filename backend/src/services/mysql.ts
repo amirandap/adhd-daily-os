@@ -15,13 +15,6 @@ export type FieldSet = Record<string, any>;
 // CONFIGURACIÓN DE CONEXIÓN Y MULTI-TENANT
 // =====================================================
 
-/**
- * MULTI-TENANT: child_id por defecto
- * TEMPORAL: Hasta implementar autenticación, usar child_id = 1
- * Todos los datos se asocian a este niño demo.
- */
-export const DEFAULT_CHILD_ID = parseInt(process.env.DEFAULT_CHILD_ID || '1');
-
 export const pool = mysql.createPool({
   host: process.env.MYSQL_HOST || 'localhost',
   port: parseInt(process.env.MYSQL_PORT || '3306'),
@@ -213,16 +206,21 @@ export interface ActivityLog extends FieldSet {
 function convertFormulaToWhere(
   formula: string,
   tableName?: string,
-  childId: number = DEFAULT_CHILD_ID
+  childId?: number
 ): string {
+  const isMultiTenant = !!tableName && MULTI_TENANT_TABLES.includes(tableName as any);
+
   if (!formula) {
     // Si no hay formula pero la tabla es multi-tenant, agregar child_id
-    if (tableName && MULTI_TENANT_TABLES.includes(tableName as any)) {
+    if (isMultiTenant) {
+      if (childId === undefined) {
+        throw new Error(`childId is required for multi-tenant table "${tableName}"`);
+      }
       return `child_id = ${childId}`;
     }
     return '';
   }
-  
+
   let whereClause = formula
     .replace(/{([^}]+)}/g, '$1') // Quitar llaves
     .replace(/AND\(([^)]+)\)/gi, (_, inner) => {
@@ -233,9 +231,12 @@ function convertFormulaToWhere(
     });
 
   // Inyectar child_id si la tabla es multi-tenant
-  if (tableName && MULTI_TENANT_TABLES.includes(tableName as any)) {
+  if (isMultiTenant) {
     // Si ya tiene child_id en la formula, no agregar
     if (!/child_id\s*[=<>]/i.test(whereClause)) {
+      if (childId === undefined) {
+        throw new Error(`childId is required for multi-tenant table "${tableName}"`);
+      }
       whereClause = `child_id = ${childId} AND (${whereClause})`;
     }
   }
@@ -309,7 +310,7 @@ export async function getAllRecords<T extends FieldSet>(
   }
 ): Promise<Records<T>> {
   const useCache = options?.useCache !== false;
-  const childId = options?.childId ?? DEFAULT_CHILD_ID;
+  const childId = options?.childId;
   const cacheKey = getCacheKey(tableName, 'getAll', { ...options, childId });
 
   // Check cache first
@@ -400,15 +401,18 @@ export async function findRecordsByField<T extends FieldSet>(
 export async function createRecord<T extends FieldSet>(
   tableName: string,
   fields: Partial<T>,
-  childId: number = DEFAULT_CHILD_ID
+  childId?: number
 ): Promise<DatabaseRecord<T>> {
   const connection = await pool.getConnection();
   try {
     const safeTableName = escapeTableName(tableName);
-    
+
     // Inyectar child_id si la tabla es multi-tenant
     const fieldsToInsert = { ...fields };
     if (MULTI_TENANT_TABLES.includes(tableName as any) && !('child_id' in fieldsToInsert)) {
+      if (childId === undefined) {
+        throw new Error(`childId is required for multi-tenant table "${tableName}"`);
+      }
       (fieldsToInsert as any).child_id = childId;
     }
     
@@ -445,14 +449,17 @@ export async function updateRecord<T extends FieldSet>(
   recordId: string,
   fields: Partial<T>,
   _useBatch: boolean = false, // Se mantiene por compatibilidad pero se ignora
-  childId: number = DEFAULT_CHILD_ID
+  childId?: number
 ): Promise<DatabaseRecord<T>> {
   const connection = await pool.getConnection();
   try {
     const safeTableName = escapeTableName(tableName);
-    
+
     // Verificar que el registro pertenece al child_id correcto (seguridad multi-tenant)
     if (MULTI_TENANT_TABLES.includes(tableName as any)) {
+      if (childId === undefined) {
+        throw new Error(`childId is required for multi-tenant table "${tableName}"`);
+      }
       const [checkRows] = await connection.execute(
         `SELECT id FROM ${safeTableName} WHERE id = ? AND child_id = ?`,
         [recordId, childId]
@@ -512,18 +519,21 @@ export const updateRecordDebounced = debounceAsync(updateRecord, 1000);
 export async function deleteRecord(
   tableName: string,
   recordId: string,
-  childId: number = DEFAULT_CHILD_ID
+  childId?: number
 ): Promise<DatabaseRecord<FieldSet>> {
   const connection = await pool.getConnection();
   try {
     const safeTableName = escapeTableName(tableName);
-    
+
     // Obtener antes de borrar
     let whereClause = 'WHERE id = ?';
     const params: any[] = [recordId];
-    
+
     // Verificar child_id si es tabla multi-tenant (seguridad)
     if (MULTI_TENANT_TABLES.includes(tableName as any)) {
+      if (childId === undefined) {
+        throw new Error(`childId is required for multi-tenant table "${tableName}"`);
+      }
       whereClause += ' AND child_id = ?';
       params.push(childId);
     }
@@ -597,7 +607,7 @@ export async function createRecords<T extends FieldSet>(
     const createdRecords: Records<T> = [];
 
     for (const record of records) {
-      const result = await createRecord<T>(tableName, record.fields, record.childId ?? DEFAULT_CHILD_ID);
+      const result = await createRecord<T>(tableName, record.fields, record.childId);
       createdRecords.push(result);
     }
 

@@ -31,10 +31,11 @@ router.get('/:slug', async (req: Request, res: Response) => {
       slug: org.slug,
       logo: org.logo,
       children: childRows,
-      // defaultChildId: first active child in this org, or null if none exist yet
-      // (no cross-tenant fallback — a stale global default would point at a
-      // different organization's child).
-      defaultChildId: (childRows as any[])[0]?.id ?? null,
+      // defaultChildId: only set when unambiguous (exactly one active child).
+      // With zero (not onboarded yet) or multiple (a real second child), there
+      // is no default — guessing one would silently show the wrong kid's
+      // data. Callers with multiple children must select one explicitly.
+      defaultChildId: (childRows as any[]).length === 1 ? (childRows as any[])[0].id : null,
     });
   } catch (err) {
     console.error('Error resolving family slug:', err);
