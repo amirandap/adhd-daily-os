@@ -150,6 +150,10 @@ jobs:
             set -e
             cd /opt/chichirutinas/backend
 
+            # Refresh .env from Doppler (fuente de verdad viva)
+            export DOPPLER_TOKEN=$(cat /etc/doppler/repos.token)
+            doppler secrets get CHICHIRUTINAS_BACKEND_ENV --plain --project repos --config prd > .env.tmp 2>/dev/null && mv .env.tmp .env || echo "WARN: doppler fetch falló, usando .env existente"
+
             # Install/update production deps only (no rebuild)
             npm ci --omit=dev
 
