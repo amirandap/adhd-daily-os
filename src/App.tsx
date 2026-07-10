@@ -77,14 +77,14 @@ function App() {
             <Route path="/" element={<RootRoute />} />
             
             {/* Rutas de modales via URL — abren MVPView con modal activo */}
-            <Route path="/tienda" element={<MVPView />} />
-            <Route path="/tienda/premios" element={<MVPView />} />
-            
+            <Route path="/tienda" element={<ProtectedRoute><MVPView /></ProtectedRoute>} />
+            <Route path="/tienda/premios" element={<ProtectedRoute><MVPView /></ProtectedRoute>} />
+
             {/* Timeline con tareas estáticas */}
-            <Route path="/timeline" element={<TimelineView />} />
-            
+            <Route path="/timeline" element={<ProtectedRoute><TimelineView /></ProtectedRoute>} />
+
             {/* Nuevo timeline con calendario ICS */}
-            <Route path="/calendario" element={<CalendarTimelineView />} />
+            <Route path="/calendario" element={<ProtectedRoute><CalendarTimelineView /></ProtectedRoute>} />
             
             {/* Ruta para papá/mamá - timeline */}
             <Route path="/papa" element={<ProtectedRoute requiredRole="parent"><PapaView /></ProtectedRoute>} />
@@ -121,7 +121,7 @@ function App() {
             <Route path="/:slug" element={<SlugView />} />
 
             {/* Fallback a la ruta principal */}
-            <Route path="*" element={<MVPView />} />
+            <Route path="*" element={<ProtectedRoute><MVPView /></ProtectedRoute>} />
           </Routes>
         </Suspense>
       </Router>

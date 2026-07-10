@@ -26,6 +26,14 @@ import type {
 import { environment } from '../config/environment';
 import { Logger } from '../../utils/logger';
 
+/**
+ * Evento global disparado cuando el backend responde 401. AuthContext lo
+ * escucha para limpiar el token legacy y volver a mostrar el login — sin
+ * esto, cada query de React Query reintentaba contra un token vencido
+ * indefinidamente en vez de invitar a iniciar sesión de nuevo.
+ */
+export const AUTH_EXPIRED_EVENT = 'chichi:auth-expired';
+
 class ApiServiceClass {
   private readonly baseUrl: string = environment.apiUrl;
   private readonly apiKey: string = import.meta.env.VITE_API_KEY || '';
@@ -116,6 +124,9 @@ class ApiServiceClass {
       });
 
       if (!response.ok) {
+        if (response.status === 401) {
+          window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+        }
         throw new Error(await this.extractErrorMessage(response));
       }
 
@@ -137,6 +148,9 @@ class ApiServiceClass {
       });
 
       if (!response.ok) {
+        if (response.status === 401) {
+          window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+        }
         throw new Error(await this.extractErrorMessage(response));
       }
 
@@ -158,6 +172,9 @@ class ApiServiceClass {
       });
 
       if (!response.ok) {
+        if (response.status === 401) {
+          window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+        }
         throw new Error(await this.extractErrorMessage(response));
       }
 
@@ -178,6 +195,9 @@ class ApiServiceClass {
       });
 
       if (!response.ok) {
+        if (response.status === 401) {
+          window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+        }
         throw new Error(await this.extractErrorMessage(response));
       }
 
@@ -199,6 +219,9 @@ class ApiServiceClass {
       });
 
       if (!response.ok) {
+        if (response.status === 401) {
+          window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+        }
         throw new Error(await this.extractErrorMessage(response));
       }
 

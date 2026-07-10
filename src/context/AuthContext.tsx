@@ -1,6 +1,7 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 import type { AuthUser } from '../models/interfaces';
 import { authClient } from '../core/services/auth-client';
+import { AUTH_EXPIRED_EVENT } from '../core/services/api.service';
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -41,10 +42,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(userData);
   };
 
-  const logout = async () => {
+  // Drops the legacy PIN token without touching the better-auth session — a
+  // 401 from an expired/invalid child token has nothing to do with a
+  // parent's cookie-based session, so it must not sign that out too.
+  const clearLegacyAuth = useCallback(() => {
     localStorage.removeItem('authUser');
     localStorage.removeItem('authToken');
     setUser(null);
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener(AUTH_EXPIRED_EVENT, clearLegacyAuth);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, clearLegacyAuth);
+  }, [clearLegacyAuth]);
+
+  const logout = async () => {
+    clearLegacyAuth();
     // Also sign out from better-auth
     await authClient.signOut();
   };

@@ -16,8 +16,14 @@ const defaultQueryConfig = {
     // Tiempo que los datos se mantienen en cache antes de ser garbage collected
     gcTime: 1000 * 60 * 10, // 10 minutos (anteriormente cacheTime)
     
-    // Re-intentos en caso de error
-    retry: 2,
+    // Re-intentos en caso de error. Un 401 no se arregla reintentando —
+    // ApiService ya disparó AUTH_EXPIRED_EVENT para forzar el re-login,
+    // así que insistir aquí solo genera ráfagas de requests contra un
+    // token que ya sabemos que es inválido.
+    retry: (failureCount: number, error: unknown) => {
+      if (error instanceof Error && error.message === 'Unauthorized') return false;
+      return failureCount < 2;
+    },
     retryDelay: (attemptIndex: number) => Math.min(1000 * 2 ** attemptIndex, 30000),
     
     // Refetch automático en diferentes situaciones
