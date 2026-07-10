@@ -11,7 +11,12 @@ if (!process.env.JWT_SECRET) {
   throw new Error('JWT_SECRET env var is not configured.');
 }
 const JWT_SECRET = process.env.JWT_SECRET;
-const JWT_EXPIRES_IN = '7d';
+// No expiry: child PIN logins are infrequent (once every few weeks), and a
+// silent 401 lockout on expiry — with no re-login prompt in the UI — left
+// Chichi unable to use the app for over a week without anyone noticing
+// (see activity_log gap 2026-07-02 to 2026-07-10). Revoking access now means
+// rotating JWT_SECRET (invalidates all tokens) or adding a denylist, not a
+// per-token expiry.
 
 // GET /api/auth/users — list users for the login screen (NO detailed auth needed, but requires API key which is checked globally)
 router.get('/users', async (_req: Request, res: Response) => {
@@ -50,7 +55,7 @@ router.post('/login', validateBody(schemas.loginData), async (req: Request, res:
       name: user.name,
     };
 
-    const token = jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+    const token = jwt.sign(payload, JWT_SECRET);
 
     res.json({
       token,
