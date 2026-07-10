@@ -42,10 +42,13 @@ ssh docean_ubuntu "pm2 reload ecosystem.config.cjs"
 
 ## CI/CD — GitHub Actions
 
-Push a `main` → `.github/workflows/deploy.yml`:
+⚠️ **Desde 2026-07-10, GitHub Actions se quedó sin créditos en esta cuenta.** Un `git push origin main` NO garantiza que se despliegue — el job puede quedar en cola o fallar en silencio, dejando cambios commiteados pero no en producción. **Seguir commiteando/pusheando siempre** (historial de git), pero desplegar manualmente por SSH y verificar en el servidor. Ver "Deploy manual" abajo.
+
+Push a `main` → `.github/workflows/deploy.yml` (cuando SÍ hay créditos):
 1. Build frontend (lint + typecheck + vite build) → artifact `frontend-dist`
 2. Build backend (typecheck + tsc) → artifact `backend-dist`
-3. rsync artifacts al servidor → `npm ci --omit=dev` → `pm2 reload` → health check
+3. Antes de reiniciar, el job **refresca `backend/.env` jalándolo de Doppler** (`doppler secrets get CHICHIRUTINAS_BACKEND_ENV --project repos --config prd`) — un `.env` editado a mano en el servidor se pierde en el próximo deploy si no se actualiza también en Doppler.
+4. rsync artifacts al servidor → `npm ci --omit=dev` → `pm2 reload` → health check
 
 **Secrets en GitHub (todos configurados):**
 
@@ -58,6 +61,34 @@ Push a `main` → `.github/workflows/deploy.yml`:
 | `VITE_API_KEY` | mismo valor que `API_SECRET` en backend/.env |
 
 El CI en PRs corre solo lint+build (sin deploy) — `.github/workflows/ci.yml`.
+
+### Deploy manual (mientras no haya créditos de Actions)
+
+```bash
+# 1. Backend (si cambió)
+cd backend && npm run build
+
+# 2. Frontend — NUNCA escribir la key en .env.production (está trackeado en
+#    git pese al patrón .env.* en .gitignore — un archivo ya trackeado antes
+#    de agregar la regla no se ignora retroactivamente). Inyectar por shell:
+VITE_API_KEY=$(doppler secrets get CHICHIRUTINAS_FRONTEND_ENV --project repos --config prd --plain | grep VITE_API_KEY | cut -d= -f2) \
+VITE_API_URL=https://app.example.com \
+VITE_NODE_ENV=production \
+npx vite build --mode production
+
+# 3. Deploy
+rsync -avz --delete dist/ docean_ubuntu:/opt/chichirutinas/dist/                  # frontend
+rsync -avz backend/dist/ docean_ubuntu:/opt/chichirutinas/backend/dist/           # backend, si cambió
+ssh docean_ubuntu "cd /opt/chichirutinas/backend && npm ci --omit=dev"           # si cambiaron deps
+ssh docean_ubuntu "sudo -u github-deploy pm2 reload chichirutinas-backend --update-env"
+
+# 4. Verificar — el proceso corre como user github-deploy, NO root:
+#    ssh docean_ubuntu "sudo -u github-deploy pm2 list"
+curl -s https://app.example.com/health
+curl -s https://app.example.com/ | grep -o 'index-[^"]*\.js'   # comparar hash contra dist/ local
+```
+
+Si el `.env` del backend necesita un cambio, aplicarlo en **ambos lados**: `ssh docean_ubuntu` a mano en `/opt/chichirutinas/backend/.env` (efecto inmediato) *y* en el secret de Doppler `CHICHIRUTINAS_BACKEND_ENV` (`project repos`, `config prd`) — si no, el próximo deploy (manual o automático) lo revierte.
 
 ## Stack
 
@@ -136,3 +167,7 @@ npm run dev   # frontend :5173 + backend :3001
 | jun 2026 | 5 redeems simultáneos bypassaron cooldown de 5 min | In-memory Map en `rewards.ts` antes del await |
 | jun 2026 | Corrección +120 monedas en child_id=1 en vez de child_id=2 | `UPDATE activity_log SET child_id=2 WHERE id=307` |
 | jun 2026 | YouTube a 90 monedas (3×) por redeems duplicados | `UPDATE rewards SET cost=base_cost, price_trend='stable' WHERE id='youtube-tv-30min'` |
+| 2026-07-10 | `MYSQL_PASSWORD` en `.env` truncado por `dotenv`: el valor sin comillas (`***REDACTED-ROTATED-PASSWORD***`) se cortaba en el `#` (tratado como comentario), dejando solo `"YO4"`. Rota desde 2026-07-05 (cuando se agregó el paso de CI que refresca `.env` desde Doppler) — **todas** las queries del backend fallaban con `Access denied`, sin que nadie lo notara por ~5 días. | Comillas en el valor: `MYSQL_PASSWORD="***REDACTED-ROTATED-PASSWORD***"` — corregido en el `.env` del servidor **y** en el secret de Doppler `CHICHIRUTINAS_BACKEND_ENV` (si no, el próximo deploy lo revierte) |
+| 2026-07-10 | JWT del login por PIN (niño) expiraba a los 7 días (`JWT_EXPIRES_IN`), sin refresh ni aviso en la UI — Chichi quedó bloqueada silenciosamente ~8 días (`activity_log` sin filas desde 2026-07-02) | `jwt.sign(payload, JWT_SECRET)` sin `expiresIn` en `backend/src/routes/auth.ts` — el token ya no vence. Un token viejo ya emitido sigue vencido; requiere un re-login una vez |
+| 2026-07-10 | `AuthContext` solo chequeaba que el token *existiera* en `localStorage`, no que fuera válido — un 401 dejaba a React Query reintentando indefinidamente contra un token muerto en vez de mandar a login. Además `/tienda`, `/timeline`, `/calendario` y la ruta catch-all renderizaban `MVPView`/`TimelineView` sin ningún `ProtectedRoute` | `api.service.ts` dispara evento `chichi:auth-expired` en cualquier 401 → `AuthContext` limpia el token legacy → `react-query` no reintenta en `Unauthorized` → esas rutas ahora pasan por `ProtectedRoute` |
+| 2026-07-10 | Deploy manual (sin Actions) con `npm run build` sin exportar `VITE_API_KEY` → bundle con la key vacía → **sitio completo en 401** (no solo Chichi). Casi se comitea el secreto: `.env.production` resultó estar trackeado en git pese al patrón `.env.*` de `.gitignore` (no aplica retroactivo a archivos ya trackeados) | Rebuild inyectando `VITE_API_KEY` por variable de shell (nunca escribir en `.env.production`), `git checkout -- .env.production` antes de cualquier commit. Ver receta completa en "Deploy manual" arriba |
