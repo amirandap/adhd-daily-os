@@ -25,6 +25,7 @@ import taskCategoriesRouter from './routes/task-categories.js';
 import papaRouter from './routes/papa.js';
 import monitoringRouter from './routes/monitoring.js';
 import supermercadoRouter from './routes/supermercado.js';
+import supermercadoVariantsRouter from './routes/supermercado-variants.js';
 import supermercadoInvoicesRouter from './routes/supermercado-invoices.js';
 import recetasRouter from './routes/recetas.js';
 import stagesRouter from './routes/stages.js';
@@ -222,6 +223,7 @@ app.use('/api/monitoring', monitoringRouter);
 // session), no default-organization fallback.
 app.use('/api/supermercado/invoices', requireOrganization, supermercadoInvoicesRouter);
 app.use('/api/supermercado/stages', requireOrganization, stagesRouter);
+app.use('/api/supermercado/variants', requireOrganization, supermercadoVariantsRouter);
 app.use('/api/supermercado', requireOrganization, supermercadoRouter);
 app.use('/api/recetas', requireOrganization, recetasRouter);
 // browser-sessions is reached anonymously by every device on page load
