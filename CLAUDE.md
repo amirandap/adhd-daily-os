@@ -117,6 +117,17 @@ Siempre verificar con: `SELECT child_id, COUNT(*), SUM(coins_change) FROM activi
 | `reward_price_history` | Auditoría de cambios de precio |
 | `tasks` | Rutinas diarias |
 | `children` | id, name |
+| `users` | Login: padres (email/pass vía better-auth) y niños (`role='child'`, `pin_hash`). |
+| `child_sessions` | Sesiones del login por PIN. `id`=jti (va en el JWT como `sid`), `revoked_at`. Hace revocable el token que nunca expira. Ver abajo. |
+
+## Auth de niños (login por PIN) — sesiones revocables
+
+El login por PIN (`POST /api/child-auth/login`) emite un JWT **sin expiración** (jul 2026). Para poder revocarlo, cada login crea una fila en `child_sessions` cuyo `id` viaja en el token como `sid`. `requireChild` valida en cada request que el `sid` exista y no esté revocado (falla cerrado ante error de DB). Tokens viejos sin `sid` son rechazados → fuerzan un re-login limpio.
+
+**Gestión desde el panel de papá** (pestaña "🔐 Accesos" en `/admin`, componente `src/components/admin/AccessTab.tsx`):
+- `GET/PUT /api/child-auth/manage/children/:userId/pin` — cambiar PIN (revoca las sesiones de ese niño).
+- `GET /api/child-auth/manage/sessions` + `DELETE /api/child-auth/manage/sessions/:id` — ver/cerrar sesiones activas.
+- Gateado por `requireParentOrg` (middleware/auth.ts): resuelve la org **solo** desde la sesión better-auth del padre, nunca del JWT — así un JWT de niño no puede tocar estos endpoints. Todo scoping por `organization_id`.
 
 ## Lógica de precios dinámicos
 
