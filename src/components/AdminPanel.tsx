@@ -9,6 +9,7 @@ import { Logger } from '../utils/logger';
 import CreateTaskModal from './CreateTaskModal';
 import CreateRewardModal from './CreateRewardModal';
 import CreateCategoryModal from './CreateCategoryModal';
+import { AccessTab } from './admin/AccessTab';
 import { ApiService, ApiClient } from '../core/services/api.service';
 import { useTasks, useRewards, useRewardCategories, useTaskCategories } from '../hooks/reactQuery';
 import {
@@ -77,7 +78,7 @@ interface AdminPanelProps {
 }
 
 const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
-  const [activeTab, setActiveTab] = useState<'tasks' | 'rewards' | 'categories' | 'config' | 'history' | 'castigos'>('tasks');
+  const [activeTab, setActiveTab] = useState<'tasks' | 'rewards' | 'categories' | 'config' | 'history' | 'castigos' | 'access'>('tasks');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
 
@@ -352,6 +353,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
               }`}
             >
               ⚡ Castigos
+            </button>
+            <button
+              onClick={() => setActiveTab('access')}
+              className={`px-4 py-3 font-medium border-b-2 transition-colors ${
+                activeTab === 'access'
+                  ? 'border-indigo-600 text-indigo-600'
+                  : 'border-transparent text-gray-600 hover:text-gray-800'
+              }`}
+            >
+              🔐 Accesos
             </button>
           </div>
         </div>
@@ -1033,6 +1044,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
 
           {/* CASTIGOS TAB */}
           {activeTab === 'castigos' && <CastigosTab />}
+
+          {activeTab === 'access' && <AccessTab />}
         </div>
       </div>
 

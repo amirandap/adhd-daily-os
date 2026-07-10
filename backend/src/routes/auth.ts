@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { pool } from '../services/database.js';
@@ -47,12 +48,25 @@ router.post('/login', validateBody(schemas.loginData), async (req: Request, res:
     const pinMatch = await bcrypt.compare(String(pin), user.pin_hash);
     if (!pinMatch) return res.status(401).json({ error: 'PIN incorrecto' });
 
+    // Server-side session so this (non-expiring) token can be revoked later
+    // from the parent panel. The session id travels in the JWT as `sid` and
+    // is checked by requireChild on every child-scoped request.
+    const sessionId = crypto.randomUUID();
+    const ipAddress = (req.headers['x-forwarded-for'] as string || req.ip || '').split(',')[0].trim() || null;
+    const userAgent = (req.headers['user-agent'] as string) || null;
+    await pool.execute(
+      `INSERT INTO child_sessions (id, user_id, child_id, organization_id, ip_address, user_agent)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [sessionId, user.id, user.child_id ?? null, user.organization_id ?? null, ipAddress, userAgent]
+    );
+
     const payload = {
       userId: user.id,
       childId: user.child_id,
       organizationId: user.organization_id,
       role: user.role,
       name: user.name,
+      sid: sessionId,
     };
 
     const token = jwt.sign(payload, JWT_SECRET);

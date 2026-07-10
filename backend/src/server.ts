@@ -32,8 +32,9 @@ import browserSessionsRouter from './routes/browser-sessions.js';
 import rouletteRouter from './routes/roulette.js';
 import { startDailyRouletteReset } from './jobs/dailyRouletteReset.js';
 import authRouter from './routes/auth.js';
+import childAuthManageRouter from './routes/child-auth-manage.js';
 import punishmentsRouter from './routes/punishments.js';
-import { extractChildId, requireOrganization, requireChild } from './middleware/auth.js';
+import { extractChildId, requireOrganization, requireChild, requireParentOrg } from './middleware/auth.js';
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './services/better-auth.js';
 import familyRouter from './routes/family.js';
@@ -177,6 +178,11 @@ app.use(extractChildId);
 // Stricter rate limit specifically on PIN login to slow down brute-force
 // attempts against the 4-digit PIN (10,000 possible values).
 app.use('/api/child-auth/login', strictLimiter);
+
+// Parent-only PIN & session management. Mounted BEFORE the child-auth router
+// and gated by requireParentOrg (better-auth parent session only) so a
+// child's PIN JWT can never reach these endpoints.
+app.use('/api/child-auth/manage', requireParentOrg, childAuthManageRouter);
 
 // Legacy PIN-based child auth (kept for children's login)
 app.use('/api/child-auth', authRouter);

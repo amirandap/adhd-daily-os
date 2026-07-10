@@ -12,6 +12,7 @@ declare module 'express-serve-static-core' {
     organizationId?: string;
     userId?: number;
     userRole?: 'child' | 'parent';
+    childSessionId?: string;
   }
 }
 
@@ -74,6 +75,9 @@ export const extractChildId = (req: Request, _res: Response, next: NextFunction)
       }
       req.userId = decoded.userId;
       req.userRole = decoded.role;
+      if (decoded.sid) {
+        req.childSessionId = String(decoded.sid);
+      }
     } catch {
       // Invalid/expired JWT — ignore.
     }
@@ -97,6 +101,28 @@ export const requireOrganization = async (req: Request, res: Response, next: Nex
       message: 'Debes iniciar sesión para acceder a este recurso.',
     });
   }
+  next();
+};
+
+/**
+ * Parent-only guard for the child-auth management endpoints (change PIN,
+ * list/revoke sessions). Resolves organizationId EXCLUSIVELY from the
+ * better-auth session — never from a JWT — because a child's PIN JWT also
+ * carries organizationId, and requireOrganization would happily accept it,
+ * letting a logged-in child change PINs or revoke sessions. Only a real
+ * parent (email+password better-auth login) has a session, so this closes
+ * that path. Sets req.organizationId for the router to scope its queries.
+ */
+export const requireParentOrg = async (req: Request, res: Response, next: NextFunction) => {
+  const orgId = await resolveOrganizationIdFromSession(req);
+  if (!orgId) {
+    return res.status(401).json({
+      error: 'Unauthorized',
+      message: 'Debes iniciar sesión como padre/madre para gestionar accesos.',
+    });
+  }
+  // Overwrite any JWT-derived org — the parent session is the source of truth.
+  req.organizationId = orgId;
   next();
 };
 
@@ -139,17 +165,57 @@ export const resolveChildIdFromSession = async (req: Request): Promise<number | 
 };
 
 /**
+ * Validates a child PIN session id (the JWT's `sid`) against child_sessions:
+ * the row must exist and not be revoked. Best-effort bumps last_seen_at.
+ * Returns false on any miss so requireChild can 401. A DB error is treated
+ * as invalid (fail closed) rather than silently granting access.
+ */
+const validateChildSession = async (sessionId: string): Promise<boolean> => {
+  try {
+    const [rows] = await pool.execute(
+      'SELECT revoked_at FROM child_sessions WHERE id = ?',
+      [sessionId]
+    ) as any[];
+    const row = rows[0];
+    if (!row || row.revoked_at !== null) return false;
+    // Fire-and-forget activity bump — never block the request on it.
+    pool.execute('UPDATE child_sessions SET last_seen_at = NOW() WHERE id = ?', [sessionId])
+      .catch(() => { /* non-critical */ });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Mounted in front of child-scoped routers (tasks, rewards, progress,
  * stats, timeline, papa, punishments, roulette). Resolves req.childId from
  * the legacy JWT (extractChildId, already run) or, failing that, from the
  * better-auth session's organization. 401s if neither resolves one — there
  * is no DEFAULT_CHILD_ID fallback here, since silently serving one child's
  * data to any unauthenticated caller defeats multi-tenant isolation.
+ *
+ * When childId came from a PIN JWT, the token's server-side session must
+ * still be valid (exists + not revoked) — this is what makes the
+ * non-expiring PIN token revocable from the parent panel. Tokens issued
+ * before child_sessions existed carry no `sid` and are rejected, forcing a
+ * single clean re-login that creates a tracked session.
  */
 export const requireChild = async (req: Request, res: Response, next: NextFunction) => {
-  if (req.childId === undefined || req.childId === null) {
-    req.childId = await resolveChildIdFromSession(req);
+  // childId set by extractChildId means it came from a PIN JWT — that token
+  // must have a valid, non-revoked server-side session.
+  if (req.childId !== undefined && req.childId !== null) {
+    if (!req.childSessionId || !(await validateChildSession(req.childSessionId))) {
+      return res.status(401).json({
+        error: 'Unauthorized',
+        message: 'Tu sesión terminó. Vuelve a iniciar sesión.',
+      });
+    }
+    return next();
   }
+
+  // No JWT childId — fall back to the parent's better-auth session.
+  req.childId = await resolveChildIdFromSession(req);
   if (req.childId === undefined || req.childId === null) {
     return res.status(401).json({
       error: 'Unauthorized',

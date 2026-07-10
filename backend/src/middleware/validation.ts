@@ -124,6 +124,11 @@ export const schemas = {
     pin: z.string().length(4).regex(/^\d{4}$/, 'PIN must be 4 digits'),
   }),
 
+  // Auth - parent changing a child's PIN
+  changePin: z.object({
+    pin: z.string().length(4).regex(/^\d{4}$/, 'PIN must be 4 digits'),
+  }),
+
   // ID parameter
   idParam: z.object({
     id: z.string().min(1)

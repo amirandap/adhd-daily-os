@@ -614,6 +614,49 @@ export const AuthRepository = {
   },
 };
 
+// Parent-only management of child PIN access (gestión desde el panel de papá).
+// All endpoints require a better-auth parent session (cookie, same-origin).
+export interface ManagedChild {
+  id: number;
+  name: string;
+  avatarEmoji: string;
+  childId: number | null;
+  active: boolean;
+  hasPin: boolean;
+}
+
+export interface ChildSession {
+  id: string;
+  userId: number;
+  childName: string;
+  avatarEmoji: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+}
+
+export const AuthManageRepository = {
+  getChildren: async (): Promise<ManagedChild[]> => {
+    return ApiClient.get<ManagedChild[]>('/api/child-auth/manage/children');
+  },
+  changePin: async (userId: number, pin: string): Promise<{ message: string; revokedSessions: number }> => {
+    return ApiClient.put<{ message: string; revokedSessions: number }, { pin: string }>(
+      `/api/child-auth/manage/children/${userId}/pin`,
+      { pin }
+    );
+  },
+  getSessions: async (): Promise<ChildSession[]> => {
+    return ApiClient.get<ChildSession[]>('/api/child-auth/manage/sessions');
+  },
+  revokeSession: async (id: string): Promise<{ message: string }> => {
+    return ApiClient.delete<{ message: string }>(`/api/child-auth/manage/sessions/${id}`);
+  },
+  revokeAllSessions: async (): Promise<{ message: string; revokedSessions: number }> => {
+    return ApiClient.delete<{ message: string; revokedSessions: number }>('/api/child-auth/manage/sessions');
+  },
+};
+
 // Repositorio de la ruleta diaria
 export const RouletteRepository = {
   /**
