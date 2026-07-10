@@ -1,15 +1,72 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authClient } from '../core/services/auth-client';
+import { AuthRepository } from '../core/services/api.service';
+import { useAuth } from '../context/AuthContext';
+import type { AuthUser } from '../models/interfaces';
+import { Logger } from '../utils/logger';
+
+const PIN_LENGTH = 4;
 
 export function LoginView() {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [mode, setMode] = useState<'parent' | 'child'>('parent');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [slug, setSlug] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  // Child PIN login
+  const [childUsers, setChildUsers] = useState<AuthUser[]>([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<AuthUser | null>(null);
+  const [pin, setPin] = useState('');
+
+  useEffect(() => {
+    if (mode !== 'child') return;
+    setLoadingUsers(true);
+    setError('');
+    AuthRepository.getUsers()
+      .then(users => setChildUsers(users.filter(u => u.role === 'child')))
+      .catch(err => {
+        Logger.error('Failed to load child-auth users', err);
+        setError('No se pudo cargar la lista de niños');
+      })
+      .finally(() => setLoadingUsers(false));
+  }, [mode]);
+
+  const submitPin = async (fullPin: string, userId: number) => {
+    setIsLoading(true);
+    setError('');
+    try {
+      const { token, user } = await AuthRepository.login(userId, fullPin);
+      login(user, token);
+      navigate('/');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'PIN incorrecto');
+      setPin('');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handlePinDigit = (digit: string) => {
+    if (!selectedUser || isLoading || pin.length >= PIN_LENGTH) return;
+    const next = pin + digit;
+    setPin(next);
+    if (next.length === PIN_LENGTH) {
+      void submitPin(next, selectedUser.id);
+    }
+  };
+
+  const handlePinBackspace = () => setPin(p => p.slice(0, -1));
+
+  const handleSelectUser = (user: AuthUser) => {
+    setSelectedUser(user);
+    setPin('');
+    setError('');
+  };
 
   const handleParentLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,12 +88,6 @@ export function LoginView() {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleChildAccess = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!slug.trim()) return;
-    navigate(`/${slug.trim().toLowerCase()}`);
   };
 
   return (
@@ -103,29 +154,83 @@ export function LoginView() {
               {isLoading ? '⏳ Entrando...' : 'Iniciar sesión'}
             </button>
           </form>
-        ) : (
-          <form onSubmit={handleChildAccess} className="space-y-4">
-            <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">URL de tu familia</label>
-              <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-purple-400">
-                <span className="px-3 py-3 text-sm text-gray-400 bg-gray-50 border-r border-gray-200">/</span>
-                <input
-                  type="text"
-                  value={slug}
-                  onChange={e => setSlug(e.target.value)}
-                  placeholder="mi-familia"
-                  className="flex-1 px-3 py-3 text-sm focus:outline-none"
-                />
-              </div>
-              <p className="text-xs text-gray-400 mt-1">Ejemplo: app.example.com/chichi</p>
+        ) : !selectedUser ? (
+          <div className="space-y-3">
+            {loadingUsers && (
+              <p className="text-center text-sm text-gray-400 py-6">⏳ Cargando...</p>
+            )}
+            {!loadingUsers && childUsers.length === 0 && !error && (
+              <p className="text-center text-sm text-gray-400 py-6">
+                No hay niños configurados todavía. Pídele a papá/mamá que te cree un acceso.
+              </p>
+            )}
+            <div className="grid grid-cols-3 gap-3">
+              {childUsers.map(user => (
+                <button
+                  key={user.id}
+                  onClick={() => handleSelectUser(user)}
+                  className="flex flex-col items-center gap-1 p-3 rounded-2xl border border-gray-200 hover:border-purple-400 hover:bg-purple-50 transition-all active:scale-95"
+                >
+                  <span className="text-3xl">{user.avatarEmoji || '🧒'}</span>
+                  <span className="text-xs font-semibold text-gray-700 truncate w-full text-center">{user.name}</span>
+                </button>
+              ))}
             </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
             <button
-              type="submit"
-              className="w-full bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 rounded-2xl transition-all active:scale-95"
+              onClick={() => { setSelectedUser(null); setPin(''); setError(''); }}
+              className="text-sm text-purple-600 font-semibold hover:underline"
             >
-              Ir a mi familia →
+              ← Elegir otro
             </button>
-          </form>
+
+            <div className="flex flex-col items-center gap-2">
+              <span className="text-4xl">{selectedUser.avatarEmoji || '🧒'}</span>
+              <span className="font-bold text-gray-800">{selectedUser.name}</span>
+              <span className="text-xs text-gray-400">Ingresa tu PIN</span>
+            </div>
+
+            <div className="flex justify-center gap-3">
+              {Array.from({ length: PIN_LENGTH }).map((_, i) => (
+                <div
+                  key={i}
+                  className={`w-4 h-4 rounded-full border-2 border-purple-400 ${i < pin.length ? 'bg-purple-500' : 'bg-white'}`}
+                />
+              ))}
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(digit => (
+                <button
+                  key={digit}
+                  onClick={() => handlePinDigit(digit)}
+                  disabled={isLoading}
+                  className="py-4 rounded-2xl bg-gray-100 hover:bg-gray-200 text-lg font-bold text-gray-700 transition-all active:scale-95 disabled:opacity-50"
+                >
+                  {digit}
+                </button>
+              ))}
+              <div />
+              <button
+                onClick={() => handlePinDigit('0')}
+                disabled={isLoading}
+                className="py-4 rounded-2xl bg-gray-100 hover:bg-gray-200 text-lg font-bold text-gray-700 transition-all active:scale-95 disabled:opacity-50"
+              >
+                0
+              </button>
+              <button
+                onClick={handlePinBackspace}
+                disabled={isLoading}
+                className="py-4 rounded-2xl bg-gray-100 hover:bg-gray-200 text-lg font-bold text-gray-700 transition-all active:scale-95 disabled:opacity-50"
+              >
+                ⌫
+              </button>
+            </div>
+
+            {isLoading && <p className="text-center text-sm text-gray-400">⏳ Entrando...</p>}
+          </div>
         )}
 
         <p className="text-center text-sm text-gray-500 mt-6">

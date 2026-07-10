@@ -584,9 +584,27 @@ export const PunishmentRepository = {
   },
 };
 
+interface RawAuthUser {
+  id: number;
+  name: string;
+  role: 'child' | 'parent';
+  avatar_emoji: string;
+  child_id: number | null;
+}
+
 export const AuthRepository = {
+  // GET /api/child-auth/users responds with the raw DB row shape
+  // (avatar_emoji, child_id) — map it to AuthUser's camelCase here so every
+  // caller gets the same shape login() already returns.
   getUsers: async (): Promise<AuthUser[]> => {
-    return ApiClient.get<AuthUser[]>('/api/child-auth/users');
+    const rows = await ApiClient.get<RawAuthUser[]>('/api/child-auth/users');
+    return rows.map(row => ({
+      id: row.id,
+      name: row.name,
+      role: row.role,
+      avatarEmoji: row.avatar_emoji,
+      childId: row.child_id,
+    }));
   },
   login: async (userId: number, pin: string): Promise<LoginResponse> => {
     return ApiClient.post<LoginResponse, { userId: number; pin: string }>('/api/child-auth/login', { userId, pin });

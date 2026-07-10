@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import { useParams, Navigate } from 'react-router-dom';
+import { useParams, Navigate, Link } from 'react-router-dom';
 import { useFamily } from '../context/FamilyContext';
+import { useAuth } from '../context/AuthContext';
 import { MVPView } from './MVPView';
 
 // Known app routes that shouldn't be treated as slugs
@@ -12,6 +13,7 @@ const RESERVED_SLUGS = new Set([
 export function SlugView() {
   const { slug } = useParams<{ slug: string }>();
   const { setSlug, family, isLoading, error } = useFamily();
+  const { isAuthenticated } = useAuth();
 
   useEffect(() => {
     if (slug && !RESERVED_SLUGS.has(slug)) {
@@ -47,7 +49,36 @@ export function SlugView() {
     );
   }
 
-  // Render the existing MVPView — it reads child data via React Query
-  // The FamilyContext provides the correct childId
-  return <MVPView />;
+  // Rendering MVPView here requires a real session — its queries hit
+  // /api/tasks, /api/rewards, etc., which are child-scoped and 401 for an
+  // anonymous visitor no matter what family FamilyContext resolved (see
+  // 2026-07-10 incident in CLAUDE.md: exposing them without auth would
+  // reopen the multi-tenant isolation gap closed in 51b7b66/ad58811).
+  if (isAuthenticated) {
+    return <MVPView />;
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center p-6">
+      <div className="bg-white rounded-3xl p-8 text-center max-w-sm">
+        {family.logo ? (
+          <img src={family.logo} alt={family.name} className="w-16 h-16 mx-auto mb-4 rounded-full object-cover" />
+        ) : (
+          <div className="text-5xl mb-4">🏠</div>
+        )}
+        <h2 className="text-xl font-bold text-gray-800 mb-1">{family.name}</h2>
+        <p className="text-gray-500 text-sm mb-6">
+          {family.children.length > 0
+            ? `Pídele a papá/mamá que te ayude a entrar, ${family.children.map(c => c.name).join(', ')} ✨`
+            : 'Pídele a papá/mamá que te ayude a entrar ✨'}
+        </p>
+        <Link
+          to="/login"
+          className="inline-block w-full bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 rounded-2xl transition-all active:scale-95"
+        >
+          Iniciar sesión
+        </Link>
+      </div>
+    </div>
+  );
 }
