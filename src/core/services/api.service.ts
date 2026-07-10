@@ -70,7 +70,15 @@ class ApiServiceClass {
    */
   private handleError(error: unknown, endpoint: string): never {
     const errorMessage = error instanceof Error ? error.message : 'Error desconocido en la API';
-    Logger.error(`API Error [${endpoint}]:`, error);
+    // A 401 is an expected, already-handled condition: the 401 branch in each
+    // verb dispatched AUTH_EXPIRED_EVENT, which clears the stale token and
+    // drops the user to the login landing. Logging it as an error just spams
+    // the console red on every load with a dead token, so log it quietly.
+    if (errorMessage === 'Unauthorized') {
+      Logger.debug(`Auth expired [${endpoint}] — redirecting to login`);
+    } else {
+      Logger.error(`API Error [${endpoint}]:`, error);
+    }
     throw new Error(errorMessage);
   }
 
