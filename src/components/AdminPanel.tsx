@@ -134,14 +134,22 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
       {/* Content Area */}
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-7xl mx-auto px-6 py-6">
+          {/* The three CRUD tabs stay mounted (visibility toggled with `hidden`)
+              so their filter/search/edit/modal state survives a tab switch —
+              unmounting them on switch would reset that state. Their queries
+              are the same react-query keys the panel already fetches for the
+              tab counts, so keeping them mounted adds no extra network. The
+              other tabs below stay conditional (unmounted) — they either fetch
+              on mount (Historial, Accesos) and shouldn't do so eagerly, or
+              have no filter state worth persisting. */}
           {/* TAREAS TAB */}
-          {activeTab === 'tasks' && <TasksAdminSection />}
+          <div hidden={activeTab !== 'tasks'}><TasksAdminSection /></div>
 
           {/* RECOMPENSAS TAB */}
-          {activeTab === 'rewards' && <RewardsAdminSection />}
+          <div hidden={activeTab !== 'rewards'}><RewardsAdminSection /></div>
 
           {/* CATEGORÍAS TAB */}
-          {activeTab === 'categories' && <CategoriesAdminSection />}
+          <div hidden={activeTab !== 'categories'}><CategoriesAdminSection /></div>
 
           {/* CONFIG TAB */}
           {activeTab === 'config' && <HAConfigPanel />}
