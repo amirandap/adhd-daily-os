@@ -132,6 +132,8 @@ export interface AuthUser {
   name: string;
   role: 'child' | 'parent';
   avatarEmoji: string;
+  /** Uploaded photo path (e.g. /api/uploads/avatars/x.jpg). Falls back to avatarEmoji. */
+  avatarUrl?: string | null;
   childId: number | null;
 }
 

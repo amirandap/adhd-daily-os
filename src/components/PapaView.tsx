@@ -11,6 +11,7 @@ import { useUserStats } from '../hooks/queries/useUserStats';
 import { useTimelineByDate } from '../hooks/queries/useTimeline';
 import { useCreateTask } from '../hooks/reactQuery';
 import { queryKeys } from '../config/queryClient';
+import { ProfileSwitcherButton } from './profile-switcher';
 
 // ============================================
 // INTERFACES
@@ -195,6 +196,7 @@ export const PapaView: React.FC = () => {
           
           {/* Coins Badge + Iconos */}
           <div className="flex items-center gap-2">
+            <ProfileSwitcherButton />
             <div className="bg-white/20 backdrop-blur-sm rounded-full px-4 py-2 flex items-center gap-2 shadow-lg">
               <span className="text-xl">🪙</span>
               <span className="text-white font-bold text-lg">{totalUserCoins}</span>

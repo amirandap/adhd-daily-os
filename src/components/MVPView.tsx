@@ -26,6 +26,7 @@ import { useUpdateTaskCategory } from '../hooks/reactQuery';
 import { useMvpUiState } from '../hooks/mvp/useMvpUiState';
 import { usePurchaseFlow } from '../hooks/mvp/usePurchaseFlow';
 import { useTaskInteractions } from '../hooks/mvp/useTaskInteractions';
+import { ProfileSwitcherButton } from './profile-switcher';
 import type { FC } from 'react';
 
 export const MVPView: FC = () => {
@@ -294,6 +295,8 @@ export const MVPView: FC = () => {
 
           {/* Avatar merged with menu button — taps to open nav */}
           <div data-section="header-actions" className="flex-shrink-0 flex flex-col items-center gap-1">
+            {/* Profile switcher — only visible to a signed-in parent */}
+            <ProfileSwitcherButton />
             {/* Merged Avatar + Hamburger */}
             <div className="relative">
               <motion.button

@@ -34,6 +34,8 @@ import rouletteRouter from './routes/roulette.js';
 import { startDailyRouletteReset } from './jobs/dailyRouletteReset.js';
 import authRouter from './routes/auth.js';
 import childAuthManageRouter from './routes/child-auth-manage.js';
+import profilesRouter from './routes/profiles.js';
+import { AVATARS_DIR } from './middleware/upload.js';
 import punishmentsRouter from './routes/punishments.js';
 import { extractChildId, requireOrganization, requireChild, requireParentOrg } from './middleware/auth.js';
 import { toNodeHandler } from 'better-auth/node';
@@ -164,6 +166,18 @@ if (NODE_ENV === 'production') {
 //          /api/auth/get-session, /api/auth/organization/*, /api/auth/admin/*, etc.
 app.all('/api/auth/*', toNodeHandler(auth));
 
+// Uploaded avatar photos — served publicly (no API key) so plain <img src>
+// tags work: browsers can't attach the X-API-Key header to an image request.
+// Mounted BEFORE apiKeyAuth so the static handler ends the response first.
+// Filenames are unguessable UUIDs; these are low-sensitivity avatar images.
+// Under /api/uploads so the existing nginx /api proxy (and vite dev proxy)
+// route it to the backend with no extra config.
+app.use('/api/uploads/avatars', express.static(AVATARS_DIR, { maxAge: '7d' }));
+// A missing avatar file falls through to here (still before apiKeyAuth) → a
+// clean 404 for <img> tags, instead of hitting the API-key gate (401) or the
+// generic error handler (500).
+app.use('/api/uploads/avatars', (_req, res) => res.status(404).json({ error: 'Avatar no encontrado' }));
+
 // 7. API Key Authentication (all routes below this line except health check)
 // /api/child-auth and /api/family used to be mounted BEFORE this, i.e.
 // completely public: /api/child-auth/users leaked every family's parent/child
@@ -187,6 +201,11 @@ app.use('/api/child-auth/manage', requireParentOrg, childAuthManageRouter);
 
 // Legacy PIN-based child auth (kept for children's login)
 app.use('/api/child-auth', authRouter);
+
+// Netflix-style profile switcher (parent-only). Gated by requireParentOrg so
+// a child's PIN JWT can never list/switch/upload — org resolved from the
+// better-auth parent session exclusively.
+app.use('/api/profiles', requireParentOrg, profilesRouter);
 
 // Family slug lookup (used during signup to check availability)
 app.use('/api/family', familyRouter);

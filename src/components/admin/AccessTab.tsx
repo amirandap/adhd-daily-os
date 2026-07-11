@@ -1,9 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import {
   AuthManageRepository,
+  ProfileRepository,
   type ManagedChild,
   type ChildSession,
 } from '../../core/services/api.service';
+import { AvatarUploadModal } from '../profile-switcher';
 import { Logger } from '../../utils/logger';
 
 const PIN_LENGTH = 4;
@@ -24,6 +27,9 @@ export function AccessTab() {
   const [newPin, setNewPin] = useState('');
   const [savingPin, setSavingPin] = useState(false);
   const [pinFeedback, setPinFeedback] = useState('');
+
+  // Photo editing: which child's avatar upload modal is open
+  const [photoChild, setPhotoChild] = useState<ManagedChild | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -132,7 +138,18 @@ export function AccessTab() {
           {children.map(child => (
             <div key={child.id} className="bg-white border border-gray-200 rounded-2xl p-4">
               <div className="flex items-center gap-3">
-                <span className="text-3xl">{child.avatarEmoji || '🧒'}</span>
+                <button
+                  onClick={() => setPhotoChild(child)}
+                  className="w-12 h-12 rounded-2xl overflow-hidden bg-gray-100 flex items-center justify-center flex-shrink-0 hover:ring-2 hover:ring-indigo-300 transition-all"
+                  title="Cambiar foto"
+                  aria-label={`Cambiar foto de ${child.name}`}
+                >
+                  {child.avatarUrl ? (
+                    <img src={child.avatarUrl} alt={child.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-2xl">{child.avatarEmoji || '🧒'}</span>
+                  )}
+                </button>
                 <div className="flex-1">
                   <div className="font-semibold text-gray-800">{child.name}</div>
                   <div className="text-xs text-gray-400">
@@ -229,6 +246,25 @@ export function AccessTab() {
           </div>
         )}
       </section>
+
+      {/* Child photo upload modal */}
+      <AnimatePresence>
+        {photoChild && (
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+            onClick={() => setPhotoChild(null)}
+          >
+            <AvatarUploadModal
+              title={`Foto de ${photoChild.name}`}
+              currentUrl={photoChild.avatarUrl}
+              fallbackEmoji={photoChild.avatarEmoji || '🧒'}
+              onUpload={(file) => ProfileRepository.uploadChildAvatar(photoChild.id, file).then(r => r.avatarUrl)}
+              onClose={() => setPhotoChild(null)}
+              onUploaded={async () => { setPhotoChild(null); await load(); }}
+            />
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

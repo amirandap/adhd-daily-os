@@ -23,7 +23,7 @@ const JWT_SECRET = process.env.JWT_SECRET;
 router.get('/users', async (_req: Request, res: Response) => {
   try {
     const [rows] = await pool.execute(
-      `SELECT id, name, role, avatar_emoji, child_id FROM users WHERE active = TRUE AND pin_hash IS NOT NULL ORDER BY role DESC, name ASC`
+      `SELECT id, name, role, avatar_emoji, avatar_url, child_id FROM users WHERE active = TRUE AND pin_hash IS NOT NULL ORDER BY role DESC, name ASC`
     );
     res.json(rows);
   } catch (err) {
@@ -38,7 +38,7 @@ router.post('/login', validateBody(schemas.loginData), async (req: Request, res:
     const { userId, pin } = req.body;
 
     const [rows] = await pool.execute(
-      `SELECT id, name, role, avatar_emoji, child_id, organization_id, pin_hash FROM users WHERE id = ? AND active = TRUE`,
+      `SELECT id, name, role, avatar_emoji, avatar_url, child_id, organization_id, pin_hash FROM users WHERE id = ? AND active = TRUE`,
       [userId]
     ) as any[];
 
@@ -78,6 +78,7 @@ router.post('/login', validateBody(schemas.loginData), async (req: Request, res:
         name: user.name,
         role: user.role,
         avatarEmoji: user.avatar_emoji,
+        avatarUrl: user.avatar_url,
         childId: user.child_id,
         organizationId: user.organization_id,
       },

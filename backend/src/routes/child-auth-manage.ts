@@ -17,7 +17,7 @@ const router = Router();
 router.get('/children', async (req: Request, res: Response) => {
   try {
     const [rows] = await pool.execute(
-      `SELECT id, name, avatar_emoji, child_id, active,
+      `SELECT id, name, avatar_emoji, avatar_url, child_id, active,
               (pin_hash IS NOT NULL) AS has_pin
        FROM users
        WHERE role = 'child' AND organization_id = ?
@@ -28,6 +28,7 @@ router.get('/children', async (req: Request, res: Response) => {
       id: r.id,
       name: r.name,
       avatarEmoji: r.avatar_emoji,
+      avatarUrl: r.avatar_url,
       childId: r.child_id,
       active: !!r.active,
       hasPin: !!r.has_pin,

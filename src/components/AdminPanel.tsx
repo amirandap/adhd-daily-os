@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTasks, useRewards, useRewardCategories, useTaskCategories } from '../hooks/reactQuery';
+import { ProfileSwitcherButton } from './profile-switcher';
 import { AccessTab } from './admin/AccessTab';
 import { CastigosTab } from './admin/CastigosTab';
 import { HAConfigPanel } from './admin/HAConfigPanel';
@@ -42,14 +43,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
             <h1 className="text-2xl font-bold text-gray-800">⚙️ Panel de Administración</h1>
             <p className="text-sm text-gray-600">Gestiona tareas, recompensas y categorías</p>
           </div>
-          {onClose && (
-            <button
-              onClick={onClose}
-              className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
-            >
-              Volver
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            <ProfileSwitcherButton />
+            {onClose && (
+              <button
+                onClick={onClose}
+                className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
+              >
+                Volver
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
