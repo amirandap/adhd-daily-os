@@ -97,3 +97,59 @@ export const EMPTY_DRAFT: ProductDraft = {
   max_price: null,
   barcodes: null,
 };
+
+// ─── Invoice types (from SupermercadoInvoicesView) ───────────────────────────
+
+export type MatchStatus = 'UNMATCHED' | 'AUTO_MATCHED' | 'MANUAL_MATCHED' | 'NEW_PRODUCT' | 'SKIPPED';
+export type ParseStatus = 'PENDING' | 'PARSED' | 'PARTIAL' | 'ERROR';
+
+export interface InvoiceProductOption {
+  id:           number;  // product_id genérico
+  name:         string;  // "Sal", "Leche evaporada"
+  section_name: string | null;
+}
+
+export interface Invoice {
+  id: number;
+  original_name: string;
+  stored_filename: string;
+  vendor: string | null;
+  invoice_number: string | null;
+  invoice_date: string | null;
+  total_amount: number | null;
+  currency: string;
+  parse_status: ParseStatus;
+  parse_error: string | null;
+  items_total: number;
+  items_matched: number;
+  items_created: number | null;
+  uploaded_at: string;
+  imported_at: string | null;
+  cycle_id: number | null;
+}
+
+export interface InvoiceItem {
+  id: number;
+  invoice_id: number;
+  product_id: number | null;
+  raw_description: string;
+  matched_name: string | null;
+  quantity: number;
+  pack_size: number | null;
+  pack_size_unit: string | null;
+  pack_size_base_value: number | null;
+  pack_size_base_unit: string | null;
+  unit_price: number | null;
+  total_price: number | null;
+  match_status: MatchStatus;
+  match_score: number | null;
+  product_name?: string;
+  section_name?: string;
+}
+
+export interface InvoiceEditDraft {
+  matched_name: string;
+  quantity:     string;
+  unit_price:   string;
+  // total_price is auto-computed as qty × unit_price on save
+}

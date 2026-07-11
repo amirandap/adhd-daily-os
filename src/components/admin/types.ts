@@ -1,0 +1,17 @@
+// Shared edit-form state used by the Tasks and Rewards admin sections.
+export interface EditFormState {
+  name?: string;
+  description?: string;
+  skill?: string;
+  coins?: number;
+  emoji?: string;
+  startTime?: string;
+  endTime?: string;
+  bonusTime?: number;
+  type?: string;
+  cost?: number;
+  categoryId?: string;
+  dailyRedeemLimit?: number | null;
+  weeklyRedeemLimit?: number | null;
+  globalRedeemLimit?: number | null;
+}

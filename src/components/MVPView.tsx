@@ -1,22 +1,12 @@
-import { useRef, useMemo, useReducer, useState, useEffect, useCallback } from 'react';
+import { useRef, useMemo, useState, useEffect } from 'react';
 import { Logger } from '../utils/logger';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MapIcon, Calendar, AlertTriangle, Menu, X, Settings, Home } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  KeyboardSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from '@dnd-kit/core';
-import { sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable';
+import { DndContext, closestCenter } from '@dnd-kit/core';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
 import { RewardAnimation } from './RewardAnimation';
-import { IconDisplay } from './IconDisplay';
 import { DraggableTaskGrid } from './DraggableTaskGrid';
 import { UniversalTaskCard } from './UniversalTaskCard';
 import { ShopModal } from './ShopModal';
@@ -27,15 +17,15 @@ import { ConfirmationModalKid } from './ConfirmationModalKid';
 import { PurchaseToast } from './PurchaseToast';
 import { RewardsHeaderKid } from './RewardsHeaderKid';
 import { RouletteModal } from './RouletteModal';
+import { RewardInfoModal } from './mvp/RewardInfoModal';
 import { useRouletteToday, useSpinRoulette, useCompleteRouletteTask } from '../hooks/queries/useRoulette';
-import { getTaskCompletionPhrase, getExtraCoinsPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
 import { useTaskContext } from '../state/tasks';
 import { useRewardContext } from '../context/useRewardContext';
-import { SoundService, TaskActivationService } from '../services';
+import { TaskActivationService } from '../services';
 import { useUpdateTaskCategory } from '../hooks/reactQuery';
-// Import the necessary types from models
-import type { Reward } from '../models/interfaces';
-import type { Task } from '../models';
+import { useMvpUiState } from '../hooks/mvp/useMvpUiState';
+import { usePurchaseFlow } from '../hooks/mvp/usePurchaseFlow';
+import { useTaskInteractions } from '../hooks/mvp/useTaskInteractions';
 import type { FC } from 'react';
 
 export const MVPView: FC = () => {
@@ -51,11 +41,11 @@ export const MVPView: FC = () => {
     setIncentivosSort(sort);
     localStorage.setItem('incentivos_sort', sort);
   };
-  
+
   // Contexts - Using new TaskContext structure
-  const { 
-    state: taskState, 
-    completeTask: completeTaskAction, 
+  const {
+    state: taskState,
+    completeTask: completeTaskAction,
     uncompleteTask: uncompleteTaskAction,
     getTaskById,
     reorderTasks,
@@ -70,71 +60,14 @@ export const MVPView: FC = () => {
   // Mutation for cross-section drag (category change)
   const updateTaskCategoryMutation = useUpdateTaskCategory();
 
-  // Local UI state consolidated via reducer
-  type UIState = {
-    showCelebration: boolean;
-    celebrationPhrase: MotivationalPhrase | null;
-    selectedReward: Reward | null;
-    redeemError: string | null;
-    showFeedbackModal: boolean;
-    pendingTaskId: string | null;
-    showRewardAnimation: boolean;
-    rewardAnimationData: { name: string; emoji: string; cost: number } | null;
-    showShop: boolean;
-    showConfirmation: boolean;
-    pendingReward: Reward | null;
-    showReceipt: boolean;
-    receiptData: { name: string; emoji: string; cost: number } | null;
-    showShopKid: boolean;
-    showConfirmationKid: boolean;
-    pendingRewardKid: Reward | null;
-    showToast: boolean;
-    toastData: { name: string; emoji: string } | null;
-  };
-
-  type UIAction =
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    | { type: 'SET'; key: keyof UIState; value: any };
-
-  const uiReducer = (state: UIState, action: UIAction): UIState => {
-    switch (action.type) {
-      case 'SET':
-        return { ...state, [action.key]: action.value };
-      default:
-        return state;
-    }
-  };
-
-  const [uiState, dispatchUI] = useReducer(uiReducer, {
-    showCelebration: false,
-    celebrationPhrase: null,
-    selectedReward: null,
-    redeemError: null,
-    showFeedbackModal: false,
-    pendingTaskId: null,
-    showRewardAnimation: false,
-    rewardAnimationData: null,
-    showShop: false,
-    showConfirmation: false,
-    pendingReward: null,
-    showReceipt: false,
-    receiptData: null,
-    showShopKid: false,
-    showConfirmationKid: false,
-    pendingRewardKid: null,
-    showToast: false,
-    toastData: null
-  });
-
+  // Local UI state consolidated via reducer (extracted hook keeps the same API)
+  const ui = useMvpUiState();
   const {
     showCelebration,
     celebrationPhrase,
     selectedReward,
     redeemError,
     showFeedbackModal,
-    pendingTaskId,
-    showRewardAnimation,
-    rewardAnimationData,
     showShop,
     showConfirmation,
     pendingReward,
@@ -144,28 +77,13 @@ export const MVPView: FC = () => {
     showConfirmationKid,
     pendingRewardKid,
     showToast,
-    toastData
-  } = uiState;
-
-  // Helper setters keeping previous API
-  const setShowCelebration = (v: boolean) => dispatchUI({ type: 'SET', key: 'showCelebration', value: v });
-  const setCelebrationPhrase = (v: MotivationalPhrase | null) => dispatchUI({ type: 'SET', key: 'celebrationPhrase', value: v });
-  const setSelectedReward = (v: Reward | null) => dispatchUI({ type: 'SET', key: 'selectedReward', value: v });
-  const setRedeemError = (v: string | null) => dispatchUI({ type: 'SET', key: 'redeemError', value: v });
-  const setShowFeedbackModal = (v: boolean) => dispatchUI({ type: 'SET', key: 'showFeedbackModal', value: v });
-  const setPendingTaskId = (v: string | null) => dispatchUI({ type: 'SET', key: 'pendingTaskId', value: v });
-  const setShowRewardAnimation = (v: boolean) => dispatchUI({ type: 'SET', key: 'showRewardAnimation', value: v });
-  const setRewardAnimationData = (v: { name: string; emoji: string; cost: number } | null) => dispatchUI({ type: 'SET', key: 'rewardAnimationData', value: v });
-  const setShowShop = (v: boolean) => dispatchUI({ type: 'SET', key: 'showShop', value: v });
-  const setShowConfirmation = (v: boolean) => dispatchUI({ type: 'SET', key: 'showConfirmation', value: v });
-  const setPendingReward = (v: Reward | null) => dispatchUI({ type: 'SET', key: 'pendingReward', value: v });
-  const setShowReceipt = (v: boolean) => dispatchUI({ type: 'SET', key: 'showReceipt', value: v });
-  const setReceiptData = (v: { name: string; emoji: string; cost: number } | null) => dispatchUI({ type: 'SET', key: 'receiptData', value: v });
-  const setShowShopKid = (v: boolean) => dispatchUI({ type: 'SET', key: 'showShopKid', value: v });
-  const setShowConfirmationKid = (v: boolean) => dispatchUI({ type: 'SET', key: 'showConfirmationKid', value: v });
-  const setPendingRewardKid = (v: Reward | null) => dispatchUI({ type: 'SET', key: 'pendingRewardKid', value: v });
-  const setShowToast = (v: boolean) => dispatchUI({ type: 'SET', key: 'showToast', value: v });
-  const setToastData = (v: { name: string; emoji: string } | null) => dispatchUI({ type: 'SET', key: 'toastData', value: v });
+    toastData,
+    setSelectedReward,
+    setShowCelebration,
+    setCelebrationPhrase,
+    setShowShop,
+    setShowShopKid,
+  } = ui;
 
   // 🎡 Daily Roulette state
   const [showRouletteModal, setShowRouletteModal] = useState(false);
@@ -201,7 +119,7 @@ export const MVPView: FC = () => {
   // Extraer datos del context
   const { loading } = taskState;
   const totalCoins = userStats?.availableCoins || userStats?.totalCoins || 0;
-  
+
   // OPTIMIZED: Reutilizar tareas del contexto en lugar de hacer request duplicado
   // Filtrar tareas de incentivos directamente desde el contexto
   const incentivoTasks = useMemo(() => {
@@ -252,7 +170,7 @@ export const MVPView: FC = () => {
       ...task,
       completed: taskState.todayProgress[task.id]?.completed || false
     }));
-    
+
     return tasksWithStatus.sort((a, b) => {
       if (incentivosSort === 'manual') {
         return (a.displayOrder ?? 0) - (b.displayOrder ?? 0);
@@ -276,360 +194,42 @@ export const MVPView: FC = () => {
     return map;
   }, [rutinaTasks, incentivoTasksWithStatus]);
 
-  const handleTaskClick = (taskId: string) => {
-    const task = getTaskById(taskId);
-    if (!task) return;
-    
-    // Evitar procesar múltiples clicks si ya hay un modal abierto
-    if (showFeedbackModal || pendingTaskId) {
-      Logger.warn(' Ya hay una operación en progreso, ignorando click');
-      return;
-    }
-    
-    // Obtener estado de completado actual
-    const isCompleted = taskState.todayProgress[taskId]?.completed || false;
-    
-    if (isCompleted) {
-      // Si ya está completada, descompletarla directamente
-      Logger.debug(' Tarea completada, descompletando:', taskId);
-      handleUncompleteTask(taskId);
-    } else if (TaskActivationService.canCompleteTask(task)) {
-      // Si no está completada y está disponible, mostrar modal de feedback
-      setPendingTaskId(taskId);
-      setShowFeedbackModal(true);
-    }
-  };
+  // Task interactions: click/uncomplete/feedback/reorder/cross-section drag
+  const {
+    handleTaskClick,
+    handleFeedbackSelect,
+    handleFeedbackCancel,
+    handleTaskReorder,
+    crossSectionSensors,
+    handleCrossSectionDragEnd,
+  } = useTaskInteractions({
+    ui,
+    taskState,
+    getTaskById,
+    completeTaskAction,
+    uncompleteTaskAction,
+    reorderTasks,
+    updateTaskCategoryMutation,
+    rouletteState,
+    completeRouletteMutation,
+    rutinaTasks,
+    incentivoTasksWithStatus,
+  });
 
-  const handleUncompleteTask = async (taskId: string) => {
-    try {
-      await uncompleteTaskAction(taskId);
-      
-      // 🔊 Sonido de descompletar (opcional - puedes usar un sonido diferente)
-      SoundService.playError(); // O crear un nuevo sonido específico
-    } catch (error) {
-      Logger.error(' Error al descompletar tarea:', error);
-      alert('No se pudo descompletar la tarea. Inténtalo de nuevo.');
-    }
-  };
-
-  const handleFeedbackSelect = async (feedback: 'angry' | 'neutral' | 'happy') => {
-    // IMPORTANTE: Capturar el taskId al inicio del callback para evitar condiciones de carrera
-    const taskIdToComplete = pendingTaskId;
-    
-    if (!taskIdToComplete) {
-      Logger.warn('⚠️ No hay taskId pendiente');
-      return;
-    }
-    
-    // Cerrar el modal inmediatamente para evitar múltiples clicks
-    setPendingTaskId(null);
-    setShowFeedbackModal(false);
-    
-    try {
-      // Verificar si la tarea ya está completada en el estado actual
-      const alreadyCompleted = taskState.todayProgress[taskIdToComplete]?.completed || false;
-      if (alreadyCompleted) {
-        Logger.warn(' Tarea ya completada, cancelando operación');
-        return;
-      }
-      
-      // Verificar si es un incentivo para usar la frase correcta
-      const task = getTaskById(taskIdToComplete);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const taskType = task ? ((task as any).task_type_id || task.taskTypeId) : null;
-      const isIncentivo = taskType === 'incentivos';
-
-      // 🎡 Si es la tarea elegida por la ruleta del día y aún no se reclamó,
-      // completar vía endpoint de bonus (3× monedas).
-      const isRouletteBonus = !!(
-        rouletteState &&
-        rouletteState.taskId === taskIdToComplete &&
-        !rouletteState.completedAt
-      );
-
-      if (isRouletteBonus && task) {
-        await completeRouletteMutation.mutateAsync({
-          taskId: taskIdToComplete,
-          taskName: task.name,
-          coins: task.coins,
-          difficultyFeedback: feedback,
-        });
-        SoundService.playCoinsEarned();
-        const multiplier = rouletteState?.multiplier ?? 3;
-        const phrase: MotivationalPhrase = {
-          text: `¡BONUS ${multiplier}×!`,
-          emoji: '🏆',
-          soundEffect: '¡BOOM!',
-        };
-        setCelebrationPhrase(phrase);
-        setShowCelebration(true);
-        return;
-      }
-
-      // Llamada al contexto para completar la tarea
-      await completeTaskAction(taskIdToComplete, feedback);
-      
-      // 🔊 Sonido apropiado
-      if (isIncentivo) {
-        SoundService.playCoinsEarned();
-      } else {
-        SoundService.playTaskComplete();
-      }
-      
-      // Mostrar celebración con frase personalizada
-      const phrase = isIncentivo ? getExtraCoinsPhrase() : getTaskCompletionPhrase();
-      setCelebrationPhrase(phrase);
-      setShowCelebration(true);
-      
-    } catch (error) {
-      Logger.error(' Error completing task:', error);
-      
-      // Verificar si es un error de "tarea ya completada"
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      if (errorMessage.includes('already completed') || errorMessage.includes('409')) {
-        Logger.warn(' La tarea ya fue completada, actualizando estado...');
-        // No mostrar error al usuario, solo registrar el evento
-      } else {
-        // Mostrar mensaje de error solo para errores reales
-        alert('No se pudo completar la tarea. Inténtalo de nuevo.');
-      }
-    }
-  };
-
-  const handleFeedbackCancel = () => {
-    setPendingTaskId(null);
-    setShowFeedbackModal(false);
-  };
-
-  const handleTaskReorder = useCallback((reorderedTasks: Task[]) => {
-    // Delega completamente a reorderTasks: la mutación de React Query maneja
-    // el optimistic update del cache, la llamada API y el rollback en error.
-    reorderTasks(reorderedTasks);
-    Logger.debug('🔄 Solicitando reorden de tareas:', reorderedTasks.length);
-  }, [reorderTasks]);
-
-  // ─── Cross-section drag: convert tasks between routine ↔ incentivo ───
-  const crossSectionSensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  );
-
-  const handleCrossSectionDragEnd = useCallback(async (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!active || !over) return;
-
-    const draggedTaskId = active.id as string;
-    const overId = over.id as string;
-
-    // Determine which section the task originated from
-    const isFromRoutine = rutinaTasks.some(t => t.id === draggedTaskId);
-    const isFromIncentive = incentivoTasksWithStatus.some(t => t.id === draggedTaskId);
-
-    // Determine target section: check if dropped on a droppable zone or on a task in the other section
-    const droppedOnRoutineZone = overId === 'routine' || rutinaTasks.some(t => t.id === overId);
-    const droppedOnIncentiveZone = overId === 'incentive' || incentivoTasksWithStatus.some(t => t.id === overId);
-
-    // Cross-section: incentivo → routine
-    if (isFromIncentive && droppedOnRoutineZone) {
-      Logger.info('🔄 Converting incentivo → rutina:', draggedTaskId);
-      const task = getTaskById(draggedTaskId);
-      if (task) {
-        updateTaskCategoryMutation.mutate({
-          taskId: draggedTaskId,
-          updates: {
-            categoryId: 'rutinas',
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            skill: (task as any).skillId || (task as any).skill || 'general',
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any,
-        });
-      }
-      return;
-    }
-
-    // Cross-section: routine → incentivo
-    if (isFromRoutine && droppedOnIncentiveZone) {
-      Logger.info('🔄 Converting rutina → incentivo:', draggedTaskId);
-      const task = getTaskById(draggedTaskId);
-      if (task) {
-        updateTaskCategoryMutation.mutate({
-          taskId: draggedTaskId,
-          updates: {
-            categoryId: 'incentivos',
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            skill: (task as any).skillId || (task as any).skill || 'general',
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any,
-        });
-      }
-      return;
-    }
-
-    // Same-section reorder: incentivo → incentivo
-    if (isFromIncentive && !droppedOnRoutineZone) {
-      const oldIndex = incentivoTasksWithStatus.findIndex(t => t.id === draggedTaskId);
-      const newIndex = incentivoTasksWithStatus.findIndex(t => t.id === overId);
-      if (oldIndex !== -1 && newIndex !== -1 && oldIndex !== newIndex) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const reordered = arrayMove(incentivoTasksWithStatus as any[], oldIndex, newIndex)
-          .map((t, i) => ({ ...t, displayOrder: i + 1 }));
-        handleTaskReorder(reordered);
-      }
-      return;
-    }
-
-    // Same-section reorder: routine → routine
-    if (isFromRoutine && !droppedOnIncentiveZone) {
-      const oldIndex = rutinaTasks.findIndex(t => t.id === draggedTaskId);
-      const newIndex = rutinaTasks.findIndex(t => t.id === overId);
-      if (oldIndex !== -1 && newIndex !== -1 && oldIndex !== newIndex) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const reordered = arrayMove(rutinaTasks as any[], oldIndex, newIndex)
-          .map((t, i) => ({ ...t, displayOrder: i + 1 }));
-        handleTaskReorder(reordered);
-      }
-      return;
-    }
-
-    // Same-section reorder is handled above
-  }, [rutinaTasks, incentivoTasksWithStatus, getTaskById, handleTaskReorder, updateTaskCategoryMutation]);
-
-  const redeemReward = async (reward: Reward) => {
-    setRedeemError(null);
-    try {
-      const updatedStats = await redeemRewardAction(reward.id);
-
-      if (updatedStats) {
-        SoundService.playPurchase();
-        setRewardAnimationData({
-          name: reward.name,
-          emoji: reward.emoji || '🎁',
-          cost: reward.cost
-        });
-        setShowRewardAnimation(true);
-      }
-      // Close modal only after success
-      setSelectedReward(null);
-    } catch (error) {
-      Logger.error('Error redeeming reward:', error);
-      const msg = error instanceof Error ? error.message : String(error);
-      if (msg.includes('cooldown_active') || msg.includes('5 minutos')) {
-        setRedeemError('⏳ Debes esperar 5 minutos antes de volver a canjear este premio.');
-        // Auto-close the modal after showing the message
-        setTimeout(() => {
-          setRedeemError(null);
-          setSelectedReward(null);
-        }, 3500);
-      } else {
-        // Other errors: close modal
-        setSelectedReward(null);
-      }
-    }
-  };
-
-  const handleRewardAnimationComplete = () => {
-    setShowRewardAnimation(false);
-    setRewardAnimationData(null);
-  };
-
-  // Funciones para la tienda
-  const handleShopRedeemRequest = (reward: Reward) => {
-    // Establecer directamente la recompensa en estado
-    setPendingReward(reward);
-    setShowConfirmation(true);
-  };
-
-  const handleConfirmPurchase = async () => {
-    if (!pendingReward) return;
-
-    try {
-      // Llamada al contexto para redimir la recompensa
-      const updatedStats = await redeemRewardAction(pendingReward.id);
-      
-      if (updatedStats) {
-        // Cerrar confirmación y tienda
-        setShowConfirmation(false);
-        setShowShop(false);
-        
-        // Mostrar recibo
-        setReceiptData({
-          name: pendingReward.name,
-          emoji: pendingReward.emoji || '🎁', // Con fallback
-          cost: pendingReward.cost,
-        });
-        setShowReceipt(true);
-        
-        // Limpiar recompensa pendiente
-        setPendingReward(null);
-        
-        // 🔊 Sonido de compra exitosa
-        SoundService.playPurchase();
-      }
-    } catch (error) {
-      Logger.error('Error redeeming reward:', error);
-      setShowConfirmation(false);
-      setPendingReward(null);
-    }
-  };
-
-  const handleCancelPurchase = () => {
-    setShowConfirmation(false);
-    setPendingReward(null);
-  };
-
-  const handleReceiptComplete = () => {
-    setShowReceipt(false);
-    setReceiptData(null);
-  };
-
-  // Funciones para la tienda KID (versión game-style)
-  const handleShopKidRedeemRequest = (reward: Reward) => {
-    // Establecer directamente la recompensa en estado
-    setPendingRewardKid(reward);
-    setShowConfirmationKid(true);
-  };
-
-  const handleConfirmPurchaseKid = async () => {
-    if (!pendingRewardKid) return;
-
-    try {
-      // Llamada al contexto para redimir la recompensa
-      const updatedStats = await redeemRewardAction(pendingRewardKid.id);
-      
-      if (updatedStats) {
-        // Cerrar confirmación y tienda
-        setShowConfirmationKid(false);
-        setShowShopKid(false);
-        
-        // Mostrar toast de éxito con confetti
-        setToastData({
-          name: pendingRewardKid.name,
-          emoji: pendingRewardKid.emoji || '🎁', // Con fallback
-        });
-        setShowToast(true);
-        
-        // Limpiar recompensa pendiente
-        setPendingRewardKid(null);
-        
-        // 🔊 Sonido de compra exitosa
-        SoundService.playPurchase();
-      }
-    } catch (error) {
-      Logger.error('Error redeeming reward:', error);
-      setShowConfirmationKid(false);
-      setPendingRewardKid(null);
-    }
-  };
-
-  const handleCancelPurchaseKid = () => {
-    setShowConfirmationKid(false);
-    setPendingRewardKid(null);
-  };
-
-  const handleToastComplete = () => {
-    setShowToast(false);
-    setToastData(null);
-  };
+  // Purchase flows: adult reward modal, classic shop, kid shop
+  const {
+    redeemReward,
+    handleRewardAnimationComplete,
+    handleShopRedeemRequest,
+    handleConfirmPurchase,
+    handleCancelPurchase,
+    handleReceiptComplete,
+    handleShopKidRedeemRequest,
+    handleConfirmPurchaseKid,
+    handleCancelPurchaseKid,
+    handleToastComplete,
+    handleRewardClick,
+  } = usePurchaseFlow({ ui, redeemRewardAction });
 
   // Funciones para long press en Sparkles (acceso secreto a Timeline Papa)
   const handleSparklesLongPressStart = () => {
@@ -644,15 +244,6 @@ export const MVPView: FC = () => {
       clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
     }
-  };
-
-  const showRewardInfo = (reward: Reward) => {
-    // Establecer directamente la recompensa en estado
-    setSelectedReward(reward);
-  };
-
-  const handleRewardClick = (reward: Reward) => {
-    showRewardInfo(reward);
   };
 
   if (loading) {
@@ -678,7 +269,7 @@ export const MVPView: FC = () => {
         <div className="flex items-center justify-between gap-2 sm:gap-4">
           {/* Balance stacked vertically: coin emoji + amount — 50% bigger */}
           <div data-section="header-identity" className="flex-shrink-0 flex flex-col items-center gap-1">
-            <motion.div 
+            <motion.div
               className="flex flex-col items-center justify-center gap-0 cursor-pointer select-none w-14 sm:w-18"
               onTapStart={handleSparklesLongPressStart}
               onTap={handleSparklesLongPressEnd}
@@ -991,180 +582,18 @@ export const MVPView: FC = () => {
       </DndContext>
 
       {/* Modal de información de recompensa */}
-      <AnimatePresence>
-        {selectedReward && (() => {
-          const canAffordSelected = totalCoins >= selectedReward.cost;
-          const coinsNeeded = selectedReward.cost - totalCoins;
-          const isRedeeming = !!redeeming[selectedReward.id];
-          // Top 4 incomplete tasks sorted by coins desc — to suggest when can't afford
-          const suggestedTasks = tasksWithCompletionStatus
-            .filter(t => !t.completed && (t.coins || 0) > 0)
-            .sort((a, b) => (b.coins || 0) - (a.coins || 0))
-            .slice(0, 4);
-
-          return (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
-              onClick={() => !isRedeeming && setSelectedReward(null)}
-            >
-              <motion.div
-                initial={{ scale: 0.8, opacity: 0, y: 20 }}
-                animate={{ scale: 1, opacity: 1, y: 0 }}
-                exit={{ scale: 0.8, opacity: 0, y: 20 }}
-                className="bg-white rounded-3xl max-w-sm w-full shadow-2xl overflow-hidden max-h-[90vh] flex flex-col relative"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {/* Loading overlay — shown while the redeem request is in flight */}
-                <AnimatePresence>
-                  {isRedeeming && (
-                    <motion.div
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="absolute inset-0 bg-white/95 rounded-3xl z-10 flex flex-col items-center justify-center gap-3"
-                    >
-                      <motion.div
-                        animate={{ scale: [1, 1.2, 1], rotate: [0, 10, -10, 0] }}
-                        transition={{ repeat: Infinity, duration: 1.2 }}
-                        className="text-6xl"
-                      >
-                        {selectedReward.emoji}
-                      </motion.div>
-                      <p className="text-xl font-black text-green-600">Canjeando…</p>
-                      <div className="flex gap-1.5">
-                        {[0, 1, 2].map(i => (
-                          <motion.div
-                            key={i}
-                            animate={{ y: [0, -8, 0] }}
-                            transition={{ repeat: Infinity, duration: 0.6, delay: i * 0.15 }}
-                            className="w-2.5 h-2.5 bg-green-400 rounded-full"
-                          />
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* Cooldown / error overlay */}
-                <AnimatePresence>
-                  {redeemError && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="absolute inset-0 bg-amber-50/97 rounded-3xl z-10 flex flex-col items-center justify-center gap-4 px-6 text-center"
-                    >
-                      <div className="text-6xl">⏳</div>
-                      <p className="text-xl font-black text-amber-700">¡Espera un poco!</p>
-                      <p className="text-sm font-semibold text-amber-600">{redeemError}</p>
-                      <div className="flex gap-1.5 mt-2">
-                        {[0, 1, 2].map(i => (
-                          <motion.div
-                            key={i}
-                            animate={{ opacity: [1, 0.3, 1] }}
-                            transition={{ repeat: Infinity, duration: 1, delay: i * 0.3 }}
-                            className="w-2 h-2 bg-amber-400 rounded-full"
-                          />
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-                {/* Header con gradiente */}
-                <div className={`px-6 pt-6 pb-4 text-center ${canAffordSelected ? 'bg-gradient-to-b from-green-50 to-white' : 'bg-gradient-to-b from-amber-50 to-white'}`}>
-                  <motion.div
-                    animate={canAffordSelected ? { scale: [1, 1.1, 1] } : { rotate: [0, -5, 5, 0] }}
-                    transition={{ repeat: Infinity, duration: 2 }}
-                    className="text-6xl mb-3 flex justify-center"
-                  >
-                    <IconDisplay icon={selectedReward.emoji} size={80} />
-                  </motion.div>
-                  <h3 className="text-xl font-black text-gray-800 mb-1">
-                    {selectedReward.name}
-                  </h3>
-                  <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-base font-black ${canAffordSelected ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
-                    🪙 {selectedReward.cost} fichas
-                  </div>
-                  {!canAffordSelected && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="mt-2 text-sm font-bold text-red-500"
-                    >
-                      ¡Te faltan {coinsNeeded} 🪙!
-                    </motion.div>
-                  )}
-                </div>
-
-                {/* Tareas sugeridas — solo cuando no puede pagar */}
-                {!canAffordSelected && suggestedTasks.length > 0 && (
-                  <div className="px-4 pb-3 overflow-y-auto flex-1">
-                    <p className="text-xs font-black text-gray-500 uppercase tracking-wide mb-2 text-center">
-                      ¡Completa estas para ganarla! 🚀
-                    </p>
-                    <div className="flex flex-col gap-2">
-                      {suggestedTasks.map(task => (
-                        <motion.div
-                          key={task.id}
-                          initial={{ opacity: 0, x: -10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          className="flex items-center gap-3 bg-gradient-to-r from-purple-50 to-blue-50 rounded-2xl px-3 py-2 border-2 border-purple-100"
-                        >
-                          <span className="text-2xl flex-shrink-0">
-                            <IconDisplay icon={task.emoji} size={32} entityType="task" />
-                          </span>
-                          <span className="flex-1 text-sm font-bold text-gray-700 leading-tight">
-                            {task.name}
-                          </span>
-                          <div className="flex items-center gap-0.5 bg-yellow-300 rounded-xl px-2 py-0.5 flex-shrink-0">
-                            <span className="text-xs">🪙</span>
-                            <span className="text-xs font-black text-yellow-900">{task.coins}</span>
-                          </div>
-                        </motion.div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Botones */}
-                <div className="flex gap-3 px-6 py-4 border-t border-gray-100">
-                  <button
-                    disabled={isRedeeming}
-                    onClick={() => !isRedeeming && setSelectedReward(null)}
-                    className={`flex-1 px-4 py-2.5 rounded-xl font-bold transition-colors ${isRedeeming ? 'bg-gray-50 text-gray-300 cursor-not-allowed' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
-                  >
-                    Cerrar
-                  </button>
-                  {canAffordSelected && (
-                    <motion.button
-                      whileHover={isRedeeming ? undefined : { scale: 1.05 }}
-                      whileTap={isRedeeming ? undefined : { scale: 0.95 }}
-                      disabled={isRedeeming}
-                      onClick={() => {
-                        if (isRedeeming) return;
-                        redeemReward(selectedReward);
-                      }}
-                      className={`flex-1 px-4 py-2.5 rounded-xl font-bold transition-colors shadow-lg ${
-                        isRedeeming
-                          ? 'bg-green-300 text-white cursor-not-allowed'
-                          : 'bg-green-500 text-white hover:bg-green-600'
-                      }`}
-                    >
-                      🛒 ¡Canjear!
-                    </motion.button>
-                  )}
-                </div>
-              </motion.div>
-            </motion.div>
-          );
-        })()}
-      </AnimatePresence>
+      <RewardInfoModal
+        selectedReward={selectedReward}
+        totalCoins={totalCoins}
+        redeeming={redeeming}
+        redeemError={redeemError}
+        tasksWithCompletionStatus={tasksWithCompletionStatus}
+        onClose={() => setSelectedReward(null)}
+        onRedeem={redeemReward}
+      />
 
       {/* Celebración mejorada */}
-      <Celebration 
+      <Celebration
         isVisible={showCelebration}
         onComplete={() => {
           setShowCelebration(false);
@@ -1174,9 +603,9 @@ export const MVPView: FC = () => {
       />
 
       {/* Animación de recompensa canjeada */}
-      <RewardAnimation 
-        isVisible={showRewardAnimation}
-        reward={rewardAnimationData}
+      <RewardAnimation
+        isVisible={ui.showRewardAnimation}
+        reward={ui.rewardAnimationData}
         onComplete={handleRewardAnimationComplete}
       />
 

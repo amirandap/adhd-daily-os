@@ -9,6 +9,9 @@
  *  PUT    /api/supermercado/invoices/:id/items/:itemId — actualizar match manual
  *  POST   /api/supermercado/invoices/:id/import      — confirmar e importar al historial
  *  DELETE /api/supermercado/invoices/:id             — eliminar factura
+ *
+ * La lógica de negocio densa (heurística de secciones, matching/creación de
+ * variantes y el import al historial) vive en services/supermercado-invoices.service.ts.
  */
 
 import { Router, Request, Response } from 'express';
@@ -19,19 +22,10 @@ import { v4 as uuidv4 } from 'uuid';
 import { pool } from '../services/mysql.js';
 import { parsePdfInvoice } from '../services/pdfParser.js';
 import { toBaseValue } from '../services/units.js';
+import { findOrCreateVariant, importInvoiceItems } from '../services/supermercado-invoices.service.js';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
-import type { PoolConnection } from 'mysql2/promise';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-
-interface DbVariant extends RowDataPacket {
-  id: number;
-}
-
-interface DbProduct extends RowDataPacket {
-  name: string;
-  preferred_variant_id: number | null;
-}
 
 interface DbInvoice extends RowDataPacket {
   id: number;
@@ -76,10 +70,6 @@ interface DbStoredFile extends RowDataPacket {
   stored_filename: string;
 }
 
-interface DbSection extends RowDataPacket {
-  id: number;
-}
-
 const router = Router();
 
 // ─── Multer config ────────────────────────────────────────────────────────────
@@ -107,57 +97,6 @@ const upload: Multer = multer({
     }
   },
 });
-
-// ─── Helper: detectar sección para producto nuevo ─────────────────────────────
-
-const SECTION_KEYWORDS: Array<{ keywords: RegExp; section_id: number }> = [
-  { keywords: /leche|yogur|queso|mantequilla|crema|huevo|jamón|jamon|pollo fresco|tomate|brocoli|brócoli|cilantro|zana|cebolla|guineo|muslo/i, section_id: 1 },
-  { keywords: /pollo|carne|cerdo|pescado|camarón|camaron|filete|helado|congelad/i, section_id: 2 },
-  { keywords: /arroz|frijol|pasta|salsa|aceite|vinagre|azúcar|azucar|harina|atún|atun|avena|café|cafe|cereal/i, section_id: 3 },
-  { keywords: /detergente|jabón|jabon|shampoo|papel|servilleta|bolsa|cloro|suavizante|colgate|pañal|panal/i, section_id: 4 },
-  { keywords: /agua|jugo|refresco|soda|gaseosa|cerveza|vino|leche.*uht|batido/i, section_id: 5 },
-  { keywords: /pan|galleta|snack|tortilla|cereal|granola|palomita/i, section_id: 6 },
-];
-
-function guessSectionId(name: string): number {
-  for (const { keywords, section_id } of SECTION_KEYWORDS) {
-    if (keywords.test(name)) return section_id;
-  }
-  return 3; // Default: Despensa
-}
-
-/**
- * guessSectionId() returns a hardcoded numeric id from the section seed data
- * (ids 1-6), which only matches the section rows of the default organization.
- * For any other organization those ids either don't exist or (worse) point at
- * a completely different org's section row, since supermercado_sections.id is
- * a single global auto-increment shared by every org. Resolve the guess
- * against this org's own sections and fall back to any section belonging to
- * this org if the guessed id isn't one of theirs, so we never insert a
- * product whose section_id crosses organization boundaries.
- */
-async function resolveSectionId(
-  conn: PoolConnection,
-  productName: string,
-  organizationId: string
-): Promise<number> {
-  const guessedId = guessSectionId(productName);
-  const [ownRows] = await conn.execute<DbSection[]>(
-    `SELECT id FROM supermercado_sections WHERE id = ? AND organization_id = ?`,
-    [guessedId, organizationId]
-  );
-  if (ownRows.length > 0) return ownRows[0].id;
-
-  const [fallbackRows] = await conn.execute<DbSection[]>(
-    `SELECT id FROM supermercado_sections WHERE organization_id = ? ORDER BY sort_order LIMIT 1`,
-    [organizationId]
-  );
-  if (fallbackRows.length > 0) return fallbackRows[0].id;
-
-  // Should not happen in practice (every org gets seeded sections), but avoid
-  // inserting a cross-org section_id as a last resort.
-  throw new Error(`No supermercado_sections found for organization ${organizationId}`);
-}
 
 // ─── POST /upload ─────────────────────────────────────────────────────────────
 
@@ -357,103 +296,6 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
 
 // ─── PUT /:id/items/:itemId — actualizar match manual ────────────────────────
 
-/**
- * Helper: Encuentra o crea una variant para un producto genérico basándose en los datos del invoice item
- */
-async function findOrCreateVariant(
-  productId: number,
-  barcode: string | null,
-  packSize: number | null,
-  packSizeUnit: string | null,
-  packSizeBaseValue: number | null,
-  packSizeBaseUnit: string | null,
-  _rawDescription: string,
-  organizationId: string
-): Promise<number> {
-  // 1. Si hay barcode, buscar variant con ese barcode
-  if (barcode) {
-    const [rows] = await pool.execute(
-      `SELECT id FROM supermercado_product_variants
-       WHERE product_id = ? AND barcode = ? AND active = 1 AND organization_id = ? LIMIT 1`,
-      [productId, barcode, organizationId]
-    );
-    const variants = rows as DbVariant[];
-    if (variants.length > 0) {
-      console.warn(`[findOrCreateVariant] Found existing variant by barcode: ${variants[0].id}`);
-      return variants[0].id;
-    }
-  }
-
-  // 2. Si hay pack_size, buscar variant con tamaño similar (exacto)
-  if (packSize && packSizeUnit) {
-    const [rows] = await pool.execute(
-      `SELECT id FROM supermercado_product_variants
-       WHERE product_id = ?
-         AND pack_size = ?
-         AND pack_size_unit = ?
-         AND active = 1
-         AND organization_id = ?
-       LIMIT 1`,
-      [productId, packSize, packSizeUnit, organizationId]
-    );
-    const variants = rows as DbVariant[];
-    if (variants.length > 0) {
-      console.warn(`[findOrCreateVariant] Found existing variant by pack_size: ${variants[0].id}`);
-      return variants[0].id;
-    }
-  }
-
-  // 3. Buscar la variant preferida del producto
-  const [preferredRows] = await pool.execute(
-    `SELECT preferred_variant_id FROM supermercado_products WHERE id = ? AND organization_id = ?`,
-    [productId, organizationId]
-  );
-  const products = preferredRows as DbProduct[];
-  const preferredVariantId = products[0]?.preferred_variant_id;
-  if (preferredVariantId) {
-    console.warn(`[findOrCreateVariant] Using preferred variant: ${preferredVariantId}`);
-    return preferredVariantId;
-  }
-
-  // 4. Si no encuentra nada, crear nueva variant
-  console.warn(`[findOrCreateVariant] Creating new variant for product ${productId}`);
-
-  // Obtener nombre del producto para usar como base
-  const [productRows] = await pool.execute(
-    `SELECT name FROM supermercado_products WHERE id = ? AND organization_id = ?`,
-    [productId, organizationId]
-  );
-  const products2 = productRows as DbProduct[];
-  const productName = products2[0]?.name || 'Unknown';
-
-  // Construir nombre de variant basado en tamaño (si existe)
-  let variantName = productName;
-  if (packSize && packSizeUnit) {
-    variantName = `${productName} ${packSize}${packSizeUnit}`;
-  }
-
-  const [insertResult] = await pool.execute(
-    `INSERT INTO supermercado_product_variants
-      (product_id, name, barcode, pack_size, pack_size_unit, pack_size_base_value, pack_size_base_unit, active, organization_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-    [productId, variantName, barcode, packSize, packSizeUnit, packSizeBaseValue, packSizeBaseUnit, organizationId]
-  );
-
-  const newVariantId = (insertResult as ResultSetHeader).insertId;
-  console.warn(`[findOrCreateVariant] Created new variant: ${newVariantId}`);
-
-  // Si el producto no tiene preferred_variant_id, establecer esta como preferida
-  if (!preferredVariantId) {
-    await pool.execute(
-      `UPDATE supermercado_products SET preferred_variant_id = ? WHERE id = ? AND organization_id = ?`,
-      [newVariantId, productId, organizationId]
-    );
-    console.warn(`[findOrCreateVariant] Set as preferred variant for product ${productId}`);
-  }
-
-  return newVariantId;
-}
-
 router.put('/:id/items/:itemId', async (req: Request, res: Response): Promise<void> => {
   const organizationId = req.organizationId!;
   const invoiceId = parseInt(req.params.id);
@@ -563,14 +405,9 @@ router.put('/:id/items/:itemId', async (req: Request, res: Response): Promise<vo
 });
 
 // ─── POST /:id/import — confirmar importación al historial ───────────────────
-/**
- * Este endpoint:
- *  1. Crea productos nuevos para ítems marcados como NEW_PRODUCT.
- *  2. Crea un cycle CLOSED (o usa uno existente indicado en body.cycle_id).
- *  3. Crea un receipt vinculado al cycle con la fecha de la factura.
- *  4. Crea receipt_items para cada ítem matcheado/nuevo.
- *  5. Actualiza la factura (imported_at, cycle_id, items_created).
- */
+// La lógica pesada (creación de productos/variantes, cycle, receipt, receipt_items
+// y actualización de la factura, todo transaccional) vive en el servicio.
+
 router.post('/:id/import', async (req: Request, res: Response): Promise<void> => {
   const organizationId = req.organizationId!;
   const invoiceId = parseInt(req.params.id);
@@ -578,186 +415,19 @@ router.post('/:id/import', async (req: Request, res: Response): Promise<void> =>
 
   const { cycle_id: existingCycleId } = req.body;
 
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
-
-    // Cargar factura
-    const [[invoice]] = await conn.execute(
-      `SELECT * FROM supermercado_invoices WHERE id = ? AND organization_id = ?`, [invoiceId, organizationId]
-    ) as unknown as [DbInvoice[], ResultSetHeader];
-
-    if (!invoice) {
-      await conn.rollback();
-      res.status(404).json({ error: 'Factura no encontrada' });
-      return;
-    }
-    if (invoice.imported_at) {
-      await conn.rollback();
-      res.status(409).json({ error: 'Esta factura ya fue importada' });
-      return;
-    }
-
-    // Si el body indica un cycle_id existente, verificar que pertenezca a este org
-    // antes de vincular el receipt de esta factura a él.
-    if (existingCycleId) {
-      const [[ownedCycle]] = await conn.execute(
-        `SELECT id FROM supermercado_cycles WHERE id = ? AND organization_id = ?`,
-        [existingCycleId, organizationId]
-      ) as unknown as [RowDataPacket[], ResultSetHeader];
-      if (!ownedCycle) {
-        await conn.rollback();
-        res.status(400).json({ error: 'Invalid cycle_id' });
-        return;
-      }
-    }
-
-    // Cargar ítems que se van a importar (no SKIPPED, y con matched_name o product_id)
-    const [rawItems] = await conn.execute(
-      `SELECT * FROM supermercado_invoice_items
-       WHERE invoice_id = ? AND match_status != 'SKIPPED'
-       ORDER BY sort_order`,
-      [invoiceId]
-    ) as unknown as [DbInvoiceItem[], ResultSetHeader];
-
-    // 1. Crear productos nuevos (NEW_PRODUCT) + variantes automáticas
-    let itemsCreated = 0;
-    for (const item of rawItems) {
-      if (item.match_status === 'NEW_PRODUCT' && !item.product_id) {
-        // matched_name = nombre limpio que escribió el usuario (o la descripción parseada)
-        const productName = (item.matched_name || item.raw_description).slice(0, 150);
-        const sectionId   = await resolveSectionId(conn, productName, organizationId);
-
-        // Crear producto genérico
-        const [insertResult] = await conn.execute(
-          `INSERT INTO supermercado_products
-             (section_id, name, active, sort_order, default_quantity, organization_id)
-           VALUES (?, ?, 1, 999, 1, ?)`,
-          [sectionId, productName, organizationId]
-        ) as unknown as [ResultSetHeader, unknown];
-
-        const newProductId: number = (insertResult as ResultSetHeader).insertId;
-        itemsCreated++;
-
-        // Crear variante por defecto con los datos del invoice item
-        const variantName = productName; // Mismo nombre inicial, usuario puede editar después
-        const [variantResult] = await conn.execute(
-          `INSERT INTO supermercado_product_variants
-             (product_id, name, barcode, pack_size, pack_size_unit, pack_size_base_value, pack_size_base_unit, active, organization_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-          [
-            newProductId,
-            variantName,
-            item.barcode?.slice(0, 50) || null,
-            item.pack_size ?? null,
-            item.pack_size_unit?.slice(0, 20) || null,
-            item.pack_size_base_value ?? null,
-            item.pack_size_base_unit?.slice(0, 5) || null,
-            organizationId,
-          ]
-        ) as unknown as [ResultSetHeader, unknown];
-
-        const newVariantId: number = (variantResult as ResultSetHeader).insertId;
-
-        // Establecer esta variante como preferida para el producto
-        await conn.execute(
-          `UPDATE supermercado_products SET preferred_variant_id = ? WHERE id = ? AND organization_id = ?`,
-          [newVariantId, newProductId, organizationId]
-        );
-
-        // Actualizar el ítem con product_id y variant_id
-        await conn.execute(
-          `UPDATE supermercado_invoice_items SET product_id = ?, variant_id = ? WHERE id = ?`,
-          [newProductId, newVariantId, item.id]
-        );
-        item.product_id = newProductId;
-        item.variant_id = newVariantId;
-      }
-    }
-
-    // 2. Crear o reutilizar ciclo (existingCycleId ya fue verificado arriba)
-    let cycleId: number = existingCycleId;
-    if (!cycleId) {
-      const [cycleResult] = await conn.execute(
-        `INSERT INTO supermercado_cycles
-           (stage_id, status_changed_at, closed_at, organization_id)
-         VALUES (
-           (SELECT id FROM supermercado_stages WHERE name = 'CLOSED' AND organization_id = ? LIMIT 1),
-           COALESCE(?, UTC_TIMESTAMP()),
-           COALESCE(?, UTC_TIMESTAMP()),
-           ?
-         )`,
-        [organizationId, invoice.invoice_date, invoice.invoice_date, organizationId]
-      ) as unknown as [ResultSetHeader, unknown];
-      cycleId = (cycleResult as ResultSetHeader).insertId;
-    }
-
-    // 3. Crear receipt
-    const receiptDate = invoice.invoice_date
-      ? `${invoice.invoice_date} 12:00:00`
-      : null;
-
-    const [receiptResult] = await conn.execute(
-      `INSERT INTO supermercado_receipts (cycle_id, received_at)
-       VALUES (?, COALESCE(?, UTC_TIMESTAMP()))`,
-      [cycleId, receiptDate]
-    ) as unknown as [ResultSetHeader, unknown];
-    const receiptId: number = (receiptResult as ResultSetHeader).insertId;
-
-    // 4. Crear receipt_items solo para ítems con product_id válido
-    const validItems = rawItems.filter((i: DbInvoiceItem) => i.product_id);
-    if (validItems.length > 0) {
-      const ph = validItems.map(() => '(?, ?, ?, ?, ?)').join(', ');
-      const vals: (number | null)[] = [];
-      for (const i of validItems) {
-        vals.push(
-          receiptId,
-          i.product_id,
-          i.variant_id ?? null,
-          Math.round(i.quantity),
-          Math.round(i.quantity)
-        );
-      }
-      await conn.execute(
-        `INSERT INTO supermercado_receipt_items
-           (receipt_id, product_id, variant_id, requested_quantity, received_quantity)
-         VALUES ${ph}`,
-        vals
-      );
-    }
-
-    // 5. Actualizar la factura
-    const matchedCount = rawItems.filter((i: DbInvoiceItem) =>
-      ['AUTO_MATCHED','MANUAL_MATCHED','NEW_PRODUCT'].includes(i.match_status ?? '') && i.product_id
-    ).length;
-
-    await conn.execute(
-      `UPDATE supermercado_invoices
-       SET imported_at    = UTC_TIMESTAMP(),
-           cycle_id       = ?,
-           items_matched  = ?,
-           items_created  = ?
-       WHERE id = ? AND organization_id = ?`,
-      [cycleId, matchedCount, itemsCreated, invoiceId, organizationId]
-    );
-
-    await conn.commit();
-
-    res.json({
-      success: true,
-      cycle_id:      cycleId,
-      receipt_id:    receiptId,
-      items_created: itemsCreated,
-      items_imported: validItems.length,
-    });
-  } catch (err) {
-    await conn.rollback();
-    const error = err as Error;
-    console.error('[invoices/import] error:', error);
-    res.status(500).json({ error: error?.message ?? 'Error al importar factura' });
-  } finally {
-    conn.release();
+  const result = await importInvoiceItems(invoiceId, organizationId, existingCycleId);
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
   }
+
+  res.json({
+    success: true,
+    cycle_id:      result.cycle_id,
+    receipt_id:    result.receipt_id,
+    items_created: result.items_created,
+    items_imported: result.items_imported,
+  });
 });
 
 // ─── GET /:id/pdf — servir archivo PDF ───────────────────────────────────────

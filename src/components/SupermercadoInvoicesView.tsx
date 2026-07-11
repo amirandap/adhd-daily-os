@@ -10,294 +10,24 @@
  *
  * Ruta: /supermercado/invoices
  */
-import { useEffect, useState, useCallback, useRef, type DragEvent } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Panel, Group, Separator } from 'react-resizable-panels';
 import {
-  ArrowLeft, Upload, FileText, CheckCircle, XCircle, AlertCircle,
+  ArrowLeft, FileText, CheckCircle, XCircle, AlertCircle,
   RefreshCw, Trash2, ChevronRight,
   SkipForward, Package, Store, Calendar, Hash, DollarSign,
   ClipboardCheck, Plus, Loader2, Pencil, Check,
 } from 'lucide-react';
-import { environment } from '../core/config/environment';
-
-// ─── Types ──────────────────────────────────────────────────────────────────
-
-type MatchStatus = 'UNMATCHED' | 'AUTO_MATCHED' | 'MANUAL_MATCHED' | 'NEW_PRODUCT' | 'SKIPPED';
-type ParseStatus = 'PENDING' | 'PARSED' | 'PARTIAL' | 'ERROR';
-
-interface ProductOption {
-  id:           number;  // product_id genérico
-  name:         string;  // "Sal", "Leche evaporada"
-  section_name: string | null;
-}
-
-interface Invoice {
-  id: number;
-  original_name: string;
-  stored_filename: string;
-  vendor: string | null;
-  invoice_number: string | null;
-  invoice_date: string | null;
-  total_amount: number | null;
-  currency: string;
-  parse_status: ParseStatus;
-  parse_error: string | null;
-  items_total: number;
-  items_matched: number;
-  items_created: number | null;
-  uploaded_at: string;
-  imported_at: string | null;
-  cycle_id: number | null;
-}
-
-interface InvoiceItem {
-  id: number;
-  invoice_id: number;
-  product_id: number | null;
-  raw_description: string;
-  matched_name: string | null;
-  quantity: number;
-  pack_size: number | null;
-  pack_size_unit: string | null;
-  pack_size_base_value: number | null;
-  pack_size_base_unit: string | null;
-  unit_price: number | null;
-  total_price: number | null;
-  match_status: MatchStatus;
-  match_score: number | null;
-  product_name?: string;
-  section_name?: string;
-}
-
-interface EditDraft {
-  matched_name: string;
-  quantity:     string;
-  unit_price:   string;
-  // total_price is auto-computed as qty × unit_price on save
-}
-
-// ─── API ─────────────────────────────────────────────────────────────────────
-
-const API_BASE = `${environment.apiUrl}/api/supermercado/invoices`;
-const apiKey = import.meta.env.VITE_API_KEY || '';
-
-async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      'X-API-Key': apiKey,
-      ...(options.headers || {}),
-    },
-  });
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(body || `HTTP ${res.status}`);
-  }
-  return res.json() as Promise<T>;
-}
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-function fmtDate(val: string | null): string {
-  if (!val) return '—';
-  const d = new Date(val.includes('T') ? val : val + 'T12:00:00Z');
-  return d.toLocaleDateString('es-DO', {
-    day: '2-digit', month: 'short', year: 'numeric',
-    timeZone: 'America/Santo_Domingo',
-  });
-}
-
-function fmtMoney(val: number | null, currency = 'DOP'): string {
-  if (val == null) return '—';
-  return new Intl.NumberFormat('es-DO', { style: 'currency', currency }).format(val);
-}
-
-function fmtNum(val: number | null | undefined): string {
-  if (val == null) return '';
-  const n = Number(val);
-  if (isNaN(n)) return '';
-  return n % 1 === 0 ? String(n) : n.toFixed(2);
-}
-
-// ─── Status UI config ─────────────────────────────────────────────────────────
-
-const MATCH_CFG: Record<MatchStatus, { label: string; bg: string; text: string; icon: React.ReactNode }> = {
-  AUTO_MATCHED:   { label: 'Auto', bg: 'bg-green-100', text: 'text-green-800', icon: <CheckCircle size={12} /> },
-  MANUAL_MATCHED: { label: 'Manual', bg: 'bg-blue-100', text: 'text-blue-800', icon: <CheckCircle size={12} /> },
-  NEW_PRODUCT:    { label: 'Nuevo', bg: 'bg-orange-100', text: 'text-orange-800', icon: <Plus size={12} /> },
-  UNMATCHED:      { label: 'Sin match', bg: 'bg-red-100', text: 'text-red-800', icon: <XCircle size={12} /> },
-  SKIPPED:        { label: 'Omitir', bg: 'bg-gray-100', text: 'text-gray-500', icon: <SkipForward size={12} /> },
-};
-
-const PARSE_CFG: Record<ParseStatus, { label: string; dot: string }> = {
-  PENDING: { label: 'Pendiente', dot: 'bg-yellow-400' },
-  PARSED:  { label: 'Parseado', dot: 'bg-green-400' },
-  PARTIAL: { label: 'Parcial', dot: 'bg-orange-400' },
-  ERROR:   { label: 'Error', dot: 'bg-red-500' },
-};
-
-// ─── Small MatchBadge ────────────────────────────────────────────────────────
-
-function MatchBadge({ status }: { status: MatchStatus }) {
-  const { label, bg, text, icon } = MATCH_CFG[status] ?? MATCH_CFG.UNMATCHED;
-  return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${bg} ${text}`}>
-      {icon}{label}
-    </span>
-  );
-}
-
-// ─── Invoice Card (list view) ────────────────────────────────────────────────
-
-function InvoiceCard({
-  invoice,
-  onOpen,
-  onDelete,
-}: {
-  invoice: Invoice;
-  onOpen: () => void;
-  onDelete: () => void;
-}) {
-  const isImported = !!invoice.imported_at;
-  const cfg = PARSE_CFG[invoice.parse_status];
-  const matchPct = invoice.items_total > 0
-    ? Math.round((invoice.items_matched / invoice.items_total) * 100)
-    : 0;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      className={`bg-white rounded-xl border ${isImported ? 'border-green-200' : 'border-gray-200'} shadow-sm p-4 flex items-center gap-4 hover:shadow-md transition-shadow`}
-    >
-      {/* Icon */}
-      <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${isImported ? 'bg-green-50' : 'bg-blue-50'}`}>
-        {isImported
-          ? <CheckCircle size={20} className="text-green-600" />
-          : <FileText size={20} className="text-blue-600" />}
-      </div>
-
-      {/* Info */}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-0.5">
-          <span className="font-medium text-gray-900 truncate text-sm">{invoice.original_name}</span>
-          <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs ${
-            isImported ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
-          }`}>
-            <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
-            {cfg.label}
-          </span>
-        </div>
-        <div className="flex items-center gap-3 text-xs text-gray-500">
-          <span>{invoice.vendor ?? 'Proveedor ?'}</span>
-          <span>·</span>
-          <span>{fmtDate(invoice.invoice_date ?? invoice.uploaded_at)}</span>
-          <span>·</span>
-          <span>{invoice.items_total} ítems ({matchPct}% match)</span>
-          {invoice.total_amount != null && (
-            <>
-              <span>·</span>
-              <span className="font-medium">{fmtMoney(invoice.total_amount, invoice.currency)}</span>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Actions */}
-      <div className="flex items-center gap-2 flex-shrink-0">
-        <button
-          onClick={onOpen}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-medium transition-colors"
-        >
-          <ChevronRight size={14} /> Ver
-        </button>
-        {!isImported && (
-          <button
-            onClick={onDelete}
-            className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors"
-          >
-            <Trash2 size={15} />
-          </button>
-        )}
-      </div>
-    </motion.div>
-  );
-}
-
-// ─── Upload Zone ─────────────────────────────────────────────────────────────
-
-function UploadZone({
-  uploading,
-  onFile,
-}: {
-  uploading: boolean;
-  onFile: (file: File) => void;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [dragging, setDragging] = useState(false);
-
-  const handle = (file: File | null | undefined) => {
-    if (!file) return;
-    if (file.type !== 'application/pdf' && !file.name.endsWith('.pdf')) {
-      alert('Solo se permiten archivos PDF');
-      return;
-    }
-    onFile(file);
-  };
-
-  const onDrop = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setDragging(false);
-    handle(e.dataTransfer.files?.[0]);
-  };
-
-  return (
-    <div
-      onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={onDrop}
-      onClick={() => !uploading && inputRef.current?.click()}
-      className={`relative border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${
-        uploading ? 'cursor-wait opacity-70' : ''
-      } ${
-        dragging
-          ? 'border-blue-400 bg-blue-50'
-          : 'border-gray-300 hover:border-blue-400 hover:bg-blue-50/30'
-      }`}
-    >
-      <input
-        ref={inputRef}
-        type="file"
-        accept=".pdf,application/pdf"
-        className="hidden"
-        onChange={(e) => handle(e.target.files?.[0])}
-        disabled={uploading}
-      />
-      {uploading ? (
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 size={36} className="text-blue-500 animate-spin" />
-          <p className="text-sm font-medium text-blue-700">Procesando PDF…</p>
-          <p className="text-xs text-gray-500">Extrayendo y analizando ítems</p>
-        </div>
-      ) : (
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-14 h-14 bg-blue-100 rounded-full flex items-center justify-center">
-            <Upload size={26} className="text-blue-600" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-gray-800">Subir factura PDF</p>
-            <p className="text-xs text-gray-500 mt-1">
-              Arrastra aquí o <span className="text-blue-600 underline">elige un archivo</span>
-            </p>
-          </div>
-          <p className="text-xs text-gray-400">Facturas Grupo Ramos · PDF · máx 20 MB</p>
-        </div>
-      )}
-    </div>
-  );
-}
+import type { Invoice, InvoiceItem } from './supermercado/types';
+import { apiFetch } from './supermercado/invoiceApi';
+import { fmtDate, fmtMoney, fmtNum } from './supermercado/invoiceFormat';
+import { MATCH_CFG, PARSE_CFG } from './supermercado/invoiceStatusConfig';
+import { MatchBadge } from './supermercado/MatchBadge';
+import { InvoiceCard } from './supermercado/InvoiceCard';
+import { UploadZone } from './supermercado/UploadZone';
+import { useInvoiceEditing } from './supermercado/useInvoiceEditing';
 
 // ─── Main component ──────────────────────────────────────────────────────────
 
@@ -312,47 +42,8 @@ export function SupermercadoInvoicesView() {
   const [loadingList, setLoadingList] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-
-  // Review state
-  const [invoice, setInvoice] = useState<Invoice | null>(null);
-  const [items, setItems] = useState<InvoiceItem[]>([]);
-  const [importing, setImporting] = useState(false);
-  const [importResult, setImportResult] = useState<{ cycle_id: number; items_imported: number; items_created: number } | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
 
-  // Inline editing
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [editDraft, setEditDraft] = useState<EditDraft>({ matched_name: '', quantity: '', unit_price: '' });
-
-  // All products for autocomplete (loaded once on mount)
-  const [allProducts, setAllProducts] = useState<ProductOption[]>([]);
-
-  // "New product" inline creation flow: ask for a clean name before marking NEW_PRODUCT
-  const [newProductItemId, setNewProductItemId] = useState<number | null>(null);
-  const [newProductName, setNewProductName] = useState('');
-
-  // Quick manual match field for UNMATCHED rows
-  const [quickMatchId, setQuickMatchId] = useState<number | null>(null);
-  const [quickMatchValue, setQuickMatchValue] = useState('');
-
-  // Per-item inline cell editing (quantity / pack_size / pack_size_unit / unit_price)
-  const [inlineDraft, setInlineDraft] = useState<Record<number, { quantity: string; pack_size: string; pack_size_unit: string; unit_price: string }>>({});
-
-  const initInlineDraft = (item: InvoiceItem) =>
-    setInlineDraft(prev => prev[item.id] ? prev : ({
-      ...prev,
-      [item.id]: {
-        quantity:       fmtNum(item.quantity),
-        pack_size:      fmtNum(item.pack_size),
-        pack_size_unit: item.pack_size_unit ?? '',
-        unit_price:     fmtNum(item.unit_price),
-      },
-    }));
-
-  const setInlineField = (id: number, field: 'quantity' | 'pack_size' | 'pack_size_unit' | 'unit_price', value: string) =>
-    setInlineDraft(prev => ({ ...prev, [id]: { ...prev[id], [field]: value } }));
-  // PDF blob URL (fetched with auth header so it works in iframe)
-  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   // ── Init ───────────────────────────────────────────────────
   const loadInvoices = useCallback(async () => {
     try {
@@ -366,45 +57,33 @@ export function SupermercadoInvoicesView() {
     }
   }, []);
 
+  // Review + editing state and mutations
+  const edit = useInvoiceEditing(loadInvoices);
+  const {
+    invoice, setInvoice,
+    items, setItems,
+    importing,
+    importResult, setImportResult,
+    editingId, setEditingId,
+    editDraft, setEditDraft,
+    allProducts,
+    newProductItemId, setNewProductItemId,
+    newProductName, setNewProductName,
+    quickMatchId, setQuickMatchId,
+    quickMatchValue, setQuickMatchValue,
+    inlineDraft, initInlineDraft, setInlineField,
+    pdfBlobUrl,
+    toggleSkip,
+    startNewProduct,
+    confirmNewProduct,
+    confirmManualMatch,
+    handleImport,
+    saveInline,
+    saveEdit,
+    activeItems, matchedItems, unmatchedItems, skippedItems, isImported,
+  } = edit;
+
   useEffect(() => { loadInvoices(); }, [loadInvoices]);
-
-  // Load product list for autocomplete (productos genéricos)
-  useEffect(() => {
-    const productsUrl = `${environment.apiUrl}/api/supermercado/products`;
-    console.warn('[Autocomplete] Loading products from:', productsUrl);
-    
-    fetch(productsUrl, { headers: { 'X-API-Key': apiKey } })
-      .then(r => {
-        console.warn('[Autocomplete] Response status:', r.status);
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .then((products: any[]) => {
-        console.warn('[Autocomplete] Loaded products:', products.length);
-        const options: ProductOption[] = products.map(p => ({
-          id: p.id,
-          name: p.name,
-          section_name: p.section_name || null,
-        }));
-        setAllProducts(options);
-      })
-      .catch(err => {
-        console.error('[Autocomplete] Error loading products:', err);
-      });
-  }, []);
-
-  // Load PDF as blob when entering review mode (needed to pass auth header)
-  useEffect(() => {
-    if (!invoice) { setPdfBlobUrl(prev => { if (prev) URL.revokeObjectURL(prev); return null; }); return; }
-    let objectUrl: string | null = null;
-    fetch(`${API_BASE}/${invoice.id}/pdf`, { headers: { 'X-API-Key': apiKey } })
-      .then(r => r.blob())
-      .then(blob => { objectUrl = URL.createObjectURL(blob); setPdfBlobUrl(objectUrl); })
-      .catch(() => setPdfBlobUrl(null));
-    return () => { if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [invoice?.id]);
 
   // ── Upload ─────────────────────────────────────────────────
   const handleUpload = async (file: File) => {
@@ -442,95 +121,6 @@ export function SupermercadoInvoicesView() {
     }
   };
 
-  // ── Toggle item skip ───────────────────────────────────────
-  const toggleSkip = async (item: InvoiceItem) => {
-    if (!invoice) return;
-    const newStatus: MatchStatus = item.match_status === 'SKIPPED'
-      ? (item.product_id ? 'AUTO_MATCHED' : 'UNMATCHED')
-      : 'SKIPPED';
-    try {
-      const updated = await apiFetch<InvoiceItem>(`/${invoice.id}/items/${item.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ match_status: newStatus }),
-      });
-      setItems(prev => prev.map(i => i.id === item.id ? { ...i, match_status: updated.match_status } : i));
-    } catch (e: unknown) {
-      alert('Error al actualizar ítem: ' + (e instanceof Error ? e.message : String(e)));
-    }
-  };
-
-  // ── Mark as NEW_PRODUCT ────────────────────────────────────
-  // Start "New Product" inline creation flow
-  const startNewProduct = (item: InvoiceItem) => {
-    if (item.match_status === 'NEW_PRODUCT') {
-      // Toggle back to UNMATCHED
-      apiFetch<InvoiceItem>(`/${invoice!.id}/items/${item.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ match_status: 'UNMATCHED' }),
-      }).then(updated => setItems(prev => prev.map(i => i.id === item.id ? { ...i, ...updated } : i)))
-        .catch(e => alert('Error: ' + String(e)));
-      return;
-    }
-    setNewProductItemId(item.id);
-    setNewProductName(item.matched_name || item.raw_description || '');
-    setEditingId(null);
-    setQuickMatchId(null);
-  };
-
-  const confirmNewProduct = async (item: InvoiceItem) => {
-    if (!invoice) return;
-    const cleanName = newProductName.trim() || item.raw_description;
-    try {
-      const updated = await apiFetch<InvoiceItem>(`/${invoice.id}/items/${item.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ match_status: 'NEW_PRODUCT', matched_name: cleanName }),
-      });
-      setItems(prev => prev.map(i => i.id === item.id ? { ...i, ...updated } : i));
-      setNewProductItemId(null);
-    } catch (e: unknown) {
-      alert('Error: ' + (e instanceof Error ? e.message : String(e)));
-    }
-  };
-
-  // Quick manual match for UNMATCHED rows using autocomplete
-  const confirmManualMatch = async (item: InvoiceItem, selectedName: string) => {
-    if (!invoice) return;
-    const trimmed = selectedName.trim();
-    if (!trimmed) return;
-    const product = allProducts.find(p => p.name === trimmed);
-    // No match → directly create as NEW_PRODUCT with the typed name
-    if (!product) {
-      try {
-        const updated = await apiFetch<InvoiceItem>(`/${invoice.id}/items/${item.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ match_status: 'NEW_PRODUCT', matched_name: trimmed }),
-        });
-        setItems(prev => prev.map(i => i.id === item.id ? { ...i, ...updated } : i));
-        setQuickMatchId(null);
-        setQuickMatchValue('');
-      } catch (e: unknown) {
-        alert('Error: ' + (e instanceof Error ? e.message : String(e)));
-      }
-      return;
-    }
-    try {
-      const updated = await apiFetch<InvoiceItem>(`/${invoice.id}/items/${item.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ match_status: 'MANUAL_MATCHED', matched_name: product.name, product_id: product.id }),
-      });
-      setItems(prev => prev.map(i => i.id === item.id ? { ...i, ...updated } : i));
-      setQuickMatchId(null);
-      setQuickMatchValue('');
-    } catch (e: unknown) {
-      alert('Error: ' + (e instanceof Error ? e.message : String(e)));
-    }
-  };
-
   // ── Delete invoice ─────────────────────────────────────────
   const deleteInvoice = async (id: number) => {
     try {
@@ -546,101 +136,6 @@ export function SupermercadoInvoicesView() {
       alert('Error al eliminar: ' + (e instanceof Error ? e.message : String(e)));
     }
   };
-
-  // ── Import ─────────────────────────────────────────────────
-  const handleImport = async () => {
-    if (!invoice) return;
-    setImporting(true);
-    try {
-      const result = await apiFetch<{ cycle_id: number; items_imported: number; items_created: number }>(
-        `/${invoice.id}/import`,
-        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }
-      );
-      setImportResult(result);
-      // Refresh invoice state
-      const updated = await apiFetch<{ invoice: Invoice; items: InvoiceItem[] }>(`/${invoice.id}`);
-      setInvoice(updated.invoice);
-      setItems(updated.items);
-      loadInvoices();
-    } catch (e: unknown) {
-      alert('Error al importar: ' + (e instanceof Error ? e.message : String(e)));
-    } finally {
-      setImporting(false);
-    }
-  };
-
-  // ── Save inline edit ─────────────────────────────────────────
-  const saveInline = async (item: InvoiceItem) => {
-    if (!invoice) return;
-    const draft = inlineDraft[item.id];
-    if (!draft) return;
-    const body: Record<string, unknown> = {};
-    const qty = parseFloat(draft.quantity);
-    const up  = parseFloat(draft.unit_price);
-    if (!isNaN(qty) && qty !== item.quantity) body.quantity = qty;
-    const ps = parseFloat(draft.pack_size);
-    if (!isNaN(ps) && ps !== item.pack_size) body.pack_size = ps;
-    if (draft.pack_size_unit.trim() !== (item.pack_size_unit ?? '')) body.pack_size_unit = draft.pack_size_unit.trim() || null;
-    if (!isNaN(up) && up !== item.unit_price) {
-      body.unit_price = up;
-      const q = !isNaN(qty) ? qty : (item.quantity ?? 1);
-      body.total_price = +(q * up).toFixed(2);
-    } else if (!isNaN(qty) && qty !== item.quantity && item.unit_price != null) {
-      body.total_price = +(qty * item.unit_price).toFixed(2);
-    }
-    if (Object.keys(body).length === 0) {
-      setInlineDraft(prev => { const n = { ...prev }; delete n[item.id]; return n; });
-      return;
-    }
-    try {
-      const updated = await apiFetch<InvoiceItem>(`/${invoice.id}/items/${item.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      setItems(prev => prev.map(i => i.id === item.id ? { ...i, ...updated } : i));
-      setInlineDraft(prev => { const n = { ...prev }; delete n[item.id]; return n; });
-    } catch (e: unknown) {
-      alert('Error: ' + (e instanceof Error ? e.message : String(e)));
-    }
-  };
-
-  const saveEdit = async (item: InvoiceItem) => {
-    if (!invoice) return;
-    try {
-      const body: Record<string, unknown> = {
-        match_status: 'MANUAL_MATCHED',
-        matched_name: editDraft.matched_name.trim() || item.matched_name || item.raw_description,
-      };
-      // Wire up product_id when the name matches exactly
-      const productMatch = allProducts.find(p => p.name === editDraft.matched_name.trim());
-      if (productMatch) body.product_id = productMatch.id;
-
-      const qty = parseFloat(editDraft.quantity);
-      const up  = parseFloat(editDraft.unit_price);
-      if (!isNaN(qty)) body.quantity   = qty;
-      if (!isNaN(up))  body.unit_price = up;
-      // Compute total from qty × price — total field is read-only for users
-      if (!isNaN(qty) && !isNaN(up)) body.total_price = +(qty * up).toFixed(2);
-
-      const updated = await apiFetch<InvoiceItem>(`/${invoice.id}/items/${item.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      setItems(prev => prev.map(i => i.id === item.id ? { ...i, ...updated } : i));
-      setEditingId(null);
-    } catch (e: unknown) {
-      alert('Error al guardar: ' + (e instanceof Error ? e.message : String(e)));
-    }
-  };
-
-  // ── Derived ─────────────────────────────────────────────────
-  const activeItems    = items.filter(i => i.match_status !== 'SKIPPED');
-  const matchedItems   = items.filter(i => ['AUTO_MATCHED','MANUAL_MATCHED','NEW_PRODUCT'].includes(i.match_status));
-  const unmatchedItems = items.filter(i => i.match_status === 'UNMATCHED');
-  const skippedItems   = items.filter(i => i.match_status === 'SKIPPED');
-  const isImported     = !!invoice?.imported_at;
 
   // ──────────────────────────────────────────────────────────────────────────
   return (
