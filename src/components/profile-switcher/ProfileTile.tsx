@@ -7,7 +7,7 @@ type Props = {
   avatarUrl?: string | null;
   /** Emoji fallback for children (parents fall back to their initial). */
   avatarEmoji?: string | null;
-  kind: 'child' | 'parent';
+  kind: 'child' | 'parent' | 'special';
   isCurrent?: boolean;
   isBusy?: boolean;
   onClick: () => void;
@@ -45,6 +45,8 @@ export function ProfileTile({
             ${isCurrent ? 'ring-4 ring-yellow-400' : 'ring-2 ring-white/60 hover:ring-white'}
             ${kind === 'parent'
               ? 'bg-gradient-to-br from-indigo-400 to-purple-500'
+              : kind === 'special'
+              ? 'bg-gradient-to-br from-emerald-400 to-green-500'
               : 'bg-gradient-to-br from-pink-400 to-rose-500'}
             transition-all disabled:opacity-60`}
           aria-label={`Entrar como ${name}`}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -30,6 +31,7 @@ type View =
  * to set its photo. Rendered in a portal so it escapes header stacking.
  */
 export function ProfileSwitcherOverlay({ onClose }: Props) {
+  const navigate = useNavigate();
   const { betterAuthSession } = useAuth();
   const {
     profiles, loading, error, switchingId,
@@ -135,6 +137,17 @@ export function ProfileSwitcherOverlay({ onClose }: Props) {
                       : undefined}
                   />
                 ))}
+
+                {/* Hardcoded "profile" that jumps into the supermercado module
+                    instead of switching identity — a shortcut styled like a
+                    profile tile. */}
+                <ProfileTile
+                  key="special-supermercado"
+                  name="Supermercado"
+                  avatarEmoji="🛒"
+                  kind="special"
+                  onClick={() => { navigate('/supermercado'); onClose(); }}
+                />
               </div>
             )}
           </motion.div>
