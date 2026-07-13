@@ -202,10 +202,12 @@ app.use('/api/child-auth/manage', requireParentOrg, childAuthManageRouter);
 // Legacy PIN-based child auth (kept for children's login)
 app.use('/api/child-auth', authRouter);
 
-// Netflix-style profile switcher (parent-only). Gated by requireParentOrg so
-// a child's PIN JWT can never list/switch/upload — org resolved from the
-// better-auth parent session exclusively.
-app.use('/api/profiles', requireParentOrg, profilesRouter);
+// Netflix-style profile switcher. Mounted with requireOrganization so BOTH a
+// parent (better-auth session) and a child (PIN JWT) can list profiles and
+// switch to a sibling — scoped to their own org either way. The avatar-upload
+// routes re-gate themselves with requireParentOrg internally (parent-only);
+// switching TO a parent still requires that parent's password (client-side).
+app.use('/api/profiles', requireOrganization, profilesRouter);
 
 // Family slug lookup (used during signup to check availability)
 app.use('/api/family', familyRouter);

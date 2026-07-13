@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ProfileSwitcherOverlay } from './ProfileSwitcherOverlay';
@@ -10,23 +10,26 @@ type Props = {
 };
 
 /**
- * Circular avatar button that opens the profile switcher. Only rendered for a
- * signed-in parent (better-auth session) — a child on a PIN token can't switch
- * profiles, and the endpoints would 401 anyway. Shows whoever is *currently
- * active*: the child if one is being viewed, otherwise the parent.
+ * Circular avatar button that opens the profile switcher. Rendered for anyone
+ * signed in — a parent (better-auth session) or a child (PIN JWT). Shows
+ * whoever is *currently active*: the child if one is being viewed, otherwise
+ * the parent. A child can switch to a sibling without a PIN; switching to a
+ * parent still asks for that parent's password.
  */
 export function ProfileSwitcherButton({ className = '' }: Props) {
   const { user, betterAuthSession } = useAuth();
   const [open, setOpen] = useState(false);
 
-  // Parent-only feature.
-  if (!betterAuthSession?.user) return null;
-
   const activeChild = user?.role === 'child' ? user : null;
-  const photo = activeChild ? activeChild.avatarUrl : betterAuthSession.user.image;
+  const parent = betterAuthSession?.user ?? null;
+
+  // Hide only when nobody is signed in.
+  if (!parent && !activeChild) return null;
+
+  const photo = activeChild ? activeChild.avatarUrl : parent?.image;
   const emoji = activeChild ? (activeChild.avatarEmoji || '🧒') : null;
-  const label = activeChild ? activeChild.name : (betterAuthSession.user.name || 'Perfil');
-  const initial = (betterAuthSession.user.name || '?').trim().charAt(0).toUpperCase();
+  const label = activeChild ? activeChild.name : (parent?.name || 'Perfil');
+  const initial = (label || '?').trim().charAt(0).toUpperCase();
 
   return (
     <>
@@ -51,9 +54,11 @@ export function ProfileSwitcherButton({ className = '' }: Props) {
         </span>
       </motion.button>
 
-      <AnimatePresence>
-        {open && <ProfileSwitcherOverlay onClose={() => setOpen(false)} />}
-      </AnimatePresence>
+      {/* Rendered directly (not inside AnimatePresence): the overlay returns a
+          createPortal, which AnimatePresence can't track — it would treat it as
+          instantly "exited" and unmount it right after opening. The overlay
+          fades itself in via its own motion.div. */}
+      {open && <ProfileSwitcherOverlay onClose={() => setOpen(false)} />}
     </>
   );
 }

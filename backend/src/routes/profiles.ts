@@ -4,13 +4,16 @@ import jwt from 'jsonwebtoken';
 import { fromNodeHeaders } from 'better-auth/node';
 import { pool } from '../services/database.js';
 import { auth } from '../services/better-auth.js';
+import { requireParentOrg } from '../middleware/auth.js';
 import { uploadAvatar, avatarPublicPath, deleteAvatarFile } from '../middleware/upload.js';
 
 /**
- * Netflix-style profile switcher, all endpoints gated by requireParentOrg
- * (better-auth parent session only — a child's PIN JWT can never reach here,
- * see middleware/auth.ts). Everything is scoped to req.organizationId so a
- * parent only ever sees/touches their own family.
+ * Netflix-style profile switcher. The router is mounted with requireOrganization
+ * (server.ts), so BOTH a parent (better-auth session) and a child (PIN JWT) can
+ * list profiles and switch to a sibling — always scoped to req.organizationId.
+ * The avatar-upload routes additionally require a parent session
+ * (requireParentOrg, applied per-route) so a child can't change photos; and
+ * switching TO a parent is a password flow handled on the client.
  */
 const router = Router();
 
@@ -145,7 +148,7 @@ router.post('/switch/child/:userId', async (req: Request, res: Response) => {
 // POST /api/profiles/child/:userId/avatar — upload/replace a child's photo.
 // Org-scoped existence check first, then store file and update avatar_url,
 // deleting the previous file if there was one.
-router.post('/child/:userId/avatar', handleAvatarUpload, async (req: Request, res: Response) => {
+router.post('/child/:userId/avatar', requireParentOrg, handleAvatarUpload, async (req: Request, res: Response) => {
   try {
     const userId = Number(req.params.userId);
     if (!Number.isInteger(userId) || userId < 1) {
@@ -181,7 +184,7 @@ router.post('/child/:userId/avatar', handleAvatarUpload, async (req: Request, re
 // POST /api/profiles/me/avatar — the current parent uploads/replaces their own
 // photo (better-auth user.image). Scoped to the session user's own id — a
 // parent can only change their own picture, never another member's.
-router.post('/me/avatar', handleAvatarUpload, async (req: Request, res: Response) => {
+router.post('/me/avatar', requireParentOrg, handleAvatarUpload, async (req: Request, res: Response) => {
   try {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
     if (!session) {

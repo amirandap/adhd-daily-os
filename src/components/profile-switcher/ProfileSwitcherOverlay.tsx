@@ -40,6 +40,9 @@ export function ProfileSwitcherOverlay({ onClose }: Props) {
   useEffect(() => { void load(); }, [load]);
 
   const myParentId = betterAuthSession?.user?.id ?? null;
+  // Editing photos is parent-only (the upload endpoints require a parent
+  // session). A child can switch profiles but won't see the pencils.
+  const isParent = !!betterAuthSession?.user;
 
   const handleParentClick = (parent: ProfileParent) => {
     if (parent.id === myParentId) {
@@ -113,7 +116,7 @@ export function ProfileSwitcherOverlay({ onClose }: Props) {
                     isCurrent={currentChildId === child.id}
                     isBusy={switchingId === child.id}
                     onClick={() => void handleChildSwitch(child)}
-                    onEdit={() => setView({ type: 'uploadChild', child })}
+                    onEdit={isParent ? () => setView({ type: 'uploadChild', child }) : undefined}
                   />
                 ))}
 
