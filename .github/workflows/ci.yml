@@ -6,10 +6,16 @@ on:
       - main
       - develop
 
+# One run per ref at a time; cap timeouts so no job rides the 6h default.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate-frontend:
     name: 🎨 Frontend - Lint & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     
     steps:
       - name: 📥 Checkout code
@@ -55,6 +61,7 @@ jobs:
   validate-backend:
     name: 🔌 Backend - Lint & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     
     steps:
       - name: 📥 Checkout code
@@ -92,6 +99,7 @@ jobs:
   all-checks-passed:
     name: ✅ All Checks Passed
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [validate-frontend, validate-backend]
     if: always()
     
