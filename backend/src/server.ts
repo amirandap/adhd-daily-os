@@ -37,6 +37,7 @@ import childAuthManageRouter from './routes/child-auth-manage.js';
 import profilesRouter from './routes/profiles.js';
 import { AVATARS_DIR } from './middleware/upload.js';
 import punishmentsRouter from './routes/punishments.js';
+import incidentesRouter from './routes/incidentes.js';
 import { extractChildId, requireOrganization, requireChild, requireParentOrg } from './middleware/auth.js';
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './services/better-auth.js';
@@ -254,6 +255,7 @@ app.use('/api/browser-sessions', browserSessionsRouter);
 app.use('/api/roulette', requireChild, rouletteRouter);
 app.use('/api/punishments/:id/apply', strictLimiter);
 app.use('/api/punishments', requireChild, punishmentsRouter);
+app.use('/api/incidentes', requireChild, incidentesRouter);
 
 // ============================================
 // HEALTH CHECK & ERROR HANDLING

@@ -21,7 +21,8 @@ import type {
   RewardPriceHistoryEntry,
   Punishment,
   AuthUser,
-  LoginResponse
+  LoginResponse,
+  IncidentReport
 } from '../../models';
 import { environment } from '../config/environment';
 import { Logger } from '../../utils/logger';
@@ -744,6 +745,16 @@ export const ProfileRepository = {
     const form = new FormData();
     form.append('avatar', file);
     return ApiClient.postForm<{ image: string }>('/api/profiles/me/avatar', form);
+  },
+};
+
+// Registro de incidentes — behavioral incident log (child-scoped)
+export const IncidentRepository = {
+  getAll: async (): Promise<Array<IncidentReport & { id: string }>> => {
+    return ApiClient.get<Array<IncidentReport & { id: string }>>('/api/incidentes');
+  },
+  create: async (report: IncidentReport): Promise<{ id: string; message: string }> => {
+    return ApiClient.post<{ id: string; message: string }, IncidentReport>('/api/incidentes', report);
   },
 };
 

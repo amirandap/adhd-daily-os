@@ -25,6 +25,7 @@ const LoginView = lazy(() => import('./components/LoginView').then(m => ({ defau
 const SignupView = lazy(() => import('./components/SignupView').then(m => ({ default: m.SignupView })));
 const SlugView = lazy(() => import('./components/SlugView').then(m => ({ default: m.SlugView })));
 const LandingView = lazy(() => import('./components/LandingView').then(m => ({ default: m.LandingView })));
+const IncidentReportForm = lazy(() => import('./components/IncidentReportForm').then(m => ({ default: m.IncidentReportForm })));
 
 // Root route: landing for unauthenticated, and profile-aware for authenticated —
 // a child (PIN) lands on MVPView (kid view), while a parent (better-auth session,
@@ -94,6 +95,9 @@ function App() {
 
             {/* Nuevo timeline con calendario ICS */}
             <Route path="/calendario" element={<ProtectedRoute><CalendarTimelineView /></ProtectedRoute>} />
+
+            {/* Registro de incidentes — log de comportamiento de Chichi */}
+            <Route path="/incidentes" element={<ProtectedRoute><IncidentReportForm /></ProtectedRoute>} />
             
             {/* Ruta para papá/mamá - timeline */}
             <Route path="/papa" element={<ProtectedRoute requiredRole="parent"><PapaView /></ProtectedRoute>} />

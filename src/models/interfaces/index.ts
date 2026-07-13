@@ -142,6 +142,34 @@ export interface LoginResponse {
   user: AuthUser;
 }
 
+// Registro de incidentes — behavioral incident log
+export interface IncidentReport {
+  fecha: string;
+  horaInicio: string;
+  duracion: number | null;
+  lugar: string;
+  personasPresentes: string[];
+  actividadAntes: string;
+  disparador: string;
+  descripcionComportamiento: string;
+  emocionesObservadas: string[];
+  intensidad: number | null;
+  pudoComunicar: string;
+  comunicacionDetalle: string;
+  estrategiasUsadas: string[];
+  eficaciaEstrategia: string;
+  intervencionDisciplinaria: string;
+  consecuenciaInmediata: string;
+  lesionDano: string;
+  descripcionLesion: string;
+  testigosExternos: string;
+  factorFisico: string[];
+  notasAdicionales: string;
+  accionesSeguimiento: string[];
+  detalleAccion: string;
+  responsable: string;
+}
+
 // Evento de timeline
 export interface TimelineEvent {
   id: number;
