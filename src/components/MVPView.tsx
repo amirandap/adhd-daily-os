@@ -1,7 +1,7 @@
 import { useRef, useMemo, useState, useEffect } from 'react';
 import { Logger } from '../utils/logger';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapIcon, Calendar, AlertTriangle, Menu, X, Settings, Home } from 'lucide-react';
+import { MapIcon, Calendar, AlertTriangle, Menu, X, Home } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { DndContext, closestCenter } from '@dnd-kit/core';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
@@ -373,28 +373,10 @@ export const MVPView: FC = () => {
                       <AlertTriangle size={20} className="text-red-500 flex-shrink-0" />
                       <span className="text-sm font-bold text-red-600">Incidentes ⚠️</span>
                     </motion.button>
-
-                    <motion.button
-                      whileHover={{ scale: 1.03, x: 2 }}
-                      whileTap={{ scale: 0.97 }}
-                      onClick={() => { navigate('/supermercado'); setShowNavMenu(false); }}
-                      className="flex items-center gap-3 px-4 py-3 rounded-xl bg-green-50 hover:bg-green-100 transition-colors w-full text-left"
-                    >
-                      <span className="text-xl flex-shrink-0">🛒</span>
-                      <span className="text-sm font-bold text-green-600">Supermercado</span>
-                    </motion.button>
-
-                    <div data-section="menu-divider" className="h-px bg-gray-100 mx-2 my-1" />
-
-                    <motion.button
-                      whileHover={{ scale: 1.03, x: 2 }}
-                      whileTap={{ scale: 0.97 }}
-                      onClick={() => { navigate('/admin'); setShowNavMenu(false); }}
-                      className="flex items-center gap-3 px-4 py-3 rounded-xl bg-gray-50 hover:bg-gray-100 transition-colors w-full text-left"
-                    >
-                      <Settings size={20} className="text-gray-500 flex-shrink-0" />
-                      <span className="text-sm font-bold text-gray-600">Administrar</span>
-                    </motion.button>
+                    {/* Supermercado y Administrar se movieron al perfil de adulto:
+                        al cambiar a un perfil de padre/madre, la vista por defecto
+                        es /admin (ver RootRoute en App.tsx). La vista del niño ya no
+                        expone accesos de administración. */}
                   </motion.div>
                 )}
               </AnimatePresence>

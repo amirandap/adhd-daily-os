@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { lazy, Suspense, useEffect } from 'react';
 import { AppProvider } from './context/AppContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -26,11 +26,20 @@ const SignupView = lazy(() => import('./components/SignupView').then(m => ({ def
 const SlugView = lazy(() => import('./components/SlugView').then(m => ({ default: m.SlugView })));
 const LandingView = lazy(() => import('./components/LandingView').then(m => ({ default: m.LandingView })));
 
-// Root route: landing for unauthenticated, MVPView for authenticated
+// Root route: landing for unauthenticated, and profile-aware for authenticated —
+// a child (PIN) lands on MVPView (kid view), while a parent (better-auth session,
+// no active child token) is routed to /admin, the adult profile's default view.
+// A parent "viewing as" a child has a child token, so that takes precedence and
+// keeps them on MVPView until they switch back.
 function RootRoute() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, betterAuthSession, isAuthenticated, isLoading } = useAuth();
   if (isLoading) return null;
-  return isAuthenticated ? <MVPView /> : <LandingView />;
+  if (!isAuthenticated) return <LandingView />;
+  const isViewingAsChild = user?.role === 'child';
+  if (!isViewingAsChild && betterAuthSession?.user) {
+    return <Navigate to="/admin" replace />;
+  }
+  return <MVPView />;
 }
 
 // Loading component simple
