@@ -466,9 +466,18 @@ export const MVPView: FC = () => {
                   );
                 }
 
-                /* Después de girar: mostrar la tarea incentivo seleccionada como tarjeta real */
+                /* Después de girar: mostrar la tarea incentivo seleccionada como tarjeta real.
+                   Solo construimos la tarjeta si la tarea EXISTE en el set cargado.
+                   Antes, si getTaskById() no la encontraba (tareas aún cargando, caché
+                   recién limpiada, o tarea borrada) se fabricaba un objeto vacío
+                   `{ completed: false }` SIN `name`, que se pasaba a UniversalTaskCard y
+                   reventaba en `task.name.toLowerCase()`, tumbando toda la app. Ahora, si
+                   no existe, devolvemos null y cae al botón de ruleta de abajo. */
                 const rouletteTask = incentivoTasksWithStatus.find(t => t.id === rouletteState.taskId)
-                  ?? (rouletteState.taskId ? { ...(getTaskById(rouletteState.taskId) ?? {}), completed: false } as typeof incentivoTasksWithStatus[0] : null);
+                  ?? (() => {
+                    const t = rouletteState.taskId ? getTaskById(rouletteState.taskId) : undefined;
+                    return t ? { ...t, completed: false } as typeof incentivoTasksWithStatus[0] : null;
+                  })();
 
                 if (rouletteTask) {
                   return (

@@ -66,8 +66,12 @@ const getCelebrationPhrase = (skill: string): string => {
   return skillPhrases[Math.floor(Math.random() * skillPhrases.length)];
 };
 
-// Convertir nombres negativos a positivos
-const getPositiveTaskName = (name: string): string => {
+// Convertir nombres negativos a positivos.
+// Defensa: aunque el tipo diga `string`, en runtime el nombre puede llegar
+// undefined/null (dato parcial de la API, o un objeto de tarea mal construido).
+// Antes eso reventaba en `.toLowerCase()` y tumbaba toda la app vía ErrorBoundary.
+const getPositiveTaskName = (name: string | null | undefined): string => {
+  if (!name) return '';
   const positiveTransformations: Record<string, string> = {
     'sin berrinches': 'tranquilo y feliz',
     'sin gritar': 'con voz suave',
