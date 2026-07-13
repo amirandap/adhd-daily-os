@@ -1,44 +1,61 @@
 import { useState, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { ProfileRepository, type ProfilesResponse } from '../../core/services/api.service';
+import { queryKeys } from '../../config/queryClient';
 import { useAuth } from '../../context/AuthContext';
 import { Logger } from '../../utils/logger';
+
+/** Shared query options so the hook and the button's prefetch stay in sync. */
+export const profilesQueryOptions = {
+  queryKey: queryKeys.profiles,
+  queryFn: () => ProfileRepository.getProfiles(),
+  // The roster of children + parents changes rarely, so keep it fresh for a
+  // while: reopening the switcher within this window is instant (no spinner).
+  staleTime: 1000 * 60 * 5,
+  gcTime: 1000 * 60 * 30,
+} as const;
 
 /**
  * Data + actions for the profile switcher.
  *
- * - `load()` fetches the org's children + parent members (parent-only endpoint).
- * - `switchToChild()` mints a child session WITHOUT a PIN (the parent is
- *   already authenticated and controls the child), hands the token to
- *   AuthContext, and routes home — same handoff LoginView does after a PIN.
- * - Switching to another parent is a credentialed flow handled in the overlay
- *   (ParentPasswordPrompt), not here.
+ * Profiles are loaded through TanStack Query (cached under queryKeys.profiles),
+ * so the "¿Quién eres?" grid shows instantly on repeat opens and only
+ * revalidates in the background — the button also prefetches this same query,
+ * so even the first open is usually instant.
+ *
+ * - `switchToChild()` mints a child session WITHOUT a PIN and hands the token to
+ *   AuthContext, mirroring the PIN-login handoff.
+ * - Switching to another parent is a credentialed flow handled in the overlay.
  */
 export function useProfileSwitcher() {
   const navigate = useNavigate();
   const { user, betterAuthSession, login } = useAuth();
 
-  const [profiles, setProfiles] = useState<ProfilesResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const {
+    data: profiles = null,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<ProfilesResponse>({
+    ...profilesQueryOptions,
+    // Show the previous roster while a background revalidation runs, so a stale
+    // reopen never flashes a loading state.
+    placeholderData: (prev) => prev,
+    // A 401 won't fix itself by retrying (AuthContext already handles it).
+    retry: (count, err) =>
+      !(err instanceof Error && err.message === 'Unauthorized') && count < 1,
+  });
+
+  const [switchError, setSwitchError] = useState('');
   const [switchingId, setSwitchingId] = useState<number | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      setProfiles(await ProfileRepository.getProfiles());
-    } catch (err) {
-      Logger.error('Failed to load profiles', err);
-      setError('No se pudieron cargar los perfiles.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // Kept as `load` so the overlay can `await load()` to refresh after an upload.
+  const load = useCallback(async () => { await refetch(); }, [refetch]);
 
   const switchToChild = useCallback(async (userId: number): Promise<boolean> => {
     setSwitchingId(userId);
-    setError('');
+    setSwitchError('');
     try {
       const { token, user: switched } = await ProfileRepository.switchToChild(userId);
       login(switched, token);
@@ -46,7 +63,7 @@ export function useProfileSwitcher() {
       return true;
     } catch (err) {
       Logger.error('Failed to switch to child profile', err);
-      setError(err instanceof Error ? err.message : 'No se pudo cambiar de perfil');
+      setSwitchError(err instanceof Error ? err.message : 'No se pudo cambiar de perfil');
       return false;
     } finally {
       setSwitchingId(null);
@@ -62,8 +79,9 @@ export function useProfileSwitcher() {
 
   return {
     profiles,
-    loading,
-    error,
+    // Only show the spinner on the very first load (no cached data yet).
+    loading: isLoading && !profiles,
+    error: switchError || (isError ? 'No se pudieron cargar los perfiles.' : ''),
     switchingId,
     load,
     switchToChild,

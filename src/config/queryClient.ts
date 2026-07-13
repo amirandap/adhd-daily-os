@@ -91,6 +91,9 @@ export const queryKeys = {
 
   // Daily Roulette
   rouletteToday: ['roulette', 'today'] as const,
+
+  // Profile switcher (children + parent members of the org)
+  profiles: ['profiles'] as const,
 } as const;
 
 /**

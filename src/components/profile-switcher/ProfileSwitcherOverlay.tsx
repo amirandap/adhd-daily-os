@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
@@ -36,8 +36,10 @@ export function ProfileSwitcherOverlay({ onClose }: Props) {
     load, switchToChild, currentChildId, currentParentId,
   } = useProfileSwitcher();
   const [view, setView] = useState<View>({ type: 'grid' });
-
-  useEffect(() => { void load(); }, [load]);
+  // No manual fetch on mount: useProfileSwitcher's useQuery loads (and caches)
+  // the roster automatically, and the button prefetches it — so the grid is
+  // usually already populated when this opens. `load` is still used to refresh
+  // after an avatar upload.
 
   const myParentId = betterAuthSession?.user?.id ?? null;
   // Editing photos is parent-only (the upload endpoints require a parent

@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { queryClient } from '../../config/queryClient';
 import { ProfileSwitcherOverlay } from './ProfileSwitcherOverlay';
+import { profilesQueryOptions } from './useProfileSwitcher';
 
 type Props = {
   /** Optional extra classes for positioning within a given header. */
@@ -22,6 +24,14 @@ export function ProfileSwitcherButton({ className = '' }: Props) {
 
   const activeChild = user?.role === 'child' ? user : null;
   const parent = betterAuthSession?.user ?? null;
+  const signedIn = !!parent || !!activeChild;
+
+  // Warm the roster cache as soon as the button is on screen, so the first
+  // open of the switcher already has data (no "Cargando perfiles…" spinner).
+  // prefetchQuery respects staleTime, so this is a no-op once cached.
+  useEffect(() => {
+    if (signedIn) void queryClient.prefetchQuery(profilesQueryOptions);
+  }, [signedIn]);
 
   // Hide only when nobody is signed in.
   if (!parent && !activeChild) return null;
