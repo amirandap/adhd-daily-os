@@ -132,8 +132,9 @@ router.put('/cycle/:id/items', async (req: Request, res: Response) => {
 
 // ─────────────────────────────────────────────
 // POST /api/supermercado/cycle/:id/transition
-// Body: { action: 'send' | 'order' | 'receive_start' | 'confirm_receipt' }
+// Body: { action: 'send' | 'order' | 'receive_start' | 'reset' | 'confirm_receipt' }
 // confirm_receipt also requires: { items: [{ product_id, received_quantity }] }
+// reset: PENDING_ORDER or RECEIVING → DRAFT, undoing the order without losing the list.
 // ─────────────────────────────────────────────
 router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
   try {
@@ -175,6 +176,28 @@ router.post('/cycle/:id/transition', async (req: Request, res: Response) => {
       const [updated] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
       // Fire WhatsApp notification (non-blocking)
       notifyStateChange(to, organizationId, cycleId).catch(err => console.error('[WaliChat] notify error:', err));
+      return res.json((updated as any[])[0]);
+    }
+
+    // 'reset' — undo an in-flight order back to DRAFT so the list can be
+    // edited/resent. Allowed from PENDING_ORDER (sent by mistake / changed
+    // mind) or RECEIVING (marked as ordered too soon). Not allowed once
+    // CLOSED — a receipt has already been recorded by then, so there's
+    // nothing to "undo" without touching historical data. Items/to_buy are
+    // left untouched: the point is to not lose the work already done.
+    if (action === 'reset') {
+      if (cycle.status !== 'PENDING_ORDER' && cycle.status !== 'RECEIVING') {
+        return res.status(400).json({ error: `Invalid transition: cycle is ${cycle.status}, expected PENDING_ORDER or RECEIVING` });
+      }
+      await pool.execute(
+        `UPDATE supermercado_cycles
+         SET stage_id = (SELECT id FROM supermercado_stages WHERE name = 'DRAFT' AND organization_id = ? LIMIT 1),
+             status_changed_at = UTC_TIMESTAMP(), last_reminder_at = NULL, snoozed_until = NULL
+         WHERE id = ? AND organization_id = ?`,
+        [organizationId, cycleId, organizationId]
+      );
+      const [updated] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
+      notifyStateChange('DRAFT', organizationId, cycleId).catch(err => console.error('[WaliChat] notify error:', err));
       return res.json((updated as any[])[0]);
     }
 
