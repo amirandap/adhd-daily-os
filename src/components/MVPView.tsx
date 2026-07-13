@@ -1,7 +1,7 @@
 import { useRef, useMemo, useState, useEffect } from 'react';
 import { Logger } from '../utils/logger';
-import { motion, AnimatePresence } from 'framer-motion';
-import { MapIcon, Calendar, AlertTriangle, Menu, X, Home } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Home } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { DndContext, closestCenter } from '@dnd-kit/core';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
@@ -32,7 +32,6 @@ import type { FC } from 'react';
 export const MVPView: FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const [showNavMenu, setShowNavMenu] = useState(false);
   // Incentivos sort: 'coins-desc' | 'coins-asc' | 'manual', persisted in localStorage
   type IncentivoSort = 'coins-desc' | 'coins-asc' | 'manual';
   const [incentivosSort, setIncentivosSort] = useState<IncentivoSort>(() => {
@@ -293,94 +292,12 @@ export const MVPView: FC = () => {
             />
           </div>
 
-          {/* Avatar merged with menu button — taps to open nav */}
+          {/* Avatar / acciones del header */}
           <div data-section="header-actions" className="flex-shrink-0 flex flex-col items-center gap-1">
-            {/* Profile switcher — only visible to a signed-in parent */}
+            {/* Profile switcher — abre el selector de perfiles. Ver Ruta,
+                Calendario e Incidentes viven ahora como botones dentro de ese
+                selector (ProfileSwitcherOverlay), no en un menú aparte aquí. */}
             <ProfileSwitcherButton />
-            {/* Merged Avatar + Hamburger */}
-            <div className="relative">
-              <motion.button
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.9 }}
-                onClick={() => setShowNavMenu(!showNavMenu)}
-                className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-purple-400 to-pink-400 border-2 border-white shadow-lg flex items-center justify-center overflow-visible flex-shrink-0"
-                title="Perfil y menú"
-                aria-label="Abrir menú de navegación"
-              >
-                <AnimatePresence mode="wait" initial={false}>
-                  {showNavMenu
-                    ? <motion.span key="close" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.15 }}>
-                        <X size={20} className="text-white drop-shadow" />
-                      </motion.span>
-                    : <motion.span key="open" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} transition={{ duration: 0.15 }}>
-                        <span className="text-lg sm:text-xl">👤</span>
-                      </motion.span>
-                  }
-                </AnimatePresence>
-                {/* Small menu badge indicator */}
-                {!showNavMenu && (
-                  <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-white rounded-full flex items-center justify-center shadow">
-                    <Menu size={10} className="text-gray-600" />
-                  </div>
-                )}
-              </motion.button>
-
-              {/* Backdrop para cerrar el menú */}
-              {showNavMenu && (
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setShowNavMenu(false)}
-                />
-              )}
-
-              {/* Dropdown Menu */}
-              <AnimatePresence>
-                {showNavMenu && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.9, y: -8 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.9, y: -8 }}
-                    transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-                    className="absolute right-0 top-full mt-2 bg-white rounded-2xl shadow-2xl p-2 flex flex-col gap-1 z-50 min-w-[180px]"
-                    style={{ fontFamily: 'Comic Sans MS, Poppins, cursive' }}
-                  >
-                    <motion.button
-                      whileHover={{ scale: 1.03, x: 2 }}
-                      whileTap={{ scale: 0.97 }}
-                      onClick={() => { navigate('/timeline'); setShowNavMenu(false); }}
-                      className="flex items-center gap-3 px-4 py-3 rounded-xl bg-purple-50 hover:bg-purple-100 transition-colors w-full text-left"
-                    >
-                      <MapIcon size={20} className="text-purple-600 flex-shrink-0" />
-                      <span className="text-sm font-bold text-purple-700">Ver Ruta 🗺️</span>
-                    </motion.button>
-
-                    <motion.button
-                      whileHover={{ scale: 1.03, x: 2 }}
-                      whileTap={{ scale: 0.97 }}
-                      onClick={() => { navigate('/calendario'); setShowNavMenu(false); }}
-                      className="flex items-center gap-3 px-4 py-3 rounded-xl bg-blue-50 hover:bg-blue-100 transition-colors w-full text-left"
-                    >
-                      <Calendar size={20} className="text-blue-500 flex-shrink-0" />
-                      <span className="text-sm font-bold text-blue-600">Calendario 📅</span>
-                    </motion.button>
-
-                    <motion.button
-                      whileHover={{ scale: 1.03, x: 2 }}
-                      whileTap={{ scale: 0.97 }}
-                      onClick={() => { navigate('/incidentes'); setShowNavMenu(false); }}
-                      className="flex items-center gap-3 px-4 py-3 rounded-xl bg-red-50 hover:bg-red-100 transition-colors w-full text-left"
-                    >
-                      <AlertTriangle size={20} className="text-red-500 flex-shrink-0" />
-                      <span className="text-sm font-bold text-red-600">Incidentes ⚠️</span>
-                    </motion.button>
-                    {/* Supermercado y Administrar se movieron al perfil de adulto:
-                        al cambiar a un perfil de padre/madre, la vista por defecto
-                        es /admin (ver RootRoute en App.tsx). La vista del niño ya no
-                        expone accesos de administración. */}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
 
             {/* Home Assistant back button — below avatar */}
             <motion.button

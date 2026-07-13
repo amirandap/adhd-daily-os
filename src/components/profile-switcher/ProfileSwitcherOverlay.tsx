@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { X } from 'lucide-react';
+import { X, MapIcon, Calendar, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { authClient } from '../../core/services/auth-client';
 import {
@@ -68,6 +68,15 @@ export function ProfileSwitcherOverlay({ onClose }: Props) {
   };
 
   const myProfile = profiles?.parents.find(p => p.id === myParentId) ?? null;
+
+  // Accesos rápidos que antes vivían en el menú hamburguesa de MVPView —
+  // ahora cuelgan del switcher como botones, no como perfiles: cierran el
+  // overlay y navegan, sin cambiar de identidad.
+  const quickLinks = [
+    { to: '/timeline', label: 'Ver Ruta', emoji: '🗺️', icon: MapIcon, color: 'bg-purple-500 hover:bg-purple-600' },
+    { to: '/calendario', label: 'Calendario', emoji: '📅', icon: Calendar, color: 'bg-blue-500 hover:bg-blue-600' },
+    { to: '/incidentes', label: 'Incidentes', emoji: '⚠️', icon: AlertTriangle, color: 'bg-red-500 hover:bg-red-600' },
+  ] as const;
 
   return createPortal(
     <motion.div
@@ -150,6 +159,23 @@ export function ProfileSwitcherOverlay({ onClose }: Props) {
                 />
               </div>
             )}
+
+            {/* Accesos rápidos — no son perfiles, solo navegan */}
+            <div className="flex flex-wrap justify-center gap-3 mt-10">
+              {quickLinks.map(link => (
+                <motion.button
+                  key={link.to}
+                  type="button"
+                  whileHover={{ scale: 1.04 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => { navigate(link.to); onClose(); }}
+                  className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-white font-bold shadow-lg transition-colors ${link.color}`}
+                >
+                  <link.icon size={18} className="flex-shrink-0" />
+                  <span>{link.label} {link.emoji}</span>
+                </motion.button>
+              ))}
+            </div>
           </motion.div>
         )}
 
