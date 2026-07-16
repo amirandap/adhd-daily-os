@@ -5,15 +5,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { ApiService } from '../../core/services/api.service';
 import { queryKeys } from '../../config/queryClient';
+import { useAuthEnabled } from '../useAuthEnabled';
 
 /**
  * Hook para obtener todas las recompensas
  */
 export function useRewards() {
+  const enabled = useAuthEnabled();
   return useQuery({
     queryKey: queryKeys.rewards,
     queryFn: () => ApiService.Rewards.getAll(),
     staleTime: 1000 * 60 * 5, // 5 minutos - las recompensas no cambian frecuentemente
+    enabled, // no dispares /api/rewards sin sesión (evita 401 en browsers nuevos)
   });
 }
 

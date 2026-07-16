@@ -10,12 +10,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiService } from '../../core/services/api.service';
 import { queryKeys } from '../../config/queryClient';
+import { useAuthEnabled } from '../useAuthEnabled';
 import type { DifficultyFeedback, RouletteState } from '../../models/interfaces';
 
 export function useRouletteToday() {
+  const enabled = useAuthEnabled();
   return useQuery<RouletteState | null>({
     queryKey: queryKeys.rouletteToday,
     queryFn: () => ApiService.Roulette.getToday(),
+    enabled, // no dispares /api/roulette sin sesión
     staleTime: 1000 * 60, // 1 min — roulette state changes rarely intra-day
     gcTime: 1000 * 60 * 30,
     refetchOnWindowFocus: true,

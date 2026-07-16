@@ -5,16 +5,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { ApiService } from '../../core/services/api.service';
 import { queryKeys } from '../../config/queryClient';
+import { useAuthEnabled } from '../useAuthEnabled';
 import type { Task } from '../../models';
 
 /**
  * Hook para obtener todas las tareas
  */
 export function useTasks() {
+  const enabled = useAuthEnabled();
   return useQuery({
     queryKey: queryKeys.tasks,
     queryFn: () => ApiService.Tasks.getAll(),
     staleTime: 1000 * 60 * 5, // 5 minutos - las tareas no cambian tan frecuentemente
+    enabled, // no dispares /api/tasks sin sesión (evita 401 en browsers nuevos)
   });
 }
 

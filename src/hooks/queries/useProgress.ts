@@ -5,6 +5,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ApiService } from '../../core/services/api.service';
 import { queryKeys } from '../../config/queryClient';
+import { useAuthEnabled } from '../useAuthEnabled';
 import { getTodayLocal } from '../../utils/dateUtils';
 import type { ProgressRecord } from '../../models';
 
@@ -24,8 +25,10 @@ export function useProgress() {
  * Filtra los registros de progreso para solo incluir los de hoy
  */
 export function useTodayProgress() {
+  const enabled = useAuthEnabled();
   return useQuery({
     queryKey: queryKeys.todayProgress,
+    enabled, // no dispares /api/progress sin sesión (evita 401 en browsers nuevos)
     queryFn: async () => {
       const allProgress = await ApiService.Progress.getAll();
       const today = getTodayLocal();
