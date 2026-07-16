@@ -68,13 +68,20 @@ El CI en PRs corre solo lint+build (sin deploy) — `.github/workflows/ci.yml`.
 # 1. Backend (si cambió)
 cd backend && npm run build
 
-# 2. Frontend — NUNCA escribir la key en .env.production (está trackeado en
-#    git pese al patrón .env.* en .gitignore — un archivo ya trackeado antes
-#    de agregar la regla no se ignora retroactivamente). Inyectar por shell:
-VITE_API_KEY=$(doppler secrets get CHICHIRUTINAS_FRONTEND_ENV --project repos --config prd --plain | grep VITE_API_KEY | cut -d= -f2) \
-VITE_API_URL=https://app.example.com \
-VITE_NODE_ENV=production \
+# 2. Frontend — ⚠️ Vite NO lee VITE_API_KEY desde variables de shell (probado
+#    2026-07-16: `VITE_API_KEY=xxx npx vite build` bakea la key VACÍA → sitio
+#    entero en 401 con "VITE_API_KEY not configured"). Vite solo carga vars VITE_
+#    desde archivos .env. Y NUNCA escribir la key en .env.production (está
+#    trackeado en git). Solución: escribirla en .env.production.local (Vite lo
+#    carga en --mode production, y .env.* está gitignoreado → nunca se comitea).
+KEY=$(doppler secrets get CHICHIRUTINAS_FRONTEND_ENV --project repos --config prd --plain | grep '^VITE_API_KEY=' | cut -d= -f2-)
+[ ${#KEY} -ge 10 ] || { echo "ABORT: key de Doppler vacía"; exit 1; }
+printf 'VITE_API_KEY=%s\nVITE_API_URL=https://app.example.com\n' "$KEY" > .env.production.local
 npx vite build --mode production
+# VERIFICAR que la key quedó baked ANTES de desplegar (si no, sitio en 401):
+ENTRY=$(grep -o 'index-[^"]*\.js' dist/index.html | head -1)
+grep -Fq "$KEY" "dist/assets/$ENTRY" && echo "✓ key baked en $ENTRY" || { echo "✗ KEY VACÍA — no desplegar"; exit 1; }
+rm -f .env.production.local   # limpiar (ya está gitignoreado, pero por higiene)
 
 # 3. Deploy
 rsync -avz --delete dist/ docean_ubuntu:/opt/chichirutinas/dist/                  # frontend
@@ -85,8 +92,18 @@ ssh docean_ubuntu "sudo -u github-deploy pm2 reload chichirutinas-backend --upda
 # 4. Verificar — el proceso corre como user github-deploy, NO root:
 #    ssh docean_ubuntu "sudo -u github-deploy pm2 list"
 curl -s https://app.example.com/health
-curl -s https://app.example.com/ | grep -o 'index-[^"]*\.js'   # comparar hash contra dist/ local
+NEWENTRY=$(curl -s https://app.example.com/ | grep -o 'index-[^"]*\.js' | head -1)
+echo "deployed entry: $NEWENTRY"   # debe coincidir con dist/ local
+# Confirmar que el bundle SERVIDO tiene la key (no vacía) — el check que faltaba:
+curl -s "https://app.example.com/assets/$NEWENTRY" | grep -Fq "$KEY" \
+  && echo "✓ bundle desplegado tiene la key" || echo "✗ bundle en 401 — key vacía"
 ```
+
+> **Nota (2026-07-16):** un deploy manual metió un bundle con `VITE_API_KEY` vacía
+> (la receta vieja usaba shell-vars que Vite ignora) → env-urls/browser-sessions y
+> todo lo demás en 401 "solo cargando la página". El fix fue el método
+> `.env.production.local` de arriba. **Siempre correr el grep de verificación de la
+> key contra el bundle antes y después de desplegar.**
 
 Si el `.env` del backend necesita un cambio, aplicarlo en **ambos lados**: `ssh docean_ubuntu` a mano en `/opt/chichirutinas/backend/.env` (efecto inmediato) *y* en el secret de Doppler `CHICHIRUTINAS_BACKEND_ENV` (`project repos`, `config prd`) — si no, el próximo deploy (manual o automático) lo revierte.
 
