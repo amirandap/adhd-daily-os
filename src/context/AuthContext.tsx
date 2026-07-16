@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import type { AuthUser } from '../models/interfaces';
 import { authClient } from '../core/services/auth-client';
 import { AUTH_EXPIRED_EVENT } from '../core/services/api.service';
@@ -77,23 +77,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(userData);
   };
 
-  // Drops the legacy PIN token without touching the better-auth session — a
-  // 401 from an expired/invalid child token has nothing to do with a
-  // parent's cookie-based session, so it must not sign that out too.
-  const clearLegacyAuth = useCallback(() => {
+  // 401 handler. Always drops the legacy PIN token. It ALSO revalidates the
+  // better-auth (parent) session against the server: a stale/expired parent
+  // cookie that the client still believes in keeps isAuthenticated=true, which
+  // re-enables the child queries and 401s again with no self-heal (the exact
+  // "browser queda autenticado con cookie muerta" edge case). We sign out ONLY
+  // when the server confirms there is no session — a valid parent (e.g. whose
+  // org has 0 or >1 active children, a legitimate child-endpoint 401) is NOT
+  // logged out. Never sign out on a network error, to avoid nuking a good
+  // session on a transient blip. A ref guards against the burst of concurrent
+  // 401s firing several redundant revalidations.
+  const revalidatingRef = useRef(false);
+  const clearLegacyAuth = useCallback(async () => {
     localStorage.removeItem('authUser');
     localStorage.removeItem('authToken');
     setUser(null);
+    if (revalidatingRef.current) return;
+    revalidatingRef.current = true;
+    try {
+      const res = await authClient.getSession({ query: { disableCookieCache: true } });
+      if (!res.error && !res.data?.user) {
+        await authClient.signOut();
+      }
+    } catch {
+      // network/etc — leave the better-auth session as-is
+    } finally {
+      revalidatingRef.current = false;
+    }
   }, []);
 
   useEffect(() => {
-    window.addEventListener(AUTH_EXPIRED_EVENT, clearLegacyAuth);
-    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, clearLegacyAuth);
+    const handler = () => { void clearLegacyAuth(); };
+    window.addEventListener(AUTH_EXPIRED_EVENT, handler);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handler);
   }, [clearLegacyAuth]);
 
   const logout = async () => {
-    clearLegacyAuth();
-    // Also sign out from better-auth
+    // Explicit user action: unconditionally clear both auth mechanisms.
+    localStorage.removeItem('authUser');
+    localStorage.removeItem('authToken');
+    setUser(null);
     await authClient.signOut();
   };
 
