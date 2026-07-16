@@ -78,8 +78,16 @@ export const extractChildId = (req: Request, _res: Response, next: NextFunction)
       if (decoded.sid) {
         req.childSessionId = String(decoded.sid);
       }
-    } catch {
-      // Invalid/expired JWT — ignore.
+    } catch (err) {
+      // Invalid / expired / wrong-secret JWT. Previously swallowed silently,
+      // which made a token rejected after a JWT_SECRET rotation (or a token
+      // predating the July 2026 `sid` changes) impossible to diagnose — the
+      // request just fell through and 401'd downstream with no trace. Log the
+      // REASON only; the token itself is a secret and is never logged.
+      console.warn(
+        `⚠️ [auth] Bearer token inválido: ${(err as Error)?.message ?? err} ` +
+        `(${req.method} ${req.originalUrl}) → se ignora; la ruta protegida responderá 401`
+      );
     }
   }
   next();
@@ -177,12 +185,23 @@ const validateChildSession = async (sessionId: string): Promise<boolean> => {
       [sessionId]
     ) as any[];
     const row = rows[0];
-    if (!row || row.revoked_at !== null) return false;
+    if (!row) {
+      console.warn(`⚠️ [auth] child_session no encontrada (sid=${sessionId}) → 401`);
+      return false;
+    }
+    if (row.revoked_at !== null) {
+      console.warn(`⚠️ [auth] child_session revocada (sid=${sessionId}, revoked_at=${row.revoked_at}) → 401`);
+      return false;
+    }
     // Fire-and-forget activity bump — never block the request on it.
     pool.execute('UPDATE child_sessions SET last_seen_at = NOW() WHERE id = ?', [sessionId])
       .catch(() => { /* non-critical */ });
     return true;
-  } catch {
+  } catch (err) {
+    // Fail-closed on a DB error — a legitimate child gets 401'd. THIS was the
+    // invisible failure: a transient DB hiccup here silently logged Chichi out
+    // with zero trace. Log it as an error so it's diagnosable and greppable.
+    console.error(`❌ [auth] Error de DB validando child_session (sid=${sessionId}) — fail-closed 401:`, err);
     return false;
   }
 };
@@ -205,7 +224,21 @@ export const requireChild = async (req: Request, res: Response, next: NextFuncti
   // childId set by extractChildId means it came from a PIN JWT — that token
   // must have a valid, non-revoked server-side session.
   if (req.childId !== undefined && req.childId !== null) {
-    if (!req.childSessionId || !(await validateChildSession(req.childSessionId))) {
+    if (!req.childSessionId) {
+      // Token predates child_sessions (no `sid`) — rejected to force a clean
+      // re-login. Logged so a stale-token burst is visible instead of silent.
+      console.warn(
+        `⚠️ [auth] requireChild: JWT sin sid (token previo a jul-2026) ` +
+        `childId=${req.childId} (${req.method} ${req.originalUrl}) → 401 (fuerza re-login)`
+      );
+      return res.status(401).json({
+        error: 'Unauthorized',
+        message: 'Tu sesión terminó. Vuelve a iniciar sesión.',
+      });
+    }
+    if (!(await validateChildSession(req.childSessionId))) {
+      // validateChildSession already logged the precise reason (missing row,
+      // revoked, or DB error) — don't double-log here.
       return res.status(401).json({
         error: 'Unauthorized',
         message: 'Tu sesión terminó. Vuelve a iniciar sesión.',
@@ -217,6 +250,10 @@ export const requireChild = async (req: Request, res: Response, next: NextFuncti
   // No JWT childId — fall back to the parent's better-auth session.
   req.childId = await resolveChildIdFromSession(req);
   if (req.childId === undefined || req.childId === null) {
+    console.warn(
+      `⚠️ [auth] requireChild: sin childId de JWT y sin sesión de padre válida ` +
+      `(${req.method} ${req.originalUrl}) → 401`
+    );
     return res.status(401).json({
       error: 'Unauthorized',
       message: 'Debes iniciar sesión para acceder a este recurso.',
