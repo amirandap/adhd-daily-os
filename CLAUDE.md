@@ -216,3 +216,24 @@ npm run dev   # frontend :5173 + backend :3001
 | 2026-07-10 | JWT del login por PIN (niño) expiraba a los 7 días (`JWT_EXPIRES_IN`), sin refresh ni aviso en la UI — Chichi quedó bloqueada silenciosamente ~8 días (`activity_log` sin filas desde 2026-07-02) | `jwt.sign(payload, JWT_SECRET)` sin `expiresIn` en `backend/src/routes/auth.ts` — el token ya no vence. Un token viejo ya emitido sigue vencido; requiere un re-login una vez |
 | 2026-07-10 | `AuthContext` solo chequeaba que el token *existiera* en `localStorage`, no que fuera válido — un 401 dejaba a React Query reintentando indefinidamente contra un token muerto en vez de mandar a login. Además `/tienda`, `/timeline`, `/calendario` y la ruta catch-all renderizaban `MVPView`/`TimelineView` sin ningún `ProtectedRoute` | `api.service.ts` dispara evento `chichi:auth-expired` en cualquier 401 → `AuthContext` limpia el token legacy → `react-query` no reintenta en `Unauthorized` → esas rutas ahora pasan por `ProtectedRoute` |
 | 2026-07-10 | Deploy manual (sin Actions) con `npm run build` sin exportar `VITE_API_KEY` → bundle con la key vacía → **sitio completo en 401** (no solo Chichi). Casi se comitea el secreto: `.env.production` resultó estar trackeado en git pese al patrón `.env.*` de `.gitignore` (no aplica retroactivo a archivos ya trackeados) | Rebuild inyectando `VITE_API_KEY` por variable de shell (nunca escribir en `.env.production`), `git checkout -- .env.production` antes de cualquier commit. Ver receta completa en "Deploy manual" arriba |
+
+## pm2 en el server DO — corre bajo `github-deploy`, no root
+
+Los procesos de este repo en el droplet DO (`docean_ubuntu`, 203.0.113.10) corren
+bajo el usuario **`github-deploy`** (`PM2_HOME=/home/github-deploy/.pm2`), **nunca**
+bajo root. El pm2 de root está deshabilitado y con un guard en `/root/.bashrc`: correr
+`pm2` como root muestra un aviso y no toca nada (escape real: `command pm2`).
+
+Proceso(s) pm2 de este repo: **chichirutinas-backend**
+
+Operar manualmente en el server (estado / restart) — SIEMPRE con el usuario y PM2_HOME correctos:
+
+```bash
+sudo -u github-deploy PM2_HOME=/home/github-deploy/.pm2 pm2 ls
+sudo -u github-deploy PM2_HOME=/home/github-deploy/.pm2 pm2 restart chichirutinas-backend --update-env
+sudo -u github-deploy PM2_HOME=/home/github-deploy/.pm2 pm2 logs chichirutinas-backend --lines 50
+```
+
+El deploy real es por CI (GitHub Actions SSHea como github-deploy → `pm2 restart --update-env`,
+o `pm2 start` si el proceso no existe). No edites `/opt/…` a mano ni uses rsync/scp para
+"deployar": el próximo push del CI sobrescribe esos cambios sin aviso.
