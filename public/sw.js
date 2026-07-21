@@ -1,11 +1,13 @@
 /* Service worker — network-first with offline fallback */
-const CACHE_NAME = 'chichi-app-shell-v2';
+const CACHE_NAME = 'chichi-app-shell-v3';
 const OFFLINE_URL = '/offline.html';
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll([OFFLINE_URL]))
+      // Never let a failed precache abort install — a missing offline.html
+      // would otherwise leave the SW permanently uninstalled.
+      .then(cache => cache.addAll([OFFLINE_URL]).catch(() => {}))
   );
   self.skipWaiting();
 });
@@ -21,6 +23,22 @@ self.addEventListener('activate', event => {
   );
 });
 
+/**
+ * Always resolves to a real Response. `caches.match()` resolves to `undefined`
+ * on a miss, and passing that to respondWith() throws
+ * "Failed to convert value to 'Response'" — which surfaced as a hard network
+ * error on /signup whenever the network failed and offline.html wasn't cached.
+ */
+function cacheOrOffline(request) {
+  return caches.match(request)
+    .then(hit => hit || caches.match(OFFLINE_URL))
+    .then(hit => hit || new Response('Sin conexión', {
+      status: 503,
+      statusText: 'Service Unavailable',
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    }));
+}
+
 self.addEventListener('fetch', event => {
   // Skip non-HTTP(S) schemes (chrome-extension://, data:, etc.)
   if (!event.request.url.startsWith('http')) return;
@@ -30,7 +48,7 @@ self.addEventListener('fetch', event => {
   // Navigation requests: network-first, offline fallback
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match(OFFLINE_URL))
+      fetch(event.request).catch(() => cacheOrOffline(OFFLINE_URL))
     );
     return;
   }
@@ -44,6 +62,6 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
       }
       return response;
-    }).catch(() => caches.match(event.request))
+    }).catch(() => cacheOrOffline(event.request))
   );
 });
