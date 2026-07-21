@@ -28,7 +28,12 @@ export function SignupView() {
     if (!form.slug || form.slug.length < 3) return;
     setCheckingSlug(true);
     try {
-      const res = await fetch(`/api/family/${form.slug}`);
+      // /api/family sits behind the shared API key (server.ts mounts apiKeyAuth
+      // before it). Without the header this returns 401, never 404, so every
+      // slug looked "taken" and the signup button stayed disabled.
+      const res = await fetch(`/api/family/${form.slug}`, {
+        headers: { 'X-API-Key': import.meta.env.VITE_API_KEY || '' },
+      });
       setSlugAvailable(res.status === 404); // 404 = available
     } catch {
       setSlugAvailable(null);
@@ -190,7 +195,7 @@ export function SignupView() {
                   onChange={handleChange('slug')}
                   onBlur={handleSlugBlur}
                   placeholder="mi-familia"
-                  pattern="[-a-z0-9]+"
+                  pattern="[a-z0-9-]+"
                   className="flex-1 px-3 py-3 text-sm focus:outline-none"
                 />
                 {checkingSlug && <span className="px-3 text-gray-400 text-xs">...</span>}
