@@ -44,3 +44,6 @@ test-emoji*.js
 
 # Claude Code agent worktrees (transient parallel-work checkouts, not repo content)
 .claude/worktrees/
+
+# CodeGraph index — local only (committing the .db corrupts it on checkout/branch switch)
+.codegraph/
