@@ -62,7 +62,8 @@ export const queryKeys = {
   // Tasks
   tasks: ['tasks'] as const,
   task: (id: string) => ['tasks', id] as const,
-  
+  taskDeadlineEnforcement: ['tasks', 'deadline-enforcement'] as const,
+
   // Progress
   progress: ['progress'] as const,
   todayProgress: ['progress', 'today'] as const,

@@ -177,12 +177,11 @@ jobs:
             # Install/update production deps only (no rebuild)
             npm ci --omit=dev
 
-            # chichirutinas-backend runs under github-deploy's OWN PM2 daemon
-            # (least privilege — the app process itself is not root; only this
-            # deploy user's narrow sudoers grants elevate for the one thing that
-            # genuinely needs it, nginx reload). No sudo needed for pm2 itself:
-            # this SSH session already IS github-deploy, so plain `pm2` talks
-            # directly to its own daemon that owns port 3001.
+            # chichirutinas-backend runs under root's PM2 daemon on this shared
+            # droplet (203.0.113.13, hostname chatwoot-do1 — also hosts
+            # Chatwoot, apex-portal, etc. via Caddy). This SSH session already
+            # IS root, so plain `pm2` talks directly to the daemon that owns
+            # port 3001 — no sudo/PM2_HOME juggling needed.
             pm2 startOrRestart /opt/chichirutinas/ecosystem.config.cjs --update-env
             pm2 save
 

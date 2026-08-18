@@ -1,12 +1,18 @@
 import { useState, useEffect } from 'react';
-import { Home, CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { Home, CheckCircle, XCircle, Loader2, Clock } from 'lucide-react';
 import { useHomeAssistantConfig } from '../../hooks/useHomeAssistantConfig';
 import { environment } from '../../core/config/environment';
+import { useTaskDeadlineEnforcement, useSetTaskDeadlineEnforcement } from '../../hooks/reactQuery';
 
 // ─── Home Assistant Config Panel ─────────────────────────────────────────────
 
 export function HAConfigPanel() {
   const { config, updateConfig, testing, testResult, testConnection } = useHomeAssistantConfig();
+
+  // ─── Task Deadline Enforcement toggle ─────────────────────────────────────
+  const { data: deadlineConfig, isLoading: deadlineLoading } = useTaskDeadlineEnforcement();
+  const setDeadlineEnforcement = useSetTaskDeadlineEnforcement();
+  const enforceTaskDeadline = !!deadlineConfig?.enforceTaskDeadline;
 
   // ─── Env-suggested URLs (from server .env) ───────────────────────────────
   const [envUrls, setEnvUrls] = useState<{ internalUrl: string | null; externalUrl: string | null; token: string | null } | null>(null);
@@ -256,6 +262,47 @@ export function HAConfigPanel() {
           {' '}<code className="bg-gray-100 px-1 rounded">HA_URL_EXTERNAL</code> y{' '}
           <code className="bg-gray-100 px-1 rounded">HA_URL_INTERNAL</code>
         </p>
+      </div>
+
+      {/* Task Deadline Enforcement Toggle */}
+      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+        <div className="flex items-center gap-3 mb-4">
+          <Clock size={24} className="text-indigo-600" />
+          <div>
+            <h2 className="text-lg font-semibold text-gray-800">Hora máxima de tareas</h2>
+            <p className="text-sm text-gray-500">Si una tarea tiene hora de fin, ¿bloquea completarla una vez vencida?</p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+          <div>
+            <p className="font-medium text-gray-800">
+              {deadlineLoading ? 'Cargando...' : enforceTaskDeadline ? '🔒 Bloquea al vencer' : '🔓 Sin límite de hora'}
+            </p>
+            <p className="text-xs text-gray-500 mt-0.5">
+              {enforceTaskDeadline
+                ? 'Pasada la hora de fin, la tarea queda bloqueada hasta el día siguiente'
+                : 'Las tareas se pueden completar en cualquier momento, aunque tengan hora de fin'}
+            </p>
+          </div>
+          <button
+            onClick={() => setDeadlineEnforcement.mutate(!enforceTaskDeadline)}
+            disabled={setDeadlineEnforcement.isPending || deadlineLoading}
+            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors disabled:opacity-50 ${
+              enforceTaskDeadline ? 'bg-indigo-600' : 'bg-gray-300'
+            }`}
+          >
+            {setDeadlineEnforcement.isPending ? (
+              <Loader2 size={14} className="animate-spin mx-auto text-white" />
+            ) : (
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                  enforceTaskDeadline ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            )}
+          </button>
+        </div>
       </div>
 
       {/* WhatsApp Scheduler Toggle */}

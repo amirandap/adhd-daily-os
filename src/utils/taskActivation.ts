@@ -15,12 +15,22 @@ function getCurrentTimeStr(now: Date = new Date()): string {
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 }
 
+// Controlado por el flag `enforce_task_deadline` (tabla `task_settings`, por
+// niño, apagado por defecto). TaskProvider sincroniza este valor al montar
+// la app vía setEnforceTaskDeadline, así isTaskInTimeWindow/isTaskOverdue
+// no necesitan que cada caller (TimelineView, useTaskInteractions, MVPView)
+// pase el flag manualmente.
+let enforceTaskDeadline = false;
+
+export const setEnforceTaskDeadline = (value: boolean): void => {
+  enforceTaskDeadline = value;
+};
+
 /**
  * Verifica si la hora actual está dentro de la ventana de tiempo de la tarea.
  * - Sin startTime ni endTime: siempre visible
- * - Solo startTime: visible desde startTime en adelante
- * - Solo endTime: visible hasta endTime
- * - Ambos: visible solo dentro del rango
+ * - startTime: no visible antes de esa hora
+ * - endTime: solo bloquea si enforceTaskDeadline está activo
  */
 export const isTaskInTimeWindow = (task?: Task, now: Date = new Date()): boolean => {
   if (!task) return true;
@@ -29,17 +39,17 @@ export const isTaskInTimeWindow = (task?: Task, now: Date = new Date()): boolean
 
   const current = getCurrentTimeStr(now);
 
-  if (startTime && endTime) return current >= startTime && current < endTime;
-  if (startTime) return current >= startTime;
-  if (endTime) return current < endTime;
+  if (startTime && current < startTime) return false;
+  if (enforceTaskDeadline && endTime && current >= endTime) return false;
   return true;
 };
 
 /**
  * Verifica si una tarea está vencida (pasó su endTime sin completarse).
+ * Solo aplica si enforceTaskDeadline está activo.
  */
 export const isTaskOverdue = (task?: Task, now: Date = new Date()): boolean => {
-  if (!task?.endTime || task.completed) return false;
+  if (!enforceTaskDeadline || !task?.endTime || task.completed) return false;
   const current = getCurrentTimeStr(now);
   return current >= task.endTime;
 };

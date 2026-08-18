@@ -117,6 +117,39 @@ router.post('/pricing/run-now', asyncHandler(async (_req: Request, res: Response
   res.json({ message: 'Dynamic pricing run completed' });
 }));
 
+// ============================================
+// ⏰ TASK DEADLINE ENFORCEMENT (toggle en DB, ver migration
+// add_task_deadline_enforcement.sql). Apagado por defecto: endTime
+// deja de bloquear completar una tarea vencida.
+// ============================================
+
+// GET /api/tasks/deadline-enforcement - Whether endTime blocks completing a task
+router.get('/deadline-enforcement', asyncHandler(async (req: Request, res: Response) => {
+  const childId = req.childId!;
+  const [rows] = await pool.execute(
+    `SELECT enforce_task_deadline FROM task_settings WHERE child_id = ?`,
+    [childId]
+  );
+  const row = (rows as any[])[0];
+  res.json({ enforceTaskDeadline: !!row?.enforce_task_deadline });
+}));
+
+// PUT /api/tasks/deadline-enforcement - Toggle whether endTime blocks completing a task
+router.put('/deadline-enforcement', asyncHandler(async (req: Request, res: Response) => {
+  const childId = req.childId!;
+  const { enforceTaskDeadline } = req.body as { enforceTaskDeadline?: boolean };
+  if (typeof enforceTaskDeadline !== 'boolean') {
+    res.status(400).json({ error: 'enforceTaskDeadline debe ser boolean' });
+    return;
+  }
+  await pool.execute(
+    `INSERT INTO task_settings (child_id, enforce_task_deadline) VALUES (?, ?)
+     ON DUPLICATE KEY UPDATE enforce_task_deadline = VALUES(enforce_task_deadline)`,
+    [childId, enforceTaskDeadline]
+  );
+  res.json({ enforceTaskDeadline });
+}));
+
 // GET /api/tasks/price-history - Latest changes across all tasks (parental view)
 router.get('/price-history', asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;

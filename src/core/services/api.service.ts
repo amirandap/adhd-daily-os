@@ -309,6 +309,18 @@ export const TaskRepository = {
     return ApiClient.patch<{ message: string }, Partial<PricingConfigDTO>>('/api/tasks/pricing-config', updates);
   },
   /**
+   * Toggle de hora máxima (endTime) para completar tareas. Apagado por defecto.
+   */
+  getDeadlineEnforcement: async (): Promise<{ enforceTaskDeadline: boolean }> => {
+    return ApiClient.get<{ enforceTaskDeadline: boolean }>('/api/tasks/deadline-enforcement');
+  },
+  setDeadlineEnforcement: async (enforceTaskDeadline: boolean): Promise<{ enforceTaskDeadline: boolean }> => {
+    return ApiClient.put<{ enforceTaskDeadline: boolean }, { enforceTaskDeadline: boolean }>(
+      '/api/tasks/deadline-enforcement',
+      { enforceTaskDeadline }
+    );
+  },
+  /**
    * Dispara el algoritmo manualmente (botón "ejecutar ahora")
    */
   runPricingNow: async (): Promise<{ message: string }> => {

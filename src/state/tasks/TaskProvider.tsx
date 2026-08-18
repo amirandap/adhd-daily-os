@@ -4,14 +4,14 @@
  * Mantiene backward compatibility con la interfaz anterior
  */
 
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import type { ReactNode } from 'react';
 
 import { TaskContext } from './context';
 import type { TaskContextType } from './taskTypes';
 import type { DifficultyFeedback, Task, ProgressRecord } from '../../models/interfaces';
 import { TaskActivationService } from '../../services/task-activation.service';
-import { isTaskInTimeWindow } from '../../utils/taskActivation';
+import { isTaskInTimeWindow, setEnforceTaskDeadline } from '../../utils/taskActivation';
 import { useNow } from '../../hooks/useNow';
 
 // React Query hooks
@@ -22,6 +22,7 @@ import {
   useUncompleteTask,
   useToggleTask,
   useReorderTasks,
+  useTaskDeadlineEnforcement,
 } from '../../hooks/reactQuery';
 
 interface TaskProviderProps {
@@ -36,8 +37,16 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
   // React Query hooks reemplazan useState + useEffect + fetch manual
   const { data: tasks = [], isLoading, error: queryError, refetch: refetchTasks } = useTasks();
   const { data: todayProgress = {} } = useTodayProgress();
+  const { data: deadlineConfig } = useTaskDeadlineEnforcement();
   const now = useNow();
-  
+
+  // Sincroniza el flag `enforce_task_deadline` (DB) hacia taskActivation.ts,
+  // que lo lee de forma síncrona en isTaskInTimeWindow/isTaskOverdue —
+  // evita tener que pasarlo como prop por TimelineView/useTaskInteractions/MVPView.
+  useEffect(() => {
+    setEnforceTaskDeadline(!!deadlineConfig?.enforceTaskDeadline);
+  }, [deadlineConfig]);
+
   // Mutations con optimistic updates automáticos
   const completeTaskMutation = useCompleteTask();
   const uncompleteTaskMutation = useUncompleteTask();
