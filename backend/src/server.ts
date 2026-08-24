@@ -5,7 +5,7 @@ import { startSupermercadoScheduler } from './services/scheduler.js';
 import { startDynamicPricingScheduler } from './jobs/dailyPriceAdjustment.js';
 import cors from 'cors';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import cookieParser from 'cookie-parser';
 
 // Import security middleware
@@ -112,7 +112,7 @@ const rateLimitKey = (req: Request): string => {
   const apiKey = req.header('X-API-Key');
   // Diferenciar por API key para no compartir cupo entre familias detrás del
   // mismo NAT. Caemos a IP si no hay key (debería ser raro).
-  return apiKey ? `key:${apiKey}` : `ip:${req.ip ?? 'unknown'}`;
+  return apiKey ? `key:${apiKey}` : `ip:${ipKeyGenerator(req.ip ?? 'unknown')}`;
 };
 
 const limiter = rateLimit({
