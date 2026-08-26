@@ -2,6 +2,9 @@
 const CACHE_NAME = 'chichi-app-shell-v3';
 const OFFLINE_URL = '/offline.html';
 
+// Match Vite's hashed output: /assets/<name>-<hash>.<ext>
+const HASHED_ASSET_RE = /\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$/i;
+
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
@@ -40,13 +43,20 @@ function cacheOrOffline(request) {
 }
 
 self.addEventListener('fetch', event => {
+  const { request } = event;
+
   // Skip non-HTTP(S) schemes (chrome-extension://, data:, etc.)
-  if (!event.request.url.startsWith('http')) return;
+  if (!request.url.startsWith('http')) return;
   // Cache API does not support non-GET methods — skip POST/PUT/DELETE
-  if (event.request.method !== 'GET') return;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+
+  // Bypass SW entirely for API calls — they must always be fresh.
+  if (url.pathname.startsWith('/api/')) return;
 
   // Navigation requests: network-first, offline fallback
-  if (event.request.mode === 'navigate') {
+  if (request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request).catch(() => cacheOrOffline(OFFLINE_URL))
     );
@@ -55,11 +65,11 @@ self.addEventListener('fetch', event => {
 
   // All other requests: network-first, cache fallback
   event.respondWith(
-    fetch(event.request).then(response => {
+    fetch(request).then(response => {
       // Cache a copy of successful responses for offline use
       if (response.ok) {
         const clone = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+        caches.open(CACHE_NAME).then(cache => cache.put(request, clone));
       }
       return response;
     }).catch(() => cacheOrOffline(event.request))
