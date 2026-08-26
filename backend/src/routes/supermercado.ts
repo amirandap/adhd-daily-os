@@ -158,7 +158,8 @@ router.put(
 
 // ─────────────────────────────────────────────
 // POST /api/supermercado/cycle/:id/transition
-// Body: { action: 'send' | 'order' | 'receive_start' }
+// Body: { action: 'send' | 'order' | 'receive_start' | 'reset' | 'confirm_receipt' }
+// reset: PENDING_ORDER o RECEIVING → DRAFT, deshace el pedido sin perder la lista.
 // confirm_receipt also requires: { items: [{ productId, receivedQuantity }] }
 // ─────────────────────────────────────────────
 router.post(
@@ -184,6 +185,30 @@ router.post(
         // backward-compat: cycles that were previously left in ORDERED state
         receive_start: { from: 'ORDERED', to: 'RECEIVING' },
       };
+
+      // 'reset' — deshace un pedido en curso y lo devuelve a DRAFT para poder
+      // editarlo y reenviarlo. Permitido desde PENDING_ORDER (enviado por error)
+      // o RECEIVING (marcado como pedido demasiado pronto). NO desde CLOSED: ahí
+      // ya hay un recibo registrado y no se puede "deshacer" sin tocar histórico.
+      // Los items y el to_buy quedan intactos — el punto es no perder el trabajo.
+      //
+      // Va ANTES del STATUS_MAP a propósito: 'reset' no está en ese mapa, así que
+      // desestructurar { from, to } de undefined tiraría un TypeError.
+      if (payload.action === 'reset') {
+        if (cycle.status !== 'PENDING_ORDER' && cycle.status !== 'RECEIVING') {
+          return res.status(400).json({ error: `Invalid transition: cycle is ${cycle.status}, expected PENDING_ORDER or RECEIVING` });
+        }
+        await pool.execute(
+          `UPDATE supermercado_cycles
+           SET stage_id = (SELECT id FROM supermercado_stages WHERE name = 'DRAFT' AND organization_id = ? LIMIT 1),
+               status_changed_at = UTC_TIMESTAMP(), last_reminder_at = NULL, snoozed_until = NULL
+           WHERE id = ? AND organization_id = ?`,
+          [organizationId, cycleId, organizationId]
+        );
+        const [updated] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
+        notifyStateChange('DRAFT', organizationId, cycleId).catch(err => console.error('[WaliChat] notify error:', err));
+        return res.json(toCamelCase((updated as any[])[0]));
+      }
 
       if (payload.action !== 'confirm_receipt') {
         const { from, to } = STATUS_MAP[payload.action];

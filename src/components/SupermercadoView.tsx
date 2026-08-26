@@ -6,7 +6,7 @@
 import { useEffect, useState, useCallback, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
-import { ArrowLeft, ShoppingCart, CheckCircle, Truck, ClipboardList } from 'lucide-react';
+import { ArrowLeft, ShoppingCart, CheckCircle, Truck, ClipboardList, RotateCcw } from 'lucide-react';
 import { environment } from '../core/config/environment';
 import type { CycleItem } from './supermercado/types';
 import { WaitingScreen } from './supermercado/WaitingScreen';
@@ -218,6 +218,11 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
     }
   };
 
+  const handleResetOrder = () => {
+    if (!confirm('¿Resetear el pedido? Volverás a la lista de selección — los productos marcados se mantienen.')) return;
+    transition('reset');
+  };
+
   const handleConfirmReceipt = () => {
     const selectedItems = items.filter(it => it.toBuy);
     const receiptItems = selectedItems.map(it => ({
@@ -416,6 +421,17 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
           <span className="text-3xl">{mode === 'nana' ? '🛒' : '📋'}</span>
           <span className="text-xl font-bold">{headerTitle}</span>
         </div>
+        {(status === 'PENDING_ORDER' || status === 'RECEIVING') && (
+          <button
+            onClick={handleResetOrder}
+            disabled={saving}
+            className="p-2 rounded-full bg-green-700 hover:bg-green-800 transition-colors disabled:opacity-50"
+            aria-label="Resetear pedido"
+            title="Resetear pedido"
+          >
+            <RotateCcw size={18} />
+          </button>
+        )}
         <span
           className={`flex items-center gap-1 px-3 py-1 rounded-full border text-sm font-semibold ${statusInfo.color}`}
         >

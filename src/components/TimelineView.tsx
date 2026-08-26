@@ -286,24 +286,26 @@ export const TimelineView: FC = () => {
 
   const now = useNow();
 
+  // "Ver Ruta" es una línea de tiempo — solo tiene sentido mostrar tareas con
+  // horario definido, ordenadas por hora. Una tarea sin startTime/endTime es
+  // "siempre visible" en la vista de tarjetas (ver taskActivation.ts), pero
+  // no tiene un lugar natural en una ruta cronológica, así que se excluye aquí.
+  const scheduledTasks = useMemo(() => {
+    return tasksWithCompletionStatus
+      .filter(task => task.startTime || task.endTime)
+      .sort((a, b) => {
+        const timeA = a.startTime || a.endTime || '00:00';
+        const timeB = b.startTime || b.endTime || '00:00';
+        return timeA.localeCompare(timeB);
+      });
+  }, [tasksWithCompletionStatus]);
+
   // Encontrar la próxima actividad según la hora del día
   const findNextAvailableTask = useMemo(() => {
     const currentTimeString = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
-    
-    // Filtrar tareas que tienen horario definido
-    const tasksWithTime = tasksWithCompletionStatus.filter(task => 
-      task.startTime || task.endTime
-    );
-    
-    // Ordenar por tiempo de inicio
-    const sortedTasks = tasksWithTime.sort((a, b) => {
-      const timeA = a.startTime || a.endTime || '00:00';
-      const timeB = b.startTime || b.endTime || '00:00';
-      return timeA.localeCompare(timeB);
-    });
-    
+
     // Encontrar la próxima actividad (la primera que aún no ha empezado o está activa)
-    const nextTask = sortedTasks.find(task => {
+    const nextTask = scheduledTasks.find(task => {
       const taskTime = task.endTime || task.startTime;
       if (!taskTime) return false;
       
@@ -318,16 +320,18 @@ export const TimelineView: FC = () => {
       return false;
     });
     
-    // Si no hay tareas con horario específico o todas han pasado,
-    // buscar la primera tarea no completada
+    // Si no hay tareas con horario específico o todas han pasado, buscar la
+    // primera tarea programada no completada (dentro de las que sí se
+    // renderizan en la ruta — resaltar una tarea sin horario no tendría
+    // ningún elemento visible al cual apuntar).
     if (!nextTask) {
-      return tasksWithCompletionStatus.find(task => 
+      return scheduledTasks.find(task =>
         !task.completed && TaskActivationService.canCompleteTask(task)
       );
     }
-    
+
     return nextTask;
-  }, [tasksWithCompletionStatus, now]);
+  }, [scheduledTasks, now]);
 
   // Auto-scroll a la próxima tarea disponible
   const scrollToNextTask = useCallback(() => {
@@ -490,12 +494,22 @@ export const TimelineView: FC = () => {
         }}
       >
         <div className="max-w-3xl mx-auto px-4 pb-32 pt-4">
-          {tasksWithCompletionStatus.map((task, index) => {
+          {scheduledTasks.length === 0 && (
+            <div className="text-center py-16 px-6">
+              <div className="text-6xl mb-4">🗺️</div>
+              <p className="text-xl font-bold text-gray-600 mb-1">Sin ruta todavía</p>
+              <p className="text-gray-400">
+                Ninguna tarea tiene horario asignado. Agrega una hora de inicio o fin
+                a las tareas en Admin para que aparezcan aquí.
+              </p>
+            </div>
+          )}
+          {scheduledTasks.map((task, index) => {
             const position = index % 2 === 0 ? 'left' : 'right';
             const isAvailable = TaskActivationService.canCompleteTask(task);
             const isCompleted = task.completed;
             const isNextTask = findNextAvailableTask?.id === task.id;
-            const showCurve = index < tasksWithCompletionStatus.length - 1;
+            const showCurve = index < scheduledTasks.length - 1;
 
             return (
               <div 

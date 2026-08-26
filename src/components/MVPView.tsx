@@ -1,7 +1,7 @@
 import { useRef, useMemo, useState, useEffect } from 'react';
 import { Logger } from '../utils/logger';
-import { motion, AnimatePresence } from 'framer-motion';
-import { MapIcon, Calendar, AlertTriangle, Menu, X, Settings, Home } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Home } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { DndContext, closestCenter } from '@dnd-kit/core';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
@@ -27,12 +27,12 @@ import { useNow } from '../hooks/useNow';
 import { useMvpUiState } from '../hooks/mvp/useMvpUiState';
 import { usePurchaseFlow } from '../hooks/mvp/usePurchaseFlow';
 import { useTaskInteractions } from '../hooks/mvp/useTaskInteractions';
+import { ProfileSwitcherButton } from './profile-switcher';
 import type { FC } from 'react';
 
 export const MVPView: FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const [showNavMenu, setShowNavMenu] = useState(false);
   // Incentivos sort: 'coins-desc' | 'coins-asc' | 'manual', persisted in localStorage
   type IncentivoSort = 'coins-desc' | 'coins-asc' | 'manual';
   const [incentivosSort, setIncentivosSort] = useState<IncentivoSort>(() => {
@@ -279,110 +279,12 @@ export const MVPView: FC = () => {
             />
           </div>
 
-          {/* Avatar merged with menu button — taps to open nav */}
+          {/* Avatar / acciones del header */}
           <div data-section="header-actions" className="flex-shrink-0 flex flex-col items-center gap-1">
-            {/* Merged Avatar + Hamburger */}
-            <div className="relative">
-              <motion.button
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.9 }}
-                onClick={() => setShowNavMenu(!showNavMenu)}
-                className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-purple-400 to-pink-400 border-2 border-white shadow-lg flex items-center justify-center overflow-visible flex-shrink-0"
-                title="Perfil y menú"
-                aria-label="Abrir menú de navegación"
-              >
-                <AnimatePresence mode="wait" initial={false}>
-                  {showNavMenu
-                    ? <motion.span key="close" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.15 }}>
-                        <X size={20} className="text-white drop-shadow" />
-                      </motion.span>
-                    : <motion.span key="open" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} transition={{ duration: 0.15 }}>
-                        <span className="text-lg sm:text-xl">👤</span>
-                      </motion.span>
-                  }
-                </AnimatePresence>
-                {/* Small menu badge indicator */}
-                {!showNavMenu && (
-                  <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-white rounded-full flex items-center justify-center shadow">
-                    <Menu size={10} className="text-gray-600" />
-                  </div>
-                )}
-              </motion.button>
-
-              {/* Backdrop para cerrar el menú */}
-              {showNavMenu && (
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setShowNavMenu(false)}
-                />
-              )}
-
-              {/* Dropdown Menu */}
-              <AnimatePresence>
-                {showNavMenu && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.9, y: -8 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.9, y: -8 }}
-                    transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-                    className="absolute right-0 top-full mt-2 bg-white rounded-2xl shadow-2xl p-2 flex flex-col gap-1 z-50 min-w-[180px]"
-                    style={{ fontFamily: 'Comic Sans MS, Poppins, cursive' }}
-                  >
-                    <motion.button
-                      whileHover={{ scale: 1.03, x: 2 }}
-                      whileTap={{ scale: 0.97 }}
-                      onClick={() => { navigate('/timeline'); setShowNavMenu(false); }}
-                      className="flex items-center gap-3 px-4 py-3 rounded-xl bg-purple-50 hover:bg-purple-100 transition-colors w-full text-left"
-                    >
-                      <MapIcon size={20} className="text-purple-600 flex-shrink-0" />
-                      <span className="text-sm font-bold text-purple-700">Ver Ruta 🗺️</span>
-                    </motion.button>
-
-                    <motion.button
-                      whileHover={{ scale: 1.03, x: 2 }}
-                      whileTap={{ scale: 0.97 }}
-                      onClick={() => { navigate('/calendario'); setShowNavMenu(false); }}
-                      className="flex items-center gap-3 px-4 py-3 rounded-xl bg-blue-50 hover:bg-blue-100 transition-colors w-full text-left"
-                    >
-                      <Calendar size={20} className="text-blue-500 flex-shrink-0" />
-                      <span className="text-sm font-bold text-blue-600">Calendario 📅</span>
-                    </motion.button>
-
-                    <motion.button
-                      whileHover={{ scale: 1.03, x: 2 }}
-                      whileTap={{ scale: 0.97 }}
-                      onClick={() => { navigate('/incidentes'); setShowNavMenu(false); }}
-                      className="flex items-center gap-3 px-4 py-3 rounded-xl bg-red-50 hover:bg-red-100 transition-colors w-full text-left"
-                    >
-                      <AlertTriangle size={20} className="text-red-500 flex-shrink-0" />
-                      <span className="text-sm font-bold text-red-600">Incidentes ⚠️</span>
-                    </motion.button>
-
-                    <motion.button
-                      whileHover={{ scale: 1.03, x: 2 }}
-                      whileTap={{ scale: 0.97 }}
-                      onClick={() => { navigate('/supermercado'); setShowNavMenu(false); }}
-                      className="flex items-center gap-3 px-4 py-3 rounded-xl bg-green-50 hover:bg-green-100 transition-colors w-full text-left"
-                    >
-                      <span className="text-xl flex-shrink-0">🛒</span>
-                      <span className="text-sm font-bold text-green-600">Supermercado</span>
-                    </motion.button>
-
-                    <div data-section="menu-divider" className="h-px bg-gray-100 mx-2 my-1" />
-
-                    <motion.button
-                      whileHover={{ scale: 1.03, x: 2 }}
-                      whileTap={{ scale: 0.97 }}
-                      onClick={() => { navigate('/admin'); setShowNavMenu(false); }}
-                      className="flex items-center gap-3 px-4 py-3 rounded-xl bg-gray-50 hover:bg-gray-100 transition-colors w-full text-left"
-                    >
-                      <Settings size={20} className="text-gray-500 flex-shrink-0" />
-                      <span className="text-sm font-bold text-gray-600">Administrar</span>
-                    </motion.button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            {/* Profile switcher — abre el selector de perfiles. Ver Ruta,
+                Calendario e Incidentes viven ahora como botones dentro de ese
+                selector (ProfileSwitcherOverlay), no en un menú aparte aquí. */}
+            <ProfileSwitcherButton />
 
             {/* Home Assistant back button — below avatar */}
             <motion.button
@@ -468,9 +370,18 @@ export const MVPView: FC = () => {
                   );
                 }
 
-                /* Después de girar: mostrar la tarea incentivo seleccionada como tarjeta real */
+                /* Después de girar: mostrar la tarea incentivo seleccionada como tarjeta real.
+                   Solo construimos la tarjeta si la tarea EXISTE en el set cargado.
+                   Antes, si getTaskById() no la encontraba (tareas aún cargando, caché
+                   recién limpiada, o tarea borrada) se fabricaba un objeto vacío
+                   `{ completed: false }` SIN `name`, que se pasaba a UniversalTaskCard y
+                   reventaba en `task.name.toLowerCase()`, tumbando toda la app. Ahora, si
+                   no existe, devolvemos null y cae al botón de ruleta de abajo. */
                 const rouletteTask = incentivoTasksWithStatus.find(t => t.id === rouletteState.taskId)
-                  ?? (rouletteState.taskId ? { ...(getTaskById(rouletteState.taskId) ?? {}), completed: false } as typeof incentivoTasksWithStatus[0] : null);
+                  ?? (() => {
+                    const t = rouletteState.taskId ? getTaskById(rouletteState.taskId) : undefined;
+                    return t ? { ...t, completed: false } as typeof incentivoTasksWithStatus[0] : null;
+                  })();
 
                 if (rouletteTask) {
                   return (

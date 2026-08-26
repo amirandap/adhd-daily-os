@@ -169,12 +169,42 @@ export interface AuthUser {
   name: string;
   role: 'child' | 'parent';
   avatarEmoji: string;
+  /** Uploaded photo path (e.g. /api/uploads/avatars/x.jpg). Falls back to avatarEmoji. */
+  avatarUrl?: string | null;
   childId: number | null;
 }
 
 export interface LoginResponse {
   token: string;
   user: AuthUser;
+}
+
+// Registro de incidentes — behavioral incident log
+export interface IncidentReport {
+  fecha: string;
+  horaInicio: string;
+  duracion: number | null;
+  lugar: string;
+  personasPresentes: string[];
+  actividadAntes: string;
+  disparador: string;
+  descripcionComportamiento: string;
+  emocionesObservadas: string[];
+  intensidad: number | null;
+  pudoComunicar: string;
+  comunicacionDetalle: string;
+  estrategiasUsadas: string[];
+  eficaciaEstrategia: string;
+  intervencionDisciplinaria: string;
+  consecuenciaInmediata: string;
+  lesionDano: string;
+  descripcionLesion: string;
+  testigosExternos: string;
+  factorFisico: string[];
+  notasAdicionales: string;
+  accionesSeguimiento: string[];
+  detalleAccion: string;
+  responsable: string;
 }
 
 // Evento de timeline

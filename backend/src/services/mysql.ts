@@ -78,7 +78,8 @@ const MULTI_TENANT_TABLES = [
   TABLES.REWARDS,
   TABLES.ACTIVITY_LOG,
   TABLES.CHILD_STATS,
-  TABLES.PUNISHMENTS
+  TABLES.PUNISHMENTS,
+  TABLES.REGISTRO_INCIDENTES
 ] as const;
 
 // =====================================================

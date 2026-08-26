@@ -43,7 +43,7 @@ export const cycleItemsUpdate = z
   .max(MAX_CYCLE_ITEM_UPDATES);
 
 export const cycleTransition = z.discriminatedUnion('action', [
-  z.object({ action: z.enum(['send', 'order', 'receive_start']) }),
+  z.object({ action: z.enum(['send', 'order', 'receive_start', 'reset']) }),
   z.object({
     action: z.literal('confirm_receipt'),
     items: z

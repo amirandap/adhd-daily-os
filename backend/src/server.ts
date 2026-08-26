@@ -31,7 +31,10 @@ import rouletteRouter from './routes/roulette.js';
 import { startDailyRouletteReset } from './jobs/dailyRouletteReset.js';
 import authRouter from './routes/auth.js';
 import childAuthManageRouter from './routes/child-auth-manage.js';
+import profilesRouter from './routes/profiles.js';
+import { AVATARS_DIR } from './middleware/upload.js';
 import punishmentsRouter from './routes/punishments.js';
+import incidentesRouter from './routes/incidentes.js';
 import { extractChildId, requireOrganization, requireChild, requireParentOrg } from './middleware/auth.js';
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './services/better-auth.js';
@@ -141,6 +144,18 @@ if (NODE_ENV === 'production') {
 //          /api/auth/get-session, /api/auth/organization/*, /api/auth/admin/*, etc.
 app.all('/api/auth/*', toNodeHandler(auth));
 
+// Uploaded avatar photos — served publicly (no API key) so plain <img src>
+// tags work: browsers can't attach the X-API-Key header to an image request.
+// Mounted BEFORE apiKeyAuth so the static handler ends the response first.
+// Filenames are unguessable UUIDs; these are low-sensitivity avatar images.
+// Under /api/uploads so the existing nginx /api proxy (and vite dev proxy)
+// route it to the backend with no extra config.
+app.use('/api/uploads/avatars', express.static(AVATARS_DIR, { maxAge: '7d' }));
+// A missing avatar file falls through to here (still before apiKeyAuth) → a
+// clean 404 for <img> tags, instead of hitting the API-key gate (401) or the
+// generic error handler (500).
+app.use('/api/uploads/avatars', (_req, res) => res.status(404).json({ error: 'Avatar no encontrado' }));
+
 // 7. API Key Authentication (all routes below this line except health check)
 // /api/child-auth and /api/family used to be mounted BEFORE this, i.e.
 // completely public: /api/child-auth/users leaked every family's parent/child
@@ -164,6 +179,13 @@ app.use('/api/child-auth/manage', requireParentOrg, childAuthManageRouter);
 
 // Legacy PIN-based child auth (kept for children's login)
 app.use('/api/child-auth', authRouter);
+
+// Netflix-style profile switcher. Mounted with requireOrganization so BOTH a
+// parent (better-auth session) and a child (PIN JWT) can list profiles and
+// switch to a sibling — scoped to their own org either way. The avatar-upload
+// routes re-gate themselves with requireParentOrg internally (parent-only);
+// switching TO a parent still requires that parent's password (client-side).
+app.use('/api/profiles', requireOrganization, profilesRouter);
 
 // Family slug lookup (used during signup to check availability)
 app.use('/api/family', familyRouter);
@@ -208,6 +230,7 @@ app.use('/api/supermercado', requireOrganization, supermercadoRouter);
 app.use('/api/browser-sessions', browserSessionsRouter);
 app.use('/api/roulette', requireChild, rouletteRouter);
 app.use('/api/punishments', requireChild, punishmentsRouter);
+app.use('/api/incidentes', requireChild, incidentesRouter);
 
 // ============================================
 // HEALTH CHECK & ERROR HANDLING

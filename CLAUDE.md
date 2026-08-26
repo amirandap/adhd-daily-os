@@ -255,3 +255,4 @@ npm run dev   # frontend :5173 + backend :3001
 El deploy real es por CI (`git push origin main` → GitHub Actions → `pm2 startOrRestart`). No
 edites `/opt/chichirutinas` a mano ni uses rsync/scp como flujo normal — el próximo push del CI
 sobrescribe esos cambios sin aviso. Deploy manual solo como excepción, ver receta arriba.
+| 2026-07-13 | `AIRTABLE_API_KEY` hardcodeado en `src/components/IncidentReportForm.tsx` (oct 2025, integración Airtable abandonada) quedó expuesto en git history; el archivo se borró en feb 2026 (`ac69fb1`) por ese leak, pero la key siguió viva en Doppler `CHICHIRUTINAS_BACKEND_ENV` y en el `.env` de prod ~5 meses sin que nada la usara | `AIRTABLE_API_KEY` y `AIRTABLE_BASE_ID` eliminados de Doppler y del `.env` del servidor. El feature de incidentes se reconstruyó contra MySQL (`/api/incidentes`, migración `009_registro_incidentes.sql`) sin depender de Airtable |

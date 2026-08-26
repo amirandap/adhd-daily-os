@@ -131,6 +131,34 @@ export const schemas = {
     pin: z.string().length(4).regex(/^\d{4}$/, 'PIN must be 4 digits'),
   }),
 
+  // Registro de incidentes — behavioral incident log
+  incidentData: z.object({
+    fecha: z.string().min(1, 'Fecha is required'),
+    horaInicio: z.string().min(1, 'Hora de inicio is required'),
+    duracion: z.number().int().min(0).nullable().optional(),
+    lugar: z.string().max(50).nullable().optional(),
+    personasPresentes: z.array(z.string()).optional(),
+    actividadAntes: z.string().max(1000).nullable().optional(),
+    disparador: z.string().max(1000).nullable().optional(),
+    descripcionComportamiento: z.string().min(1, 'Descripción del comportamiento is required'),
+    emocionesObservadas: z.array(z.string()).optional(),
+    intensidad: z.number().int().min(1).max(10).nullable().optional(),
+    pudoComunicar: z.string().max(20).nullable().optional(),
+    comunicacionDetalle: z.string().max(2000).nullable().optional(),
+    estrategiasUsadas: z.array(z.string()).optional(),
+    eficaciaEstrategia: z.string().max(30).nullable().optional(),
+    intervencionDisciplinaria: z.string().max(2000).nullable().optional(),
+    consecuenciaInmediata: z.string().max(2000).nullable().optional(),
+    lesionDano: z.string().max(10).nullable().optional(),
+    descripcionLesion: z.string().max(2000).nullable().optional(),
+    testigosExternos: z.string().max(1000).nullable().optional(),
+    factorFisico: z.array(z.string()).optional(),
+    notasAdicionales: z.string().max(2000).nullable().optional(),
+    accionesSeguimiento: z.array(z.string()).optional(),
+    detalleAccion: z.string().max(2000).nullable().optional(),
+    responsable: z.string().max(255).nullable().optional(),
+  }),
+
   // Auth - parent changing a child's PIN
   changePin: z.object({
     pin: z.string().length(4).regex(/^\d{4}$/, 'PIN must be 4 digits'),

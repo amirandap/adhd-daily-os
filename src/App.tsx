@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { lazy, Suspense, useEffect } from 'react';
 import { AppProvider } from './context/AppContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -30,6 +30,23 @@ const LoginView = lazy(() => import('./components/LoginView').then(m => ({ defau
 const SignupView = lazy(() => import('./components/SignupView').then(m => ({ default: m.SignupView })));
 const SlugView = lazy(() => import('./components/SlugView').then(m => ({ default: m.SlugView })));
 const LandingView = lazy(() => import('./components/LandingView').then(m => ({ default: m.LandingView })));
+const IncidentReportForm = lazy(() => import('./components/IncidentReportForm').then(m => ({ default: m.IncidentReportForm })));
+
+// Root route: landing for unauthenticated, and profile-aware for authenticated —
+// a child (PIN) lands on MVPView (kid view), while a parent (better-auth session,
+// no active child token) is routed to /admin, the adult profile's default view.
+// A parent "viewing as" a child has a child token, so that takes precedence and
+// keeps them on MVPView until they switch back.
+function RootRoute() {
+  const { user, betterAuthSession, isAuthenticated, isLoading } = useAuth();
+  if (isLoading) return null;
+  if (!isAuthenticated) return <LandingView />;
+  const isViewingAsChild = user?.role === 'child';
+  if (!isViewingAsChild && betterAuthSession?.user) {
+    return <Navigate to="/admin" replace />;
+  }
+  return <MVPView />;
+}
 
 // Loading component simple
 const LoadingScreen = () => (
@@ -46,12 +63,6 @@ const LoadingScreen = () => (
 );
 
 // Root route: landing for unauthenticated, MVPView for authenticated
-function RootRoute() {
-  const { isAuthenticated, isLoading } = useAuth();
-  if (isLoading) return <LoadingScreen />;
-  return isAuthenticated ? <MVPView /> : <LandingView />;
-}
-
 /**
  * Componente principal de la aplicación
  * Arquitectura basada en contextos y servicios
@@ -90,6 +101,9 @@ function App() {
 
             {/* Nuevo timeline con calendario ICS */}
             <Route path="/calendario" element={<ProtectedRoute><ICSCalendarProvider><CalendarTimelineView /></ICSCalendarProvider></ProtectedRoute>} />
+
+            {/* Registro de incidentes — log de comportamiento de Chichi */}
+            <Route path="/incidentes" element={<ProtectedRoute><IncidentReportForm /></ProtectedRoute>} />
             
             {/* Ruta para papá/mamá - timeline */}
             <Route path="/papa" element={<ProtectedRoute requiredRole="parent"><PapaView /></ProtectedRoute>} />

@@ -58,7 +58,10 @@ router.get('/users', async (req: Request, res: Response) => {
     }
 
     const [rows] = await pool.execute(
-      `SELECT id, name, role, avatar_emoji, child_id FROM users WHERE active = TRUE AND pin_hash IS NOT NULL AND organization_id = ? ORDER BY role DESC, name ASC`,
+      // avatar_url viene del profile-switcher; el filtro por organization_id
+      // es el fix multi-tenant de cadedd9 y NO se toca: sin él, este endpoint
+      // devuelve los hijos de TODAS las familias.
+      `SELECT id, name, role, avatar_emoji, avatar_url, child_id FROM users WHERE active = TRUE AND pin_hash IS NOT NULL AND organization_id = ? ORDER BY role DESC, name ASC`,
       [organizationId]
     );
     res.json(rows);
@@ -74,7 +77,7 @@ router.post('/login', validateBody(schemas.loginData), async (req: Request, res:
     const { userId, pin } = req.body;
 
     const [rows] = await pool.execute(
-      `SELECT id, name, role, avatar_emoji, child_id, organization_id, pin_hash FROM users WHERE id = ? AND active = TRUE`,
+      `SELECT id, name, role, avatar_emoji, avatar_url, child_id, organization_id, pin_hash FROM users WHERE id = ? AND active = TRUE`,
       [userId]
     ) as any[];
 
@@ -114,6 +117,7 @@ router.post('/login', validateBody(schemas.loginData), async (req: Request, res:
         name: user.name,
         role: user.role,
         avatarEmoji: user.avatar_emoji,
+        avatarUrl: user.avatar_url,
         childId: user.child_id,
         organizationId: user.organization_id,
       },

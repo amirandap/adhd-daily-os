@@ -24,7 +24,8 @@ import type {
   Punishment,
   AuthUser,
   LoginResponse,
-  TaskConsistency
+  TaskConsistency,
+  IncidentReport
 } from '../../models';
 import { environment } from '../config/environment';
 import { Logger } from '../../utils/logger';
@@ -264,6 +265,38 @@ class ApiServiceClass {
       }
       const text = await response.text();
       return (text ? JSON.parse(text) : undefined) as T;
+    } catch (error) {
+      return this.handleError(error, endpoint);
+    }
+  }
+
+  /**
+   * POST de multipart/form-data (uploads). No fija Content-Type — el navegador
+   * pone el boundary correcto de multipart automáticamente. Mantiene X-API-Key
+   * y Authorization como el resto de peticiones.
+   */
+  public async postForm<T>(endpoint: string, formData: FormData): Promise<T> {
+    try {
+      const token = localStorage.getItem('authToken');
+      const response = await fetch(`${this.baseUrl}${endpoint}`, {
+        method: 'POST',
+        headers: {
+          'X-API-Key': this.apiKey,
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
+        body: formData,
+      });
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+        }
+        // `extractApiError` (main) reemplazó a `extractErrorMessage` (branch):
+        // devuelve un ApiError con code/details en vez de aplanar todo a string.
+        throw await this.extractApiError(response);
+      }
+
+      return await response.json() as T;
     } catch (error) {
       return this.handleError(error, endpoint);
     }
@@ -721,6 +754,7 @@ interface RawAuthUser {
   name: string;
   role: 'child' | 'parent';
   avatar_emoji: string;
+  avatar_url: string | null;
   child_id: number | null;
 }
 
@@ -736,6 +770,7 @@ export const AuthRepository = {
       name: row.name,
       role: row.role,
       avatarEmoji: row.avatar_emoji,
+      avatarUrl: row.avatar_url,
       childId: row.child_id,
     }));
   },
@@ -750,6 +785,7 @@ export interface ManagedChild {
   id: number;
   name: string;
   avatarEmoji: string;
+  avatarUrl: string | null;
   childId: number | null;
   active: boolean;
   hasPin: boolean;
@@ -784,6 +820,65 @@ export const AuthManageRepository = {
   },
   revokeAllSessions: async (): Promise<{ message: string; revokedSessions: number }> => {
     return ApiClient.delete<{ message: string; revokedSessions: number }>('/api/child-auth/manage/sessions');
+  },
+};
+
+// ─── Profile switcher (Netflix-style) ──────────────────────────────────────
+// Parent-only. Every endpoint requires a better-auth parent session (cookie),
+// enforced server-side by requireParentOrg.
+
+export interface ProfileChild {
+  id: number;
+  name: string;
+  avatarEmoji: string;
+  avatarUrl: string | null;
+}
+
+export interface ProfileParent {
+  id: string;
+  name: string;
+  email: string;
+  image: string | null;
+}
+
+export interface ProfilesResponse {
+  children: ProfileChild[];
+  parents: ProfileParent[];
+}
+
+export const ProfileRepository = {
+  /** List active children + parent members of the current org for the switcher. */
+  getProfiles: async (): Promise<ProfilesResponse> => {
+    return ApiClient.get<ProfilesResponse>('/api/profiles');
+  },
+  /** Mint a child session for the parent WITHOUT a PIN prompt. */
+  switchToChild: async (userId: number): Promise<LoginResponse> => {
+    return ApiClient.post<LoginResponse, Record<string, never>>(
+      `/api/profiles/switch/child/${userId}`,
+      {}
+    );
+  },
+  /** Upload/replace a child's photo (parent managing the child). */
+  uploadChildAvatar: async (userId: number, file: File): Promise<{ avatarUrl: string }> => {
+    const form = new FormData();
+    form.append('avatar', file);
+    return ApiClient.postForm<{ avatarUrl: string }>(`/api/profiles/child/${userId}/avatar`, form);
+  },
+  /** Upload/replace the current parent's own photo (better-auth user.image). */
+  uploadMyAvatar: async (file: File): Promise<{ image: string }> => {
+    const form = new FormData();
+    form.append('avatar', file);
+    return ApiClient.postForm<{ image: string }>('/api/profiles/me/avatar', form);
+  },
+};
+
+// Registro de incidentes — behavioral incident log (child-scoped)
+export const IncidentRepository = {
+  getAll: async (): Promise<Array<IncidentReport & { id: string }>> => {
+    return ApiClient.get<Array<IncidentReport & { id: string }>>('/api/incidentes');
+  },
+  create: async (report: IncidentReport): Promise<{ id: string; message: string }> => {
+    return ApiClient.post<{ id: string; message: string }, IncidentReport>('/api/incidentes', report);
   },
 };
 

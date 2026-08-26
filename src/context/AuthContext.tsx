@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect, useRef, ty
 import type { AuthUser } from '../models/interfaces';
 import { authClient } from '../core/services/auth-client';
 import { AUTH_EXPIRED_EVENT } from '../core/services/api.service';
+import { queryClient } from '../config/queryClient';
 
 /**
  * Cheap client-side sanity check on a stored PIN JWT. This is NOT signature
@@ -80,6 +81,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem('authUser', JSON.stringify(userData));
     localStorage.setItem('authToken', token);
     setUser(userData);
+    // Drop any cached data from the previous identity (a stale/anonymous 401
+    // error state, or the prior child's data when switching profiles). Without
+    // this, queries that already errored before login stay errored and the app
+    // shows empty until a manual reload; and switching child would leak the old
+    // child's cache. Mounted observers refetch fresh against the new token.
+    queryClient.clear();
   };
 
   // 401 handler. Always drops the legacy PIN token. It ALSO revalidates the
@@ -109,6 +116,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       revalidatingRef.current = false;
     }
+    // Drop the signed-out child's cached data so it can't flash on the next login.
+    queryClient.clear();
   }, []);
 
   useEffect(() => {
