@@ -1,6 +1,20 @@
 import { pool } from '../services/database.js';
 
 /**
+ * ⚠️  DECISIÓN (2026-08-26): esta racha NO se muestra a la niña.
+ *
+ * La métrica canónica de progreso que ve Chichi es la CONSTANCIA en ventana
+ * móvil (`services/consistency.ts` + `ConsistencyStrip`), no los días
+ * consecutivos. Motivo: una racha consecutiva se pierde entera al fallar un
+ * día, así que su costo de fallar crece con lo bien que venía haciéndolo —
+ * funciona como castigo creciente ("no rompas la cadena") en vez de refuerzo
+ * positivo. En una niña con TEA/TDAH ese es un modo de falla conocido.
+ *
+ * Se sigue registrando porque `best_streak` es un dato histórico útil para el
+ * panel de papá y el UPDATE es atómico y barato. Si alguien la va a mostrar,
+ * que sea en la vista de papá — nunca en la de la niña como contador a
+ * defender.
+ *
  * Actualiza current_streak/best_streak al completar una tarea.
  * Streak = días consecutivos con al menos una tarea completada.
  * Un solo UPDATE atómico (upsert): sin lectura previa, sin race entre

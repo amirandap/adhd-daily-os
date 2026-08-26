@@ -96,14 +96,14 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
         throw new Error('Tarea no encontrada');
       }
 
-      const result = await completeTaskMutation.mutateAsync({
+      // Se devuelve la respuesta ENTERA: `data` trae el ProgressRecord y el
+      // nivel superior el bonus por constancia, que la celebración necesita.
+      return completeTaskMutation.mutateAsync({
         taskId,
         taskName: task.name,
         coins: task.coins,
         difficultyFeedback,
       });
-
-      return result.data || undefined;
     },
     [tasks, completeTaskMutation]
   );

@@ -143,7 +143,7 @@ export function useTaskInteractions({
       }
 
       // Llamada al contexto para completar la tarea
-      await completeTaskAction(taskIdToComplete, feedback);
+      const resultado = await completeTaskAction(taskIdToComplete, feedback);
 
       // 🔊 Sonido apropiado
       if (isIncentivo) {
@@ -152,8 +152,17 @@ export function useTaskInteractions({
         SoundService.playTaskComplete();
       }
 
-      // Mostrar celebración con frase personalizada
-      const phrase = isIncentivo ? getExtraCoinsPhrase() : getTaskCompletionPhrase();
+      // Mostrar celebración con frase personalizada. Si la constancia pagó
+      // extra, la celebración lo DICE: el refuerzo tiene que llegar junto con
+      // su motivo, no como un número más grande sin explicación.
+      const bonus = resultado?.consistencyBonus ?? 0;
+      const phrase: MotivationalPhrase = bonus > 0
+        ? {
+            text: resultado?.consistencyLabel ?? '¡Qué constancia!',
+            emoji: '🔥',
+            soundEffect: `+${bonus} 🪙 extra`,
+          }
+        : (isIncentivo ? getExtraCoinsPhrase() : getTaskCompletionPhrase());
       ui.setCelebrationPhrase(phrase);
       ui.setShowCelebration(true);
 

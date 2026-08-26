@@ -59,16 +59,33 @@ describe('consistencyBonus', () => {
     expect(consistencyBonus(w(7)).bonusCoins).toBe(3);
   });
 
-  it('6 de 7 paga el escalón intermedio', () => {
-    expect(consistencyBonus(w(6)).bonusCoins).toBe(2);
+  it('4 de 7 paga el escalón intermedio', () => {
+    expect(consistencyBonus(w(4)).bonusCoins).toBe(2);
   });
 
-  it('4 de 7 paga el escalón mínimo', () => {
-    expect(consistencyBonus(w(4)).bonusCoins).toBe(1);
+  it('EL ESCALÓN DE ENTRADA SON 2 DÍAS, alcanzable desde una línea base baja', () => {
+    // Ajuste 2026-08-26 tras medir el uso real: con 0–1 completaciones por
+    // tarea por semana, un umbral de 50 % (4 de 7) no se alcanzaba NUNCA y el
+    // bonus quedaba inerte — un refuerzo que jamás dispara no moldea nada.
+    // Barkley: el criterio inicial se pone EN la línea base y se sube desde
+    // ahí, no donde uno querría que estuviera.
+    expect(consistencyBonus(w(2)).bonusCoins).toBe(1);
   });
 
-  it('2 de 7 todavía no alcanza para bonus', () => {
-    expect(consistencyBonus(w(2)).bonusCoins).toBe(0);
+  it('1 solo día todavía no alcanza: 2 días es el piso', () => {
+    expect(consistencyBonus(w(1)).bonusCoins).toBe(0);
+  });
+
+  it('el escalón de entrada NO depende de cuántos días toque la tarea', () => {
+    // 2 días son 2 días, sea una rutina diaria o una tarea de 3 días/semana.
+    expect(consistencyBonus(w(2, 7)).bonusCoins).toBeGreaterThan(0);
+    expect(consistencyBonus(w(2, 3)).bonusCoins).toBeGreaterThan(0);
+  });
+
+  it('una semana perfecta paga el máximo aunque la tarea toque pocos días', () => {
+    // Fútbol martes/jueves hecho las 2 veces vale tanto como una diaria 7/7:
+    // medir sólo por ratio ya lo hacía, y el piso de días no debe romperlo.
+    expect(consistencyBonus(w(3, 3)).bonusCoins).toBe(3);
   });
 
   it('el bonus NUNCA es negativo (no es un castigo encubierto)', () => {
@@ -94,13 +111,18 @@ describe('consistencyBonus', () => {
     }
   });
 
-  it('no da bonus a tareas muy esporádicas (menos de 3 días programados)', () => {
-    // Una tarea de 1 día/semana llegaría a "constancia perfecta" haciéndola
-    // una sola vez, cobrando lo mismo que 7/7 de una rutina diaria.
-    expect(MIN_SCHEDULED_DAYS_FOR_BONUS).toBe(3);
+  it('una tarea de 1 día por semana no cobra bonus', () => {
+    // Llegaría a "constancia perfecta" haciéndola una sola vez. Quien impide
+    // eso ahora es el piso de 2 días del escalón de entrada, así que
+    // MIN_SCHEDULED pudo bajar de 3 a 2 sin reabrir el agujero.
+    expect(MIN_SCHEDULED_DAYS_FOR_BONUS).toBe(2);
     expect(consistencyBonus(w(1, 1)).bonusCoins).toBe(0);
-    expect(consistencyBonus(w(2, 2)).bonusCoins).toBe(0);
-    expect(consistencyBonus(w(3, 3)).bonusCoins).toBe(3);
+  });
+
+  it('una tarea de 2 días por semana hecha completa SÍ cobra', () => {
+    // Fútbol martes y jueves: 2 días de esfuerzo real, no una completación
+    // trivial. Antes quedaba excluida por el piso de 3 días programados.
+    expect(consistencyBonus(w(2, 2)).bonusCoins).toBeGreaterThan(0);
   });
 
   it('devuelve el ratio y la etiqueta para que la UI explique el bonus', () => {
@@ -123,13 +145,27 @@ describe('consistencyBonus', () => {
     expect(consistencyBonus(w(7), []).bonusCoins).toBe(0);
   });
 
-  it('los escalones por defecto están ordenados y son crecientes', () => {
-    // Un orden invertido haría que un ratio alto matchee un escalón bajo.
+  it('los escalones por defecto son crecientes en exigencia y en pago', () => {
     for (let i = 1; i < DEFAULT_CONSISTENCY_TIERS.length; i++) {
-      expect(DEFAULT_CONSISTENCY_TIERS[i].minRatio)
-        .toBeGreaterThan(DEFAULT_CONSISTENCY_TIERS[i - 1].minRatio);
-      expect(DEFAULT_CONSISTENCY_TIERS[i].bonusCoins)
-        .toBeGreaterThan(DEFAULT_CONSISTENCY_TIERS[i - 1].bonusCoins);
+      const previo = DEFAULT_CONSISTENCY_TIERS[i - 1];
+      const actual = DEFAULT_CONSISTENCY_TIERS[i];
+      // Ninguna de las dos condiciones puede aflojarse al subir de escalón.
+      expect(actual.minRatio).toBeGreaterThanOrEqual(previo.minRatio);
+      expect(actual.minDays ?? 0).toBeGreaterThanOrEqual(previo.minDays ?? 0);
+      expect(actual.bonusCoins).toBeGreaterThan(previo.bonusCoins);
+    }
+  });
+
+  it('MONOTONÍA también en el eje de días programados', () => {
+    // Con el mismo número de días hechos, que la tarea esté programada más
+    // veces baja el ratio — pero nunca debe subir el bonus.
+    for (let hechos = 0; hechos <= 3; hechos++) {
+      let previo = Infinity;
+      for (let prog = Math.max(hechos, 1); prog <= 7; prog++) {
+        const actual = consistencyBonus(w(hechos, prog)).bonusCoins;
+        expect(actual).toBeLessThanOrEqual(previo);
+        previo = actual;
+      }
     }
   });
 });

@@ -273,10 +273,14 @@ export async function getConsistencyOverview(
   const settings = await loadConsistencySettings(childId);
   const windowDays = settings.windowDays;
 
+  // NOTA: `tasks` NO tiene columna `active` en este esquema (verificado contra
+  // producción 2026-08-26) — el tipo `Task.active` del frontend no se
+  // corresponde con una columna real. Filtrar por ella tiraba
+  // ER_BAD_FIELD_ERROR y dejaba el panel de constancia vacío.
   const [taskRows] = await pool.execute(
     `SELECT id, name, emoji, days_of_week
        FROM tasks
-      WHERE child_id = ? AND (active IS NULL OR active = 1)`,
+      WHERE child_id = ?`,
     [childId]
   ) as any[];
 

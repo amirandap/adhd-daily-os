@@ -278,8 +278,12 @@ const REWARD_PRICE_HISTORY_RETENTION_DAYS = 90;
 
 async function pruneRewardPriceHistory(childId: number): Promise<number> {
   const [result] = await pool.execute(
+    // `created_at`, NO `applied_at`: así está creada la tabla en producción
+    // (task_price_history sí usa applied_at — no son simétricas). Con
+    // applied_at esto tiraba ER_BAD_FIELD_ERROR y abortaba el job nocturno
+    // entero para ese niño, antes de llegar al ajuste de precios.
     `DELETE FROM reward_price_history
-     WHERE child_id = ? AND applied_at < (NOW() - INTERVAL ? DAY)`,
+     WHERE child_id = ? AND created_at < (NOW() - INTERVAL ? DAY)`,
     [childId, REWARD_PRICE_HISTORY_RETENTION_DAYS]
   );
   return Number((result as any)?.affectedRows ?? 0);
@@ -543,8 +547,8 @@ export async function startDynamicPricingScheduler(): Promise<void> {
         ) NOT NULL,
         redemption_rate_7d DECIMAL(5,2) NULL,
         delta DECIMAL(5,2) NULL,
-        applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        INDEX idx_reward_history (reward_id, applied_at DESC),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_reward_history (reward_id, created_at DESC),
         INDEX idx_child_history  (child_id, applied_at DESC),
         FOREIGN KEY (reward_id) REFERENCES rewards(id) ON DELETE CASCADE ON UPDATE CASCADE
       )

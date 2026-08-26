@@ -76,6 +76,7 @@ export const queryKeys = {
   tasks: ['tasks'] as const,
   task: (id: string) => ['tasks', id] as const,
   taskDeadlineEnforcement: ['tasks', 'deadline-enforcement'] as const,
+  taskConsistency: ['tasks', 'consistency'] as const,
 
   // Progress
   progress: ['progress'] as const,
@@ -118,6 +119,8 @@ export const invalidateRelatedQueries = async (type: 'task' | 'reward' | 'all') 
         queryClient.invalidateQueries({ queryKey: queryKeys.progress }),
         queryClient.invalidateQueries({ queryKey: queryKeys.userStats }),
         queryClient.invalidateQueries({ queryKey: queryKeys.timeline }),
+        // La tira de constancia y el bonus dependen de lo completado hoy.
+        queryClient.invalidateQueries({ queryKey: queryKeys.taskConsistency }),
       ]);
       break;
       

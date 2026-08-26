@@ -90,7 +90,7 @@ router.get('/price-history', async (req: Request, res: Response) => {
        FROM reward_price_history h
        LEFT JOIN rewards r ON r.id = h.reward_id
        WHERE h.child_id = ?
-       ORDER BY h.applied_at DESC
+       ORDER BY h.created_at DESC
        LIMIT ?`,
       [childId, limit]
     );
@@ -109,7 +109,7 @@ router.get('/:id/price-history', validateParams(schemas.idParam), async (req: Re
     const [rows] = await pool.execute(
       `SELECT * FROM reward_price_history
        WHERE reward_id = ? AND child_id = ?
-       ORDER BY applied_at DESC
+       ORDER BY created_at DESC
        LIMIT ?`,
       [id, childId, limit]
     );

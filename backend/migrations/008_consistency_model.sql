@@ -43,11 +43,11 @@ ALTER TABLE activity_log
 -- 2. Nuevos flags de configuración por niño
 -- ---------------------------------------------------------------
 ALTER TABLE dynamic_pricing_config
-  ADD COLUMN tasks_enabled BOOLEAN NOT NULL DEFAULT FALSE
+  ADD COLUMN IF NOT EXISTS tasks_enabled BOOLEAN NOT NULL DEFAULT FALSE
     COMMENT 'Ajuste automático del precio de TAREAS. OFF por defecto: el modelo por escasez premiaba evitarlas',
-  ADD COLUMN consistency_bonus_enabled BOOLEAN NOT NULL DEFAULT TRUE
+  ADD COLUMN IF NOT EXISTS consistency_bonus_enabled BOOLEAN NOT NULL DEFAULT TRUE
     COMMENT 'Paga monedas extra al completar una tarea con buena constancia en la ventana móvil',
-  ADD COLUMN consistency_window_days TINYINT UNSIGNED NOT NULL DEFAULT 7
+  ADD COLUMN IF NOT EXISTS consistency_window_days TINYINT UNSIGNED NOT NULL DEFAULT 7
     COMMENT 'Tamaño de la ventana móvil de constancia, en días';
 
 -- ---------------------------------------------------------------
@@ -61,6 +61,17 @@ SET tasks_enabled   = FALSE,
 
 -- ---------------------------------------------------------------
 -- 4. Auditoría del reset de precios (antes de tocarlos)
+--
+-- OJO con el esquema REAL de este servidor (verificado 2026-08-26, no asumido):
+--   · task_price_history.reason   ES un ENUM y le faltan 4 valores que el
+--     código YA escribe ('idle_boost','cooldown_to_base','high_redemption',
+--     'low_redemption') — `add_dynamic_pricing_rewards_and_cooldown.sql` paso 3
+--     nunca llegó a correr acá. Con sql_mode=IGNORE_SPACE (no estricto) esos
+--     INSERT habrían guardado '' en silencio. Hoy no hay filas corruptas, pero
+--     el agujero está abierto: se cierra agregándolos.
+--   · reward_price_history.reason es VARCHAR(100), NO un enum. Convertirlo a
+--     ENUM truncaría a '' cualquier valor fuera de la lista, en 792 filas.
+--     Se deja como está: 'model_reset' entra como string sin migración.
 -- ---------------------------------------------------------------
 ALTER TABLE task_price_history
   MODIFY COLUMN reason ENUM(
@@ -69,22 +80,17 @@ ALTER TABLE task_price_history
     'combined','no_change','model_reset'
   ) NOT NULL;
 
-ALTER TABLE reward_price_history
-  MODIFY COLUMN reason ENUM(
-    'low_completion','high_completion','difficult_feedback','easy_feedback',
-    'high_redemption','low_redemption','idle_boost','cooldown_to_base',
-    'combined','no_change','model_reset'
-  ) NOT NULL;
-
 INSERT INTO task_price_history (task_id, child_id, old_coins, new_coins, reason, delta)
 SELECT id, child_id, coins, base_coins, 'model_reset',
-       (base_coins - coins) / NULLIF(coins, 0)
+       -- CAST obligatorio: ambas columnas son UNSIGNED y en las tareas
+       -- infladas base_coins < coins, así que la resta hace underflow.
+       (CAST(base_coins AS SIGNED) - CAST(coins AS SIGNED)) / NULLIF(coins, 0)
 FROM tasks
 WHERE base_coins IS NOT NULL AND base_coins <> coins;
 
 INSERT INTO reward_price_history (reward_id, child_id, old_cost, new_cost, reason, delta)
 SELECT id, child_id, cost, base_cost, 'model_reset',
-       (base_cost - cost) / NULLIF(cost, 0)
+       (CAST(base_cost AS SIGNED) - CAST(cost AS SIGNED)) / NULLIF(cost, 0)
 FROM rewards
 WHERE base_cost IS NOT NULL AND base_cost <> cost;
 

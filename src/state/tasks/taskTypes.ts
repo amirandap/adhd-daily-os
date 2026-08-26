@@ -2,7 +2,7 @@
  * Tipos para el estado y acciones de tareas
  */
 
-import type { Task, ProgressRecord, DifficultyFeedback } from '../../models/interfaces';
+import type { Task, ProgressRecord, DifficultyFeedback, CompleteTaskResponse } from '../../models/interfaces';
 
 export type TaskWithCompleted = Task & { completed: boolean };
 
@@ -68,7 +68,9 @@ export interface TaskContextType {
   
   // Acciones para gestionar tareas
   fetchTasks: () => Promise<void>;
-  completeTask: (taskId: string, difficultyFeedback?: DifficultyFeedback) => Promise<ProgressRecord | undefined>;
+  // Devuelve la respuesta completa (no sólo el ProgressRecord) porque la UI
+  // necesita el bonus por constancia para explicarlo en la celebración.
+  completeTask: (taskId: string, difficultyFeedback?: DifficultyFeedback) => Promise<CompleteTaskResponse>;
   uncompleteTask: (taskId: string) => Promise<void>;
   toggleTask: (taskId: string, difficultyFeedback?: DifficultyFeedback) => Promise<ProgressRecord | undefined>;
   

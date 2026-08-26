@@ -1,18 +1,31 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { FC } from 'react';
+import { useTaskConsistency } from '../hooks/queries/useConsistency';
+import { ConsistencyStrip } from './ConsistencyStrip';
 
 interface DifficultyFeedbackModalProps {
   isOpen: boolean;
   onFeedbackSelect: (feedback: 'angry' | 'neutral' | 'happy') => void;
   onCancel: () => void;
+  /** Tarea que se está por completar, para mostrar su constancia. */
+  taskId?: string | null;
 }
 
 export const DifficultyFeedbackModal: FC<DifficultyFeedbackModalProps> = ({
   isOpen,
   onFeedbackSelect,
-  onCancel
+  onCancel,
+  taskId
 }) => {
+  // La constancia se muestra ACÁ y no en cada tarjeta de la grilla: la tarjeta
+  // compacta mide ~90px de alto y 7 puntos quedarían recortados. Este momento
+  // además es el correcto — es justo antes de sumar el día de hoy, así que el
+  // "llevas 4 de 7" aterriza pegado a la conducta que lo mueve.
+  const { data: consistency } = useTaskConsistency();
+  const taskConsistency = taskId
+    ? consistency?.find(entry => entry.taskId === taskId)
+    : undefined;
   const [selectedFeedback, setSelectedFeedback] = useState<'angry' | 'neutral' | 'happy' | null>(null);
   const [isHovering, setIsHovering] = useState<'angry' | 'neutral' | 'happy' | null>(null);
 
@@ -84,6 +97,24 @@ export const DifficultyFeedbackModal: FC<DifficultyFeedbackModalProps> = ({
             >
               <div className="text-8xl mb-2">🎉</div>
             </motion.div>
+
+            {/* Constancia de la semana — sólo si la tarea tiene días programados */}
+            {taskConsistency && taskConsistency.scheduledDays > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.3 }}
+                className="flex flex-col items-center gap-2 mb-6"
+              >
+                <ConsistencyStrip
+                  days={taskConsistency.days}
+                  taskName={taskConsistency.name}
+                />
+                <div className="text-sm font-semibold text-gray-600">
+                  Llevas {taskConsistency.completedDays} de {taskConsistency.scheduledDays} días
+                </div>
+              </motion.div>
+            )}
 
             {/* Three big emoji options */}
             <div className="flex justify-center gap-4 mb-6">

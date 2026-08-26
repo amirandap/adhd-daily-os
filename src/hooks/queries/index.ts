@@ -6,6 +6,7 @@
 // Tasks
 export { useTasks, useTaskFromCache } from './useTasks';
 export { useTaskDeadlineEnforcement, useSetTaskDeadlineEnforcement } from './useTaskDeadlineEnforcement';
+export { useTaskConsistency, useConsistencyDays } from './useConsistency';
 
 // Progress
 export { 

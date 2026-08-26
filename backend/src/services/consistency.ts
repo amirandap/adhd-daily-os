@@ -30,16 +30,32 @@
 export interface ConsistencyTier {
   /** Ratio mínimo (0–1) de días programados completados para alcanzar el escalón. */
   minRatio: number;
+  /**
+   * Días completados mínimos, en absoluto. Se evalúa JUNTO al ratio: hay que
+   * cumplir ambos. Existe para que el escalón de entrada sea el mismo esfuerzo
+   * real (2 días) para una rutina diaria que para una tarea de 3 días/semana,
+   * cosa que un umbral puramente proporcional no puede expresar.
+   */
+  minDays?: number;
   /** Monedas extra que paga el escalón. Siempre >= 0. */
   bonusCoins: number;
   /** Texto corto para que la UI explique POR QUÉ se pagó el extra. */
   label: string;
 }
 
+/**
+ * Escalones por defecto.
+ *
+ * El de entrada son 2 DÍAS, no un porcentaje. Ajustado el 2026-08-26 después
+ * de medir el uso real: con 0–1 completaciones por tarea por semana, el umbral
+ * original de 50 % (4 de 7) no se alcanzaba nunca y el bonus quedaba inerte.
+ * Un reforzador que jamás dispara no moldea nada — el criterio inicial va EN
+ * la línea base y se sube desde ahí, no donde uno querría que estuviera.
+ */
 export const DEFAULT_CONSISTENCY_TIERS: ConsistencyTier[] = [
-  { minRatio: 0.5, bonusCoins: 1, label: 'Vas bien' },
-  { minRatio: 0.8, bonusCoins: 2, label: '¡Muy constante!' },
-  { minRatio: 1.0, bonusCoins: 3, label: '¡Semana perfecta!' },
+  { minRatio: 0,   minDays: 2, bonusCoins: 1, label: '¡Dos días!' },
+  { minRatio: 0.5, minDays: 2, bonusCoins: 2, label: '¡Muy constante!' },
+  { minRatio: 1.0, minDays: 3, bonusCoins: 3, label: '¡Semana perfecta!' },
 ];
 
 /** Tamaño de la ventana móvil, en días. */
@@ -48,11 +64,12 @@ export const CONSISTENCY_WINDOW_DAYS = 7;
 /**
  * Días programados mínimos en la ventana para que aplique el bonus.
  *
- * Sin este piso, una tarea de 1 día por semana llegaría a "constancia
- * perfecta" haciéndose una sola vez y cobraría el mismo extra que una rutina
- * diaria sostenida 7 de 7.
+ * Quien impide que una tarea de 1 día/semana cobre por una sola completación
+ * es el piso de 2 días del escalón de entrada, no este número. Por eso pudo
+ * bajar de 3 a 2 sin reabrir ese agujero — y así una tarea de 2 días/semana
+ * hecha completa (fútbol martes y jueves) sí cobra, que es esfuerzo real.
  */
-export const MIN_SCHEDULED_DAYS_FOR_BONUS = 3;
+export const MIN_SCHEDULED_DAYS_FOR_BONUS = 2;
 
 export interface ConsistencyWindow {
   /** Días distintos de la ventana en que la tarea se completó. */
@@ -103,7 +120,10 @@ export function consistencyBonus(
 
   // Tolerancia para que un ratio como 0.7999999 no pierda el escalón de 0.8.
   const EPSILON = 1e-9;
-  const reached = tiers.filter(tier => ratio + EPSILON >= tier.minRatio);
+  const completed = Math.max(0, Math.floor(window.completedDays));
+  const reached = tiers.filter(tier =>
+    ratio + EPSILON >= tier.minRatio && completed >= (tier.minDays ?? 0)
+  );
 
   const best = reached.reduce<ConsistencyTier | null>(
     (mejor, tier) =>

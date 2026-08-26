@@ -599,6 +599,7 @@ export const MVPView: FC = () => {
       {/* Modal de feedback de dificultad */}
       <DifficultyFeedbackModal
         isOpen={showFeedbackModal}
+        taskId={ui.pendingTaskId}
         onFeedbackSelect={handleFeedbackSelect}
         onCancel={handleFeedbackCancel}
       />

@@ -124,8 +124,16 @@ describe('awardConsistencyBonus', () => {
     expect((await award()).bonusCoins).toBe(3);
   });
 
-  it('4 de 7 días paga el escalón mínimo', async () => {
-    wireDb({ priorDays: 3 }); // 3 + hoy = 4
+  it('4 de 7 días paga el escalón intermedio', async () => {
+    wireDb({ priorDays: 3 }); // 3 + hoy = 4 → ratio 0.57
+
+    expect((await award()).bonusCoins).toBe(2);
+  });
+
+  it('2 días alcanzan para el escalón de entrada', async () => {
+    // El umbral bajó a 2 días el 2026-08-26: medido contra el uso real, el
+    // 50 % anterior no se alcanzaba nunca y el bonus no disparaba jamás.
+    wireDb({ priorDays: 1 }); // 1 + hoy = 2
 
     expect((await award()).bonusCoins).toBe(1);
   });
@@ -195,11 +203,20 @@ describe('awardConsistencyBonus', () => {
     expect(sql).toMatch(/DATE\(timestamp\) < CURDATE\(\)/i);
   });
 
-  it('una tarea de 2 días por semana no cobra bonus (muy esporádica)', async () => {
-    // Fútbol martes y jueves: 2 días programados < MIN_SCHEDULED_DAYS_FOR_BONUS.
-    wireDb({ priorDays: 1 });
+  it('una tarea de 2 días por semana hecha completa SÍ cobra', async () => {
+    // Fútbol martes y jueves hecho ambos días son 2 días de esfuerzo real, no
+    // una completación trivial. Quien filtra lo trivial ahora es el piso de
+    // 2 días del escalón de entrada, no el mínimo de días programados.
+    wireDb({ priorDays: 1 }); // 1 + hoy = 2 de 2 programados
 
-    expect((await award('2,4')).bonusCoins).toBe(0);
+    expect((await award('2,4')).bonusCoins).toBeGreaterThan(0);
+  });
+
+  it('una tarea de 1 día por semana sigue sin cobrar', async () => {
+    // 1 solo día completado no llega al piso de 2 del escalón de entrada.
+    wireDb({ priorDays: 0 }); // 0 + hoy = 1
+
+    expect((await award('3')).bonusCoins).toBe(0);
   });
 
   it('NO propaga errores de DB: el bonus es un extra, la tarea ya está guardada', async () => {
