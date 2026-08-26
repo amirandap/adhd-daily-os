@@ -170,6 +170,9 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
 
           {/* Main celebration overlay */}
           <motion.div
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -177,6 +180,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
           >
             {/* Big celebration emoji */}
             <motion.div
+              aria-hidden="true"
               initial={{ scale: 0, rotate: -180 }}
               animate={{ 
                 scale: [0, 1.5, 1.2, 1.4, 1.1], 
@@ -198,7 +202,8 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
               {showEmojis && flyingEmojis.map(({ emoji, index, x, y, rotate }) => (
                 <motion.div
                   key={index}
-                  initial={{ 
+                  aria-hidden="true"
+                  initial={{
                     scale: 0,
                     x: 0,
                     y: 0,
@@ -238,7 +243,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
               transition={{ delay: 0.5, duration: 1, type: "spring", bounce: 0.4 }}
               className="absolute bottom-1/3 text-center"
             >
-              <div className="text-6xl mb-4">🏆</div>
+              <div className="text-6xl mb-4" aria-hidden="true">🏆</div>
               <motion.div
                 animate={{ 
                   scale: [1, 1.1, 1],
@@ -267,6 +272,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
                     
                     {/* Phrase emoji - bigger */}
                     <motion.div
+                      aria-hidden="true"
                       className="text-8xl mb-4"
                       initial={{ scale: 0 }}
                       animate={{ scale: [0, 1.5, 1] }}
@@ -305,6 +311,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
             {sparkles.map(({ index, left, top }) => (
               <motion.div
                 key={`sparkle-${index}`}
+                aria-hidden="true"
                 initial={{ scale: 0, opacity: 0 }}
                 animate={{ 
                   scale: [0, 1, 0],

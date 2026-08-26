@@ -23,6 +23,7 @@ import { useTaskContext } from '../state/tasks';
 import { useRewardContext } from '../context/useRewardContext';
 import { TaskActivationService } from '../services';
 import { useUpdateTaskCategory } from '../hooks/reactQuery';
+import { useNow } from '../hooks/useNow';
 import { useMvpUiState } from '../hooks/mvp/useMvpUiState';
 import { usePurchaseFlow } from '../hooks/mvp/usePurchaseFlow';
 import { useTaskInteractions } from '../hooks/mvp/useTaskInteractions';
@@ -59,6 +60,8 @@ export const MVPView: FC = () => {
 
   // Mutation for cross-section drag (category change)
   const updateTaskCategoryMutation = useUpdateTaskCategory();
+
+  const now = useNow();
 
   // Local UI state consolidated via reducer (extracted hook keeps the same API)
   const ui = useMvpUiState();
@@ -120,26 +123,10 @@ export const MVPView: FC = () => {
   const { loading } = taskState;
   const totalCoins = userStats?.availableCoins || userStats?.totalCoins || 0;
 
-  // OPTIMIZED: Reutilizar tareas del contexto en lugar de hacer request duplicado
-  // Filtrar tareas de incentivos directamente desde el contexto
-  const incentivoTasks = useMemo(() => {
-    return taskState.filteredTasks.filter(task => {
-      const taskType = task.taskTypeId;
-      return taskType === 'incentivos';
-    });
-  }, [taskState.filteredTasks]);
-
   // Estado de loading removido - ya no necesitamos cargar tareas separadamente
   const loadingIncentivos = loading;
 
-  // Precalcular tareas con estado de completado usando useMemo
-  // Esto asegura que React re-renderice cuando cambie todayProgress
-  const tasksWithCompletionStatus = useMemo(() => {
-    return taskState.filteredTasks.map(task => ({
-      ...task,
-      completed: taskState.todayProgress[task.id]?.completed || false
-    }));
-  }, [taskState.filteredTasks, taskState.todayProgress]);
+  const tasksWithCompletionStatus = taskState.tasksWithCompleted;
 
   // Filtrar tareas de RUTINAS para el grid principal (excluir incentivos)
   // El filtro de ventana horaria ya fue aplicado en TaskProvider/filteredTasks.
@@ -166,10 +153,9 @@ export const MVPView: FC = () => {
 
   // Filtrar tareas de INCENTIVOS para la columna derecha (con estado de completado)
   const incentivoTasksWithStatus = useMemo(() => {
-    const tasksWithStatus = incentivoTasks.map(task => ({
-      ...task,
-      completed: taskState.todayProgress[task.id]?.completed || false
-    }));
+    const tasksWithStatus = tasksWithCompletionStatus.filter(
+      task => task.taskTypeId === 'incentivos'
+    );
 
     return tasksWithStatus.sort((a, b) => {
       if (incentivosSort === 'manual') {
@@ -179,10 +165,11 @@ export const MVPView: FC = () => {
       // coins-desc (default)
       return (b.coins ?? 0) - (a.coins ?? 0);
     });
-  }, [incentivoTasks, taskState.todayProgress, incentivosSort]);
+  }, [tasksWithCompletionStatus, incentivosSort]);
 
   // Crear map de disponibilidad para las tareas
   const isAvailableMap = useMemo(() => {
+    void(now); // canCompleteTask lee el reloj: recalcular en cada tick
     const map = new Map<string, boolean>();
     rutinaTasks.forEach(task => {
       map.set(task.id, TaskActivationService.canCompleteTask(task));
@@ -192,7 +179,7 @@ export const MVPView: FC = () => {
       map.set(task.id, true);
     });
     return map;
-  }, [rutinaTasks, incentivoTasksWithStatus]);
+  }, [rutinaTasks, incentivoTasksWithStatus, now]);
 
   // Task interactions: click/uncomplete/feedback/reorder/cross-section drag
   const {
@@ -629,6 +616,7 @@ export const MVPView: FC = () => {
       <ConfirmationSheet
         isOpen={showConfirmation}
         reward={pendingReward}
+        redeemError={redeemError}
         onConfirm={handleConfirmPurchase}
         onCancel={handleCancelPurchase}
       />
@@ -653,6 +641,7 @@ export const MVPView: FC = () => {
       <ConfirmationModalKid
         isOpen={showConfirmationKid}
         reward={pendingRewardKid}
+        redeemError={redeemError}
         onConfirm={handleConfirmPurchaseKid}
         onCancel={handleCancelPurchaseKid}
       />

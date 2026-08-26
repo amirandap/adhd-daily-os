@@ -7,8 +7,8 @@ import type { CycleItem } from './types';
 
 function buildStorePrompt(store: string, items: CycleItem[]): string {
   const lines = items.map(item => {
-    let line = `• ${item.product_name} — cantidad: ${item.requested_quantity}`;
-    if (item.max_price != null) line += ` (máx. $${Number(item.max_price).toFixed(2)})`;
+    let line = `• ${item.productName} — cantidad: ${item.requestedQuantity}`;
+    if (item.maxPrice != null) line += ` (máx. $${Number(item.maxPrice).toFixed(2)})`;
     return line;
   });
   return [

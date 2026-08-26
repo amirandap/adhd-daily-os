@@ -26,19 +26,19 @@ export function ProductModal({
   const [draft, setDraft] = useState<ProductDraft>(
     product
       ? {
-          section_id: product.section_id,
+          sectionId: product.sectionId,
           name: product.name,
           alias: product.alias,
           active: product.active,
-          sort_order: product.sort_order,
-          default_quantity: product.default_quantity,
-          frequency_days: product.frequency_days,
+          sortOrder: product.sortOrder,
+          defaultQuantity: product.defaultQuantity,
+          frequencyDays: product.frequencyDays,
           pending: product.pending,
-          preferred_store: product.preferred_store,
-          max_price: product.max_price != null ? Number(product.max_price) : null,
+          preferredStore: product.preferredStore,
+          maxPrice: product.maxPrice != null ? Number(product.maxPrice) : null,
           barcodes: product.barcodes ?? null,
         }
-      : { ...EMPTY_DRAFT, section_id: sections[0]?.id ?? 0 }
+      : { ...EMPTY_DRAFT, sectionId: sections[0]?.id ?? 0 }
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +65,7 @@ export function ProductModal({
 
   const handleSubmit = async () => {
     if (!draft.name.trim()) { setError('El nombre es requerido'); return; }
-    if (!draft.section_id) { setError('Selecciona una sección'); return; }
+    if (!draft.sectionId) { setError('Selecciona una sección'); return; }
     setSaving(true);
     setError(null);
     try {
@@ -148,8 +148,8 @@ export function ProductModal({
               Sección *
             </label>
             <select
-              value={draft.section_id}
-              onChange={e => set('section_id', parseInt(e.target.value, 10))}
+              value={draft.sectionId}
+              onChange={e => set('sectionId', parseInt(e.target.value, 10))}
               className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white"
             >
               {sections.map(s => (
@@ -167,8 +167,8 @@ export function ProductModal({
               <input
                 type="text"
                 list="store-datalist"
-                value={draft.preferred_store ?? ''}
-                onChange={e => set('preferred_store', e.target.value || null)}
+                value={draft.preferredStore ?? ''}
+                onChange={e => set('preferredStore', e.target.value || null)}
                 placeholder="ej. Costco"
                 className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
               />
@@ -186,8 +186,8 @@ export function ProductModal({
                 type="number"
                 min={0}
                 step={0.01}
-                value={draft.max_price ?? ''}
-                onChange={e => set('max_price', e.target.value === '' ? null : parseFloat(e.target.value))}
+                value={draft.maxPrice ?? ''}
+                onChange={e => set('maxPrice', e.target.value === '' ? null : parseFloat(e.target.value))}
                 placeholder="0.00"
                 className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
               />
@@ -203,8 +203,8 @@ export function ProductModal({
               <input
                 type="number"
                 min={1}
-                value={draft.default_quantity}
-                onChange={e => set('default_quantity', parseInt(e.target.value, 10) || 1)}
+                value={draft.defaultQuantity}
+                onChange={e => set('defaultQuantity', parseInt(e.target.value, 10) || 1)}
                 className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
               />
             </div>
@@ -215,8 +215,8 @@ export function ProductModal({
               <input
                 type="number"
                 min={1}
-                value={draft.frequency_days ?? ''}
-                onChange={e => set('frequency_days', e.target.value === '' ? null : parseInt(e.target.value, 10))}
+                value={draft.frequencyDays ?? ''}
+                onChange={e => set('frequencyDays', e.target.value === '' ? null : parseInt(e.target.value, 10))}
                 placeholder="7"
                 className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
               />
@@ -227,8 +227,8 @@ export function ProductModal({
               </label>
               <input
                 type="number"
-                value={draft.sort_order}
-                onChange={e => set('sort_order', parseInt(e.target.value, 10) || 0)}
+                value={draft.sortOrder}
+                onChange={e => set('sortOrder', parseInt(e.target.value, 10) || 0)}
                 className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
               />
             </div>

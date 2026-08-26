@@ -4,11 +4,11 @@
  * Mantiene backward compatibility con la interfaz anterior
  */
 
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 
 import { TaskContext } from './context';
-import type { TaskContextType } from './taskTypes';
+import type { TaskContextType, TaskWithCompleted } from './taskTypes';
 import type { DifficultyFeedback, Task, ProgressRecord } from '../../models/interfaces';
 import { TaskActivationService } from '../../services/task-activation.service';
 import { isTaskInTimeWindow, setEnforceTaskDeadline } from '../../utils/taskActivation';
@@ -28,6 +28,29 @@ import {
 interface TaskProviderProps {
   children: ReactNode;
 }
+
+interface FilteredTasksCache {
+  tasks: Task[];
+  filters: unknown;
+  todayProgress: unknown;
+  result: Task[];
+}
+
+interface WithCompletedEntry {
+  source: Task;
+  completed: boolean;
+  value: TaskWithCompleted;
+}
+
+const EMPTY_TASKS: Task[] = [];
+
+const hasSameOrderedIds = (a: Task[], b: Task[]): boolean => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].id !== b[i].id) return false;
+  }
+  return true;
+};
 
 /**
  * Componente proveedor para el contexto de tareas
@@ -142,10 +165,14 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     setFilters(prev => ({ ...prev, sortBy: method }));
   }, []);
 
+  // Cache de identidad: el tick de `now` (cada 60s) revalida la ventana horaria,
+  // pero solo debe propagar un re-render si el conjunto visible realmente cambió.
+  const filteredTasksCache = useRef<FilteredTasksCache | null>(null);
+
   // Tareas filtradas
   const filteredTasks = useMemo(() => {
     if (!Array.isArray(tasks) || tasks.length === 0) {
-      return [];
+      return EMPTY_TASKS;
     }
 
     // MIN_VISIBLE aplica SOLO a rutinas (taskTypeId !== 'incentivos').
@@ -216,7 +243,7 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     });
 
     // Paso 4: ordenar
-    return result.sort((a, b) => {
+    const sorted = result.sort((a, b) => {
       switch (filters.sortBy) {
         case 'time':
           if (a.displayOrder !== undefined && b.displayOrder !== undefined) {
@@ -240,7 +267,50 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
           return (a.displayOrder || a.order || 0) - (b.displayOrder || b.order || 0);
       }
     });
+
+    // Si los datos de origen son los mismos objetos y el conjunto visible no
+    // cambió, devolver la referencia anterior: el tick de reloj no re-renderiza.
+    const cached = filteredTasksCache.current;
+    const sameSources =
+      cached !== null &&
+      cached.tasks === tasks &&
+      cached.filters === filters &&
+      cached.todayProgress === todayProgress;
+
+    if (sameSources && hasSameOrderedIds(cached.result, sorted)) {
+      return cached.result;
+    }
+
+    filteredTasksCache.current = { tasks, filters, todayProgress, result: sorted };
+    return sorted;
   }, [tasks, filters, todayProgress, now]);
+
+  // Cachea el objeto `{...task, completed}` por task.id: mientras la tarea de
+  // origen y su flag de completado no cambien, se reutiliza la misma referencia
+  // para que el React.memo de las tarjetas pueda filtrar el re-render.
+  const withCompletedCacheRef = useRef(new Map<string, WithCompletedEntry>());
+
+  const tasksWithCompleted = useMemo(() => {
+    const cache = withCompletedCacheRef.current;
+    const next = new Map<string, WithCompletedEntry>();
+
+    const result = filteredTasks.map(task => {
+      const completed = !!todayProgress[task.id]?.completed;
+      const entry = cache.get(task.id);
+
+      if (entry && entry.source === task && entry.completed === completed) {
+        next.set(task.id, entry);
+        return entry.value;
+      }
+
+      const value: TaskWithCompleted = { ...task, completed };
+      next.set(task.id, { source: task, completed, value });
+      return value;
+    });
+
+    withCompletedCacheRef.current = next;
+    return result;
+  }, [filteredTasks, todayProgress]);
 
   // Helper functions
   const getTaskById = useCallback(
@@ -273,12 +343,13 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     () => ({
       tasks,
       filteredTasks,
+      tasksWithCompleted,
       loading: isLoading,
       error: queryError?.message || null,
       todayProgress,
       filters,
     }),
-    [tasks, filteredTasks, isLoading, queryError, todayProgress, filters]
+    [tasks, filteredTasks, tasksWithCompleted, isLoading, queryError, todayProgress, filters]
   );
 
   // Context value

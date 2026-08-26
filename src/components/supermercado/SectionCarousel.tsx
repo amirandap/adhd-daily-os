@@ -11,19 +11,19 @@ export function SectionCarousel({
 }) {
   const productButtons = items.map(item => (
     <button
-      key={item.product_id}
-      onClick={() => onToggle(item.product_id, item.to_buy)}
+      key={item.productId}
+      onClick={() => onToggle(item.productId, item.toBuy)}
       className={`
         flex flex-col items-center justify-center
         w-full rounded-2xl border-2 px-1 py-3 text-[13px] font-semibold
         transition-all active:scale-90 select-none touch-manipulation min-h-[60px]
-        ${item.to_buy
+        ${item.toBuy
           ? 'bg-green-500 border-green-600 text-white shadow-md'
           : 'bg-gray-50 border-gray-200 text-gray-800'}
       `}
     >
       <span className="text-center leading-tight line-clamp-2 w-full">
-        {item.product_name}
+        {item.productName}
       </span>
     </button>
   ));

@@ -22,9 +22,9 @@ interface ScanResult {
 interface MatchedProduct {
   id: number;
   name: string;
-  section_name: string;
+  sectionName: string;
   alias: string | null;
-  preferred_store: string | null;
+  preferredStore: string | null;
   barcodes: { code: string; brand: string }[] | null;
 }
 
@@ -72,12 +72,10 @@ export function SupermercadoScanView() {
     setMatchedProduct(null);
     setAssociateOk(false);
     try {
-      const res = await fetch(`${API_BASE}/products/by-barcode/${encodeURIComponent(code)}`, {
-        headers: { 'X-API-Key': apiKey },
-      });
-      if (res.status === 404) { setMatchedProduct('not-found'); return; }
-      const data = await res.json();
-      setMatchedProduct(data.found ? data.product : 'not-found');
+      const variants: MatchedProduct[] = await apiFetch(
+        `/variants?barcode=${encodeURIComponent(code)}`
+      );
+      setMatchedProduct(variants.length > 0 ? variants[0] : 'not-found');
     } catch {
       setMatchedProduct('not-found');
     } finally {
@@ -93,7 +91,7 @@ export function SupermercadoScanView() {
     if (allProducts.length > 0) return;
     setPickerLoading(true);
     try {
-      const data = await apiFetch('/products/all');
+      const data = await apiFetch('/products?includeInactive=true');
       setAllProducts(data);
     } catch {
       // ignore
@@ -189,7 +187,7 @@ export function SupermercadoScanView() {
   // Productos filtrados para el picker
   const pickerFiltered = allProducts.filter(p => {
     const q = pickerSearch.toLowerCase();
-    return !q || p.name.toLowerCase().includes(q) || (p.section_name ?? '').toLowerCase().includes(q);
+    return !q || p.name.toLowerCase().includes(q) || (p.sectionName ?? '').toLowerCase().includes(q);
   });
 
   return (
@@ -321,9 +319,9 @@ export function SupermercadoScanView() {
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-white">{matchedProduct.name}</p>
                       <p className="text-xs text-green-500">
-                        {matchedProduct.section_name}
+                        {matchedProduct.sectionName}
                         {matchedProduct.alias && ` · ${matchedProduct.alias}`}
-                        {matchedProduct.preferred_store && ` · ${matchedProduct.preferred_store}`}
+                        {matchedProduct.preferredStore && ` · ${matchedProduct.preferredStore}`}
                       </p>
                     </div>
                   </div>
@@ -395,7 +393,7 @@ export function SupermercadoScanView() {
                           <Package size={14} className="text-green-500 shrink-0" />
                           <div className="flex-1 min-w-0">
                             <p className="text-sm text-white truncate">{p.name}</p>
-                            <p className="text-xs text-gray-500">{p.section_name}</p>
+                            <p className="text-xs text-gray-500">{p.sectionName}</p>
                           </div>
                           {associating && (
                             <RefreshCw size={12} className="animate-spin text-gray-400 shrink-0" />

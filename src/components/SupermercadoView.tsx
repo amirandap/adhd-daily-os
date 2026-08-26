@@ -21,24 +21,24 @@ type CycleStatus = 'DRAFT' | 'PENDING_ORDER' | 'RECEIVING' | 'CLOSED';
 interface Cycle {
   id: number;
   status: CycleStatus;
-  created_at: string;
-  updated_at: string;
-  closed_at: string | null;
-  snoozed_until: string | null;
+  createdAt: string;
+  updatedAt: string;
+  closedAt: string | null;
+  snoozedUntil: string | null;
 }
 
 function isCycleSnoozed(cycle: Cycle): boolean {
-  if (!cycle.snoozed_until) return false;
-  const until = cycle.snoozed_until.endsWith('Z')
-    ? cycle.snoozed_until
-    : cycle.snoozed_until + 'Z';
+  if (!cycle.snoozedUntil) return false;
+  const until = cycle.snoozedUntil.endsWith('Z')
+    ? cycle.snoozedUntil
+    : cycle.snoozedUntil + 'Z';
   return new Date(until) > new Date();
 }
 
 function snoozedUntilLabel(cycle: Cycle): string {
-  if (!cycle.snoozed_until) return '';
+  if (!cycle.snoozedUntil) return '';
   const until = new Date(
-    cycle.snoozed_until.endsWith('Z') ? cycle.snoozed_until : cycle.snoozed_until + 'Z'
+    cycle.snoozedUntil.endsWith('Z') ? cycle.snoozedUntil : cycle.snoozedUntil + 'Z'
   );
   return until.toLocaleString('es-DO', {
     timeZone: 'America/Santo_Domingo',
@@ -108,14 +108,14 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // For RECEIVING: track received quantities per product_id
+  // For RECEIVING: track received quantities per productId
   const [receivedMap, setReceivedMap] = useState<Record<number, number>>({});
 
   const loadCycle = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      let c: Cycle = await apiFetch('/cycle');
+      let c: Cycle = await apiFetch('/cycle', { method: 'POST' });
 
       // Auto-advance legacy cycles stuck in the removed ORDERED state
       if ((c.status as string) === 'ORDERED') {
@@ -131,7 +131,7 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
       // Initialize receivedMap with requested quantities
       const map: Record<number, number> = {};
       for (const item of it) {
-        map[item.product_id] = item.requested_quantity;
+        map[item.productId] = item.requestedQuantity;
       }
       setReceivedMap(map);
     } catch (e: unknown) {
@@ -153,20 +153,20 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
     // Optimistic update
     setItems(prev =>
       prev.map(it =>
-        it.product_id === productId ? { ...it, to_buy: newValue } : it
+        it.productId === productId ? { ...it, toBuy: newValue } : it
       )
     );
     try {
       await apiFetch(`/cycle/${cycle.id}/items`, {
         method: 'PUT',
-        body: JSON.stringify([{ product_id: productId, to_buy: newValue }]),
+        body: JSON.stringify([{ productId: productId, toBuy: newValue }]),
       });
     } catch (err) {
       // Revert optimistic update on error
-      console.error('Failed to update to_buy:', err);
+      console.error('Failed to update toBuy:', err);
       setItems(prev =>
         prev.map(it =>
-          it.product_id === productId ? { ...it, to_buy: currentValue } : it
+          it.productId === productId ? { ...it, toBuy: currentValue } : it
         )
       );
     }
@@ -176,13 +176,13 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
     if (!cycle) return;
     setItems(prev =>
       prev.map(it =>
-        it.product_id === productId ? { ...it, requested_quantity: qty } : it
+        it.productId === productId ? { ...it, requestedQuantity: qty } : it
       )
     );
     try {
       await apiFetch(`/cycle/${cycle.id}/items`, {
         method: 'PUT',
-        body: JSON.stringify([{ product_id: productId, requested_quantity: qty }]),
+        body: JSON.stringify([{ productId: productId, requestedQuantity: qty }]),
       });
     } catch (err) {
       console.error('Failed to update quantity:', err);
@@ -198,14 +198,14 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
         method: 'POST',
         body: JSON.stringify({ action, ...extraBody }),
       });
-      // For confirm_receipt the response has new_cycle
-      if (result.new_cycle) {
-        setCycle(result.new_cycle);
-        const it: CycleItem[] = await apiFetch(`/cycle/${result.new_cycle.id}/items`);
+      // For confirm_receipt the response has newCycle
+      if (result.newCycle) {
+        setCycle(result.newCycle);
+        const it: CycleItem[] = await apiFetch(`/cycle/${result.newCycle.id}/items`);
         setItems(it);
         const map: Record<number, number> = {};
         for (const item of it) {
-          map[item.product_id] = item.requested_quantity;
+          map[item.productId] = item.requestedQuantity;
         }
         setReceivedMap(map);
       } else {
@@ -219,10 +219,10 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
   };
 
   const handleConfirmReceipt = () => {
-    const selectedItems = items.filter(it => it.to_buy);
+    const selectedItems = items.filter(it => it.toBuy);
     const receiptItems = selectedItems.map(it => ({
-      product_id: it.product_id,
-      received_quantity: receivedMap[it.product_id] ?? 0,
+      productId: it.productId,
+      receivedQuantity: receivedMap[it.productId] ?? 0,
     }));
     transition('confirm_receipt', { items: receiptItems });
   };
@@ -276,7 +276,7 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
     // Nana: selecciona productos → espera que se pida → confirma recepción
     if (status === 'DRAFT') {
       screen = <DraftScreen key="draft" items={items} onToggle={toggleToBuy} />;
-      const count = items.filter(it => it.to_buy).length;
+      const count = items.filter(it => it.toBuy).length;
       actionLabel = count > 0 ? `Enviar lista (${count})` : 'Enviar lista';
       actionColor = 'bg-green-500 hover:bg-green-600';
       actionDisabled = count === 0;
@@ -320,7 +320,7 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
       screen = (
         <ReceivingScreen
           key="receiving"
-          items={items.filter(it => it.to_buy)}
+          items={items.filter(it => it.toBuy)}
           receivedMap={receivedMap}
           onReceived={(pid, qty) => setReceivedMap(prev => ({ ...prev, [pid]: qty }))}
         />
@@ -360,7 +360,7 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
       screen = (
         <PendingOrderScreen
           key="pending"
-          items={items.filter(it => it.to_buy)}
+          items={items.filter(it => it.toBuy)}
           onQuantityChange={updateQuantity}
         />
       );

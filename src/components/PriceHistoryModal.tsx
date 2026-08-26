@@ -1,5 +1,5 @@
 import { useEffect, useState, type FC } from 'react';
-import { TaskRepository, RewardRepository } from '../core/services/api.service';
+import { apiFetch } from '../services/apiFetch';
 import type { PriceHistoryEntry, PricingConfigDTO, RewardPriceHistoryEntry } from '../models';
 import { Logger } from '../utils/logger';
 
@@ -7,6 +7,15 @@ interface PriceHistoryModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
+
+interface PricingSettings {
+  config: PricingConfigDTO | null;
+  taskHistory: PriceHistoryEntry[];
+  rewardHistory: RewardPriceHistoryEntry[];
+}
+
+const HISTORY_LIMIT = 50;
+const PRICING_PATH = `/api/settings/pricing?historyLimit=${HISTORY_LIMIT}`;
 
 const REASON_LABEL: Record<string, string> = {
   low_completion: '📉 Poco completada',
@@ -42,16 +51,12 @@ export const PriceHistoryModal: FC<PriceHistoryModalProps> = ({ isOpen, onClose 
     if (!isOpen) return;
     let cancelled = false;
     setLoading(true);
-    Promise.all([
-      TaskRepository.getPriceHistory(50),
-      TaskRepository.getPricingConfig(),
-      RewardRepository.getPriceHistory(50).catch(() => [] as RewardPriceHistoryEntry[]),
-    ])
-      .then(([h, c, rh]) => {
+    apiFetch<PricingSettings>(PRICING_PATH)
+      .then(data => {
         if (cancelled) return;
-        setHistory(h);
-        setConfig(c);
-        setRewardHistory(rh);
+        setHistory(data.taskHistory);
+        setConfig(data.config);
+        setRewardHistory(data.rewardHistory);
       })
       .catch(err => Logger.error('Error loading pricing data', err))
       .finally(() => !cancelled && setLoading(false));
@@ -61,13 +66,10 @@ export const PriceHistoryModal: FC<PriceHistoryModalProps> = ({ isOpen, onClose 
   const handleRunNow = async () => {
     setRunning(true);
     try {
-      await TaskRepository.runPricingNow();
-      const [fresh, freshR] = await Promise.all([
-        TaskRepository.getPriceHistory(50),
-        RewardRepository.getPriceHistory(50).catch(() => [] as RewardPriceHistoryEntry[]),
-      ]);
-      setHistory(fresh);
-      setRewardHistory(freshR);
+      await apiFetch('/api/settings/pricing/run', { method: 'POST', body: '{}' });
+      const fresh = await apiFetch<PricingSettings>(PRICING_PATH);
+      setHistory(fresh.taskHistory);
+      setRewardHistory(fresh.rewardHistory);
     } catch (err) {
       Logger.error('Error running pricing', err);
     } finally {
@@ -83,7 +85,7 @@ export const PriceHistoryModal: FC<PriceHistoryModalProps> = ({ isOpen, onClose 
   const handleSave = async () => {
     if (!config) return;
     try {
-      await TaskRepository.updatePricingConfig({
+      const pricing: Partial<PricingConfigDTO> = {
         enabled: config.enabled,
         rewardsEnabled: config.rewardsEnabled,
         lookbackDays: Number(config.lookbackDays),
@@ -103,7 +105,8 @@ export const PriceHistoryModal: FC<PriceHistoryModalProps> = ({ isOpen, onClose 
         idleBoostStrength: Number(config.idleBoostStrength),
         cronExpression: String(config.cronExpression),
         cronTimezone: String(config.cronTimezone),
-      });
+      };
+      await apiFetch('/api/settings', { method: 'PATCH', body: JSON.stringify({ pricing }) });
       setSavedAt(Date.now());
       setTimeout(() => setSavedAt(null), 2500);
     } catch (err) {

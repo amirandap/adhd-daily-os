@@ -37,27 +37,27 @@ export function PendingOrderScreen({
           <div className="divide-y divide-gray-50">
             {sItems.map(item => (
               <div
-                key={item.product_id}
+                key={item.productId}
                 className="flex items-center justify-between px-4 py-3 gap-3"
               >
                 <div className="flex-1 min-w-0">
-                  <span className="font-semibold text-gray-800 text-sm block truncate">{item.product_name}</span>
-                  {item.max_price != null && (
-                    <span className="text-xs text-green-600 font-medium">máx. ${Number(item.max_price).toFixed(2)}</span>
+                  <span className="font-semibold text-gray-800 text-sm block truncate">{item.productName}</span>
+                  {item.maxPrice != null && (
+                    <span className="text-xs text-green-600 font-medium">máx. ${Number(item.maxPrice).toFixed(2)}</span>
                   )}
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <button
-                    onClick={() => onQuantityChange(item.product_id, Math.max(1, item.requested_quantity - 1))}
+                    onClick={() => onQuantityChange(item.productId, Math.max(1, item.requestedQuantity - 1))}
                     className="w-9 h-9 rounded-full bg-blue-100 text-blue-700 text-xl font-bold flex items-center justify-center active:scale-90"
                   >
                     −
                   </button>
                   <span className="w-8 text-center font-bold text-lg text-gray-800">
-                    {item.requested_quantity}
+                    {item.requestedQuantity}
                   </span>
                   <button
-                    onClick={() => onQuantityChange(item.product_id, item.requested_quantity + 1)}
+                    onClick={() => onQuantityChange(item.productId, item.requestedQuantity + 1)}
                     className="w-9 h-9 rounded-full bg-blue-100 text-blue-700 text-xl font-bold flex items-center justify-center active:scale-90"
                   >
                     +

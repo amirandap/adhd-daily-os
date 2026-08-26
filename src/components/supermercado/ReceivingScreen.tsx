@@ -29,8 +29,8 @@ export function ReceivingScreen({
           </h3>
           <div className="space-y-3">
             {sItems.map(item => {
-              const requested = item.requested_quantity;
-              const received = receivedMap[item.product_id] ?? requested;
+              const requested = item.requestedQuantity;
+              const received = receivedMap[item.productId] ?? requested;
               const isComplete = received === requested;
               const isNone = received === 0;
               const isPartial = received > 0 && received < requested;
@@ -50,13 +50,13 @@ export function ReceivingScreen({
 
               return (
                 <div
-                  key={item.product_id}
+                  key={item.productId}
                   className={`rounded-2xl border-2 p-3 transition-all ${bgColor} ${borderColor}`}
                 >
                   {/* Product name and status */}
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex-1">
-                      <p className="font-semibold text-gray-800 text-sm">{item.product_name}</p>
+                      <p className="font-semibold text-gray-800 text-sm">{item.productName}</p>
                       <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
                         <span>Pedido: {requested}</span>
                         <span>•</span>
@@ -78,7 +78,7 @@ export function ReceivingScreen({
                   <div className="flex items-center gap-2">
                     {/* Quick actions */}
                     <button
-                      onClick={() => onReceived(item.product_id, 0)}
+                      onClick={() => onReceived(item.productId, 0)}
                       className="flex-1 py-2 rounded-xl bg-red-100 hover:bg-red-200 text-red-700 font-semibold text-xs border border-red-300 transition-all active:scale-95"
                       title="No llegó nada"
                     >
@@ -88,7 +88,7 @@ export function ReceivingScreen({
                     {/* Quantity adjuster */}
                     <div className="flex items-center gap-1 bg-orange-50 rounded-xl border border-orange-200 px-2">
                       <button
-                        onClick={() => onReceived(item.product_id, Math.max(0, received - 1))}
+                        onClick={() => onReceived(item.productId, Math.max(0, received - 1))}
                         disabled={received === 0}
                         className="w-8 h-8 rounded-lg bg-orange-100 text-orange-700 text-lg font-bold flex items-center justify-center active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
                       >
@@ -98,7 +98,7 @@ export function ReceivingScreen({
                         {received}
                       </span>
                       <button
-                        onClick={() => onReceived(item.product_id, received + 1)}
+                        onClick={() => onReceived(item.productId, received + 1)}
                         className="w-8 h-8 rounded-lg bg-orange-100 text-orange-700 text-lg font-bold flex items-center justify-center active:scale-90"
                       >
                         +
@@ -106,7 +106,7 @@ export function ReceivingScreen({
                     </div>
 
                     <button
-                      onClick={() => onReceived(item.product_id, requested)}
+                      onClick={() => onReceived(item.productId, requested)}
                       className="flex-1 py-2 rounded-xl bg-green-100 hover:bg-green-200 text-green-700 font-semibold text-xs border border-green-300 transition-all active:scale-95"
                       title="Llegó todo"
                     >

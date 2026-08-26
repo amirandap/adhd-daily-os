@@ -4,12 +4,19 @@
 
 import type { Task, ProgressRecord, DifficultyFeedback } from '../../models/interfaces';
 
+export type TaskWithCompleted = Task & { completed: boolean };
+
 // Estado del contexto de tareas
 export interface TaskState {
   // Colecciones principales
   tasks: Task[];
   filteredTasks: Task[];
-  
+
+  // filteredTasks con el flag `completed` derivado de todayProgress.
+  // Identidad estable por task.id: la referencia solo cambia si la tarea
+  // de origen o su flag cambian (habilita el React.memo de las tarjetas).
+  tasksWithCompleted: TaskWithCompleted[];
+
   // Estado de loading y error
   loading: boolean;
   error: string | null;

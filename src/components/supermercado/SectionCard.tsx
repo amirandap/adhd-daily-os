@@ -12,7 +12,7 @@ export function SectionCard({
   onToggle: (productId: number, current: number) => void;
   fullWidth?: boolean;
 }) {
-  const selected = items.filter(i => i.to_buy).length;
+  const selected = items.filter(i => i.toBuy).length;
   return (
     <div
       className={`bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden ${

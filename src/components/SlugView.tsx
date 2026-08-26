@@ -28,7 +28,7 @@ export function SlugView() {
 
   if (isLoading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', fontSize: '2rem' }}>
+      <div role="status" aria-live="polite" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', fontSize: '2rem' }}>
         ⏳ Cargando familia...
       </div>
     );
@@ -37,8 +37,8 @@ export function SlugView() {
   if (error || !family) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center p-6">
-        <div className="bg-white rounded-3xl p-8 text-center max-w-sm">
-          <div className="text-5xl mb-4">🔍</div>
+        <div role="alert" className="bg-white rounded-3xl p-8 text-center max-w-sm">
+          <div className="text-5xl mb-4" aria-hidden="true">🔍</div>
           <h2 className="text-xl font-bold text-gray-800 mb-2">Familia no encontrada</h2>
           <p className="text-gray-500 text-sm mb-4">El slug <strong>/{slug}</strong> no existe.</p>
           <a href="/signup" className="text-purple-600 font-semibold hover:underline">
@@ -73,7 +73,7 @@ export function SlugView() {
             : 'Pídele a papá/mamá que te ayude a entrar ✨'}
         </p>
         <Link
-          to="/login"
+          to={`/login?familySlug=${encodeURIComponent(family.slug)}`}
           className="inline-block w-full bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 rounded-2xl transition-all active:scale-95"
         >
           Iniciar sesión

@@ -21,7 +21,7 @@ export function PunishmentModal({ onClose }: PunishmentModalProps) {
     mutationFn: (id: string) => PunishmentRepository.apply(id),
     onSuccess: (data, id) => {
       const p = punishments.find(x => x.id === id);
-      setAppliedMessage(`✅ Aplicado: -${p?.cost ?? data.coinsDeducted} 🪙`);
+      setAppliedMessage(`✅ Aplicado: -${p?.cost ?? data.coinsSpent} 🪙`);
       setConfirming(null);
       queryClient.invalidateQueries({ queryKey: ['userStats'] });
       queryClient.invalidateQueries({ queryKey: ['timeline'] });

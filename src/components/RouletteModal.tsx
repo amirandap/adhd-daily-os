@@ -19,6 +19,7 @@ import type { FC } from 'react';
 import type { Task } from '../models';
 import { soundPlayer } from '../utils/sounds';
 import { IconDisplay } from './IconDisplay';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 interface RouletteModalProps {
   tasks: Task[];
@@ -38,6 +39,7 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, 
   // Track if the spin happened in this session (to show confetti only on new spins)
   const [isNewSpin, setIsNewSpin] = useState(false);
   const cancelledRef = useRef(false);
+  const dialogRef = useModalA11y<HTMLDivElement>({ isOpen: true, onClose });
 
   // Build a long, repeating reel of tasks so the spin looks continuous
   const reel = useMemo(() => {
@@ -102,6 +104,11 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, 
         )}
 
         <motion.div
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="roulette-modal-title"
+          tabIndex={-1}
           initial={{ scale: 0.85, opacity: 0, y: 30 }}
           animate={{ scale: 1, opacity: 1, y: 0 }}
           exit={{ scale: 0.85, opacity: 0, y: 30 }}
@@ -127,10 +134,10 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, 
             ✕
           </button>
 
-          <h2 className="text-2xl font-extrabold text-orange-600 mb-1 leading-tight">
+          <h2 id="roulette-modal-title" className="text-2xl font-extrabold text-orange-600 mb-1 leading-tight">
             🎡 La Ruleta del Día
           </h2>
-          <p className="text-sm text-gray-600 mb-4">
+          <p className="text-sm text-gray-600 mb-4" role="status" aria-live="polite">
             {phase === 'idle' && '¡Gira y descubre tu misión 3× monedas!'}
             {phase === 'spinning' && 'Girando…'}
             {phase === 'stopped' && (isNewSpin ? '¡Tu misión secreta de hoy! 🌟' : '¡Esta es tu misión de hoy! 🌟')}
@@ -151,6 +158,9 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, 
             {phase === 'stopped' && winner ? (
               <motion.div
                 key={winner.id}
+                role="status"
+                aria-live="polite"
+                aria-label={`Tu misión de hoy: ${winner.name}, ${winner.coins} monedas`}
                 initial={{ scale: 0.5, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ type: 'spring', stiffness: 300, damping: 20 }}
@@ -171,6 +181,7 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, 
               </motion.div>
             ) : (
               <motion.div
+                aria-hidden="true"
                 initial={{ y: 0 }}
                 animate={
                   phase === 'spinning'
@@ -219,7 +230,7 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, 
           )}
 
           {error && (
-            <p className="mt-3 text-red-600 text-sm font-semibold">{error}</p>
+            <p role="alert" className="mt-3 text-red-600 text-sm font-semibold">⚠️ {error}</p>
           )}
 
           <div className="mt-5 flex justify-center gap-3">

@@ -54,20 +54,20 @@ export function ProductRow({
           )}
         </div>
         <div className="flex items-center gap-2 flex-wrap mt-0.5">
-          {product.preferred_store && (
+          {product.preferredStore && (
             <span className="text-[11px] text-blue-600 font-medium flex items-center gap-0.5">
-              <Store size={10} /> {product.preferred_store}
+              <Store size={10} /> {product.preferredStore}
             </span>
           )}
-          {product.max_price != null && (
+          {product.maxPrice != null && (
             <span className="text-[11px] text-green-600 font-medium flex items-center gap-0.5">
-              <DollarSign size={10} /> máx. ${Number(product.max_price).toFixed(2)}
+              <DollarSign size={10} /> máx. ${Number(product.maxPrice).toFixed(2)}
             </span>
           )}
           <span className="text-[11px] text-gray-400">
-            x{product.default_quantity}
-            {product.frequency_days != null && ` · c/${product.frequency_days}d`}
-            {` · orden ${product.sort_order}`}
+            x{product.defaultQuantity}
+            {product.frequencyDays != null && ` · c/${product.frequencyDays}d`}
+            {` · orden ${product.sortOrder}`}
           </span>
         </div>
       </button>

@@ -7,10 +7,11 @@ interface HistoryItem {
   id: number;
   type: 'task' | 'reward' | string;
   action: string;
-  task_name: string | null;
-  reward_name: string | null;
-  coins_change: number;
-  difficulty_feedback: string | null;
+  taskName: string | null;
+  rewardName: string | null;
+  punishmentName: string | null;
+  coinsChange: number;
+  difficultyFeedback: string | null;
   timestamp: string;
 }
 
@@ -24,6 +25,8 @@ interface HistoryResponse {
 
 export function ActivityHistoryPanel() {
   const [filter, setFilter] = useState<'all' | 'reward' | 'task'>('all');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const [page, setPage] = useState(0);
   const [data, setData] = useState<HistoryResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -34,17 +37,18 @@ export function ActivityHistoryPanel() {
     setLoading(true);
     setError(null);
     const params = new URLSearchParams({
-      mode: 'history',
       limit: String(limit),
       offset: String(page * limit),
     });
     if (filter !== 'all') params.set('type', filter);
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
 
-    ApiClient.get<HistoryResponse>(`/api/timeline?${params}`)
+    ApiClient.get<HistoryResponse>(`/api/timeline/activity?${params}`)
       .then(d => setData(d))
       .catch(() => setError('No se pudo cargar el historial'))
       .finally(() => setLoading(false));
-  }, [filter, page]);
+  }, [filter, from, to, page]);
 
   const formatDate = (ts: string) => {
     const d = new Date(ts);
@@ -70,7 +74,7 @@ export function ActivityHistoryPanel() {
       </div>
 
       {/* Filters */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {(['all', 'reward', 'task'] as const).map(f => (
           <button
             key={f}
@@ -84,6 +88,37 @@ export function ActivityHistoryPanel() {
             {f === 'all' ? '🔍 Todo' : f === 'reward' ? '🎁 Redeems' : '✅ Tareas'}
           </button>
         ))}
+
+        <div className="flex items-center gap-2 ml-auto text-sm text-gray-600">
+          <label className="flex items-center gap-1">
+            <span className="text-gray-400">Desde</span>
+            <input
+              type="date"
+              value={from}
+              max={to || undefined}
+              onChange={e => { setFrom(e.target.value); setPage(0); }}
+              className="px-2 py-1 rounded border border-gray-200 text-gray-700"
+            />
+          </label>
+          <label className="flex items-center gap-1">
+            <span className="text-gray-400">Hasta</span>
+            <input
+              type="date"
+              value={to}
+              min={from || undefined}
+              onChange={e => { setTo(e.target.value); setPage(0); }}
+              className="px-2 py-1 rounded border border-gray-200 text-gray-700"
+            />
+          </label>
+          {(from || to) && (
+            <button
+              onClick={() => { setFrom(''); setTo(''); setPage(0); }}
+              className="px-2 py-1 rounded border border-gray-200 text-gray-500 hover:bg-gray-50"
+            >
+              Limpiar
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Table */}
@@ -108,8 +143,8 @@ export function ActivityHistoryPanel() {
               <tbody className="divide-y divide-gray-100">
                 {data.items.map(item => {
                   const isReward = item.type === 'reward';
-                  const name = item.reward_name || item.task_name || '—';
-                  const coins = item.coins_change;
+                  const name = item.rewardName || item.taskName || item.punishmentName || '—';
+                  const coins = item.coinsChange;
                   return (
                     <tr key={item.id} className="hover:bg-gray-50">
                       <td className="px-4 py-3 text-gray-500 whitespace-nowrap">{formatDate(item.timestamp)}</td>

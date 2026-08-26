@@ -15,12 +15,12 @@ type CycleStatus = 'DRAFT' | 'PENDING_ORDER' | 'ORDERED' | 'RECEIVING' | 'CLOSED
 interface Cycle {
   id: number;
   status: CycleStatus;
-  created_at: string;
-  updated_at: string;
-  closed_at: string | null;
-  status_changed_at: string | null;
-  last_reminder_at: string | null;
-  snoozed_until: string | null;
+  createdAt: string;
+  updatedAt: string;
+  closedAt: string | null;
+  statusChangedAt: string | null;
+  lastReminderAt: string | null;
+  snoozedUntil: string | null;
 }
 
 // ─── API helpers ─────────────────────────────────────────────
@@ -85,13 +85,13 @@ function formatDate(val: string | null): string {
 }
 
 function isSnoozed(cycle: Cycle): boolean {
-  if (!cycle.snoozed_until) return false;
-  return new Date(cycle.snoozed_until + (cycle.snoozed_until.endsWith('Z') ? '' : 'Z')) > new Date();
+  if (!cycle.snoozedUntil) return false;
+  return new Date(cycle.snoozedUntil + (cycle.snoozedUntil.endsWith('Z') ? '' : 'Z')) > new Date();
 }
 
 function snoozeRemainingLabel(cycle: Cycle): string {
-  if (!cycle.snoozed_until) return '';
-  const end = new Date(cycle.snoozed_until + (cycle.snoozed_until.endsWith('Z') ? '' : 'Z'));
+  if (!cycle.snoozedUntil) return '';
+  const end = new Date(cycle.snoozedUntil + (cycle.snoozedUntil.endsWith('Z') ? '' : 'Z'));
   const diff = end.getTime() - Date.now();
   if (diff <= 0) return 'Finalizado';
   const h = Math.floor(diff / 3_600_000);
@@ -281,7 +281,7 @@ function CycleCard({ cycle, onSnooze, onUnsnooze: _onUnsnooze, onUpdate }: Cycle
             {snoozeRemainingLabel(cycle)}
           </span>
         )}
-        {!snoozed && cycle.snoozed_until && (
+        {!snoozed && cycle.snoozedUntil && (
           <span className="flex items-center gap-1 bg-gray-100 text-gray-500 text-xs px-2 py-1 rounded-full">
             <Bell size={11} /> Activo
           </span>
@@ -292,30 +292,30 @@ function CycleCard({ cycle, onSnooze, onUnsnooze: _onUnsnooze, onUpdate }: Cycle
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 mb-4 text-xs">
         <div>
           <span className="text-gray-400 font-medium">Creado</span>
-          <p className="text-gray-700 font-semibold leading-tight">{formatDate(cycle.created_at)}</p>
+          <p className="text-gray-700 font-semibold leading-tight">{formatDate(cycle.createdAt)}</p>
         </div>
         <div>
           <span className="text-gray-400 font-medium">Último cambio</span>
-          <p className="text-gray-700 font-semibold leading-tight">{formatDate(cycle.status_changed_at)}</p>
+          <p className="text-gray-700 font-semibold leading-tight">{formatDate(cycle.statusChangedAt)}</p>
         </div>
         <div>
           <span className="text-gray-400 font-medium">Último recordatorio</span>
-          <p className="text-gray-700 font-semibold leading-tight">{formatDate(cycle.last_reminder_at)}</p>
+          <p className="text-gray-700 font-semibold leading-tight">{formatDate(cycle.lastReminderAt)}</p>
         </div>
-        {cycle.snoozed_until && (
+        {cycle.snoozedUntil && (
           <div>
             <span className={`font-medium ${snoozed ? 'text-indigo-500' : 'text-gray-400'}`}>
               {snoozed ? 'Pausado hasta' : 'Pausa expirada'}
             </span>
             <p className={`font-semibold leading-tight ${snoozed ? 'text-indigo-700' : 'text-gray-400 line-through'}`}>
-              {formatDate(cycle.snoozed_until)}
+              {formatDate(cycle.snoozedUntil)}
             </p>
           </div>
         )}
-        {cycle.closed_at && (
+        {cycle.closedAt && (
           <div>
             <span className="text-gray-400 font-medium">Cerrado</span>
-            <p className="text-gray-700 font-semibold leading-tight">{formatDate(cycle.closed_at)}</p>
+            <p className="text-gray-700 font-semibold leading-tight">{formatDate(cycle.closedAt)}</p>
           </div>
         )}
       </div>
@@ -368,7 +368,8 @@ export function SupermercadoAdminView() {
     else setRefreshing(true);
     setError(null);
     try {
-      const data = await apiFetch('/cycles');
+      const query = filter === 'all' ? '' : `?status=${filter === 'active' ? 'active' : 'CLOSED'}`;
+      const data = await apiFetch(`/cycles${query}`);
       setCycles(data);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
@@ -376,7 +377,7 @@ export function SupermercadoAdminView() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [filter]);
 
   useEffect(() => {
     load();
@@ -392,12 +393,6 @@ export function SupermercadoAdminView() {
     handleUpdate(updated);
     setSnoozingCycle(null);
   }
-
-  const filtered = cycles.filter(c => {
-    if (filter === 'active') return c.status !== 'CLOSED';
-    if (filter === 'closed') return c.status === 'CLOSED';
-    return true;
-  });
 
   const activeSnoozedCount = cycles.filter(c => c.status !== 'CLOSED' && isSnoozed(c)).length;
 
@@ -508,7 +503,7 @@ export function SupermercadoAdminView() {
           </div>
         )}
 
-        {!loading && !error && filtered.length === 0 && (
+        {!loading && !error && cycles.length === 0 && (
           <div className="text-center py-12 text-gray-400">
             <ShoppingCart size={32} className="mx-auto mb-2 opacity-30" />
             <p>No hay ciclos para mostrar</p>
@@ -516,7 +511,7 @@ export function SupermercadoAdminView() {
         )}
 
         <AnimatePresence>
-          {!loading && filtered.map(cycle => (
+          {!loading && cycles.map(cycle => (
             <CycleCard
               key={cycle.id}
               cycle={cycle}

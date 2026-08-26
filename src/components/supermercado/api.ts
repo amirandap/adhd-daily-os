@@ -1,18 +1,9 @@
-import { environment } from '../../core/config/environment';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { apiFetch as sharedApiFetch, type ApiFetchOptions } from '../../services/apiFetch';
 
 // ─── API helpers ─────────────────────────────────────────────
-const API_BASE = `${environment.apiUrl}/api/supermercado`;
-const apiKey = import.meta.env.VITE_API_KEY || '';
+export const SUPERMERCADO_PATH = '/api/supermercado';
 
-export async function apiFetch(path: string, options: RequestInit = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-API-Key': apiKey,
-      ...(options.headers || {}),
-    },
-  });
-  if (!res.ok) throw new Error(`API error ${res.status}: ${await res.text()}`);
-  return res.json();
+export function apiFetch<T = any>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+  return sharedApiFetch<T>(`${SUPERMERCADO_PATH}${path}`, options);
 }

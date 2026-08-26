@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { IconDisplay } from "./IconDisplay";
+import { useModalA11y } from "../hooks/useModalA11y";
 
 interface ConfirmationModalKidProps {
   isOpen: boolean;
@@ -10,6 +11,7 @@ interface ConfirmationModalKidProps {
     cost: number;
     rewardTypeId?: string;
   } | null;
+  redeemError?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -17,9 +19,12 @@ interface ConfirmationModalKidProps {
 export function ConfirmationModalKid({
   isOpen,
   reward,
+  redeemError,
   onConfirm,
   onCancel,
 }: ConfirmationModalKidProps) {
+  const dialogRef = useModalA11y<HTMLDivElement>({ isOpen: isOpen && !!reward, onClose: onCancel });
+
   if (!reward) return null;
 
   return (
@@ -33,13 +38,35 @@ export function ConfirmationModalKid({
           onClick={onCancel}
         >
           <motion.div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirmation-modal-kid-title"
+            aria-describedby="confirmation-modal-kid-reward"
+            tabIndex={-1}
             initial={{ scale: 0.5, rotate: -15, opacity: 0 }}
             animate={{ scale: 1, rotate: 0, opacity: 1 }}
             exit={{ scale: 0.5, rotate: 15, opacity: 0 }}
             transition={{ type: "spring", damping: 20, stiffness: 300 }}
-            className="bg-gradient-to-br from-purple-500 to-pink-500 rounded-3xl p-8 max-w-md w-full shadow-2xl border-8 border-white"
+            className="bg-gradient-to-br from-purple-500 to-pink-500 rounded-3xl p-8 max-w-md w-full shadow-2xl border-8 border-white relative overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Overlay de error — cubre el modal cuando el canje falla */}
+            <AnimatePresence>
+              {redeemError && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  role="alert"
+                  className="absolute inset-0 bg-black/80 rounded-2xl z-10 flex flex-col items-center justify-center gap-4 px-6 text-center"
+                >
+                  <div className="text-6xl" aria-hidden="true">⚠️</div>
+                  <p className="text-lg font-black text-white">{redeemError}</p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             {/* Emoji GIGANTE */}
             <motion.div
               initial={{ scale: 0 }}
@@ -54,6 +81,7 @@ export function ConfirmationModalKid({
 
             {/* Pregunta simple y grande */}
             <motion.h3
+              id="confirmation-modal-kid-title"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.3 }}
@@ -68,6 +96,7 @@ export function ConfirmationModalKid({
 
             {/* Nombre de la recompensa */}
             <motion.p
+              id="confirmation-modal-kid-reward"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.4 }}
@@ -82,9 +111,10 @@ export function ConfirmationModalKid({
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.5 }}
               className="flex items-center justify-center gap-3 bg-yellow-400 rounded-2xl px-6 py-4 mb-8 border-4 border-yellow-600"
+              aria-label={`Cuesta ${reward.cost} monedas`}
             >
-              <span className="text-5xl">🪙</span>
-              <span className="text-5xl font-black text-yellow-900 tabular-nums">
+              <span className="text-5xl" aria-hidden="true">🪙</span>
+              <span className="text-5xl font-black text-yellow-900 tabular-nums" aria-hidden="true">
                 {reward.cost}
               </span>
             </motion.div>
@@ -92,6 +122,7 @@ export function ConfirmationModalKid({
             {/* Botones GRANDES con emojis */}
             <div className="flex gap-4">
               <motion.button
+                type="button"
                 onClick={onCancel}
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}
@@ -105,6 +136,7 @@ export function ConfirmationModalKid({
               </motion.button>
               
               <motion.button
+                type="button"
                 onClick={onConfirm}
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}

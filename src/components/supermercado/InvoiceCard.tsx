@@ -15,10 +15,10 @@ export function InvoiceCard({
   onOpen: () => void;
   onDelete: () => void;
 }) {
-  const isImported = !!invoice.imported_at;
-  const cfg = PARSE_CFG[invoice.parse_status];
-  const matchPct = invoice.items_total > 0
-    ? Math.round((invoice.items_matched / invoice.items_total) * 100)
+  const isImported = !!invoice.importedAt;
+  const cfg = PARSE_CFG[invoice.parseStatus];
+  const matchPct = invoice.itemsTotal > 0
+    ? Math.round((invoice.itemsMatched / invoice.itemsTotal) * 100)
     : 0;
 
   return (
@@ -37,7 +37,7 @@ export function InvoiceCard({
       {/* Info */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-0.5">
-          <span className="font-medium text-gray-900 truncate text-sm">{invoice.original_name}</span>
+          <span className="font-medium text-gray-900 truncate text-sm">{invoice.originalName}</span>
           <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs ${
             isImported ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
           }`}>
@@ -48,13 +48,13 @@ export function InvoiceCard({
         <div className="flex items-center gap-3 text-xs text-gray-500">
           <span>{invoice.vendor ?? 'Proveedor ?'}</span>
           <span>·</span>
-          <span>{fmtDate(invoice.invoice_date ?? invoice.uploaded_at)}</span>
+          <span>{fmtDate(invoice.invoiceDate ?? invoice.uploadedAt)}</span>
           <span>·</span>
-          <span>{invoice.items_total} ítems ({matchPct}% match)</span>
-          {invoice.total_amount != null && (
+          <span>{invoice.itemsTotal} ítems ({matchPct}% match)</span>
+          {invoice.totalAmount != null && (
             <>
               <span>·</span>
-              <span className="font-medium">{fmtMoney(invoice.total_amount, invoice.currency)}</span>
+              <span className="font-medium">{fmtMoney(invoice.totalAmount, invoice.currency)}</span>
             </>
           )}
         </div>

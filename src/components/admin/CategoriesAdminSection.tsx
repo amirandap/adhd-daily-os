@@ -45,10 +45,11 @@ export function CategoriesAdminSection() {
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-xl font-semibold text-gray-800">🏷️ Categorías de Recompensas</h2>
         <button
+          type="button"
           onClick={() => setShowCreateCategoryModal(true)}
           className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2"
         >
-          <Plus size={20} />
+          <Plus size={20} aria-hidden="true" />
           Nueva Categoría
         </button>
       </div>
@@ -64,11 +65,21 @@ export function CategoriesAdminSection() {
           >
             <div
               className="p-4 cursor-pointer hover:bg-gray-50 transition-colors"
+              role="button"
+              tabIndex={0}
+              aria-expanded={isExpanded}
+              aria-label={`${category.name}, ${categoryRewards.length} recompensas`}
               onClick={() => toggleCategory(category.id)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                if (e.target !== e.currentTarget) return;
+                e.preventDefault();
+                toggleCategory(category.id);
+              }}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  <div className="text-3xl">{category.emoji}</div>
+                  <div className="text-3xl" aria-hidden="true">{category.emoji}</div>
                   <div>
                     <h3 className="font-semibold text-lg text-gray-800">{category.name}</h3>
                     <p className="text-sm text-gray-600">
@@ -79,17 +90,19 @@ export function CategoriesAdminSection() {
                 <div className="flex items-center gap-3">
                   {category.id !== 'premios' && (
                     <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         // TODO: Delete category
                       }}
                       className="p-2 text-red-600 hover:bg-red-50 rounded transition-colors"
                       title="Eliminar categoría"
+                      aria-label={`Eliminar categoría ${category.name}`}
                     >
-                      <Trash2 size={18} />
+                      <Trash2 size={18} aria-hidden="true" />
                     </button>
                   )}
-                  {isExpanded ? <ChevronDown size={20} /> : <ChevronRight size={20} />}
+                  {isExpanded ? <ChevronDown size={20} aria-hidden="true" /> : <ChevronRight size={20} aria-hidden="true" />}
                 </div>
               </div>
             </div>
@@ -123,9 +136,10 @@ export function CategoriesAdminSection() {
 
       {categories.length === 0 && (
         <div className="text-center py-12 bg-white rounded-lg border-2 border-dashed border-gray-300">
-          <div className="text-4xl mb-2">🏷️</div>
+          <div className="text-4xl mb-2" aria-hidden="true">🏷️</div>
           <p className="text-gray-600">No hay categorías configuradas</p>
           <button
+            type="button"
             onClick={() => setShowCreateCategoryModal(true)}
             className="mt-4 bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition-colors"
           >

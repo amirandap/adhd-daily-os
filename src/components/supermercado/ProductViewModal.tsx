@@ -10,11 +10,11 @@ import type { Product } from './types';
 
 // ─── Product History Types ────────────────────────────────────
 interface OrderHistoryEntry {
-  cycle_id: number;
-  receipt_id: number;
-  requested_quantity: number;
-  received_quantity: number;
-  closed_at: string | null;
+  cycleId: number;
+  receiptId: number;
+  requestedQuantity: number;
+  receivedQuantity: number;
+  closedAt: string | null;
 }
 
 // ─── Product View Modal ────────────────────────────────────────
@@ -94,40 +94,40 @@ export function ProductViewModal({
               </span>
             )}
             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">
-              {product.section_name}
+              {product.sectionName}
             </span>
           </div>
 
           {/* Details grid */}
           <div className="grid grid-cols-2 gap-3">
-            {product.preferred_store && (
+            {product.preferredStore && (
               <div className="bg-blue-50 rounded-2xl p-3">
                 <p className="text-[10px] font-bold text-blue-400 uppercase tracking-wide flex items-center gap-1 mb-0.5">
                   <Store size={10} /> Tienda
                 </p>
-                <p className="text-sm font-semibold text-blue-800">{product.preferred_store}</p>
+                <p className="text-sm font-semibold text-blue-800">{product.preferredStore}</p>
               </div>
             )}
-            {product.max_price != null && (
+            {product.maxPrice != null && (
               <div className="bg-green-50 rounded-2xl p-3">
                 <p className="text-[10px] font-bold text-green-500 uppercase tracking-wide flex items-center gap-1 mb-0.5">
                   <DollarSign size={10} /> Precio máx.
                 </p>
-                <p className="text-sm font-semibold text-green-800">${Number(product.max_price).toFixed(2)}</p>
+                <p className="text-sm font-semibold text-green-800">${Number(product.maxPrice).toFixed(2)}</p>
               </div>
             )}
             <div className="bg-gray-50 rounded-2xl p-3">
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wide flex items-center gap-1 mb-0.5">
                 <Package size={10} /> Cantidad
               </p>
-              <p className="text-sm font-semibold text-gray-700">x{product.default_quantity}</p>
+              <p className="text-sm font-semibold text-gray-700">x{product.defaultQuantity}</p>
             </div>
-            {product.frequency_days != null && (
+            {product.frequencyDays != null && (
               <div className="bg-gray-50 rounded-2xl p-3">
                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wide flex items-center gap-1 mb-0.5">
                   <Clock size={10} /> Frecuencia
                 </p>
-                <p className="text-sm font-semibold text-gray-700">cada {product.frequency_days} días</p>
+                <p className="text-sm font-semibold text-gray-700">cada {product.frequencyDays} días</p>
               </div>
             )}
           </div>
@@ -166,8 +166,8 @@ export function ProductViewModal({
             ) : (
               <div className="flex flex-col gap-2">
                 {history.map((entry, i) => {
-                  const received = entry.received_quantity > 0;
-                  const partial = received && entry.received_quantity < entry.requested_quantity;
+                  const received = entry.receivedQuantity > 0;
+                  const partial = received && entry.receivedQuantity < entry.requestedQuantity;
                   return (
                     <div
                       key={i}
@@ -181,12 +181,12 @@ export function ProductViewModal({
                           {received ? (partial ? 'Parcial' : 'Recibido') : 'No recibido'}
                         </p>
                         <p className="text-xs text-gray-400">
-                          Pedido: {entry.requested_quantity} · Recibido: {entry.received_quantity}
+                          Pedido: {entry.requestedQuantity} · Recibido: {entry.receivedQuantity}
                         </p>
                       </div>
                       <div className="text-right flex-shrink-0">
-                        <p className="text-xs text-gray-500 font-medium">{formatDate(entry.closed_at)}</p>
-                        <p className="text-[10px] text-gray-300">ciclo #{entry.cycle_id}</p>
+                        <p className="text-xs text-gray-500 font-medium">{formatDate(entry.closedAt)}</p>
+                        <p className="text-[10px] text-gray-300">ciclo #{entry.cycleId}</p>
                       </div>
                     </div>
                   );

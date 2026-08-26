@@ -7,15 +7,17 @@ interface ProtectedRouteProps {
   requiredRole?: 'child' | 'parent';
 }
 
+const Spinner = () => (
+  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', fontSize: '2rem' }}>
+    ⏳
+  </div>
+);
+
 export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) {
-  const { isAuthenticated, isLoading, user, betterAuthSession } = useAuth();
+  const { isAuthenticated, isLoading, isSessionLoading, user, betterAuthSession } = useAuth();
 
   if (isLoading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', fontSize: '2rem' }}>
-        ⏳
-      </div>
-    );
+    return <Spinner />;
   }
 
   if (!isAuthenticated) {
@@ -30,6 +32,13 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
     (requiredRole === 'parent' && !!betterAuthSession?.user);
 
   if (requiredRole && !hasRequiredRole) {
+    // Tablet compartido: el JWT de PIN resuelve síncrono pero la cookie de padre
+    // no. Rebotar antes de que `useSession` responda tumbaría una carga en frío
+    // legítima de /admin o /papa. Solo espera en rutas con requiredRole — las de
+    // Chichi no pasan por aquí y siguen sin frame en blanco.
+    if (isSessionLoading) {
+      return <Spinner />;
+    }
     return <Navigate to="/" replace />;
   }
 

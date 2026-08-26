@@ -38,7 +38,7 @@ export function SupermercadoProductsView() {
     setError(null);
     try {
       const [prods, secs] = await Promise.all([
-        apiFetch('/products/all'),
+        apiFetch('/products?includeInactive=true'),
         apiFetch('/sections'),
       ]);
       setProducts(prods);
@@ -55,12 +55,12 @@ export function SupermercadoProductsView() {
   // ── Filtered list ──
   const filtered = products.filter(p => {
     if (!showInactive && !p.active) return false;
-    if (filterSection !== 'all' && p.section_id !== filterSection) return false;
+    if (filterSection !== 'all' && p.sectionId !== filterSection) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
       return (
         p.name.toLowerCase().includes(q) ||
-        (p.preferred_store ?? '').toLowerCase().includes(q)
+        (p.preferredStore ?? '').toLowerCase().includes(q)
       );
     }
     return true;
@@ -68,12 +68,12 @@ export function SupermercadoProductsView() {
 
   // Group by section for display
   const grouped = sections
-    .filter(s => filtered.some(p => p.section_id === s.id))
+    .filter(s => filtered.some(p => p.sectionId === s.id))
     .map(s => ({
       section: s,
       items: filtered
-        .filter(p => p.section_id === s.id)
-        .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)),
+        .filter(p => p.sectionId === s.id)
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
     }));
 
   // ── Handlers ──
@@ -275,7 +275,7 @@ export function SupermercadoProductsView() {
             key="product-modal"
             product={editTarget === 'new' ? null : editTarget}
             sections={sections}
-            storeOptions={Array.from(new Set(products.map(p => p.preferred_store).filter((s): s is string => !!s))).sort()}
+            storeOptions={Array.from(new Set(products.map(p => p.preferredStore).filter((s): s is string => !!s))).sort()}
             onSave={handleSave}
             onClose={() => setEditTarget(null)}
           />

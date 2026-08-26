@@ -25,6 +25,31 @@ interface UniversalTaskCardProps {
   rouletteCompleted?: boolean; // Si true, ya se reclamó el bonus 3× hoy
 }
 
+// Campos de `task` que esta tarjeta realmente renderiza. Comparar solo estos
+// permite filtrar el re-render aunque el padre reconstruya el objeto.
+const areTasksEqual = (a: Task, b: Task): boolean =>
+  a.id === b.id &&
+  a.name === b.name &&
+  a.emoji === b.emoji &&
+  a.coins === b.coins &&
+  a.skillId === b.skillId &&
+  a.priceTrend === b.priceTrend &&
+  a.completed === b.completed &&
+  a.displayOrder === b.displayOrder;
+
+const arePropsEqual = (
+  prev: UniversalTaskCardProps,
+  next: UniversalTaskCardProps
+): boolean =>
+  prev.onClick === next.onClick &&
+  prev.index === next.index &&
+  prev.variant === next.variant &&
+  prev.isAvailable === next.isAvailable &&
+  prev.isOverdue === next.isOverdue &&
+  prev.rouletteMultiplier === next.rouletteMultiplier &&
+  prev.rouletteCompleted === next.rouletteCompleted &&
+  areTasksEqual(prev.task, next.task);
+
 // Frases motivacionales para el momento de celebración (toast temporal)
 const getCelebrationPhrase = (skill: string): string => {
   const skillNormalized = normalizeSkill(skill);
@@ -272,6 +297,14 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
         ${getCardStyle()}
       `}
       onClick={handleCardClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (e.key === ' ') e.preventDefault();
+          handleCardClick();
+        }
+      }}
       whileHover={(!task.completed && (isInTimeWindow || override.isOverridden) && isAvailable) || task.completed ? { scale: 1.02 } : {}}
       whileTap={(!task.completed && (isInTimeWindow || override.isOverridden) && isAvailable) || task.completed ? { scale: 0.98 } : {}}
     >
@@ -552,6 +585,6 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
       />
     </motion.div>
   );
-});
+}, arePropsEqual);
 
 UniversalTaskCard.displayName = 'UniversalTaskCard';

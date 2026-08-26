@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Home, BarChart3, Star, LayoutGrid } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -8,6 +8,7 @@ import { IconDisplay } from './IconDisplay';
 import { PurchaseToast } from './PurchaseToast';
 import { getTaskCompletionPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
 import { useTaskContext } from '../state/tasks';
+import { useNow } from '../hooks/useNow';
 import { useRewardContext } from '../context/useRewardContext';
 import { SoundService, TaskActivationService } from '../services';
 import type { Task } from '../models/interfaces';
@@ -85,6 +86,20 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
 
   // Estados visuales
   const isLocked = !isAvailable && !isCompleted;
+  const isInteractive = isAvailable && !isCompleted;
+  const statusLabel = isCompleted
+    ? 'Completada'
+    : isLocked
+      ? 'Bloqueada'
+      : isNextTask
+        ? 'Próxima actividad'
+        : 'Disponible';
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onClick();
+  };
 
   return (
     <motion.div
@@ -116,13 +131,17 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
           ${isNextTask ? 'ring-4 ring-yellow-300 ring-opacity-75' : ''}
           no-select timeline-interactive
         `}
-        onClick={isAvailable && !isCompleted ? onClick : undefined}
+        onClick={isInteractive ? onClick : undefined}
+        onKeyDown={isInteractive ? handleKeyDown : undefined}
+        role={isInteractive ? 'button' : undefined}
+        tabIndex={isInteractive ? 0 : undefined}
+        aria-label={isInteractive ? `${task.name}. ${statusLabel}` : undefined}
         style={{
           filter: isLocked ? 'grayscale(100%)' : 'none',
         }}
       >
         {/* Emoji del personaje - GIGANTE */}
-        <div className="text-8xl transform scale-110">
+        <div className="text-8xl transform scale-110" aria-hidden="true">
           <IconDisplay icon={task.emoji || colors.emoji} size={96} />
         </div>
 
@@ -177,6 +196,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
               isCompleted ? 'text-gray-600' : 'text-gray-800'
             }`}>
               {task.name}
+              <span className="sr-only"> — {statusLabel}</span>
             </div>
 
             {/* Información de horario */}
@@ -195,10 +215,14 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
 
             {/* Estrellas de dificultad */}
             {task.coins && (
-              <div className="flex justify-center gap-1 mt-2">
+              <div
+                className="flex justify-center gap-1 mt-2"
+                aria-label={`${task.coins} de 3 estrellas`}
+              >
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <span 
-                    key={i} 
+                  <span
+                    key={i}
+                    aria-hidden="true"
                     className={`text-2xl ${i < (task.coins || 0) ? 'opacity-100' : 'opacity-30'}`}
                   >
                     ⭐
@@ -212,6 +236,8 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
         {/* Botón Start/Done */}
         {isAvailable && !isCompleted && (
           <motion.button
+            type="button"
+            aria-label={`Empezar ${task.name}`}
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             whileHover={{ scale: 1.15 }}
@@ -256,16 +282,12 @@ export const TimelineView: FC = () => {
   const totalCoins = userStats?.availableCoins || userStats?.totalCoins || 0;
 
   // Tareas con estado de completado
-  const tasksWithCompletionStatus = useMemo(() => {
-    return taskState.filteredTasks.map(task => ({
-      ...task,
-      completed: taskState.todayProgress[task.id]?.completed || false
-    }));
-  }, [taskState.filteredTasks, taskState.todayProgress]);
+  const tasksWithCompletionStatus = taskState.tasksWithCompleted;
+
+  const now = useNow();
 
   // Encontrar la próxima actividad según la hora del día
   const findNextAvailableTask = useMemo(() => {
-    const now = new Date();
     const currentTimeString = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
     
     // Filtrar tareas que tienen horario definido
@@ -305,10 +327,10 @@ export const TimelineView: FC = () => {
     }
     
     return nextTask;
-  }, [tasksWithCompletionStatus]);
+  }, [tasksWithCompletionStatus, now]);
 
   // Auto-scroll a la próxima tarea disponible
-  const scrollToNextTask = () => {
+  const scrollToNextTask = useCallback(() => {
     const nextTask = findNextAvailableTask;
     if (nextTask && taskRefs.current[nextTask.id]) {
       const element = taskRefs.current[nextTask.id];
@@ -321,7 +343,7 @@ export const TimelineView: FC = () => {
         });
       }
     }
-  };
+  }, [findNextAvailableTask]);
 
   // Auto-scroll al montar el componente (primera carga)
   useEffect(() => {
@@ -339,10 +361,9 @@ export const TimelineView: FC = () => {
       // Forzar re-cálculo de la próxima tarea
       scrollToNextTask();
     }, 60000); // Cada minuto
-    
+
     return () => clearInterval(interval);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [scrollToNextTask]);
 
   // Auto-scroll después de completar una tarea
   useEffect(() => {
@@ -407,8 +428,8 @@ export const TimelineView: FC = () => {
   if (taskState.loading) {
     return (
       <div className="h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="text-6xl mb-4">⏳</div>
+        <div className="text-center" role="status" aria-live="polite">
+          <div className="text-6xl mb-4" aria-hidden="true">⏳</div>
           <div className="text-xl text-gray-600">Cargando rutinas...</div>
         </div>
       </div>
@@ -425,29 +446,34 @@ export const TimelineView: FC = () => {
       >
         <div className="flex items-center justify-between max-w-md mx-auto">
           {/* Avatar */}
-          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-purple-300 to-pink-300 border-4 border-white shadow-lg overflow-hidden">
+          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-purple-300 to-pink-300 border-4 border-white shadow-lg overflow-hidden" aria-hidden="true">
             <div className="w-full h-full flex items-center justify-center text-3xl">
               👤
             </div>
           </div>
 
           {/* Monedas */}
-          <motion.div 
+          <motion.div
             className="flex items-center gap-2 bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full px-6 py-3 shadow-lg"
             whileHover={{ scale: 1.05 }}
+            role="status"
+            aria-live="polite"
+            aria-label={`${totalCoins} monedas`}
           >
-            <div className="text-3xl font-black text-white">
+            <div className="text-3xl font-black text-white" aria-hidden="true">
               {totalCoins} 🔥
             </div>
           </motion.div>
 
           {/* Botón para volver a Cards View */}
           <motion.button
+            type="button"
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             onClick={() => navigate('/')}
             className="p-3 bg-purple-500 rounded-full shadow-lg hover:bg-purple-600 transition-colors"
             title="Ver como Tarjetas"
+            aria-label="Ver como Tarjetas"
           >
             <LayoutGrid size={24} className="text-white" />
           </motion.button>
@@ -508,25 +534,31 @@ export const TimelineView: FC = () => {
       >
         <div className="flex justify-around items-center max-w-md mx-auto">
           <motion.button
+            type="button"
+            aria-label="Inicio"
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             className="p-4"
           >
-            <Home size={32} className="text-gray-700" />
+            <Home size={32} className="text-gray-700" aria-hidden="true" />
           </motion.button>
           <motion.button
+            type="button"
+            aria-label="Estadísticas"
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             className="p-4"
           >
-            <BarChart3 size={32} className="text-gray-400" />
+            <BarChart3 size={32} className="text-gray-400" aria-hidden="true" />
           </motion.button>
           <motion.button
+            type="button"
+            aria-label="Favoritos"
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             className="p-4"
           >
-            <Star size={32} className="text-gray-400" />
+            <Star size={32} className="text-gray-400" aria-hidden="true" />
           </motion.button>
         </div>
       </motion.div>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import type { FC, ReactNode } from 'react';
 import {
   DndContext,
@@ -46,14 +46,14 @@ const GridContent: FC<{
   items: Task[];
   displayItems: Task[];
   isAvailableMap: Map<string, boolean>;
-  onTaskClick: (taskId: string) => void;
+  getTaskClickHandler: (taskId: string) => () => void;
   variant: 'routine' | 'incentive';
   droppableId?: string;
   rouletteTaskId?: string | null;
   rouletteMultiplier?: number;
   rouletteCompleted?: boolean;
   prefixElement?: ReactNode;
-}> = ({ items, displayItems, isAvailableMap, onTaskClick, variant, droppableId, rouletteTaskId, rouletteMultiplier, rouletteCompleted, prefixElement }) => {
+}> = ({ items, displayItems, isAvailableMap, getTaskClickHandler, variant, droppableId, rouletteTaskId, rouletteMultiplier, rouletteCompleted, prefixElement }) => {
   const { setNodeRef } = useDroppable({ id: droppableId || variant });
 
   return (
@@ -84,7 +84,7 @@ const GridContent: FC<{
               task={task}
               isAvailable={isAvailableMap.get(task.id) ?? true}
               isOverdue={false}
-              onClick={() => onTaskClick(task.id)}
+              onClick={getTaskClickHandler(task.id)}
               index={index}
               variant={variant}
               rouletteMultiplier={isRoulette ? (rouletteMultiplier || 3) : undefined}
@@ -114,6 +114,21 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
   const isReorderingRef = useRef(false);
   // Prevents useEffect from resetting items while a drag is in progress
   const isDraggingRef = useRef(false);
+
+  // Handlers de click estables por task.id: el padre recrea `onTaskClick` en
+  // cada render, así que se lee vía ref y la identidad del handler no cambia.
+  const onTaskClickRef = useRef(onTaskClick);
+  onTaskClickRef.current = onTaskClick;
+  const clickHandlersRef = useRef(new Map<string, () => void>());
+
+  const getTaskClickHandler = useCallback((taskId: string) => {
+    let handler = clickHandlersRef.current.get(taskId);
+    if (!handler) {
+      handler = () => onTaskClickRef.current(taskId);
+      clickHandlersRef.current.set(taskId, handler);
+    }
+    return handler;
+  }, []);
 
   // Configurar sensores para drag and drop
   const sensors = useSensors(
@@ -197,7 +212,7 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
         items={items}
         displayItems={displayItems}
         isAvailableMap={isAvailableMap}
-        onTaskClick={onTaskClick}
+        getTaskClickHandler={getTaskClickHandler}
         variant={variant}
         droppableId={droppableId}
         rouletteTaskId={rouletteTaskId}
@@ -220,7 +235,7 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
         items={items}
         displayItems={displayItems}
         isAvailableMap={isAvailableMap}
-        onTaskClick={onTaskClick}
+        getTaskClickHandler={getTaskClickHandler}
         variant={variant}
         droppableId={droppableId}
         rouletteTaskId={rouletteTaskId}

@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authClient } from '../core/services/auth-client';
+import { apiFetch } from '../services/apiFetch';
+import { ApiError } from '../core/services/api.service';
+import { FAMILY_PATH } from '../context/FamilyContext';
 
 export function SignupView() {
   const navigate = useNavigate();
@@ -31,17 +34,13 @@ export function SignupView() {
       // /api/family sits behind the shared API key (server.ts mounts apiKeyAuth
       // before it). Without the header this returns 401, never 404, so every
       // slug looked "taken" and the signup button stayed disabled.
-      const res = await fetch(`/api/family/${encodeURIComponent(form.slug)}`, {
-        headers: { 'X-API-Key': import.meta.env.VITE_API_KEY || '' },
-      });
-      // Only these two statuses carry a real answer. Anything else (401 from a
-      // missing key, 5xx, a proxy error) means "unknown" — treat it as null so
-      // the form stays usable instead of silently claiming the slug is taken.
-      if (res.status === 404) setSlugAvailable(true);
-      else if (res.ok) setSlugAvailable(false);
-      else setSlugAvailable(null);
-    } catch {
-      setSlugAvailable(null);
+      await apiFetch(`${FAMILY_PATH}/${encodeURIComponent(form.slug)}`);
+      setSlugAvailable(false);
+    } catch (err) {
+      // Only 404 and 2xx carry a real answer. Anything else (401 from a missing
+      // key, 5xx, a proxy error) means "unknown" — treat it as null so the form
+      // stays usable instead of silently claiming the slug is taken.
+      setSlugAvailable(err instanceof ApiError && err.status === 404 ? true : null);
     } finally {
       setCheckingSlug(false);
     }

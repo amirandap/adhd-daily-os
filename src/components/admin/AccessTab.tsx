@@ -105,13 +105,13 @@ export function AccessTab() {
   };
 
   if (loading) {
-    return <div className="text-center text-gray-400 py-12 text-lg">⏳ Cargando...</div>;
+    return <div role="status" aria-live="polite" className="text-center text-gray-400 py-12 text-lg">⏳ Cargando...</div>;
   }
 
   if (error) {
     return (
-      <div className="bg-red-50 text-red-600 rounded-xl py-3 px-4 text-sm">
-        {error}
+      <div role="alert" className="bg-red-50 text-red-600 rounded-xl py-3 px-4 text-sm">
+        ⚠️ {error}
       </div>
     );
   }
@@ -132,7 +132,7 @@ export function AccessTab() {
           {children.map(child => (
             <div key={child.id} className="bg-white border border-gray-200 rounded-2xl p-4">
               <div className="flex items-center gap-3">
-                <span className="text-3xl">{child.avatarEmoji || '🧒'}</span>
+                <span className="text-3xl" aria-hidden="true">{child.avatarEmoji || '🧒'}</span>
                 <div className="flex-1">
                   <div className="font-semibold text-gray-800">{child.name}</div>
                   <div className="text-xs text-gray-400">
@@ -142,7 +142,9 @@ export function AccessTab() {
                 </div>
                 {editingUserId !== child.id && (
                   <button
+                    type="button"
                     onClick={() => startEdit(child.id)}
+                    aria-label={`${child.hasPin ? 'Cambiar' : 'Crear'} PIN de ${child.name}`}
                     className="px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-sm font-semibold hover:bg-indigo-100 transition-colors"
                   >
                     {child.hasPin ? 'Cambiar PIN' : 'Crear PIN'}
@@ -160,17 +162,21 @@ export function AccessTab() {
                     value={newPin}
                     onChange={e => setNewPin(e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH))}
                     placeholder="4 dígitos"
+                    aria-label={`Nuevo PIN de ${child.name}, 4 dígitos`}
                     className="w-32 border border-gray-200 rounded-xl px-4 py-2 text-lg tracking-widest text-center focus:outline-none focus:ring-2 focus:ring-indigo-400"
                   />
                   <div className="flex gap-2">
                     <button
+                      type="button"
                       onClick={() => savePin(child.id)}
                       disabled={newPin.length !== PIN_LENGTH || savingPin}
+                      aria-label={`Guardar PIN de ${child.name}`}
                       className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors disabled:opacity-40"
                     >
                       {savingPin ? '⏳' : 'Guardar'}
                     </button>
                     <button
+                      type="button"
                       onClick={() => { setEditingUserId(null); setNewPin(''); }}
                       className="px-4 py-2 rounded-xl bg-gray-100 text-gray-600 text-sm font-semibold hover:bg-gray-200 transition-colors"
                     >
@@ -182,7 +188,7 @@ export function AccessTab() {
             </div>
           ))}
         </div>
-        {pinFeedback && <p className="mt-3 text-sm">{pinFeedback}</p>}
+        {pinFeedback && <p role="status" aria-live="polite" className="mt-3 text-sm">{pinFeedback}</p>}
       </section>
 
       {/* ─── Active sessions ───────────────────────────────────────── */}
@@ -191,7 +197,9 @@ export function AccessTab() {
           <h3 className="text-lg font-bold text-gray-800">📱 Sesiones activas</h3>
           {sessions.length > 0 && (
             <button
+              type="button"
               onClick={revokeAll}
+              aria-label="Cerrar todas las sesiones activas"
               className="px-3 py-1.5 rounded-xl bg-red-50 text-red-600 text-xs font-semibold hover:bg-red-100 transition-colors"
             >
               Cerrar todas
@@ -208,7 +216,7 @@ export function AccessTab() {
           <div className="space-y-3">
             {sessions.map(s => (
               <div key={s.id} className="bg-white border border-gray-200 rounded-2xl p-4 flex items-center gap-3">
-                <span className="text-2xl">{s.avatarEmoji || '🧒'}</span>
+                <span className="text-2xl" aria-hidden="true">{s.avatarEmoji || '🧒'}</span>
                 <div className="flex-1 min-w-0">
                   <div className="font-semibold text-gray-800">{s.childName}</div>
                   <div className="text-xs text-gray-400 truncate">
@@ -219,7 +227,9 @@ export function AccessTab() {
                   )}
                 </div>
                 <button
+                  type="button"
                   onClick={() => revokeOne(s.id)}
+                  aria-label={`Cerrar sesión de ${s.childName}`}
                   className="px-4 py-2 rounded-xl bg-red-50 text-red-600 text-sm font-semibold hover:bg-red-100 transition-colors flex-shrink-0"
                 >
                   Cerrar

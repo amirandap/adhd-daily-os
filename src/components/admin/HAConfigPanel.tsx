@@ -1,8 +1,20 @@
 import { useState, useEffect } from 'react';
 import { Home, CheckCircle, XCircle, Loader2, Clock } from 'lucide-react';
 import { useHomeAssistantConfig } from '../../hooks/useHomeAssistantConfig';
-import { environment } from '../../core/config/environment';
+import { apiFetch } from '../../services/apiFetch';
+import { Logger } from '../../utils/logger';
 import { useTaskDeadlineEnforcement, useSetTaskDeadlineEnforcement } from '../../hooks/reactQuery';
+
+const HA_ENV_URLS_PATH = '/api/monitoring/homeassistant/env-urls';
+const SETTINGS_PATH = '/api/settings';
+
+type HaNetworkMode = 'internal' | 'external' | 'auto';
+
+interface Settings {
+  whatsappEnabled: boolean;
+  haNetworkMode: HaNetworkMode;
+  enforceTaskDeadline: boolean;
+}
 
 // ─── Home Assistant Config Panel ─────────────────────────────────────────────
 
@@ -19,11 +31,11 @@ export function HAConfigPanel() {
   const suggestedUrl = envUrls?.internalUrl || envUrls?.externalUrl || null;
 
   useEffect(() => {
-    fetch(`${environment.apiUrl}/api/monitoring/homeassistant/env-urls`, {
-      headers: { 'x-api-key': import.meta.env.VITE_API_KEY || '' },
-    })
-      .then(r => r.json())
-      .then((d: { internalUrl: string | null; externalUrl: string | null; token: string | null }) => {
+    apiFetch<{ internalUrl: string | null; externalUrl: string | null; token: string | null }>(
+      HA_ENV_URLS_PATH,
+      { retries: 1 },
+    )
+      .then(d => {
         setEnvUrls(d);
         // Auto-apply if browser config is blank or still has the old homeassistant.local default
         const url = d.internalUrl || d.externalUrl;
@@ -36,71 +48,55 @@ export function HAConfigPanel() {
           }
         }
       })
-      .catch(() => {/* silently ignore */});
+      .catch((err: unknown) => Logger.warn('No se pudieron leer las URLs de HA del servidor', err));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ─── Server-side HA network mode ─────────────────────────────────────────
-  const [haNetworkMode, setHaNetworkMode] = useState<'internal' | 'external' | 'auto' | null>(null);
+  // ─── Server-side settings (HA network mode + WhatsApp scheduler) ─────────
+  const [settings, setSettings] = useState<Settings | null>(null);
   const [haModeLoading, setHaModeLoading] = useState(false);
+  const [waLoading, setWaLoading] = useState(false);
+  const [waError, setWaError] = useState<string | null>(null);
+
+  const haNetworkMode = settings?.haNetworkMode ?? null;
+  const waEnabled = settings ? settings.whatsappEnabled : null;
 
   useEffect(() => {
-    fetch(`${environment.apiUrl}/api/monitoring/homeassistant/network-mode`, {
-      headers: { 'x-api-key': import.meta.env.VITE_API_KEY || '' },
-    })
-      .then(r => r.json())
-      .then((d: { networkMode: 'internal' | 'external' | 'auto' }) => setHaNetworkMode(d.networkMode))
-      .catch(() => {/* silently ignore */});
+    apiFetch<Settings>(SETTINGS_PATH, { retries: 1 })
+      .then(setSettings)
+      .catch((err: unknown) => {
+        Logger.warn('No se pudo leer la configuración del servidor', err);
+        setWaError('No se pudo leer el estado');
+      });
   }, []);
 
-  const changeHaNetworkMode = async (mode: 'internal' | 'external' | 'auto') => {
+  const changeHaNetworkMode = async (mode: HaNetworkMode) => {
     setHaModeLoading(true);
     try {
-      await fetch(`${environment.apiUrl}/api/monitoring/homeassistant/network-mode`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': import.meta.env.VITE_API_KEY || '',
-        },
-        body: JSON.stringify({ mode }),
+      const next = await apiFetch<Settings>(SETTINGS_PATH, {
+        method: 'PATCH',
+        body: JSON.stringify({ haNetworkMode: mode }),
       });
-      setHaNetworkMode(mode);
+      setSettings(next);
+    } catch (err: unknown) {
+      Logger.error('No se pudo cambiar el modo de red de HA', err);
     } finally {
       setHaModeLoading(false);
     }
   };
-
-  // ─── WhatsApp Scheduler toggle ────────────────────────────────────────────
-  const [waEnabled, setWaEnabled] = useState<boolean | null>(null);
-  const [waLoading, setWaLoading] = useState(false);
-  const [waError, setWaError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch(`${environment.apiUrl}/api/supermercado/stages/scheduler-config`, {
-      headers: { 'x-api-key': import.meta.env.VITE_API_KEY || '' },
-    })
-      .then(r => r.json())
-      .then((d: { whatsappEnabled: boolean }) => setWaEnabled(d.whatsappEnabled))
-      .catch(() => setWaError('No se pudo leer el estado'));
-  }, []);
 
   const toggleWhatsapp = async () => {
     if (waEnabled === null) return;
     setWaLoading(true);
     setWaError(null);
     try {
-      const next = !waEnabled;
-      const res = await fetch(`${environment.apiUrl}/api/supermercado/stages/scheduler-config`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': import.meta.env.VITE_API_KEY || '',
-        },
-        body: JSON.stringify({ whatsappEnabled: next }),
+      const next = await apiFetch<Settings>(SETTINGS_PATH, {
+        method: 'PATCH',
+        body: JSON.stringify({ whatsappEnabled: !waEnabled }),
       });
-      if (!res.ok) throw new Error(`Error ${res.status}`);
-      setWaEnabled(next);
+      setSettings(next);
     } catch (e) {
+      Logger.error('No se pudo cambiar el scheduler de WhatsApp', e);
       setWaError(e instanceof Error ? e.message : 'Error');
     } finally {
       setWaLoading(false);

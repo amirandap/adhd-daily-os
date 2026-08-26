@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useTasks, useRewards, useRewardCategories, useTaskCategories } from '../hooks/reactQuery';
 import { AccessTab } from './admin/AccessTab';
 import { CastigosTab } from './admin/CastigosTab';
+import { ConsistencyTab } from './admin/ConsistencyTab';
 import { HAConfigPanel } from './admin/HAConfigPanel';
 import { ActivityHistoryPanel } from './admin/ActivityHistoryPanel';
 import { TasksAdminSection } from './admin/TasksAdminSection';
@@ -13,7 +14,7 @@ interface AdminPanelProps {
 }
 
 const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
-  const [activeTab, setActiveTab] = useState<'tasks' | 'rewards' | 'categories' | 'config' | 'history' | 'castigos' | 'access'>('tasks');
+  const [activeTab, setActiveTab] = useState<'tasks' | 'rewards' | 'categories' | 'config' | 'history' | 'castigos' | 'access' | 'consistency'>('tasks');
 
   // ─── React Query: single source of truth ────────────────────────────
   const { data: tasks = [], isLoading: loadingTasks } = useTasks();
@@ -108,6 +109,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
               📜 Historial
             </button>
             <button
+              onClick={() => setActiveTab('consistency')}
+              className={`px-4 py-3 font-medium border-b-2 transition-colors ${
+                activeTab === 'consistency'
+                  ? 'border-emerald-600 text-emerald-600'
+                  : 'border-transparent text-gray-600 hover:text-gray-800'
+              }`}
+            >
+              📈 Constancia
+            </button>
+            <button
               onClick={() => setActiveTab('castigos')}
               className={`px-4 py-3 font-medium border-b-2 transition-colors ${
                 activeTab === 'castigos'
@@ -158,6 +169,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
           {activeTab === 'history' && <ActivityHistoryPanel />}
 
           {/* CASTIGOS TAB */}
+          {activeTab === 'consistency' && <ConsistencyTab />}
+
           {activeTab === 'castigos' && <CastigosTab />}
 
           {activeTab === 'access' && <AccessTab />}

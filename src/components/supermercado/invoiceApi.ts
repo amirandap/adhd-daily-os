@@ -1,21 +1,15 @@
-import { environment } from '../../core/config/environment';
+import { API_BASE_URL, API_KEY, apiFetch as sharedApiFetch, apiFetchBlob, type ApiFetchOptions } from '../../services/apiFetch';
 
 // ─── API ─────────────────────────────────────────────────────────────────────
 
-export const API_BASE = `${environment.apiUrl}/api/supermercado/invoices`;
-export const apiKey = import.meta.env.VITE_API_KEY || '';
+export const INVOICES_PATH = '/api/supermercado/invoices';
+export const API_BASE = `${API_BASE_URL}${INVOICES_PATH}`;
+export const apiKey = API_KEY;
 
-export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      'X-API-Key': apiKey,
-      ...(options.headers || {}),
-    },
-  });
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(body || `HTTP ${res.status}`);
-  }
-  return res.json() as Promise<T>;
+export function apiFetch<T = unknown>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+  return sharedApiFetch<T>(`${INVOICES_PATH}${path}`, options);
+}
+
+export function apiFetchInvoiceBlob(path: string, options: ApiFetchOptions = {}): Promise<Blob> {
+  return apiFetchBlob(`${INVOICES_PATH}${path}`, options);
 }

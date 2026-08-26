@@ -114,29 +114,33 @@ export function TasksAdminSection() {
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-xl font-semibold text-gray-800">📋 Gestión de Tareas</h2>
         <button
+          type="button"
           onClick={() => setShowCreateTaskModal(true)}
           className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2"
         >
-          <Plus size={20} />
+          <Plus size={20} aria-hidden="true" />
           Nueva Tarea
         </button>
       </div>
 
       {/* Barra de búsqueda */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} aria-hidden="true" />
         <input
           type="text"
           value={taskSearchText}
           onChange={(e) => setTaskSearchText(e.target.value)}
           placeholder="Buscar por nombre o descripción..."
+          aria-label="Buscar tareas por nombre o descripción"
           className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
         />
       </div>
 
       {/* Pills de Filtro por Tipo de Tarea (Rutinas/Incentivos) */}
-      <div className="flex gap-2 flex-wrap mb-3">
+      <div className="flex gap-2 flex-wrap mb-3" role="group" aria-label="Filtrar por tipo de tarea">
         <button
+          type="button"
+          aria-pressed={taskTypeFilter === 'all'}
           onClick={() => setTaskTypeFilter('all')}
           className={`px-4 py-2 rounded-full text-sm font-semibold transition-all shadow-sm ${
             taskTypeFilter === 'all'
@@ -147,6 +151,8 @@ export function TasksAdminSection() {
           📚 Todas ({tasks.length})
         </button>
         <button
+          type="button"
+          aria-pressed={taskTypeFilter === 'rutinas'}
           onClick={() => setTaskTypeFilter('rutinas')}
           className={`px-4 py-2 rounded-full text-sm font-semibold transition-all shadow-sm ${
             taskTypeFilter === 'rutinas'
@@ -157,6 +163,8 @@ export function TasksAdminSection() {
           🌅 Rutinas Diarias ({tasks.filter(t => (t.taskTypeId || 'rutinas') === 'rutinas').length})
         </button>
         <button
+          type="button"
+          aria-pressed={taskTypeFilter === 'incentivos'}
           onClick={() => setTaskTypeFilter('incentivos')}
           className={`px-4 py-2 rounded-full text-sm font-semibold transition-all shadow-sm ${
             taskTypeFilter === 'incentivos'
@@ -169,8 +177,10 @@ export function TasksAdminSection() {
       </div>
 
       {/* Pills de Filtro por Habilidad */}
-      <div className="flex gap-2 flex-wrap mb-4">
+      <div className="flex gap-2 flex-wrap mb-4" role="group" aria-label="Filtrar por habilidad">
         <button
+          type="button"
+          aria-pressed={taskSkillFilter === 'all'}
           onClick={() => setTaskSkillFilter('all')}
           className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
             taskSkillFilter === 'all'
@@ -186,6 +196,8 @@ export function TasksAdminSection() {
           return (
             <button
               key={skill}
+              type="button"
+              aria-pressed={taskSkillFilter === skill}
               onClick={() => setTaskSkillFilter(skill || '')}
               className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
                 taskSkillFilter === skill
@@ -211,8 +223,9 @@ export function TasksAdminSection() {
             <div className="space-y-3">
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Emoji</label>
+                  <label htmlFor="task-edit-emoji" className="block text-sm font-medium text-gray-700 mb-1">Emoji</label>
                   <input
+                    id="task-edit-emoji"
                     type="text"
                     value={editForm.emoji}
                     onChange={(e) => setEditForm({ ...editForm, emoji: e.target.value })}
@@ -221,8 +234,9 @@ export function TasksAdminSection() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Tarea</label>
+                  <label htmlFor="task-edit-type" className="block text-sm font-medium text-gray-700 mb-1">Tipo de Tarea</label>
                   <select
+                    id="task-edit-type"
                     value={editForm.categoryId || 'rutinas'}
                     onChange={(e) => setEditForm({ ...editForm, categoryId: e.target.value })}
                     className="w-full border border-gray-300 rounded px-3 py-2"
@@ -235,8 +249,9 @@ export function TasksAdminSection() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Habilidad</label>
+                  <label htmlFor="task-edit-skill" className="block text-sm font-medium text-gray-700 mb-1">Habilidad</label>
                   <select
+                    id="task-edit-skill"
                     value={editForm.skill}
                     onChange={(e) => setEditForm({ ...editForm, skill: e.target.value })}
                     className="w-full border border-gray-300 rounded px-3 py-2"
@@ -256,8 +271,9 @@ export function TasksAdminSection() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
+                <label htmlFor="task-edit-name" className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
                 <input
+                  id="task-edit-name"
                   type="text"
                   value={editForm.name}
                   onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
@@ -266,8 +282,9 @@ export function TasksAdminSection() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
+                <label htmlFor="task-edit-description" className="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
                 <textarea
+                  id="task-edit-description"
                   value={editForm.description}
                   onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
                   className="w-full border border-gray-300 rounded px-3 py-2"
@@ -277,8 +294,9 @@ export function TasksAdminSection() {
 
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Monedas 🪙</label>
+                  <label htmlFor="task-edit-coins" className="block text-sm font-medium text-gray-700 mb-1">Monedas 🪙</label>
                   <input
+                    id="task-edit-coins"
                     type="number"
                     value={editForm.coins}
                     onChange={(e) => setEditForm({ ...editForm, coins: parseInt(e.target.value) })}
@@ -288,8 +306,9 @@ export function TasksAdminSection() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Hora Inicio</label>
+                  <label htmlFor="task-edit-start" className="block text-sm font-medium text-gray-700 mb-1">Hora Inicio</label>
                   <input
+                    id="task-edit-start"
                     type="time"
                     value={editForm.startTime}
                     onChange={(e) => setEditForm({ ...editForm, startTime: e.target.value })}
@@ -297,8 +316,9 @@ export function TasksAdminSection() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Hora Fin</label>
+                  <label htmlFor="task-edit-end" className="block text-sm font-medium text-gray-700 mb-1">Hora Fin</label>
                   <input
+                    id="task-edit-end"
                     type="time"
                     value={editForm.endTime}
                     onChange={(e) => setEditForm({ ...editForm, endTime: e.target.value })}
@@ -309,20 +329,22 @@ export function TasksAdminSection() {
 
               <div className="flex gap-2 justify-end">
                 <button
+                  type="button"
                   onClick={() => {
                     setEditingId(null);
                     setEditForm({});
                   }}
                   className="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors flex items-center gap-2"
                 >
-                  <X size={16} />
+                  <X size={16} aria-hidden="true" />
                   Cancelar
                 </button>
                 <button
+                  type="button"
                   onClick={() => saveTask(task.id)}
                   className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700 transition-colors flex items-center gap-2"
                 >
-                  <Save size={16} />
+                  <Save size={16} aria-hidden="true" />
                   Guardar
                 </button>
               </div>
@@ -331,7 +353,7 @@ export function TasksAdminSection() {
             // VIEW MODE
             <div className="flex items-start justify-between">
               <div className="flex items-start gap-4">
-                <div className="text-4xl">{task.emoji}</div>
+                <div className="text-4xl" aria-hidden="true">{task.emoji}</div>
                 <div>
                   <h3 className="font-semibold text-lg text-gray-800">{task.name}</h3>
                   <p className="text-sm text-gray-600 mb-2">{task.description}</p>
@@ -352,18 +374,22 @@ export function TasksAdminSection() {
               </div>
               <div className="flex gap-2">
                 <button
+                  type="button"
                   onClick={() => startEditTask(task)}
                   className="p-2 text-blue-600 hover:bg-blue-50 rounded transition-colors"
                   title="Editar"
+                  aria-label={`Editar tarea ${task.name}`}
                 >
-                  <Edit2 size={18} />
+                  <Edit2 size={18} aria-hidden="true" />
                 </button>
                 <button
+                  type="button"
                   onClick={() => deleteTask(task.id)}
                   className="p-2 text-red-600 hover:bg-red-50 rounded transition-colors"
                   title="Eliminar"
+                  aria-label={`Eliminar tarea ${task.name}`}
                 >
-                  <Trash2 size={18} />
+                  <Trash2 size={18} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -373,7 +399,7 @@ export function TasksAdminSection() {
 
       {searchedTasks.length === 0 && tasks.length > 0 && (
         <div className="text-center py-12 bg-white rounded-lg border-2 border-dashed border-gray-300">
-          <div className="text-4xl mb-2">🔍</div>
+          <div className="text-4xl mb-2" aria-hidden="true">🔍</div>
           <p className="text-gray-600">
             {taskSearchText
               ? 'No se encontraron tareas con ese criterio de búsqueda'
@@ -381,6 +407,7 @@ export function TasksAdminSection() {
             }
           </p>
           <button
+            type="button"
             onClick={() => {
               setTaskSkillFilter('all');
               setTaskSearchText('');
@@ -394,9 +421,10 @@ export function TasksAdminSection() {
 
       {tasks.length === 0 && (
         <div className="text-center py-12 bg-white rounded-lg border-2 border-dashed border-gray-300">
-          <div className="text-4xl mb-2">📋</div>
+          <div className="text-4xl mb-2" aria-hidden="true">📋</div>
           <p className="text-gray-600">No hay tareas configuradas</p>
           <button
+            type="button"
             onClick={() => setShowCreateTaskModal(true)}
             className="mt-4 bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition-colors"
           >
