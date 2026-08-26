@@ -141,8 +141,8 @@ const getVariantStyles = (variant: CardVariant) => {
     incentive: {
       iconDisplaySize: 36,
       titleSize: '0.75rem',               // fixed 12px — legible in compact 4-col grid
-      buttonSize: 'clamp(1.6rem, 4.5vw, 2.5rem)',
-      coinTextSize: '34',
+      buttonSize: 'clamp(2rem, 5.5vw, 2.8rem)',
+      coinTextSize: '38',
     }
   };
   return styles[variant];
@@ -462,10 +462,10 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
                 </g>
                 <ellipse cx="33" cy="22" rx="16" ry="6" fill="white" opacity=".45"/>
                 <text x="50" y="66" textAnchor="middle" fontFamily="ui-sans-serif,system-ui"
-                  fontWeight="800" fontSize={variantStyles.coinTextSize} fill="#6b7280" opacity=".85">{task.coins}</text>
+                  fontWeight="800" fontSize={variantStyles.coinTextSize} fill="#374151" opacity=".9">{task.coins}</text>
                 <text x="50" y="65" textAnchor="middle" fontFamily="ui-sans-serif,system-ui"
-                  fontWeight="900" fontSize={variantStyles.coinTextSize} fill="#c7ccd3"
-                  filter={`url(#em-${task.id})`}>{task.coins}</text>
+                  fontWeight="900" fontSize={variantStyles.coinTextSize} fill="#ffffff"
+                  opacity=".4" filter={`url(#em-${task.id})`}>{task.coins}</text>
               </svg>
             </motion.div>
           )}
@@ -487,7 +487,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
         <IconDisplay
           icon={task.emoji}
           category={task.skillId}
-          size={64}
+          size={variantStyles.iconDisplaySize + 16}
           entityType="task"
         />
 
@@ -562,10 +562,10 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
                 </g>
                 <ellipse cx="33" cy="22" rx="16" ry="6" fill="white" opacity=".45"/>
                 <text x="50" y="66" textAnchor="middle" fontFamily="ui-sans-serif,system-ui"
-                  fontWeight="800" fontSize="40" fill="#6b7280" opacity=".85">{task.coins}</text>
+                  fontWeight="800" fontSize={variantStyles.coinTextSize} fill="#374151" opacity=".9">{task.coins}</text>
                 <text x="50" y="65" textAnchor="middle" fontFamily="ui-sans-serif,system-ui"
-                  fontWeight="900" fontSize="40" fill="#c7ccd3"
-                  filter={`url(#em-lg-${task.id})`}>{task.coins}</text>
+                  fontWeight="900" fontSize={variantStyles.coinTextSize} fill="#ffffff"
+                  opacity=".4" filter={`url(#em-lg-${task.id})`}>{task.coins}</text>
               </svg>
             </motion.div>
           )}
