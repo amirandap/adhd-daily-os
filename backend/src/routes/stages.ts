@@ -8,27 +8,8 @@
 
 import { Router, Request, Response } from 'express';
 import { pool } from '../services/mysql.js';
-import { getWhatsappEnabledForOrg, setWhatsappEnabledForOrg } from '../services/scheduler.js';
 
 const router = Router();
-
-// ─── GET /scheduler-config ───────────────────────────────────
-router.get('/scheduler-config', async (req: Request, res: Response) => {
-  const organizationId = req.organizationId!;
-  const whatsappEnabled = await getWhatsappEnabledForOrg(organizationId);
-  res.json({ whatsappEnabled });
-});
-
-// ─── PUT /scheduler-config ───────────────────────────────────
-router.put('/scheduler-config', async (req: Request, res: Response) => {
-  const organizationId = req.organizationId!;
-  const { whatsappEnabled } = req.body as { whatsappEnabled?: boolean };
-  if (typeof whatsappEnabled !== 'boolean') {
-    return res.status(400).json({ error: 'whatsappEnabled debe ser boolean' });
-  }
-  await setWhatsappEnabledForOrg(organizationId, whatsappEnabled);
-  res.json({ whatsappEnabled });
-});
 
 // ─── GET /stages ─────────────────────────────────────────────
 router.get('/', async (req: Request, res: Response) => {
@@ -42,23 +23,6 @@ router.get('/', async (req: Request, res: Response) => {
   } catch (err) {
     console.error('[Stages] Error fetching stages:', err);
     res.status(500).json({ error: 'Failed to fetch stages' });
-  }
-});
-
-// ─── GET /stages/:name ───────────────────────────────────────
-router.get('/:name', async (req: Request, res: Response) => {
-  try {
-    const organizationId = req.organizationId!;
-    const [rows] = await pool.execute(
-      `SELECT * FROM supermercado_stages WHERE name = ? AND organization_id = ?`,
-      [req.params.name.toUpperCase(), organizationId]
-    );
-    const list = rows as any[];
-    if (list.length === 0) return res.status(404).json({ error: 'Stage not found' });
-    res.json(list[0]);
-  } catch (err) {
-    console.error('[Stages] Error fetching stage:', err);
-    res.status(500).json({ error: 'Failed to fetch stage' });
   }
 });
 

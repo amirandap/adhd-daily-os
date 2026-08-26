@@ -14,13 +14,8 @@ import { getTodayUTC } from '../utils/dateUtils.js';
 import { mapFields, toSnakeCase } from '../utils/mappers.js';
 import { isDuplicateKeyError } from '../utils/dbErrors.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
-import {
-  runDailyAdjustmentForAllChildren,
-  reloadDynamicPricingScheduler,
-} from '../jobs/dailyPriceAdjustment.js';
-import cron from 'node-cron';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { buildUpdateSet } from '../utils/sqlUpdateBuilder.js';
+import { getConsistencyOverview } from '../services/consistencyService.js';
 
 // Helper to escape single quotes in SQL strings (used when building filterByFormula)
 import { escapeSqlString } from '../services/mysql.js';
@@ -38,132 +33,23 @@ const convertToTask = (
   return { ...task, completed: completedToday };
 };
 
-// ============================================
-// 🪙 DYNAMIC PRICING ENDPOINTS
-// (Defined BEFORE /:id routes so the static paths win the routing match)
-// ============================================
-
-// GET /api/tasks/pricing-config - Get the dynamic pricing config for the current child
-router.get('/pricing-config', asyncHandler(async (req: Request, res: Response) => {
+/**
+ * GET /api/tasks/consistency
+ *
+ * Constancia de cada tarea en la ventana móvil: qué días estaba programada,
+ * cuáles se completaron, el ratio y el bonus que paga hoy ese ritmo.
+ *
+ * Alimenta dos cosas a la vez:
+ *   · La tira de días en la vista de la niña (el progreso se ve de un vistazo,
+ *     sin tener que recordarlo).
+ *   · La lista de "tareas en caída" del panel de papá — lo que antes el cron
+ *     detectaba para moverle el precio solo, ahora se muestra y decide él.
+ *
+ * Ruta estática declarada ANTES que cualquier '/:id' para ganar el match.
+ */
+router.get('/consistency', asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;
-  const [rows] = await pool.execute(
-    `SELECT * FROM dynamic_pricing_config WHERE child_id = ?`,
-    [childId]
-  );
-  const list = rows as any[];
-  if (list.length === 0) {
-    res.status(404).json({ error: 'No pricing config for this child. Run migration add_dynamic_pricing.sql.' });
-    return;
-  }
-  res.json(mapFields<any>({ id: String(list[0].id), fields: list[0] }));
-}));
-
-// PATCH /api/tasks/pricing-config - Update tunable parameters
-// (was PUT — only whatever tunable fields are present in the body get
-// updated, which is PATCH semantics, not full-resource-replacement PUT)
-router.patch('/pricing-config', asyncHandler(async (req: Request, res: Response) => {
-  const childId = req.childId!;
-  const allowed: Record<string, string> = {
-    enabled: 'enabled',
-    rewardsEnabled: 'rewards_enabled',
-    lookbackDays: 'lookback_days',
-    weightCompletion: 'weight_completion',
-    weightDifficulty: 'weight_difficulty',
-    weightRedemption: 'weight_redemption',
-    completionThresholdLow: 'completion_threshold_low',
-    completionThresholdHigh: 'completion_threshold_high',
-    rewardThresholdLow: 'reward_threshold_low',
-    rewardThresholdHigh: 'reward_threshold_high',
-    minMultiplier: 'min_multiplier',
-    maxMultiplier: 'max_multiplier',
-    maxDailyChange: 'max_daily_change',
-    cooldownDays: 'cooldown_days',
-    cooldownStrength: 'cooldown_strength',
-    idleBoostAfterDays: 'idle_boost_after_days',
-    idleBoostStrength: 'idle_boost_strength',
-    cronExpression: 'cron_expression',
-    cronTimezone: 'cron_timezone',
-  };
-
-  if (req.body.cronExpression !== undefined && !cron.validate(String(req.body.cronExpression))) {
-    res.status(400).json({ error: `Invalid cron expression: "${req.body.cronExpression}"` });
-    return;
-  }
-
-  const { sets, vals } = buildUpdateSet(req.body, allowed);
-
-  if (sets.length === 0) {
-    res.status(400).json({ error: 'No valid fields to update' });
-    return;
-  }
-
-  vals.push(childId);
-  await pool.execute(
-    `UPDATE dynamic_pricing_config SET ${sets.join(', ')} WHERE child_id = ?`,
-    vals
-  );
-
-  // Re-register cron jobs in case schedule/timezone/enabled changed
-  reloadDynamicPricingScheduler().catch(err =>
-    console.error('[DynamicPricing] reload failed:', err)
-  );
-
-  res.json({ message: 'Pricing config updated' });
-}));
-
-// POST /api/tasks/pricing/run-now - Manual trigger (parental dashboard)
-router.post('/pricing/run-now', asyncHandler(async (_req: Request, res: Response) => {
-  await runDailyAdjustmentForAllChildren();
-  res.json({ message: 'Dynamic pricing run completed' });
-}));
-
-// ============================================
-// ⏰ TASK DEADLINE ENFORCEMENT (toggle en DB, ver migration
-// add_task_deadline_enforcement.sql). Apagado por defecto: endTime
-// deja de bloquear completar una tarea vencida.
-// ============================================
-
-// GET /api/tasks/deadline-enforcement - Whether endTime blocks completing a task
-router.get('/deadline-enforcement', asyncHandler(async (req: Request, res: Response) => {
-  const childId = req.childId!;
-  const [rows] = await pool.execute(
-    `SELECT enforce_task_deadline FROM task_settings WHERE child_id = ?`,
-    [childId]
-  );
-  const row = (rows as any[])[0];
-  res.json({ enforceTaskDeadline: !!row?.enforce_task_deadline });
-}));
-
-// PUT /api/tasks/deadline-enforcement - Toggle whether endTime blocks completing a task
-router.put('/deadline-enforcement', asyncHandler(async (req: Request, res: Response) => {
-  const childId = req.childId!;
-  const { enforceTaskDeadline } = req.body as { enforceTaskDeadline?: boolean };
-  if (typeof enforceTaskDeadline !== 'boolean') {
-    res.status(400).json({ error: 'enforceTaskDeadline debe ser boolean' });
-    return;
-  }
-  await pool.execute(
-    `INSERT INTO task_settings (child_id, enforce_task_deadline) VALUES (?, ?)
-     ON DUPLICATE KEY UPDATE enforce_task_deadline = VALUES(enforce_task_deadline)`,
-    [childId, enforceTaskDeadline]
-  );
-  res.json({ enforceTaskDeadline });
-}));
-
-// GET /api/tasks/price-history - Latest changes across all tasks (parental view)
-router.get('/price-history', asyncHandler(async (req: Request, res: Response) => {
-  const childId = req.childId!;
-  const limit = Math.min(parseInt(String(req.query.limit ?? '50'), 10) || 50, 500);
-  const [rows] = await pool.execute(
-    `SELECT h.*, t.name AS task_name, t.emoji AS task_emoji
-     FROM task_price_history h
-     LEFT JOIN tasks t ON t.id = h.task_id
-     WHERE h.child_id = ?
-     ORDER BY h.applied_at DESC
-     LIMIT ?`,
-    [childId, limit]
-  );
-  res.json((rows as any[]).map(r => mapFields<any>({ id: String(r.id), fields: r })));
+  res.json(await getConsistencyOverview(childId));
 }));
 
 // GET /api/tasks - Get all tasks (OPTIMIZED: single query for progress)
@@ -347,33 +233,7 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.taskDat
   res.json({ message: 'Task updated successfully' });
 }));
 
-// DELETE /api/tasks/:id - Delete task
-router.delete('/:id', validateParams(schemas.idParam), asyncHandler(async (req: Request, res: Response) => {
-  const childId = req.childId!;
-  const { id } = req.params;
-
-  // Buscar el registro existente
-  const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id, true, childId);
-  if (existing.length === 0) {
-    res.status(404).json({ error: 'Task not found' });
-    return;
-  }
-
-  const recordId = existing[0].id;
-
-  await deleteRecord(TABLES.TASKS, recordId, childId);
-
-  res.json({ message: 'Task deleted successfully' });
-}));
-
 // PATCH /api/tasks/reorder - Reorder tasks (update display_order)
-// Route-shadowing note: this is a literal/static path registered with
-// router.patch(), and there is no router.patch('/:id', ...) registered
-// anywhere in this file (only .get/.put/.delete use '/:id'), so there's no
-// method+path combination under which an earlier ':id' route could ever
-// swallow a PATCH /reorder request — safe regardless of declaration order
-// today. If a PATCH '/:id' route is ever added, it MUST be registered after
-// this one (or exclude 'reorder' explicitly) to keep that safety.
 router.patch('/reorder', asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;
   const { tasks } = req.body;
@@ -407,6 +267,53 @@ router.patch('/reorder', asyncHandler(async (req: Request, res: Response) => {
 
   console.log('✅ Tasks reordered successfully');
   res.json({ message: 'Tasks reordered successfully' });
+}));
+
+// PATCH /api/tasks/:id - Partial task update
+router.patch('/:id', validateParams(schemas.idParam), validateBody(schemas.taskPatch), asyncHandler(async (req: Request, res: Response) => {
+  const childId = req.childId!;
+  const { id } = req.params;
+  const { name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime } = req.body;
+
+  const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id, true, childId);
+  if (existing.length === 0) {
+    res.status(404).json({ error: 'Task not found' });
+    return;
+  }
+
+  const patch: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+  if (name !== undefined) patch.name = name;
+  if (description !== undefined) patch.description = description;
+  if (skill !== undefined) patch.skillId = skill;
+  if (categoryId !== undefined) patch.taskTypeId = categoryId;
+  if (coins !== undefined) patch.coins = coins;
+  if (emoji !== undefined) patch.emoji = emoji;
+  if (startTime !== undefined) patch.startTime = startTime || null;
+  if (endTime !== undefined) patch.endTime = endTime || null;
+  if (bonusTime !== undefined) patch.bonusTime = bonusTime || null;
+
+  await updateRecord(TABLES.TASKS, existing[0].id, toSnakeCase(patch), false, childId);
+
+  res.json({ message: 'Task updated successfully' });
+}));
+
+// DELETE /api/tasks/:id - Delete task
+router.delete('/:id', validateParams(schemas.idParam), asyncHandler(async (req: Request, res: Response) => {
+  const childId = req.childId!;
+  const { id } = req.params;
+
+  // Buscar el registro existente
+  const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id, true, childId);
+  if (existing.length === 0) {
+    res.status(404).json({ error: 'Task not found' });
+    return;
+  }
+
+  const recordId = existing[0].id;
+
+  await deleteRecord(TABLES.TASKS, recordId, childId);
+
+  res.status(204).end();
 }));
 
 export default router;

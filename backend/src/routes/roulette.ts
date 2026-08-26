@@ -6,7 +6,7 @@
  * instead of the normal value.
  *
  * Endpoints:
- *   GET  /api/roulette/today     → current state for today (or null)
+ *   GET  /api/roulette/today     → current state for today (404 if not spun)
  *   POST /api/roulette/spin      → spin the roulette (idempotent for the day)
  *   POST /api/roulette/complete  → complete the chosen task with bonus
  */
@@ -18,6 +18,8 @@ import { getNowUTC, getTodayUTC } from '../utils/dateUtils.js';
 import { validateBody } from '../middleware/validation.js';
 import { toSnakeCase } from '../utils/mappers.js';
 import { bumpStreakOnTaskComplete } from '../utils/streak.js';
+import { strictLimiter } from '../middleware/rateLimiters.js';
+import { ERROR_CODES, apiError, internalError } from '../errors.js';
 
 const router = Router();
 
@@ -67,7 +69,9 @@ async function getTodayEntry(childId: number, date: string): Promise<DailyRoulet
 
 /**
  * GET /api/roulette/today
- * Returns roulette state for today, or null if not spun yet.
+ * 404 ROULETTE_NOT_SPUN if the roulette has not been spun today. Devolvía
+ * `null` con 200, una respuesta que ningún cliente puede tipar como "el
+ * recurso no existe" sin inspeccionar el cuerpo.
  */
 router.get('/today', async (req: Request, res: Response) => {
   try {
@@ -75,12 +79,11 @@ router.get('/today', async (req: Request, res: Response) => {
     const today = getTodayUTC();
     const entry = await getTodayEntry(childId, today);
     if (!entry) {
-      return res.json(null);
+      return apiError(res, 404, ERROR_CODES.ROULETTE_NOT_SPUN, 'Todavía no has girado la ruleta hoy.', { date: today });
     }
     return res.json(rowToState(entry));
   } catch (error) {
-    console.error('Error fetching daily roulette:', error);
-    res.status(500).json({ error: 'Failed to fetch daily roulette' });
+    internalError(res, 'Error fetching daily roulette', error);
   }
 });
 
@@ -89,7 +92,7 @@ router.get('/today', async (req: Request, res: Response) => {
  * Idempotent: if today's entry already exists it is returned unchanged.
  * Otherwise picks a random active incentive task and persists it.
  */
-router.post('/spin', async (req: Request, res: Response) => {
+router.post('/spin', strictLimiter, async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
     const today = getTodayUTC();
@@ -117,9 +120,7 @@ router.post('/spin', async (req: Request, res: Response) => {
     const tasks = taskRows as Array<{ id: string }>;
 
     if (tasks.length === 0) {
-      return res.status(404).json({
-        error: 'No incentive tasks available to spin the roulette',
-      });
+      return apiError(res, 404, ERROR_CODES.NO_INCENTIVE_TASKS_AVAILABLE, 'No hay tareas de incentivo disponibles para girar la ruleta.');
     }
 
     const taskId = tasks[0].id;
@@ -142,12 +143,11 @@ router.post('/spin', async (req: Request, res: Response) => {
 
     const created = await getTodayEntry(childId, today);
     if (!created) {
-      return res.status(500).json({ error: 'Failed to persist roulette spin' });
+      return internalError(res, 'Error spinning roulette', new Error('Failed to persist roulette spin'));
     }
     return res.json(rowToState(created));
   } catch (error) {
-    console.error('Error spinning roulette:', error);
-    res.status(500).json({ error: 'Failed to spin roulette' });
+    internalError(res, 'Error spinning roulette', error);
   }
 });
 
@@ -161,7 +161,7 @@ const completeRouletteSchema = z.object({
  * POST /api/roulette/complete
  * Completes the chosen task with the daily multiplier applied to coins.
  */
-router.post('/complete', validateBody(completeRouletteSchema), async (req: Request, res: Response) => {
+router.post('/complete', strictLimiter, validateBody(completeRouletteSchema), async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
     const today = getTodayUTC();
@@ -173,13 +173,13 @@ router.post('/complete', validateBody(completeRouletteSchema), async (req: Reque
 
     const entry = await getTodayEntry(childId, today);
     if (!entry) {
-      return res.status(400).json({ error: 'No hay ruleta girada para hoy' });
+      return apiError(res, 400, ERROR_CODES.ROULETTE_NOT_SPUN, 'Todavía no has girado la ruleta hoy.', { date: today });
     }
     if (entry.task_id !== taskId) {
-      return res.status(400).json({ error: 'Esta no es la tarea elegida por la ruleta' });
+      return apiError(res, 400, ERROR_CODES.ROULETTE_TASK_MISMATCH, 'Esta no es la tarea elegida por la ruleta.', { expectedTaskId: entry.task_id });
     }
     if (entry.completed_at) {
-      return res.status(409).json({ error: 'Bonus de la ruleta ya conseguido hoy' });
+      return apiError(res, 409, ERROR_CODES.ROULETTE_ALREADY_COMPLETED, 'Ya conseguiste el bonus de la ruleta hoy.');
     }
 
     // SECURITY: never trust a client-supplied coin value — look up the task's
@@ -190,7 +190,7 @@ router.post('/complete', validateBody(completeRouletteSchema), async (req: Reque
     ) as any[];
     const task = (taskRows as any[])[0];
     if (!task) {
-      return res.status(404).json({ error: 'Task not found' });
+      return apiError(res, 404, ERROR_CODES.TASK_NOT_FOUND, 'Esa tarea no existe.');
     }
     const coins = Number(task.coins);
 
@@ -233,14 +233,12 @@ router.post('/complete', validateBody(completeRouletteSchema), async (req: Reque
     }
 
     res.json({
-      message: 'Roulette task completed with bonus',
       coins: totalCoins,
       multiplier,
       coinsRemaining,
     });
   } catch (error) {
-    console.error('Error completing roulette task:', error);
-    res.status(500).json({ error: 'Failed to complete roulette task' });
+    internalError(res, 'Error completing roulette task', error);
   }
 });
 

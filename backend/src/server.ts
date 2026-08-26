@@ -1,15 +1,15 @@
 import 'dotenv/config';
 import express from 'express';
-import type { Request } from 'express';
 import { startSupermercadoScheduler } from './services/scheduler.js';
 import { startDynamicPricingScheduler } from './jobs/dailyPriceAdjustment.js';
 import cors from 'cors';
 import helmet from 'helmet';
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import rateLimit from 'express-rate-limit';
 import cookieParser from 'cookie-parser';
 
 // Import security middleware
 import { apiKeyAuth } from './middleware/auth.js';
+import { rateLimitKey, strictLimiter } from './middleware/rateLimiters.js';
 // @ts-expect-error - no bundled types
 import hpp from 'hpp';
 
@@ -20,15 +20,12 @@ import progressRouter from './routes/progress.js';
 import statsRouter from './routes/stats.js';
 import timelineRouter from './routes/timeline.js';
 import categoriesRouter from './routes/categories.js';
-import rewardCategoriesRouter from './routes/reward-categories.js';
-import taskCategoriesRouter from './routes/task-categories.js';
-import papaRouter from './routes/papa.js';
 import monitoringRouter from './routes/monitoring.js';
 import supermercadoRouter from './routes/supermercado.js';
 import supermercadoVariantsRouter from './routes/supermercado-variants.js';
 import supermercadoInvoicesRouter from './routes/supermercado-invoices.js';
-import recetasRouter from './routes/recetas.js';
 import stagesRouter from './routes/stages.js';
+import settingsRouter from './routes/settings.js';
 import browserSessionsRouter from './routes/browser-sessions.js';
 import rouletteRouter from './routes/roulette.js';
 import { startDailyRouletteReset } from './jobs/dailyRouletteReset.js';
@@ -108,13 +105,6 @@ app.use(cors({
 //
 // 15 min × 3 disp × 3 GET/min ≈ 135 GETs base + bursts ≈ ~500 reqs reales.
 // Dejamos headroom 6x para no bloquear nunca a una familia legítima.
-const rateLimitKey = (req: Request): string => {
-  const apiKey = req.header('X-API-Key');
-  // Diferenciar por API key para no compartir cupo entre familias detrás del
-  // mismo NAT. Caemos a IP si no hay key (debería ser raro).
-  return apiKey ? `key:${apiKey}` : `ip:${ipKeyGenerator(req.ip ?? 'unknown')}`;
-};
-
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: NODE_ENV === 'production' ? 3000 : 10000, // ~200 req/min sostenido por familia
@@ -125,19 +115,6 @@ const limiter = rateLimit({
 });
 
 app.use(limiter);
-
-// 4. Stricter rate limit SOLO para writes (POST/PUT/DELETE/PATCH).
-// El niño puede tocar 5+ tareas seguidas → necesitamos margen amplio.
-// 500 writes / 15 min = ~33 writes/min sostenido (más que suficiente).
-const strictLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: NODE_ENV === 'production' ? 500 : 2000,
-  message: { error: 'Demasiadas acciones seguidas, espera un momento.' },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: (req) => req.method === 'GET',
-  keyGenerator: rateLimitKey
-});
 
 // 5. Body parser and cookie parser
 app.use(express.json({ limit: '1mb' })); // Limit payload size
@@ -150,7 +127,7 @@ app.use(hpp());
 // 6. HTTPS redirect in production
 if (NODE_ENV === 'production') {
   app.use((req, res, next) => {
-    if (req.path === '/health' || req.path === '/api/health') return next();
+    if (req.path === '/health') return next();
     if (req.header('x-forwarded-proto') !== 'https') {
       res.redirect(`https://${req.header('host')}${req.url}`);
     } else {
@@ -198,26 +175,26 @@ app.use('/api/family', familyRouter);
 // ROUTES
 // ============================================
 
-// Apply strict rate limiting to write operations
+// Apply strict rate limiting to write operations. Router-level mount only —
+// las rutas puntuales (rewards/:id/redeem, roulette/spin, roulette/complete,
+// punishments/:id/apply) aplican strictLimiter en su propia definición.
 app.use('/api/progress', strictLimiter);
-app.use('/api/rewards/:id/redeem', strictLimiter);
-app.use('/api/papa', strictLimiter);
-app.use('/api/roulette/spin', strictLimiter);
-app.use('/api/roulette/complete', strictLimiter);
 
 // These are child-scoped resources (tasks/rewards/progress/stats/timeline/
-// papa/punishments/roulette) — require a resolved childId (legacy JWT or
+// punishments/roulette) — require a resolved childId (legacy JWT or
 // the better-auth session's organization), no default-child fallback.
 app.use('/api/tasks', requireChild, tasksRouter);
-app.use('/api/task-categories', taskCategoriesRouter);
 app.use('/api/rewards', requireChild, rewardsRouter);
-app.use('/api/reward-categories', rewardCategoriesRouter);
 app.use('/api/categories', categoriesRouter);
 app.use('/api/progress', requireChild, progressRouter);
 app.use('/api/stats', requireChild, statsRouter);
 app.use('/api/timeline', requireChild, timelineRouter);
-app.use('/api/papa', requireChild, papaRouter);
 app.use('/api/monitoring', monitoringRouter);
+// Config del hogar. requireChild (no requireParentOrg) a nivel de mount porque
+// GET /api/settings/task-deadline lo lee TaskProvider en cada carga, también
+// en la vista de la niña — un 401 ahí la desloguea. Cada ruta de escritura y la
+// de pricing añade requireParentOrg por su cuenta.
+app.use('/api/settings', requireChild, settingsRouter);
 // These are household-shared resources scoped by organizationId (not
 // child_id) — require a resolved organization (legacy JWT or better-auth
 // session), no default-organization fallback.
@@ -225,31 +202,22 @@ app.use('/api/supermercado/invoices', requireOrganization, supermercadoInvoicesR
 app.use('/api/supermercado/stages', requireOrganization, stagesRouter);
 app.use('/api/supermercado/variants', requireOrganization, supermercadoVariantsRouter);
 app.use('/api/supermercado', requireOrganization, supermercadoRouter);
-app.use('/api/recetas', requireOrganization, recetasRouter);
 // browser-sessions is reached anonymously by every device on page load
 // (fire-and-forget fingerprint reporting for HA network detection, before
 // any login exists) — its own router gates only the admin-facing GET/PATCH.
 app.use('/api/browser-sessions', browserSessionsRouter);
 app.use('/api/roulette', requireChild, rouletteRouter);
-app.use('/api/punishments/:id/apply', strictLimiter);
 app.use('/api/punishments', requireChild, punishmentsRouter);
 
 // ============================================
 // HEALTH CHECK & ERROR HANDLING
 // ============================================
 
-// Health check - both with and without /api prefix (no auth required)
+// Health check (no auth required). Es el que usa el health check del CI
+// (.github/workflows/deploy.yml, por SSH contra localhost:3001/health).
 app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
-    timestamp: new Date().toISOString(),
-    environment: NODE_ENV
-  });
-});
-
-app.get('/api/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
+  res.json({
+    status: 'OK',
     timestamp: new Date().toISOString(),
     environment: NODE_ENV
   });

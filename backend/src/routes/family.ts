@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { pool } from '../services/database.js';
+import { ERROR_CODES, apiError, internalError } from '../errors.js';
 
 const router = Router();
 
@@ -17,7 +18,7 @@ router.get('/:slug', async (req: Request, res: Response) => {
     ) as any[];
 
     const org = (orgRows as any[])[0];
-    if (!org) return res.status(404).json({ error: 'Familia no encontrada' });
+    if (!org) return apiError(res, 404, ERROR_CODES.FAMILY_NOT_FOUND, 'No encontramos esa familia.', { slug });
 
     // Get children associated with this organization
     const [childRows] = await pool.execute(
@@ -38,8 +39,7 @@ router.get('/:slug', async (req: Request, res: Response) => {
       defaultChildId: (childRows as any[]).length === 1 ? (childRows as any[])[0].id : null,
     });
   } catch (err) {
-    console.error('Error resolving family slug:', err);
-    res.status(500).json({ error: 'Failed to resolve family' });
+    internalError(res, 'Error resolving family slug', err);
   }
 });
 

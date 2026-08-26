@@ -71,14 +71,6 @@ export const schemas = {
     id: z.string().min(1, 'Reward ID is required')
   }),
 
-  // Papa reward redemption (/api/papa/redeem)
-  papaRedeem: z.object({
-    rewardId: z.string().min(1, 'Reward ID is required'),
-    rewardName: z.string().min(1, 'Reward name is required').max(200),
-    rewardEmoji: z.string().max(10).optional(),
-    cost: z.number().int().min(0, 'Cost must be a non-negative integer')
-  }),
-
   // Create/Update Task
   taskData: z.object({
     id: z.string().optional(),
@@ -91,6 +83,21 @@ export const schemas = {
     startTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
     endTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
     bonusTime: z.number().int().min(0).optional()
+  }),
+
+  // Partial task update (PATCH) — every field optional, at least one present
+  taskPatch: z.object({
+    name: z.string().min(1).max(100).optional(),
+    description: z.string().max(500).optional(),
+    skill: z.string().optional(),
+    coins: z.number().int().min(0).max(1000).optional(),
+    emoji: z.string().max(10).optional(),
+    categoryId: z.string().optional(),
+    startTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+    endTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+    bonusTime: z.number().int().min(0).optional()
+  }).refine(data => Object.keys(data).length > 0, {
+    message: 'At least one field is required'
   }),
 
   // Create/Update Reward

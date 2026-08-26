@@ -13,6 +13,8 @@ import { getNowUTC } from '../utils/dateUtils.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
 import { toSnakeCase } from '../utils/mappers.js';
 import { isDuplicateKeyError } from '../utils/dbErrors.js';
+import { strictLimiter } from '../middleware/rateLimiters.js';
+import { ERROR_CODES, apiError, internalError } from '../errors.js';
 
 const router = Router();
 
@@ -55,8 +57,7 @@ router.get('/', async (req: Request, res: Response) => {
     });
     res.json(records.map(convertToPunishment));
   } catch (err) {
-    console.error('Error fetching punishments:', err);
-    res.status(500).json({ error: 'Failed to fetch punishments' });
+    internalError(res, 'Error fetching punishments', err);
   }
 });
 
@@ -66,11 +67,10 @@ router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Re
     const childId = req.childId!;
     const records = await findRecordsByField<any>(TABLES.PUNISHMENTS, 'id', req.params.id, true, childId);
     const rec = records[0];
-    if (!rec) return res.status(404).json({ error: 'Punishment not found' });
+    if (!rec) return apiError(res, 404, ERROR_CODES.PUNISHMENT_NOT_FOUND, 'Ese castigo no existe.');
     res.json(convertToPunishment(rec));
   } catch (err) {
-    console.error('Error fetching punishment:', err);
-    res.status(500).json({ error: 'Failed to fetch punishment' });
+    internalError(res, 'Error fetching punishment', err);
   }
 });
 
@@ -85,9 +85,11 @@ router.post('/', validateBody(schemas.punishmentData), async (req: Request, res:
     // Scoped to this child — was checking against DEFAULT_CHILD_ID's records
     // regardless of who's actually calling.
     const existing = await findRecordsByField<any>(TABLES.PUNISHMENTS, 'id', punId, true, childId);
-    if (existing.length > 0) return res.status(409).json({ error: 'Punishment with this ID already exists' });
+    if (existing.length > 0) {
+      return apiError(res, 409, ERROR_CODES.PUNISHMENT_ALREADY_EXISTS, 'Ya existe un castigo con ese identificador.', { field: 'id' });
+    }
 
-    await createRecord(TABLES.PUNISHMENTS, toSnakeCase({
+    const created = await createRecord<any>(TABLES.PUNISHMENTS, toSnakeCase({
       id: punId,
       name,
       emoji: emoji || '⚠️',
@@ -99,15 +101,14 @@ router.post('/', validateBody(schemas.punishmentData), async (req: Request, res:
       updatedAt: now,
     }), childId);
 
-    res.status(201).json({ message: 'Punishment created successfully' });
+    res.status(201).json(convertToPunishment(created));
   } catch (err) {
     if (isDuplicateKeyError(err)) {
       // id is unique table-wide, not just per-child — this id is already
       // taken by a different child/family.
-      return res.status(409).json({ error: 'Punishment with this ID already exists' });
+      return apiError(res, 409, ERROR_CODES.PUNISHMENT_ALREADY_EXISTS, 'Ya existe un castigo con ese identificador.', { field: 'id' });
     }
-    console.error('Error creating punishment:', err);
-    res.status(500).json({ error: 'Failed to create punishment' });
+    internalError(res, 'Error creating punishment', err);
   }
 });
 
@@ -120,9 +121,9 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.punishm
 
     const records = await findRecordsByField<any>(TABLES.PUNISHMENTS, 'id', id, true, childId);
     const rec = records[0];
-    if (!rec) return res.status(404).json({ error: 'Punishment not found' });
+    if (!rec) return apiError(res, 404, ERROR_CODES.PUNISHMENT_NOT_FOUND, 'Ese castigo no existe.');
 
-    await updateRecord(TABLES.PUNISHMENTS, rec.id, toSnakeCase({
+    const updated = await updateRecord<any>(TABLES.PUNISHMENTS, rec.id, toSnakeCase({
       name,
       emoji: emoji || '⚠️',
       cost,
@@ -132,10 +133,9 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.punishm
       updatedAt: getNowUTC(),
     }), false, childId);
 
-    res.json({ message: 'Punishment updated successfully' });
+    res.json(convertToPunishment(updated));
   } catch (err) {
-    console.error('Error updating punishment:', err);
-    res.status(500).json({ error: 'Failed to update punishment' });
+    internalError(res, 'Error updating punishment', err);
   }
 });
 
@@ -146,29 +146,36 @@ router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res:
     const { id } = req.params;
     const records = await findRecordsByField<any>(TABLES.PUNISHMENTS, 'id', id, true, childId);
     const rec = records[0];
-    if (!rec) return res.status(404).json({ error: 'Punishment not found' });
+    if (!rec) return apiError(res, 404, ERROR_CODES.PUNISHMENT_NOT_FOUND, 'Ese castigo no existe.');
     await deleteRecord(TABLES.PUNISHMENTS, rec.id, childId);
-    res.json({ message: 'Punishment deleted successfully' });
+    res.status(204).end();
   } catch (err) {
-    console.error('Error deleting punishment:', err);
-    res.status(500).json({ error: 'Failed to delete punishment' });
+    internalError(res, 'Error deleting punishment', err);
   }
 });
 
 // POST /api/punishments/:id/apply — apply a punishment (deducts coins)
-router.post('/:id/apply', validateParams(schemas.idParam), async (req: Request, res: Response) => {
+router.post('/:id/apply', strictLimiter, validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
     const { id: punishmentId } = req.params;
 
     const records = await findRecordsByField<any>(TABLES.PUNISHMENTS, 'id', punishmentId, true, childId);
     const rec = records[0];
-    if (!rec) return res.status(404).json({ error: 'Punishment not found' });
+    if (!rec) return apiError(res, 404, ERROR_CODES.PUNISHMENT_NOT_FOUND, 'Ese castigo no existe.');
 
     const { name: punishmentName, cost } = rec.fields;
     const now = getNowUTC();
 
     const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: childId });
+
+    if (availableCoins < cost) {
+      return apiError(
+        res, 400, ERROR_CODES.NOT_ENOUGH_COINS,
+        `Faltan ${cost - availableCoins} monedas para aplicar este castigo.`,
+        { required: cost, available: availableCoins }
+      );
+    }
 
     const activityData = toSnakeCase({
       type: 'punishment',
@@ -183,13 +190,11 @@ router.post('/:id/apply', validateParams(schemas.idParam), async (req: Request, 
     await createRecord<ActivityLog>(TABLES.ACTIVITY_LOG, activityData, childId);
 
     res.json({
-      message: 'Punishment applied successfully',
-      coinsDeducted: cost,
+      coinsSpent: cost,
       coinsRemaining: availableCoins - cost,
     });
   } catch (err) {
-    console.error('Error applying punishment:', err);
-    res.status(500).json({ error: 'Failed to apply punishment' });
+    internalError(res, 'Error applying punishment', err);
   }
 });
 

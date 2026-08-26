@@ -19,11 +19,47 @@ const JWT_SECRET = process.env.JWT_SECRET;
 // rotating JWT_SECRET (invalidates all tokens) or adding a denylist, not a
 // per-token expiry.
 
+const DEFAULT_FAMILY_SLUG = process.env.DEFAULT_FAMILY_SLUG?.trim() || undefined;
+
 // GET /api/auth/users — list users for the login screen (NO detailed auth needed, but requires API key which is checked globally)
-router.get('/users', async (_req: Request, res: Response) => {
+router.get('/users', async (req: Request, res: Response) => {
   try {
+    const familySlug = typeof req.query.familySlug === 'string' ? req.query.familySlug : undefined;
+    let organizationId: string;
+
+    if (familySlug) {
+      const [orgRows] = await pool.execute(
+        `SELECT id FROM \`organization\` WHERE slug = ?`,
+        [familySlug]
+      ) as any[];
+      const org = (orgRows as any[])[0];
+      if (!org) return res.status(404).json({ error: 'Familia no encontrada' });
+      organizationId = org.id;
+    } else if (DEFAULT_FAMILY_SLUG) {
+      // Este despliegue sirve una familia principal (app.example.com). Un
+      // marcador directo a /login no lleva slug, así que se resuelve el
+      // configurado. Sigue siendo scoped a UNA organización: nunca devuelve
+      // los usuarios de todas las familias.
+      const [orgRows] = await pool.execute(
+        `SELECT id FROM \`organization\` WHERE slug = ?`,
+        [DEFAULT_FAMILY_SLUG]
+      ) as any[];
+      const org = (orgRows as any[])[0];
+      if (!org) return res.status(400).json({ error: 'familySlug es requerido' });
+      organizationId = org.id;
+    } else {
+      // Sin slug ni default configurado: solo es seguro adivinar si existe
+      // exactamente una familia en el despliegue.
+      const [orgRows] = await pool.execute(`SELECT id FROM \`organization\``) as any[];
+      if ((orgRows as any[]).length !== 1) {
+        return res.status(400).json({ error: 'familySlug es requerido' });
+      }
+      organizationId = (orgRows as any[])[0].id;
+    }
+
     const [rows] = await pool.execute(
-      `SELECT id, name, role, avatar_emoji, child_id FROM users WHERE active = TRUE AND pin_hash IS NOT NULL ORDER BY role DESC, name ASC`
+      `SELECT id, name, role, avatar_emoji, child_id FROM users WHERE active = TRUE AND pin_hash IS NOT NULL AND organization_id = ? ORDER BY role DESC, name ASC`,
+      [organizationId]
     );
     res.json(rows);
   } catch (err) {
@@ -85,21 +121,6 @@ router.post('/login', validateBody(schemas.loginData), async (req: Request, res:
   } catch (err) {
     console.error('Error during login:', err);
     res.status(500).json({ error: 'Login failed' });
-  }
-});
-
-// GET /api/auth/me — validate current JWT
-router.get('/me', async (req: Request, res: Response) => {
-  try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader?.startsWith('Bearer ')) {
-      return res.status(401).json({ error: 'No token provided' });
-    }
-    const token = authHeader.slice(7);
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
-    res.json({ user: decoded });
-  } catch {
-    res.status(401).json({ error: 'Invalid or expired token' });
   }
 });
 

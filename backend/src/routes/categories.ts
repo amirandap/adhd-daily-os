@@ -12,6 +12,7 @@ import { mapFields } from '../utils/mappers.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { buildUpdateSet } from '../utils/sqlUpdateBuilder.js';
 import { requireChild } from '../middleware/auth.js';
+import { ERROR_CODES, apiError } from '../errors.js';
 
 const router = Router();
 
@@ -87,7 +88,7 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
   const { type, applicable_to: applicableTo } = req.query as { type?: string; applicable_to?: string };
 
   if (type && !VALID_CATEGORY_TYPES.includes(type)) {
-    res.status(400).json({ error: 'Invalid category type' });
+    apiError(res, 400, ERROR_CODES.INVALID_CATEGORY_TYPE, 'Ese tipo de categoría no es válido.', { field: 'type', allowed: VALID_CATEGORY_TYPES });
     return;
   }
 
@@ -100,7 +101,7 @@ router.get('/type/:type', asyncHandler(async (req: Request, res: Response) => {
   const { type } = req.params;
 
   if (!VALID_CATEGORY_TYPES.includes(type)) {
-    res.status(400).json({ error: 'Invalid category type' });
+    apiError(res, 400, ERROR_CODES.INVALID_CATEGORY_TYPE, 'Ese tipo de categoría no es válido.', { field: 'type', allowed: VALID_CATEGORY_TYPES });
     return;
   }
 
@@ -114,7 +115,7 @@ router.get('/:id', asyncHandler(async (req: Request, res: Response) => {
   const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'category_id', id);
 
   if (records.length === 0) {
-    res.status(404).json({ error: 'Category not found' });
+    apiError(res, 404, ERROR_CODES.CATEGORY_NOT_FOUND, 'Esa categoría no existe.');
     return;
   }
 
@@ -141,13 +142,14 @@ router.get('/:id', asyncHandler(async (req: Request, res: Response) => {
 router.post('/', requireChild, asyncHandler(async (req: Request, res: Response) => {
   const { id, name, emoji, type, applicableTo, orderIndex, metadata } = req.body;
 
-  if (!id || !name || !emoji || !type || !applicableTo) {
-    res.status(400).json({ error: 'Missing required fields' });
+  const missing = ['id', 'name', 'emoji', 'type', 'applicableTo'].find(f => !req.body[f]);
+  if (missing) {
+    apiError(res, 400, ERROR_CODES.MISSING_REQUIRED_FIELDS, 'Faltan datos obligatorios de la categoría.', { field: missing });
     return;
   }
 
   if (!VALID_CATEGORY_TYPES.includes(type)) {
-    res.status(400).json({ error: 'Invalid category type' });
+    apiError(res, 400, ERROR_CODES.INVALID_CATEGORY_TYPE, 'Ese tipo de categoría no es válido.', { field: 'type', allowed: VALID_CATEGORY_TYPES });
     return;
   }
 
@@ -184,7 +186,7 @@ router.patch('/:id', requireChild, asyncHandler(async (req: Request, res: Respon
   const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'category_id', id);
 
   if (records.length === 0) {
-    res.status(404).json({ error: 'Category not found' });
+    apiError(res, 404, ERROR_CODES.CATEGORY_NOT_FOUND, 'Esa categoría no existe.');
     return;
   }
 
@@ -232,14 +234,14 @@ router.delete('/:id', requireChild, asyncHandler(async (req: Request, res: Respo
   const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'category_id', id);
 
   if (records.length === 0) {
-    res.status(404).json({ error: 'Category not found' });
+    apiError(res, 404, ERROR_CODES.CATEGORY_NOT_FOUND, 'Esa categoría no existe.');
     return;
   }
 
   const recordId = records[0].id;
   await deleteRecord(TABLES.CATEGORIES, recordId);
 
-  res.json({ success: true, message: 'Category deleted successfully' });
+  res.status(204).end();
 }));
 
 export default router;

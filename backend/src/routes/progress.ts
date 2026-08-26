@@ -1,7 +1,6 @@
 import { Router, Request, Response } from 'express';
 import {
   TABLES,
-  getAllRecords,
   sumField,
   pool,
   type ActivityLog as ActivityLog
@@ -9,10 +8,27 @@ import {
 import { batchQueue } from '../utils/batchQueue.js';
 import { getNowUTC } from '../utils/dateUtils.js';
 import { validateBody, schemas } from '../middleware/validation.js';
-import { toSnakeCase, mapFields } from '../utils/mappers.js';
+import { toSnakeCase } from '../utils/mappers.js';
 import { bumpStreakOnTaskComplete } from '../utils/streak.js';
+import {
+  awardConsistencyBonus,
+  getTodayBonusTotal,
+  reverseTodayBonus,
+} from '../services/consistencyService.js';
+import { ERROR_CODES, apiError, internalError } from '../errors.js';
 
 const router = Router();
+
+const DEFAULT_PROGRESS_LIMIT = 200;
+const MAX_PROGRESS_LIMIT = 1000;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Desplaza una fecha YYYY-MM-DD N días en UTC y devuelve el mismo formato. */
+const shiftUTCDate = (date: string, days: number): string => {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
 
 // Handler function for task completion
 const completeTaskHandler = async (req: Request, res: Response) => {
@@ -25,12 +41,12 @@ const completeTaskHandler = async (req: Request, res: Response) => {
     // the task's real coins from the DB, scoped to this child, so a forged
     // request body can't mint arbitrary coins.
     const [taskRows] = await pool.execute(
-      `SELECT coins FROM tasks WHERE id = ? AND child_id = ?`,
+      `SELECT coins, days_of_week FROM tasks WHERE id = ? AND child_id = ?`,
       [taskId, childId]
     ) as any[];
     const task = (taskRows as any[])[0];
     if (!task) {
-      return res.status(404).json({ error: 'Task not found' });
+      return apiError(res, 404, ERROR_CODES.TASK_NOT_FOUND, 'Esa tarea no existe.');
     }
     const coins = Number(task.coins);
 
@@ -59,15 +75,25 @@ const completeTaskHandler = async (req: Request, res: Response) => {
       console.warn('[Streak] No se pudo actualizar el streak:', streakErr);
     }
 
+    // Bonus por constancia — se paga EN EL ACTO, en la misma respuesta, para
+    // que el extra llegue junto con la conducta que lo produjo. Nunca lanza.
+    const bonus = await awardConsistencyBonus({
+      childId,
+      taskId,
+      taskName,
+      daysOfWeek: task.days_of_week ?? null,
+    });
+
     console.log('✅ Task completed');
     res.json({
-      message: 'Task completed successfully',
       coins,
-      difficultyFeedback
+      difficultyFeedback,
+      consistencyBonus: bonus.bonusCoins,
+      consistencyLabel: bonus.label,
+      consistencyRatio: bonus.ratio
     });
   } catch (error) {
-    console.error('Error completing task in database:', error);
-    res.status(500).json({ error: 'Failed to complete task' });
+    internalError(res, 'Error completing task in database', error);
   }
 };
 
@@ -88,19 +114,28 @@ router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Req
     ) as any[];
     const task = (taskRows as any[])[0];
     if (!task) {
-      return res.status(404).json({ error: 'Task not found' });
+      return apiError(res, 404, ERROR_CODES.TASK_NOT_FOUND, 'Esa tarea no existe.');
     }
     const coins = Number(task.coins);
 
+    // Descompletar también revierte el bonus por constancia que esa
+    // completación haya pagado hoy — si no, quedaría cobrado sin la tarea
+    // que lo justificaba. Entra en el guard de saldo para que la resta
+    // combinada tampoco pueda dejar el balance en negativo.
+    const bonusHoy = await getTodayBonusTotal(childId, taskId);
+    const totalARestar = coins + bonusHoy;
+
     // Guard: only allow uncomplete if balance won't go negative
     const currentBalance = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: childId });
-    if (currentBalance < coins) {
-      return res.status(400).json({
-        error: 'Balance insuficiente para descompletar esta tarea',
-        balance: currentBalance,
-        required: coins
-      });
+    if (currentBalance < totalARestar) {
+      return apiError(
+        res, 400, ERROR_CODES.INSUFFICIENT_BALANCE,
+        'No tienes saldo suficiente para descompletar esta tarea.',
+        { balance: currentBalance, required: totalARestar }
+      );
     }
+
+    const bonusRevertido = await reverseTodayBonus(childId, taskId);
 
     const now = getNowUTC();
 
@@ -120,41 +155,64 @@ router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Req
 
     console.log('✅ Task uncompleted');
     res.json({
-      message: 'Task uncompleted successfully',
-      coins: -coins
+      coins: -coins,
+      consistencyBonusReverted: bonusRevertido
     });
   } catch (error) {
-    console.error('Error uncompleting task in database:', error);
-    res.status(500).json({ error: 'Failed to uncomplete task' });
+    internalError(res, 'Error uncompleting task in database', error);
   }
 });
 
-// GET /api/progress - Get all progress records from Activity_Log
+/**
+ * GET /api/progress
+ *
+ * Registros de tipo 'task' del activity_log. Params:
+ *   ?date=YYYY-MM-DD — acota a la ventana UTC que puede contener ese día local
+ *                      (±1 día, cubre cualquier offset horario del cliente)
+ *   ?limit=N         — máximo de filas (default 200, tope 1000)
+ */
 router.get('/', async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
-    const records = await getAllRecords<ActivityLog>(TABLES.ACTIVITY_LOG, {
-      filterByFormula: "{type} = 'task'",
-      sort: [{ field: 'timestamp', direction: 'desc' }],
-      childId
-    });
+    const { date } = req.query;
 
-    const progress = records.map(r => {
-      const activity = mapFields<any>(r);
-      return {
-        id: activity.id,
-        taskId: activity.taskId,
-        completed: activity.action === 'complete',
-        completedAt: activity.timestamp,
-        coinsEarned: activity.coinsChange || 0,
-        difficultyFeedback: activity.difficultyFeedback
-      };
-    });
+    const parsedLimit = parseInt(String(req.query.limit ?? ''), 10);
+    const limit = Number.isFinite(parsedLimit) && parsedLimit > 0
+      ? Math.min(parsedLimit, MAX_PROGRESS_LIMIT)
+      : DEFAULT_PROGRESS_LIMIT;
+
+    const whereParts: string[] = ['child_id = ?', "type = 'task'"];
+    const params: any[] = [childId];
+
+    if (date !== undefined) {
+      if (typeof date !== 'string' || !DATE_PATTERN.test(date)) {
+        return apiError(res, 400, ERROR_CODES.INVALID_DATE_FORMAT, 'La fecha debe tener el formato YYYY-MM-DD.', { field: 'date' });
+      }
+      whereParts.push('timestamp >= ?', 'timestamp < ?');
+      params.push(`${shiftUTCDate(date, -1)} 00:00:00`, `${shiftUTCDate(date, 2)} 00:00:00`);
+    }
+
+    const [rows] = await pool.execute(
+      `SELECT id, task_id, action, coins_change, difficulty_feedback, timestamp
+       FROM activity_log
+       WHERE ${whereParts.join(' AND ')}
+       ORDER BY timestamp DESC
+       LIMIT ?`,
+      [...params, limit]
+    ) as any[];
+
+    const progress = (rows as any[]).map(r => ({
+      id: r.id,
+      taskId: r.task_id,
+      completed: r.action === 'complete',
+      completedAt: r.timestamp,
+      coinsEarned: r.coins_change || 0,
+      difficultyFeedback: r.difficulty_feedback
+    }));
 
     res.json(progress);
   } catch (error) {
-    console.error('Error fetching progress from database:', error);
-    res.status(500).json({ error: 'Failed to fetch progress' });
+    internalError(res, 'Error fetching progress from database', error);
   }
 });
 

@@ -15,14 +15,13 @@
 import cron, { type ScheduledTask } from 'node-cron';
 import { pool } from '../services/mysql.js';
 import { invalidateTableCache } from '../utils/cache.js';
+import { scheduledDaysInWindow } from '../utils/schedule.js';
 import {
   calculateNewPrice,
-  calculateNewRewardPrice,
   priceTrendOf,
   DEFAULT_CONFIG,
   type PricingConfig,
   type PricingResult,
-  type RewardPricingResult,
 } from '../services/dynamicPricing.js';
 
 // ─────────────────────────────────────────────────────────────
@@ -32,6 +31,12 @@ import {
 interface ChildConfigRow {
   child_id: number;
   enabled: number;
+  /**
+   * Ajuste automático del precio de TAREAS. OFF por defecto desde
+   * `008_consistency_model.sql` — ver el comentario en `runDailyAdjustmentForChild`.
+   * Puede venir `undefined` si la migración todavía no corrió: se trata como OFF.
+   */
+  tasks_enabled?: number;
   rewards_enabled: number;
   lookback_days: number;
   weight_completion: number | string;
@@ -74,11 +79,6 @@ interface SignalRow {
   completed: number;
   avg_diff: number | null;
   days_since_last_completion: number | null;
-}
-
-interface RewardSignalRow {
-  redemptions: number;
-  days_since_last_redemption: number | null;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -131,28 +131,13 @@ async function loadTasksForChild(childId: number): Promise<TaskRow[]> {
 }
 
 /**
- * Calcula cuántos días dentro de la ventana de lookback coinciden
- * con los días programados de la tarea (daysOfWeek: '1,2,3,4,5,6,7'
- * donde 1=Lunes…7=Domingo, igual que en el frontend).
- * Si daysOfWeek es null/vacío, devuelve lookbackDays (cualquier día vale).
+ * Días programados de la tarea dentro de la ventana de lookback, usado como
+ * DENOMINADOR de la tasa de completación — de ahí el piso de 1, que evita
+ * dividir por cero. La utilidad compartida devuelve el conteo real
+ * (`utils/schedule.ts`); el piso es una decisión de este caller.
  */
 function scheduledDaysInLookback(daysOfWeek: string | null, lookbackDays: number): number {
-  if (!daysOfWeek || daysOfWeek.trim() === '') return lookbackDays;
-
-  const scheduled = new Set(daysOfWeek.split(',').map(d => parseInt(d.trim(), 10)));
-  const today = new Date();
-  let count = 0;
-
-  for (let i = 0; i < lookbackDays; i++) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - i);
-    // JS getDay: 0=Sunday → convert to 1=Mon…7=Sun format used by the app
-    const jsDay = d.getDay();
-    const appDay = jsDay === 0 ? 7 : jsDay;
-    if (scheduled.has(appDay)) count++;
-  }
-
-  return Math.max(1, count);
+  return Math.max(1, scheduledDaysInWindow(daysOfWeek, lookbackDays));
 }
 
 async function loadRewardsForChild(childId: number): Promise<RewardRow[]> {
@@ -220,44 +205,6 @@ async function loadSignals(
   };
 }
 
-/**
- * Señales de redención para un reward.
- *   - redemptions               = total de redenciones en la ventana
- *   - days_since_last_redemption= idle (informativo)
- */
-async function loadRewardSignals(
-  rewardId: string,
-  childId: number,
-  lookbackDays: number
-): Promise<RewardSignalRow> {
-  const [rows] = await pool.execute(
-    `
-    SELECT COUNT(*) AS redemptions
-    FROM activity_log
-    WHERE reward_id = ?
-      AND child_id = ?
-      AND type = 'reward'
-      AND action = 'redeem'
-      AND timestamp >= (CURRENT_DATE - INTERVAL ? DAY)
-    `,
-    [rewardId, childId, lookbackDays]
-  );
-  const redemptions = Number((rows as any[])[0]?.redemptions ?? 0);
-
-  const [lastRows] = await pool.execute(
-    `SELECT MAX(timestamp) AS last_ts
-     FROM activity_log
-     WHERE reward_id = ? AND child_id = ? AND type = 'reward' AND action = 'redeem'`,
-    [rewardId, childId]
-  );
-  const lastTs = (lastRows as any[])[0]?.last_ts ?? null;
-
-  return {
-    redemptions,
-    days_since_last_redemption: daysSince(lastTs),
-  };
-}
-
 async function persistAdjustment(
   task: TaskRow,
   result: PricingResult,
@@ -278,24 +225,28 @@ async function persistAdjustment(
       [result.newCoins, trend, task.id]
     );
 
-    // 2. Insertar en histórico (incluso 'no_change' es útil para
-    //    auditar que el algoritmo se ejecutó)
-    await conn.execute(
-      `INSERT INTO task_price_history
-        (task_id, child_id, old_coins, new_coins, reason,
-         completion_rate_7d, avg_difficulty, delta)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        task.id,
-        task.child_id,
-        result.oldCoins,
-        result.newCoins,
-        result.reason,
-        signal.total > 0 ? signal.completed / signal.total : 0,
-        signal.avg_diff,
-        result.delta,
-      ]
-    );
+    // 2. Insertar en histórico SOLO si el precio cambió. Que el algoritmo
+    //    corrió ya queda auditado en tasks.last_price_change (stamp de arriba);
+    //    insertar 'no_change' cada noche por tarea hacía crecer esta tabla
+    //    ~32 filas/día sin aportar información.
+    if (result.changed) {
+      await conn.execute(
+        `INSERT INTO task_price_history
+          (task_id, child_id, old_coins, new_coins, reason,
+           completion_rate_7d, avg_difficulty, delta)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          task.id,
+          task.child_id,
+          result.oldCoins,
+          result.newCoins,
+          result.reason,
+          signal.total > 0 ? signal.completed / signal.total : 0,
+          signal.avg_diff,
+          result.delta,
+        ]
+      );
+    }
 
     await conn.commit();
   } catch (err) {
@@ -306,49 +257,32 @@ async function persistAdjustment(
   }
 }
 
-async function persistRewardAdjustment(
-  reward: RewardRow,
-  result: RewardPricingResult,
-  signal: RewardSignalRow,
-  lookbackDays: number
-): Promise<void> {
-  const trend = priceTrendOf(result.oldCost, result.newCost);
-  const rate = lookbackDays > 0 ? signal.redemptions / lookbackDays : 0;
+/**
+ * Retención de `task_price_history`. El único consumidor real es
+ * PriceHistoryModal, que pide las últimas 50 filas globales; el tope duro de
+ * los endpoints es 500 (global) / 200 (por tarea). 90 días es holgadamente
+ * más de lo que cualquiera de esas vistas alcanza a mostrar.
+ */
+const TASK_PRICE_HISTORY_RETENTION_DAYS = 90;
 
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
+async function pruneTaskPriceHistory(childId: number): Promise<number> {
+  const [result] = await pool.execute(
+    `DELETE FROM task_price_history
+     WHERE child_id = ? AND applied_at < (NOW() - INTERVAL ? DAY)`,
+    [childId, TASK_PRICE_HISTORY_RETENTION_DAYS]
+  );
+  return Number((result as any)?.affectedRows ?? 0);
+}
 
-    await conn.execute(
-      `UPDATE rewards
-       SET cost = ?, price_trend = ?, last_price_change = NOW()
-       WHERE id = ?`,
-      [result.newCost, trend, reward.id]
-    );
+const REWARD_PRICE_HISTORY_RETENTION_DAYS = 90;
 
-    await conn.execute(
-      `INSERT INTO reward_price_history
-        (reward_id, child_id, old_cost, new_cost, reason,
-         redemption_rate_7d, delta)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        reward.id,
-        reward.child_id,
-        result.oldCost,
-        result.newCost,
-        result.reason,
-        rate,
-        result.delta,
-      ]
-    );
-
-    await conn.commit();
-  } catch (err) {
-    await conn.rollback();
-    throw err;
-  } finally {
-    conn.release();
-  }
+async function pruneRewardPriceHistory(childId: number): Promise<number> {
+  const [result] = await pool.execute(
+    `DELETE FROM reward_price_history
+     WHERE child_id = ? AND applied_at < (NOW() - INTERVAL ? DAY)`,
+    [childId, REWARD_PRICE_HISTORY_RETENTION_DAYS]
+  );
+  return Number((result as any)?.affectedRows ?? 0);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -359,51 +293,74 @@ export async function runDailyAdjustmentForChild(
   configRow: ChildConfigRow
 ): Promise<{ processed: number; changed: number }> {
   const config = configFromRow(configRow);
-  const tasks = await loadTasksForChild(configRow.child_id);
 
+  // ── Tareas ───────────────────────────────────────────────
+  // OFF por defecto desde `008_consistency_model.sql`.
+  //
+  // Este algoritmo trata la tarea como un bien escaso: sube el precio cuando
+  // la tasa de completación cae (< completionThresholdLow) y lo baja cuando
+  // sube (> completionThresholdHigh), más un idle boost que crece con los
+  // días sin completarla. Sobre una rutina infantil eso enseña la
+  // contingencia inversa a la buscada: evitar la tarea paga más que hacerla.
+  //
+  // Lo reemplaza el bonus por constancia (`services/consistency.ts`), que se
+  // paga en el acto al completar y solo puede subir con más días hechos.
+  // El flag queda para poder reactivarlo en tareas puntuales (no rutinas),
+  // donde el precio por demanda sí es honesto.
   let changed = 0;
-  for (const task of tasks) {
-    try {
-      // Inicializar base_coins si todavía es NULL
-      const base = task.base_coins ?? task.coins;
-      if (task.base_coins === null) {
-        await pool.execute(
-          `UPDATE tasks SET base_coins = ? WHERE id = ?`,
-          [base, task.id]
+  let tasksProcessed = 0;
+
+  if (configRow.tasks_enabled) {
+    const tasks = await loadTasksForChild(configRow.child_id);
+    tasksProcessed = tasks.length;
+
+    for (const task of tasks) {
+      try {
+        // Inicializar base_coins si todavía es NULL
+        const base = task.base_coins ?? task.coins;
+        if (task.base_coins === null) {
+          await pool.execute(
+            `UPDATE tasks SET base_coins = ? WHERE id = ?`,
+            [base, task.id]
+          );
+        }
+
+        // Ajustar el denominador para tareas con días restringidos (daysOfWeek)
+        const scheduledDays = scheduledDaysInLookback(task.days_of_week, config.lookbackDays);
+        const signal = await loadSignals(task.id, task.child_id, config.lookbackDays, scheduledDays);
+        const completionRate = signal.total > 0 ? signal.completed / signal.total : 0;
+
+        const result = calculateNewPrice(
+          {
+            taskId: task.id,
+            baseCoins: base,
+            currentCoins: task.coins,
+            completionRate7d: completionRate,
+            avgDifficulty: signal.avg_diff,
+            daysSinceLastCompletion: signal.days_since_last_completion,
+            daysSinceLastPriceChange: daysSince(task.last_price_change),
+          },
+          config
+        );
+
+        await persistAdjustment(task, result, signal);
+        if (result.changed) changed++;
+      } catch (err) {
+        console.error(
+          `[DynamicPricing] Error en task ${task.id} (child ${configRow.child_id}):`,
+          err
         );
       }
-
-      // Ajustar el denominador para tareas con días restringidos (daysOfWeek)
-      const scheduledDays = scheduledDaysInLookback(task.days_of_week, config.lookbackDays);
-      const signal = await loadSignals(task.id, task.child_id, config.lookbackDays, scheduledDays);
-      const completionRate = signal.total > 0 ? signal.completed / signal.total : 0;
-
-      const result = calculateNewPrice(
-        {
-          taskId: task.id,
-          baseCoins: base,
-          currentCoins: task.coins,
-          completionRate7d: completionRate,
-          avgDifficulty: signal.avg_diff,
-          daysSinceLastCompletion: signal.days_since_last_completion,
-          daysSinceLastPriceChange: daysSince(task.last_price_change),
-        },
-        config
-      );
-
-      await persistAdjustment(task, result, signal);
-      if (result.changed) changed++;
-    } catch (err) {
-      console.error(
-        `[DynamicPricing] Error en task ${task.id} (child ${configRow.child_id}):`,
-        err
-      );
     }
+
+    invalidateTableCache('tasks');
   }
 
-  invalidateTableCache('tasks');
-
   // ── Rewards ──────────────────────────────────────────────
+  // También OFF por defecto desde `008_consistency_model.sql`: sin el spike
+  // ×1.5 del canje (routes/rewards.ts) este ÷1.5 no tiene nada que revertir.
+  // El control de saciación pasó a los límites explícitos de canje
+  // (daily/weekly/global), que no vuelven el precio impredecible.
   let rewardsChanged = 0;
   let rewardsProcessed = 0;
   if (configRow.rewards_enabled) {
@@ -505,8 +462,38 @@ export async function runDailyAdjustmentForChild(
     invalidateTableCache('rewards');
   }
 
+  try {
+    const pruned = await pruneTaskPriceHistory(configRow.child_id);
+    if (pruned > 0) {
+      console.log(
+        `[DynamicPricing] child ${configRow.child_id}: purgadas ${pruned} filas de task_price_history ` +
+        `con más de ${TASK_PRICE_HISTORY_RETENTION_DAYS} días`
+      );
+    }
+  } catch (err) {
+    console.error(
+      `[DynamicPricing] child ${configRow.child_id}: fallo purgando task_price_history:`,
+      err
+    );
+  }
+
+  try {
+    const pruned = await pruneRewardPriceHistory(configRow.child_id);
+    if (pruned > 0) {
+      console.log(
+        `[DynamicPricing] child ${configRow.child_id}: purgadas ${pruned} filas de reward_price_history ` +
+        `con más de ${REWARD_PRICE_HISTORY_RETENTION_DAYS} días`
+      );
+    }
+  } catch (err) {
+    console.error(
+      `[DynamicPricing] child ${configRow.child_id}: fallo purgando reward_price_history:`,
+      err
+    );
+  }
+
   return {
-    processed: tasks.length + rewardsProcessed,
+    processed: tasksProcessed + rewardsProcessed,
     changed: changed + rewardsChanged,
   };
 }

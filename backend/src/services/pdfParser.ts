@@ -110,9 +110,9 @@ interface DbProductVariant {
   barcode: string | null;    // un solo barcode por variante
 }
 
-async function loadProducts(): Promise<DbProductVariant[]> {
+async function loadProducts(organizationId: string): Promise<DbProductVariant[]> {
   const [rows] = await pool.execute(
-    `SELECT 
+    `SELECT
        spv.id,
        spv.product_id,
        sp.name AS product_name,
@@ -120,8 +120,9 @@ async function loadProducts(): Promise<DbProductVariant[]> {
        spv.brand,
        spv.barcode
      FROM supermercado_product_variants spv
-     INNER JOIN supermercado_products sp ON sp.id = spv.product_id
-     WHERE spv.active = 1 AND sp.active = 1`
+     INNER JOIN supermercado_products sp ON sp.id = spv.product_id AND sp.organization_id = spv.organization_id
+     WHERE spv.active = 1 AND sp.active = 1 AND spv.organization_id = ?`,
+    [organizationId]
   );
   return (rows as unknown[]).map(r => {
     const row = r as Record<string, unknown>;
@@ -175,7 +176,7 @@ function matchProduct(
 
 // ─── Función principal (dispatcher) ──────────────────────────────────────────
 
-export async function parsePdfInvoice(buffer: Buffer): Promise<ParsedInvoice> {
+export async function parsePdfInvoice(buffer: Buffer, organizationId: string): Promise<ParsedInvoice> {
   let rawText = '';
 
   // 1. Extraer texto crudo del PDF
@@ -217,7 +218,7 @@ export async function parsePdfInvoice(buffer: Buffer): Promise<ParsedInvoice> {
   }
 
   // 4. Fuzzy-match contra productos existentes
-  const products = await loadProducts();
+  const products = await loadProducts(organizationId);
 
   const items: ParsedInvoiceItem[] = rawItems.map((raw: RawItem, idx: number) => {
     const { product, score } = matchProduct(raw.raw_description, raw.barcode, products);

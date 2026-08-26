@@ -113,25 +113,39 @@ export const requireOrganization = async (req: Request, res: Response, next: Nex
 };
 
 /**
- * Parent-only guard for the child-auth management endpoints (change PIN,
- * list/revoke sessions). Resolves organizationId EXCLUSIVELY from the
- * better-auth session — never from a JWT — because a child's PIN JWT also
- * carries organizationId, and requireOrganization would happily accept it,
- * letting a logged-in child change PINs or revoke sessions. Only a real
- * parent (email+password better-auth login) has a session, so this closes
- * that path. Sets req.organizationId for the router to scope its queries.
+ * Parent-only guard for parent-scoped endpoints (change PIN, list/revoke
+ * sessions, pricing config). Accepts EITHER parent login path:
+ *   1. better-auth session cookie (email+password) — preferred, checked first.
+ *   2. legacy PIN JWT whose role is exactly 'parent'.
+ *
+ * The role check is what keeps this closed: a child's PIN JWT also carries
+ * organizationId, so accepting any JWT would let a logged-in child change
+ * PINs or retune pricing. role==='child' never passes here. A parent JWT is
+ * additionally checked against child_sessions so a revoked device is locked
+ * out, matching requireChild.
  */
 export const requireParentOrg = async (req: Request, res: Response, next: NextFunction) => {
   const orgId = await resolveOrganizationIdFromSession(req);
-  if (!orgId) {
-    return res.status(401).json({
-      error: 'Unauthorized',
-      message: 'Debes iniciar sesión como padre/madre para gestionar accesos.',
-    });
+  if (orgId) {
+    // Overwrite any JWT-derived org — the parent session is the source of truth.
+    req.organizationId = orgId;
+    return next();
   }
-  // Overwrite any JWT-derived org — the parent session is the source of truth.
-  req.organizationId = orgId;
-  next();
+
+  if (req.userRole === 'parent' && req.organizationId) {
+    if (req.childSessionId && !(await validateChildSession(req.childSessionId))) {
+      return res.status(401).json({
+        error: 'session_revoked',
+        message: 'Tu sesión fue cerrada. Vuelve a iniciar sesión.',
+      });
+    }
+    return next();
+  }
+
+  return res.status(401).json({
+    error: 'Unauthorized',
+    message: 'Debes iniciar sesión como padre/madre para gestionar accesos.',
+  });
 };
 
 /**

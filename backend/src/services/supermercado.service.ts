@@ -6,6 +6,7 @@
  * SQL. Behaviour is identical to the original inline helpers.
  */
 import { pool } from './mysql.js';
+import { toCamelCase } from '../utils/mappers.js';
 
 /** Shared SELECT fragment: JOIN stages so every result has `status` (stage name) + `stage_display_name` */
 export const CYCLE_SELECT = `SELECT c.*, st.name AS status, st.display_name AS stage_display_name
@@ -18,7 +19,7 @@ export async function getActiveCycle(organizationId: string): Promise<any | null
     [organizationId]
   );
   const list = rows as any[];
-  return list.length > 0 ? list[0] : null;
+  return list.length > 0 ? toCamelCase(list[0]) : null;
 }
 
 export async function getPendingProductIds(organizationId: string): Promise<number[]> {
@@ -61,5 +62,5 @@ export async function createDraftCycle(organizationId: string): Promise<any> {
   }
 
   const [rows] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
-  return (rows as any[])[0];
+  return toCamelCase((rows as any[])[0]);
 }

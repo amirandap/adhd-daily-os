@@ -225,10 +225,10 @@ export type ImportInvoiceResult =
   | { ok: false; status: number; error: string }
   | {
       ok: true;
-      cycle_id: number;
-      receipt_id: number;
-      items_created: number;
-      items_imported: number;
+      cycleId: number;
+      receiptId: number;
+      itemsCreated: number;
+      itemsImported: number;
     };
 
 /**
@@ -410,10 +410,10 @@ export async function importInvoiceItems(
 
     return {
       ok: true,
-      cycle_id:      cycleId,
-      receipt_id:    receiptId,
-      items_created: itemsCreated,
-      items_imported: validItems.length,
+      cycleId,
+      receiptId,
+      itemsCreated,
+      itemsImported: validItems.length,
     };
   } catch (err) {
     await conn.rollback();

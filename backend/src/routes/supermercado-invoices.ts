@@ -23,6 +23,15 @@ import { pool } from '../services/mysql.js';
 import { parsePdfInvoice } from '../services/pdfParser.js';
 import { toBaseValue } from '../services/units.js';
 import { findOrCreateVariant, importInvoiceItems } from '../services/supermercado-invoices.service.js';
+import { batchToCamelCase, toCamelCase } from '../utils/mappers.js';
+import { validateBody, validateParams } from '../middleware/validation.js';
+import {
+  invoiceIdParam,
+  invoiceImport,
+  invoiceItemParams,
+  invoiceItemUpdate,
+  type InvoiceItemUpdate,
+} from '../schemas/supermercado.js';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -116,7 +125,7 @@ router.post('/upload', upload.single('pdf'), async (req: Request, res: Response)
     const buffer = await fs.readFile(filePath);
 
     // Parsea el PDF
-    const parsed = await parsePdfInvoice(buffer);
+    const parsed = await parsePdfInvoice(buffer, organizationId);
 
     // Guardar la factura en DB
     const [invoiceResult] = await pool.execute(
@@ -199,8 +208,8 @@ router.post('/upload', upload.single('pdf'), async (req: Request, res: Response)
 
     const allInvoices = invoiceRows as DbInvoice[];
     res.status(201).json({
-      invoice: allInvoices[0],
-      items: itemRows,
+      invoice: toCamelCase(allInvoices[0]),
+      items: batchToCamelCase(itemRows as RowDataPacket[]),
     });
   } catch (err) {
     // Limpiar archivo si algo falló
@@ -226,40 +235,18 @@ router.get('/', async (req: Request, res: Response) => {
        ORDER BY uploaded_at DESC`,
       [organizationId]
     );
-    res.json(rows);
+    res.json(batchToCamelCase(rows as RowDataPacket[]));
   } catch (err) {
     console.error('[invoices/list] error:', err);
     res.status(500).json({ error: 'Error al obtener facturas' });
   }
 });
 
-// ─── GET /products — lista de productos para autocomplete ──────────────────────
-// IMPORTANTE: este route debe ir ANTES de GET /:id para que 'products' no sea
-// interpretado como un :id.
-
-router.get('/products', async (req: Request, res: Response) => {
-  try {
-    const organizationId = req.organizationId!;
-    const [rows] = await pool.execute(
-      `SELECT id, name, alias, default_unit
-       FROM supermercado_products
-       WHERE active = 1 AND organization_id = ?
-       ORDER BY name`,
-      [organizationId]
-    );
-    res.json(rows);
-  } catch (err) {
-    console.error('[invoices/products] error:', err);
-    res.status(500).json({ error: 'Error al obtener productos' });
-  }
-});
-
 // ─── GET /:id — detalle con ítems ─────────────────────────────────────────────
 
-router.get('/:id', async (req: Request, res: Response): Promise<void> => {
+router.get('/:id', validateParams(invoiceIdParam), async (req: Request, res: Response): Promise<void> => {
   const organizationId = req.organizationId!;
-  const invoiceId = parseInt(req.params.id);
-  if (isNaN(invoiceId)) { res.status(400).json({ error: 'ID inválido' }); return; }
+  const invoiceId = Number(req.params.id);
 
   try {
     const [invoiceRows] = await pool.execute(
@@ -283,10 +270,9 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
       [organizationId, invoiceId]
     );
 
-    const foundInvoices2 = invoiceRows as DbInvoice[];
     res.json({
-      invoice: foundInvoices2[0],
-      items: itemRows,
+      invoice: toCamelCase(foundInvoices[0]),
+      items: batchToCamelCase(itemRows as RowDataPacket[]),
     });
   } catch (err) {
     console.error('[invoices/get] error:', err);
@@ -296,20 +282,29 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
 
 // ─── PUT /:id/items/:itemId — actualizar match manual ────────────────────────
 
-router.put('/:id/items/:itemId', async (req: Request, res: Response): Promise<void> => {
+router.put(
+  '/:id/items/:itemId',
+  validateParams(invoiceItemParams),
+  validateBody(invoiceItemUpdate),
+  async (req: Request, res: Response): Promise<void> => {
   const organizationId = req.organizationId!;
-  const invoiceId = parseInt(req.params.id);
-  const itemId    = parseInt(req.params.itemId);
-  if (isNaN(invoiceId) || isNaN(itemId)) {
-    res.status(400).json({ error: 'ID inválido' });
-    return;
-  }
+  const invoiceId = Number(req.params.id);
+  const itemId    = Number(req.params.itemId);
 
-  const { product_id, matched_name, match_status, quantity, pack_size, pack_size_unit, unit_price, total_price } = req.body;
+  const {
+    productId,
+    matchedName,
+    matchStatus,
+    quantity,
+    packSize,
+    packSizeUnit,
+    unitPrice,
+    totalPrice,
+  } = req.body as InvoiceItemUpdate;
 
   // Auto-compute canonical base values when the client updates pack size
-  const baseVal = (pack_size !== undefined && pack_size !== null && pack_size_unit)
-    ? toBaseValue(Number(pack_size), pack_size_unit)
+  const baseVal = (packSize !== undefined && packSize !== null && packSizeUnit)
+    ? toBaseValue(Number(packSize), packSizeUnit)
     : null;
   const computedBaseValue = baseVal?.value ?? null;
   const computedBaseUnit  = baseVal?.unit  ?? null;
@@ -326,21 +321,21 @@ router.put('/:id/items/:itemId', async (req: Request, res: Response): Promise<vo
     }
 
     // If the client is reassigning this item to a different product, verify
-    // that product belongs to this org too — product_id is client-supplied.
-    if (product_id) {
+    // that product belongs to this org too — productId is client-supplied.
+    if (productId) {
       const [productRows] = await pool.execute(
         `SELECT id FROM supermercado_products WHERE id = ? AND organization_id = ?`,
-        [product_id, organizationId]
+        [productId, organizationId]
       );
       if ((productRows as any[]).length === 0) {
-        res.status(400).json({ error: 'Invalid product_id' });
+        res.status(400).json({ error: 'Invalid productId' });
         return;
       }
     }
 
-    // Si se está actualizando product_id, buscar o crear variant correspondiente
+    // Si se está actualizando productId, buscar o crear variant correspondiente
     let variantId: number | null = null;
-    if (product_id) {
+    if (productId) {
       // Obtener datos actuales del item para tener barcode y raw_description
       const [currentItem] = await pool.execute(
         `SELECT barcode, raw_description FROM supermercado_invoice_items WHERE id = ? AND invoice_id = ?`,
@@ -350,13 +345,13 @@ router.put('/:id/items/:itemId', async (req: Request, res: Response): Promise<vo
       const current = items[0];
 
       variantId = await findOrCreateVariant(
-        product_id,
+        productId,
         current?.barcode || null,
-        pack_size ?? null,
-        pack_size_unit ?? null,
+        packSize ?? null,
+        packSizeUnit ?? null,
         computedBaseValue,
         computedBaseUnit,
-        current?.raw_description || matched_name || '',
+        current?.raw_description || matchedName || '',
         organizationId
       );
       console.warn(`[update-item] Associated variant ${variantId} with invoice item ${itemId}`);
@@ -377,17 +372,17 @@ router.put('/:id/items/:itemId', async (req: Request, res: Response): Promise<vo
            total_price            = COALESCE(?, total_price)
        WHERE id = ? AND invoice_id = ?`,
       [
-        product_id ?? null,
+        productId ?? null,
         variantId ?? null,
-        matched_name ?? null,
-        match_status ?? 'MANUAL_MATCHED',
-        quantity       !== undefined ? quantity       : null,
-        pack_size      !== undefined ? pack_size      : null,
-        pack_size_unit !== undefined ? pack_size_unit : null,
+        matchedName ?? null,
+        matchStatus ?? 'MANUAL_MATCHED',
+        quantity     !== undefined ? quantity     : null,
+        packSize     !== undefined ? packSize     : null,
+        packSizeUnit !== undefined ? packSizeUnit : null,
         computedBaseValue,
         computedBaseUnit,
-        unit_price     !== undefined ? unit_price     : null,
-        total_price    !== undefined ? total_price    : null,
+        unitPrice    !== undefined ? unitPrice    : null,
+        totalPrice   !== undefined ? totalPrice   : null,
         itemId,
         invoiceId,
       ]
@@ -397,7 +392,11 @@ router.put('/:id/items/:itemId', async (req: Request, res: Response): Promise<vo
       `SELECT * FROM supermercado_invoice_items WHERE id = ? AND invoice_id = ?`, [itemId, invoiceId]
     );
     const updatedItems = updated as RowDataPacket[];
-    res.json(updatedItems[0]);
+    if (!updatedItems[0]) {
+      res.status(404).json({ error: 'Ítem no encontrado' });
+      return;
+    }
+    res.json(toCamelCase(updatedItems[0]));
   } catch (err) {
     console.error('[invoices/update-item] error:', err);
     res.status(500).json({ error: 'Error al actualizar ítem' });
@@ -408,34 +407,35 @@ router.put('/:id/items/:itemId', async (req: Request, res: Response): Promise<vo
 // La lógica pesada (creación de productos/variantes, cycle, receipt, receipt_items
 // y actualización de la factura, todo transaccional) vive en el servicio.
 
-router.post('/:id/import', async (req: Request, res: Response): Promise<void> => {
-  const organizationId = req.organizationId!;
-  const invoiceId = parseInt(req.params.id);
-  if (isNaN(invoiceId)) { res.status(400).json({ error: 'ID inválido' }); return; }
+router.post(
+  '/:id/import',
+  validateParams(invoiceIdParam),
+  validateBody(invoiceImport),
+  async (req: Request, res: Response): Promise<void> => {
+    const organizationId = req.organizationId!;
+    const invoiceId = Number(req.params.id);
+    const { cycleId: existingCycleId } = req.body as { cycleId?: number };
 
-  const { cycle_id: existingCycleId } = req.body;
+    const result = await importInvoiceItems(invoiceId, organizationId, existingCycleId);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
 
-  const result = await importInvoiceItems(invoiceId, organizationId, existingCycleId);
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
+    res.json({
+      cycleId:       result.cycleId,
+      receiptId:     result.receiptId,
+      itemsCreated:  result.itemsCreated,
+      itemsImported: result.itemsImported,
+    });
   }
-
-  res.json({
-    success: true,
-    cycle_id:      result.cycle_id,
-    receipt_id:    result.receipt_id,
-    items_created: result.items_created,
-    items_imported: result.items_imported,
-  });
-});
+);
 
 // ─── GET /:id/pdf — servir archivo PDF ───────────────────────────────────────
 
-router.get('/:id/pdf', async (req: Request, res: Response): Promise<void> => {
+router.get('/:id/pdf', validateParams(invoiceIdParam), async (req: Request, res: Response): Promise<void> => {
   const organizationId = req.organizationId!;
-  const invoiceId = parseInt(req.params.id);
-  if (isNaN(invoiceId)) { res.status(400).json({ error: 'ID inválido' }); return; }
+  const invoiceId = Number(req.params.id);
 
   try {
     const [rows] = await pool.execute(
@@ -463,10 +463,9 @@ router.get('/:id/pdf', async (req: Request, res: Response): Promise<void> => {
 
 // ─── DELETE /:id — eliminar factura ─────────────────────────────────────────
 
-router.delete('/:id', async (req: Request, res: Response): Promise<void> => {
+router.delete('/:id', validateParams(invoiceIdParam), async (req: Request, res: Response): Promise<void> => {
   const organizationId = req.organizationId!;
-  const invoiceId = parseInt(req.params.id);
-  if (isNaN(invoiceId)) { res.status(400).json({ error: 'ID inválido' }); return; }
+  const invoiceId = Number(req.params.id);
 
   try {
     // Obtener nombre para borrar el archivo
@@ -483,7 +482,7 @@ router.delete('/:id', async (req: Request, res: Response): Promise<void> => {
     // Borrar archivo del disco
     await fs.unlink(path.join(UPLOAD_DIR, row.stored_filename)).catch(() => {});
 
-    res.json({ success: true });
+    res.status(204).end();
   } catch (err) {
     console.error('[invoices/delete] error:', err);
     res.status(500).json({ error: 'Error al eliminar factura' });

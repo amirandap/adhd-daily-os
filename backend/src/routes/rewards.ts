@@ -17,6 +17,8 @@ import { HomeAssistantService } from '../services/homeassistant.service.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
 import { mapFields, toSnakeCase } from '../utils/mappers.js';
 import { isDuplicateKeyError } from '../utils/dbErrors.js';
+import { strictLimiter } from '../middleware/rateLimiters.js';
+import { ERROR_CODES, apiError, internalError } from '../errors.js';
 
 const router = Router();
 
@@ -25,6 +27,20 @@ const router = Router();
 // all pass the DB SELECT before any of them has done the INSERT.
 const redeemCooldownMap = new Map<string, number>();
 const COOLDOWN_MS = 5 * 60 * 1000;
+
+// Per-child mutex: serializes redeems of the SAME child (even across different
+// rewards) so the balance-check + debit-insert pair below behaves atomically.
+// Each entry is a promise chain — callers queue their task after whatever is
+// already running for that childId, regardless of whether it succeeded or
+// threw, so one failure never wedges the queue for that child.
+const childRedeemQueue = new Map<number, Promise<void>>();
+
+function runExclusiveForChild<T>(childId: number, task: () => Promise<T>): Promise<T> {
+  const previous = childRedeemQueue.get(childId) ?? Promise.resolve();
+  const result = previous.then(task);
+  childRedeemQueue.set(childId, result.then(() => undefined, () => undefined));
+  return result;
+}
 
 // Convert database record to Reward interface (using mappers)
 const convertToReward = (record: { id: string; fields: any }): Reward => {
@@ -80,8 +96,7 @@ router.get('/price-history', async (req: Request, res: Response) => {
     );
     res.json((rows as any[]).map(row => mapFields<any>({ id: String(row.id), fields: row })));
   } catch (err) {
-    console.error('Error fetching reward price history:', err);
-    res.status(500).json({ error: 'Failed to fetch reward price history' });
+    internalError(res, 'Error fetching reward price history', err);
   }
 });
 
@@ -100,8 +115,7 @@ router.get('/:id/price-history', validateParams(schemas.idParam), async (req: Re
     );
     res.json((rows as any[]).map(row => mapFields<any>({ id: String(row.id), fields: row })));
   } catch (err) {
-    console.error('Error fetching reward price history:', err);
-    res.status(500).json({ error: 'Failed to fetch reward price history' });
+    internalError(res, 'Error fetching reward price history', err);
   }
 });
 
@@ -122,8 +136,7 @@ router.get('/', async (req: Request, res: Response) => {
     console.log('Mapped rewards:', rewards.length);
     res.json(rewards);
   } catch (error) {
-    console.error('Error fetching rewards from database:', error);
-    res.status(500).json({ error: 'Failed to fetch rewards' });
+    internalError(res, 'Error fetching rewards from database', error);
   }
 });
 
@@ -136,15 +149,14 @@ router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Re
     const records = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id, true, childId);
 
     if (records.length === 0) {
-      return res.status(404).json({ error: 'Reward not found' });
+      return apiError(res, 404, ERROR_CODES.REWARD_NOT_FOUND, 'Ese premio no existe.');
     }
 
     const reward: Reward = convertToReward(records[0]);
 
     res.json(reward);
   } catch (error) {
-    console.error('Error fetching reward from database:', error);
-    res.status(500).json({ error: 'Failed to fetch reward' });
+    internalError(res, 'Error fetching reward from database', error);
   }
 });
 
@@ -154,14 +166,16 @@ router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Res
     const childId = req.childId!;
     const { id, name, type, cost, emoji, categoryId, dailyRedeemLimit, weeklyRedeemLimit, globalRedeemLimit } = req.body;
 
-    if (!id || !name || !type || typeof cost !== 'number' || !emoji) {
-      return res.status(400).json({ error: 'Missing required fields' });
+    const missing = ['id', 'name', 'type', 'emoji'].find(f => !req.body[f])
+      ?? (typeof cost !== 'number' ? 'cost' : undefined);
+    if (missing) {
+      return apiError(res, 400, ERROR_CODES.MISSING_REQUIRED_FIELDS, 'Faltan datos obligatorios del premio.', { field: missing });
     }
 
     // Verificar si ya existe
     const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id, true, childId);
     if (existing.length > 0) {
-      return res.status(409).json({ error: 'Reward with this ID already exists' });
+      return apiError(res, 409, ERROR_CODES.REWARD_ALREADY_EXISTS, 'Ya existe un premio con ese identificador.', { field: 'id' });
     }
 
     const now = new Date().toISOString();
@@ -180,17 +194,16 @@ router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Res
       updatedAt: now
     });
     
-    await createRecord(TABLES.REWARDS, dbRecord, childId);
+    const created = await createRecord<Reward>(TABLES.REWARDS, dbRecord as Partial<Reward>, childId);
 
-    res.status(201).json({ message: 'Reward created successfully' });
+    res.status(201).json(convertToReward(created));
   } catch (error) {
     if (isDuplicateKeyError(error)) {
       // id is unique table-wide, not just per-child — this id is already
       // taken by a different child/family.
-      return res.status(409).json({ error: 'Reward with this ID already exists' });
+      return apiError(res, 409, ERROR_CODES.REWARD_ALREADY_EXISTS, 'Ya existe un premio con ese identificador.', { field: 'id' });
     }
-    console.error('Error creating reward in database:', error);
-    res.status(500).json({ error: 'Failed to create reward' });
+    internalError(res, 'Error creating reward in database', error);
   }
 });
 
@@ -201,13 +214,15 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardD
     const { id } = req.params;
     const { name, type, cost, emoji, categoryId, haAction, dailyRedeemLimit, weeklyRedeemLimit, globalRedeemLimit } = req.body;
 
-    if (!name || !type || typeof cost !== 'number' || !emoji) {
-      return res.status(400).json({ error: 'Missing required fields' });
+    const missing = ['name', 'type', 'emoji'].find(f => !req.body[f])
+      ?? (typeof cost !== 'number' ? 'cost' : undefined);
+    if (missing) {
+      return apiError(res, 400, ERROR_CODES.MISSING_REQUIRED_FIELDS, 'Faltan datos obligatorios del premio.', { field: missing });
     }
 
     const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id, true, childId);
     if (existing.length === 0) {
-      return res.status(404).json({ error: 'Reward not found' });
+      return apiError(res, 404, ERROR_CODES.REWARD_NOT_FOUND, 'Ese premio no existe.');
     }
 
     const recordId = existing[0].id;
@@ -226,12 +241,11 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardD
       updatedAt: now
     });
 
-    await updateRecord(TABLES.REWARDS, recordId, dbUpdate, false, childId);
+    const updated = await updateRecord<Reward>(TABLES.REWARDS, recordId, dbUpdate as Partial<Reward>, false, childId);
 
-    res.json({ message: 'Reward updated successfully' });
+    res.json(convertToReward(updated));
   } catch (error) {
-    console.error('Error updating reward in database:', error);
-    res.status(500).json({ error: 'Failed to update reward' });
+    internalError(res, 'Error updating reward in database', error);
   }
 });
 
@@ -243,22 +257,21 @@ router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res:
 
     const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id, true, childId);
     if (existing.length === 0) {
-      return res.status(404).json({ error: 'Reward not found' });
+      return apiError(res, 404, ERROR_CODES.REWARD_NOT_FOUND, 'Ese premio no existe.');
     }
 
     const recordId = existing[0].id;
 
     await deleteRecord(TABLES.REWARDS, recordId, childId);
 
-    res.json({ message: 'Reward deleted successfully' });
+    res.status(204).end();
   } catch (error) {
-    console.error('Error deleting reward from database:', error);
-    res.status(500).json({ error: 'Failed to delete reward' });
+    internalError(res, 'Error deleting reward from database', error);
   }
 });
 
 // POST /api/rewards/:id/redeem - Redeem a reward
-router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request, res: Response) => {
+router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
     const { id: rewardId } = req.params;
@@ -266,7 +279,7 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     // 1. Get reward info
     const rewardRecords = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', rewardId, true, childId);
     if (rewardRecords.length === 0) {
-      return res.status(404).json({ error: 'Reward not found' });
+      return apiError(res, 404, ERROR_CODES.REWARD_NOT_FOUND, 'Ese premio no existe.');
     }
 
     const rewardFields = rewardRecords[0].fields;
@@ -294,12 +307,11 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
       ) as any[];
       const dailyCount = Number((dailyRows as any[])[0]?.cnt ?? 0);
       if (dailyCount >= dailyLimit) {
-        return res.status(429).json({
-          error: 'daily_limit_reached',
-          message: `Ya canjeaste este premio ${dailyLimit} vez hoy. ¡Inténtalo mañana!`,
-          dailyLimit,
-          dailyCount
-        });
+        return apiError(
+          res, 429, ERROR_CODES.DAILY_LIMIT_REACHED,
+          `Ya canjeaste este premio ${dailyLimit} vez hoy. ¡Inténtalo mañana!`,
+          { dailyLimit, dailyCount }
+        );
       }
     }
 
@@ -313,12 +325,11 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
       ) as any[];
       const weeklyCount = Number((weeklyRows as any[])[0]?.cnt ?? 0);
       if (weeklyCount >= weeklyLimit) {
-        return res.status(429).json({
-          error: 'weekly_limit_reached',
-          message: `Ya canjeaste este premio ${weeklyLimit} veces esta semana.`,
-          weeklyLimit,
-          weeklyCount
-        });
+        return apiError(
+          res, 429, ERROR_CODES.WEEKLY_LIMIT_REACHED,
+          `Ya canjeaste este premio ${weeklyLimit} veces esta semana.`,
+          { weeklyLimit, weeklyCount }
+        );
       }
     }
 
@@ -331,30 +342,29 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
       ) as any[];
       const globalCount = Number((globalRows as any[])[0]?.cnt ?? 0);
       if (globalCount >= globalLimit) {
-        return res.status(429).json({
-          error: 'global_limit_reached',
-          message: `Este premio ya se canjeó el máximo de veces permitidas.`,
-          globalLimit,
-          globalCount
-        });
+        return apiError(
+          res, 429, ERROR_CODES.GLOBAL_LIMIT_REACHED,
+          'Este premio ya se canjeó el máximo de veces permitidas.',
+          { globalLimit, globalCount }
+        );
       }
     }
 
     // 2b. Anti-double-tap cooldown: same reward can't be redeemed within 5 minutes.
-    // First check is synchronous (in-memory Map) to catch concurrent requests that
-    // arrive before any of them has written to the DB. DB check is the persistent
-    // fallback for server restarts.
+    // Read-only check here (no mark yet) — marking the map before we know the
+    // redeem will actually proceed would block the child for 5 min on a redeem
+    // that failed for insufficient coins. The DB check is the persistent
+    // fallback for server restarts (it derives cooldown from the redeem's own
+    // activity_log row, so it stays correct without a separate write).
     const cooldownKey = `${rewardId}:${childId}`;
     const lastRedeemMs = redeemCooldownMap.get(cooldownKey) ?? 0;
     if (Date.now() - lastRedeemMs < COOLDOWN_MS) {
-      return res.status(429).json({
-        error: 'cooldown_active',
-        message: '¡Ya canjeaste este premio hace menos de 5 minutos! Espera un poco antes de volver a canjear.',
-        cooldownMinutes: 5
-      });
+      return apiError(
+        res, 429, ERROR_CODES.COOLDOWN_ACTIVE,
+        '¡Ya canjeaste este premio hace menos de 5 minutos! Espera un poco antes de volver a canjear.',
+        { cooldownMinutes: 5 }
+      );
     }
-    // Mark immediately (before any await) so concurrent requests see it
-    redeemCooldownMap.set(cooldownKey, Date.now());
 
     const [cooldownRows] = await pool.execute(
       `SELECT COUNT(*) AS cnt FROM activity_log
@@ -364,80 +374,129 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     ) as any[];
     const recentRedeems = Number((cooldownRows as any[])[0]?.cnt ?? 0);
     if (recentRedeems > 0) {
-      // DB confirms cooldown active (e.g. after server restart); reset map entry
+      // DB confirms cooldown active (e.g. after server restart); sync map entry
       redeemCooldownMap.set(cooldownKey, Date.now());
-      return res.status(429).json({
-        error: 'cooldown_active',
-        message: '¡Ya canjeaste este premio hace menos de 5 minutos! Espera un poco antes de volver a canjear.',
-        cooldownMinutes: 5
-      });
+      return apiError(
+        res, 429, ERROR_CODES.COOLDOWN_ACTIVE,
+        '¡Ya canjeaste este premio hace menos de 5 minutos! Espera un poco antes de volver a canjear.',
+        { cooldownMinutes: 5 }
+      );
     }
 
     // 3. Get current stats (per-child, multi-tenant)
     const statsRecords = await getAllRecords<ChildStats>(TABLES.CHILD_STATS, { childId });
     const stats = statsRecords[0]?.fields ?? { tasks_completed: 0, current_streak: 0 };
 
-    // 4. Calculate available coins from activity_log (source of truth)
+    // 4. Calculate available coins from activity_log (source of truth) — fast
+    // pre-check so an obviously-broke child fails without waiting on the
+    // per-child queue below.
     const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: childId });
 
     // 5. Check if user has enough coins
     if (availableCoins < cost) {
-      return res.status(400).json({ 
-        error: 'Not enough coins',
-        required: cost,
-        available: availableCoins
-      });
+      return apiError(
+        res, 400, ERROR_CODES.NOT_ENOUGH_COINS,
+        `Te faltan ${cost - availableCoins} monedas para este premio.`,
+        { required: cost, available: availableCoins }
+      );
     }
 
-    // 6. Execute Home Assistant action if exists.
-    // Always try server-side first; browser fallback is only for failed executions.
-    let haActionExecuted = false;
-    
-    if (rewardFields.ha_action) {
-      try {
-        const haAction = JSON.parse(rewardFields.ha_action);
-        console.log(`🏠 Ejecutando acción de Home Assistant para premio ${rewardName}:`, haAction);
-        haActionExecuted = await HomeAssistantService.executeAction(haAction);
-        
-        if (haActionExecuted) {
-          console.log(`✅ Acción de Home Assistant ejecutada exitosamente`);
-        } else {
-          console.warn(`⚠️  Acción de Home Assistant falló, pero continuando con redención`);
-        }
-      } catch (error) {
-        console.error('❌ Error parseando o ejecutando ha_action:', error);
+    // 6-8. Serialize per child: re-verify the balance, execute Home Assistant,
+    // mark the cooldown, and record the debit — all inside the same-child
+    // mutex. This closes the race where two redeems of DIFFERENT rewards for
+    // the same child both pass the balance pre-check above before either has
+    // written its debit (the pre-check alone is not atomic with the insert).
+    const redeemOutcome = await runExclusiveForChild(childId, async () => {
+      const balanceAtCommit = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: childId });
+      if (balanceAtCommit < cost) {
+        return { committed: false as const, available: balanceAtCommit };
       }
-    }
 
-    const now = getNowUTC();
+      // Mark cooldown only now that the redeem is actually going to proceed.
+      redeemCooldownMap.set(cooldownKey, Date.now());
 
-    // 7. Create activity log entry for reward redemption
-    const activityData = toSnakeCase({
-      type: 'reward',
-      action: 'redeem',
-      rewardId,
-      rewardName,
-      coinsChange: -cost,
-      timestamp: now,
-      createdAt: now
+      // Execute Home Assistant action if exists.
+      // Always try server-side first; browser fallback is only for failed executions.
+      let haActionExecuted = false;
+
+      if (rewardFields.ha_action) {
+        try {
+          const haAction = JSON.parse(rewardFields.ha_action);
+          console.log(`🏠 Ejecutando acción de Home Assistant para premio ${rewardName}:`, haAction);
+          haActionExecuted = await HomeAssistantService.executeAction(haAction);
+
+          if (haActionExecuted) {
+            console.log(`✅ Acción de Home Assistant ejecutada exitosamente`);
+          } else {
+            console.warn(`⚠️  Acción de Home Assistant falló, pero continuando con redención`);
+          }
+        } catch (error) {
+          console.error('❌ Error parseando o ejecutando ha_action:', error);
+        }
+      }
+
+      const now = getNowUTC();
+
+      // Create activity log entry for reward redemption
+      const activityData = toSnakeCase({
+        type: 'reward',
+        action: 'redeem',
+        rewardId,
+        rewardName,
+        coinsChange: -cost,
+        timestamp: now,
+        createdAt: now
+      });
+
+      await createRecord<ActivityLog>(TABLES.ACTIVITY_LOG, activityData, childId);
+
+      return {
+        committed: true as const,
+        haActionExecuted,
+        coinsRemaining: balanceAtCommit - cost
+      };
     });
 
-    await createRecord<ActivityLog>(TABLES.ACTIVITY_LOG, activityData, childId);
+    if (!redeemOutcome.committed) {
+      return apiError(
+        res, 400, ERROR_CODES.NOT_ENOUGH_COINS,
+        `Te faltan ${cost - redeemOutcome.available} monedas para este premio.`,
+        { required: cost, available: redeemOutcome.available }
+      );
+    }
 
-    // ── Immediate price spike: ×1.5 on every redeem (anti-binge) ─────────────
-    // Price is updated right now so the next redeem in the same session already
-    // costs more. The nightly cron does the reverse (÷1.5) if unused that day.
+    const { haActionExecuted, coinsRemaining } = redeemOutcome;
+
+    // ── Spike de precio ×1.5 por canje — APAGADO por defecto ────────────────
+    //
+    // Encarecía el premio en el acto para frenar el binge, y el cron nocturno
+    // hacía el ÷1.5 inverso. La dirección era correcta como control de
+    // saciación, pero deja el precio impredecible: un premio que subió a la
+    // mañana sigue caro el resto del día sin que la niña vea cuándo baja, y
+    // sin poder anticipar cuánto cuesta algo antes de decidir hacerlo.
+    //
+    // El control de saciación pasó a los límites explícitos de canje
+    // (daily/weekly/global, chequeados arriba) y al cooldown de 5 minutos:
+    // ambos son reglas legibles y no distorsionan el precio.
+    //
+    // Se conserva detrás del flag `rewards_enabled` para poder reactivarlo.
+    // FALLA CERRADO: si la columna no existe (migración 008 sin correr) o la
+    // consulta falla, NO se aplica el spike.
     try {
       const REDEEM_MULTIPLIER = 1.5;
       const MAX_MULTIPLIER    = 3.0;   // cap at 3× base_cost
 
       const [priceRows] = await pool.execute(
-        `SELECT cost, base_cost FROM rewards WHERE id = ? AND child_id = ?`,
+        `SELECT r.cost, r.base_cost, COALESCE(c.rewards_enabled, 0) AS pricing_enabled
+           FROM rewards r
+           LEFT JOIN dynamic_pricing_config c
+             ON c.child_id = r.child_id AND c.enabled = 1
+          WHERE r.id = ? AND r.child_id = ?`,
         [rewardId, childId]
       ) as any[];
       const pr = (priceRows as any[])[0];
 
-      if (pr && Number(pr.base_cost) > 0) {
+      if (pr && Number(pr.pricing_enabled) === 1 && Number(pr.base_cost) > 0) {
         const oldCost = Number(pr.cost);
         const baseCost = Number(pr.base_cost);
         const newCost  = Math.min(
@@ -467,19 +526,19 @@ router.post('/:id/redeem', validateParams(schemas.idParam), async (req: Request,
     // ─────────────────────────────────────────────────────────────────────────
 
     res.json({
-      message: 'Reward redeemed successfully',
-      data: {
-        totalCoins: availableCoins - cost,
-        tasksCompleted: stats.tasks_completed || 0,
-        currentStreak: stats.current_streak || 0
-      },
-      coinsRemaining: availableCoins - cost,
-      homeAssistantActionExecuted: haActionExecuted,
-      homeAssistantDeferredToBrowser: !!rewardFields.ha_action && !haActionExecuted
+      coinsSpent: cost,
+      coinsRemaining,
+      tasksCompleted: stats.tasks_completed || 0,
+      currentStreak: stats.current_streak || 0,
+      homeAssistant: {
+        executed: haActionExecuted,
+        // Coins were already deducted but the physical/HA reward action did
+        // not fire, so a human needs to activate it.
+        requiresManualActivation: !!rewardFields.ha_action && !haActionExecuted
+      }
     });
   } catch (error) {
-    console.error('Error redeeming reward:', error);
-    res.status(500).json({ error: 'Failed to redeem reward' });
+    internalError(res, 'Error redeeming reward', error);
   }
 });
 
