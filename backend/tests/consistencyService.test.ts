@@ -1,0 +1,218 @@
+/**
+ * Tests de `src/services/consistencyService.ts` — la capa con I/O del bonus
+ * por constancia. La aritmética pura vive en `services/consistency.ts` y se
+ * testea aparte; acá lo que importa son las decisiones alrededor de la DB:
+ *
+ *   · FALLA CERRADO si la migración 008 no corrió. Sin el valor
+ *     'consistency_bonus' en el ENUM de activity_log.action, MySQL en modo no
+ *     estricto guarda action='' EN SILENCIO en vez de fallar — el mismo bug
+ *     que documenta fix_activity_log_action_enum_missing_apply.sql. Por eso
+ *     ante cualquier duda no se paga el bonus.
+ *   · Idempotencia por día: descompletar y volver a completar no paga dos veces.
+ *   · El día de hoy cuenta sin depender de que el batchQueue haya hecho flush.
+ */
+
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const execute = vi.fn();
+
+vi.mock('../src/services/database.js', () => ({
+  pool: { execute: (...args: unknown[]) => execute(...args) },
+}));
+
+const {
+  awardConsistencyBonus,
+  loadConsistencySettings,
+} = await import('../src/services/consistencyService.js');
+
+/** Encuentra la llamada cuyo SQL matchea, para no depender del orden. */
+function callMatching(pattern: RegExp): [string, unknown[]] | undefined {
+  return execute.mock.calls.find(([sql]) => pattern.test(String(sql))) as
+    | [string, unknown[]]
+    | undefined;
+}
+
+const CHILD = 2;
+
+beforeEach(() => {
+  execute.mockReset();
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+
+// ── Config ────────────────────────────────────────────────────────────────
+
+describe('loadConsistencySettings', () => {
+  it('lee enabled y ventana desde dynamic_pricing_config', async () => {
+    execute.mockResolvedValue([[{ consistency_bonus_enabled: 1, consistency_window_days: 7 }], []]);
+
+    expect(await loadConsistencySettings(CHILD)).toEqual({ enabled: true, windowDays: 7 });
+  });
+
+  it('FALLA CERRADO si la columna no existe todavía (migración 008 sin correr)', async () => {
+    // MySQL tira ER_BAD_FIELD_ERROR. Pagar el bonus igual metería filas con
+    // action='' en activity_log, corruptas y silenciosas.
+    execute.mockRejectedValue(Object.assign(new Error('Unknown column'), { code: 'ER_BAD_FIELD_ERROR' }));
+
+    expect(await loadConsistencySettings(CHILD)).toEqual({ enabled: false, windowDays: 7 });
+  });
+
+  it('FALLA CERRADO si el niño no tiene fila de config', async () => {
+    execute.mockResolvedValue([[], []]);
+
+    expect((await loadConsistencySettings(CHILD)).enabled).toBe(false);
+  });
+
+  it('el flag apagado desactiva el bonus', async () => {
+    execute.mockResolvedValue([[{ consistency_bonus_enabled: 0, consistency_window_days: 7 }], []]);
+
+    expect((await loadConsistencySettings(CHILD)).enabled).toBe(false);
+  });
+
+  it('una ventana inválida cae al default de 7 días', async () => {
+    execute.mockResolvedValue([[{ consistency_bonus_enabled: 1, consistency_window_days: 0 }], []]);
+
+    expect((await loadConsistencySettings(CHILD)).windowDays).toBe(7);
+  });
+});
+
+// ── Otorgar el bonus ──────────────────────────────────────────────────────
+
+/**
+ * Cablea las 3 queries del camino feliz.
+ * @param priorDays  Días DISTINTOS ya completados en la ventana, sin contar hoy.
+ * @param yaPagado   Si ya existe un bonus de esta tarea hoy.
+ */
+function wireDb(opts: {
+  enabled?: boolean;
+  priorDays?: number;
+  yaPagado?: boolean;
+}) {
+  const { enabled = true, priorDays = 0, yaPagado = false } = opts;
+
+  execute.mockImplementation(async (sql: string) => {
+    if (/consistency_bonus_enabled/i.test(sql)) {
+      return [[{ consistency_bonus_enabled: enabled ? 1 : 0, consistency_window_days: 7 }], []];
+    }
+    if (/COUNT\(\*\) AS ya_pagado/i.test(sql)) {
+      return [[{ ya_pagado: yaPagado ? 1 : 0 }], []];
+    }
+    if (/COUNT\(DISTINCT DATE\(timestamp\)\)/i.test(sql)) {
+      return [[{ dias: priorDays }], []];
+    }
+    if (/INSERT INTO activity_log/i.test(sql)) {
+      return [{ affectedRows: 1, insertId: 99 }, []];
+    }
+    return [[], []];
+  });
+}
+
+const award = (daysOfWeek: string | null = null) =>
+  awardConsistencyBonus({
+    childId: CHILD,
+    taskId: 'cepillarse-dientes',
+    taskName: 'Cepillarse los dientes',
+    daysOfWeek,
+  });
+
+describe('awardConsistencyBonus', () => {
+  it('cuenta el día de hoy sin esperar el flush del batchQueue', async () => {
+    // La fila de 'complete' la escribe batchQueue (asíncrono). Si contáramos
+    // desde la DB, hoy podría no estar todavía. Se cuentan los días PREVIOS
+    // y se suma 1 por el de hoy.
+    wireDb({ priorDays: 6 }); // 6 previos + hoy = 7/7 → semana perfecta
+
+    expect((await award()).bonusCoins).toBe(3);
+  });
+
+  it('4 de 7 días paga el escalón mínimo', async () => {
+    wireDb({ priorDays: 3 }); // 3 + hoy = 4
+
+    expect((await award()).bonusCoins).toBe(1);
+  });
+
+  it('primer día de una tarea nueva no paga bonus', async () => {
+    wireDb({ priorDays: 0 }); // 0 + hoy = 1 de 7
+
+    expect((await award()).bonusCoins).toBe(0);
+  });
+
+  it('no escribe ninguna fila cuando el bonus es 0', async () => {
+    wireDb({ priorDays: 0 });
+
+    await award();
+
+    expect(callMatching(/INSERT INTO activity_log/i)).toBeUndefined();
+  });
+
+  it('escribe el bonus con action=consistency_bonus y monedas POSITIVAS', async () => {
+    wireDb({ priorDays: 6 });
+
+    await award();
+
+    const [sql, params] = callMatching(/INSERT INTO activity_log/i)!;
+    expect(sql).toMatch(/'consistency_bonus'/);
+    expect(sql).toMatch(/'task'/);
+    // El monto va parametrizado y es positivo: este mecanismo sólo suma.
+    expect(params).toContain(3);
+    expect(params.some(p => typeof p === 'number' && p < 0)).toBe(false);
+  });
+
+  it('IDEMPOTENTE: si ya se pagó el bonus hoy, no paga de nuevo', async () => {
+    // Descompletar y recompletar la misma tarea no debe pagar dos veces.
+    wireDb({ priorDays: 6, yaPagado: true });
+
+    const resultado = await award();
+
+    expect(resultado.bonusCoins).toBe(0);
+    expect(callMatching(/INSERT INTO activity_log/i)).toBeUndefined();
+  });
+
+  it('con el bonus desactivado no consulta nada más ni escribe', async () => {
+    wireDb({ enabled: false, priorDays: 6 });
+
+    expect((await award()).bonusCoins).toBe(0);
+    expect(callMatching(/INSERT INTO activity_log/i)).toBeUndefined();
+  });
+
+  it('scopea la consulta de días por child_id Y task_id (multi-tenant)', async () => {
+    wireDb({ priorDays: 3 });
+
+    await award();
+
+    const [sql, params] = callMatching(/COUNT\(DISTINCT DATE\(timestamp\)\)/i)!;
+    expect(sql).toMatch(/child_id = \?/);
+    expect(sql).toMatch(/task_id = \?/);
+    expect(params).toContain(CHILD);
+    expect(params).toContain('cepillarse-dientes');
+  });
+
+  it('excluye HOY del conteo previo (si no, hoy contaría doble)', async () => {
+    wireDb({ priorDays: 3 });
+
+    await award();
+
+    const [sql] = callMatching(/COUNT\(DISTINCT DATE\(timestamp\)\)/i)!;
+    expect(sql).toMatch(/DATE\(timestamp\) < CURDATE\(\)/i);
+  });
+
+  it('una tarea de 2 días por semana no cobra bonus (muy esporádica)', async () => {
+    // Fútbol martes y jueves: 2 días programados < MIN_SCHEDULED_DAYS_FOR_BONUS.
+    wireDb({ priorDays: 1 });
+
+    expect((await award('2,4')).bonusCoins).toBe(0);
+  });
+
+  it('NO propaga errores de DB: el bonus es un extra, la tarea ya está guardada', async () => {
+    execute.mockRejectedValue(new Error('DB caída'));
+
+    await expect(award()).resolves.toEqual(
+      expect.objectContaining({ bonusCoins: 0 })
+    );
+  });
+
+  it('devuelve la etiqueta del escalón para que la UI explique el extra', async () => {
+    wireDb({ priorDays: 6 });
+
+    expect((await award()).label).toBeTruthy();
+  });
+});

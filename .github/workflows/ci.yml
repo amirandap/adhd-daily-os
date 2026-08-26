@@ -37,7 +37,15 @@ jobs:
       - name: 📝 TypeScript Check
         run: npx tsc -b --noEmit
         continue-on-error: false
-      
+
+      # Los tests corren con el pool de MySQL mockeado y nunca tocan una base.
+      # `tests/setup.ts` aborta la corrida si MYSQL_HOST/MYSQL_DATABASE
+      # apuntaran fuera de una base local `*_test` (el .env de dev apunta a
+      # PRODUCCIÓN — ese guard es lo que evita el accidente).
+      - name: 🧪 Tests (Vitest)
+        run: npm test
+        continue-on-error: false
+
       - name: 🏗️ Build Frontend
         run: npm run build
         env:
@@ -81,7 +89,12 @@ jobs:
       - name: 📝 TypeScript Check
         working-directory: ./backend
         run: npx tsc --noEmit
-      
+
+      # Ídem: sin base de datos real. Ver backend/tests/setup.ts.
+      - name: 🧪 Tests (Vitest)
+        working-directory: ./backend
+        run: npm test
+
       - name: 🏗️ Build Backend
         working-directory: ./backend
         run: npm run build
