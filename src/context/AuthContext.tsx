@@ -27,11 +27,28 @@ function isLegacyTokenUsable(token: string): boolean {
   }
 }
 
+/**
+ * Lectura síncrona del login por PIN guardado. Se resuelve en el primer render
+ * (no en un effect post-mount) para que Chichi no vea un frame en blanco antes
+ * de que la app decida si está autenticada.
+ */
+function readStoredLegacyUser(): AuthUser | null {
+  const stored = localStorage.getItem('authUser');
+  const token = localStorage.getItem('authToken');
+  if (!stored || !token || !isLegacyTokenUsable(token)) return null;
+  try {
+    return JSON.parse(stored) as AuthUser;
+  } catch {
+    return null;
+  }
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
   betterAuthSession: ReturnType<typeof authClient.useSession>['data'] | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isSessionLoading: boolean;
   login: (user: AuthUser, token: string) => void;
   logout: () => void;
 }
@@ -39,36 +56,24 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [legacyLoading, setLegacyLoading] = useState(true);
+  const [user, setUser] = useState<AuthUser | null>(readStoredLegacyUser);
 
   // better-auth session (for parent login via email/password)
   const { data: session, isPending: sessionLoading } = authClient.useSession();
 
   useEffect(() => {
-    // Also check for legacy PIN-based auth from localStorage
+    // Proactively discard a broken/legacy token. A token that can't be decoded,
+    // or a child token predating the July 2026 `sid` change (which the backend
+    // now rejects), would otherwise mark us "authenticated", fire the child
+    // queries, and 401 — the exact burst seen on fresh browsers. Drop it here
+    // so we land on login cleanly instead. `readStoredLegacyUser` ya lo ignoró
+    // para el estado inicial; esto solo limpia el localStorage.
     const stored = localStorage.getItem('authUser');
     const token = localStorage.getItem('authToken');
-    if (stored && token) {
-      // Proactively discard a broken/legacy token BEFORE trusting it. A token
-      // that can't be decoded, or a child token predating the July 2026 `sid`
-      // change (which the backend now rejects), would otherwise mark us
-      // "authenticated", fire the child queries, and 401 — the exact burst seen
-      // on fresh browsers. Drop it here so we land on login cleanly instead.
-      if (!isLegacyTokenUsable(token)) {
-        localStorage.removeItem('authUser');
-        localStorage.removeItem('authToken');
-        setLegacyLoading(false);
-        return;
-      }
-      try {
-        setUser(JSON.parse(stored));
-      } catch {
-        localStorage.removeItem('authUser');
-        localStorage.removeItem('authToken');
-      }
+    if (stored && token && !readStoredLegacyUser()) {
+      localStorage.removeItem('authUser');
+      localStorage.removeItem('authToken');
     }
-    setLegacyLoading(false);
   }, []);
 
   const login = (userData: AuthUser, token: string) => {
@@ -121,7 +126,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const isAuthenticated = !!(user || session?.user);
-  const isLoading = legacyLoading || sessionLoading;
+  // `sessionLoading` es el GET /api/auth/get-session de better-auth, o sea el
+  // login de PAPÁ. Con un token de PIN válido en localStorage no aporta nada:
+  // esperarlo dejaba a Chichi ~300ms en pantalla en blanco y retrasaba el chunk
+  // de MVPView. Con `user` ya resuelto seguimos sin bloquear (la sesión del
+  // padre sigue cargando en background y actualiza cuando llega).
+  const isLoading = sessionLoading && !user;
 
   return (
     <AuthContext.Provider value={{
@@ -129,6 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       betterAuthSession: session,
       isAuthenticated,
       isLoading,
+      isSessionLoading: sessionLoading,
       login,
       logout,
     }}>

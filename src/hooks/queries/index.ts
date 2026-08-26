@@ -4,7 +4,7 @@
  */
 
 // Tasks
-export { useTasks, useTask, useTaskFromCache } from './useTasks';
+export { useTasks, useTaskFromCache } from './useTasks';
 export { useTaskDeadlineEnforcement, useSetTaskDeadlineEnforcement } from './useTaskDeadlineEnforcement';
 
 // Progress
@@ -16,9 +16,8 @@ export {
 } from './useProgress';
 
 // Rewards
-export { 
-  useRewards, 
-  useReward, 
+export {
+  useRewards,
   useRewardCategories,
   useRewardFromCache, 
   useRewardsByCategory 
@@ -32,14 +31,13 @@ export {
 } from './useUserStats';
 
 // Timeline
-export { 
-  useTimeline, 
-  useTimelineByDate, 
-  useTodayTimeline 
+export {
+  useTimelineByDate,
+  useTodayTimeline
 } from './useTimeline';
 
 // Categories
-export { useCategories, useTaskCategories } from './useCategories';
+export { useTaskCategories } from './useCategories';
 
 // Calendar
 export { 

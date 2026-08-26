@@ -24,9 +24,9 @@ export type UIState = {
   toastData: { name: string; emoji: string } | null;
 };
 
-type UIAction =
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  | { type: 'SET'; key: keyof UIState; value: any };
+type UIAction = {
+  [K in keyof UIState]: { type: 'SET'; key: K; value: UIState[K] }
+}[keyof UIState];
 
 const uiReducer = (state: UIState, action: UIAction): UIState => {
   switch (action.type) {

@@ -9,6 +9,13 @@ import { useAuthEnabled } from '../useAuthEnabled';
 import { getTodayLocal } from '../../utils/dateUtils';
 import type { ProgressRecord } from '../../models';
 
+const toLocalDateStr = (isoTimestamp: string): string => {
+  const d = new Date(isoTimestamp);
+  return d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
+};
+
 /**
  * Hook para obtener todo el progreso
  */
@@ -30,21 +37,17 @@ export function useTodayProgress() {
     queryKey: queryKeys.todayProgress,
     enabled, // no dispares /api/progress sin sesión (evita 401 en browsers nuevos)
     queryFn: async () => {
-      const allProgress = await ApiService.Progress.getAll();
+      // `today` se recalcula en cada fetch, así el polling detecta el rollover de día.
       const today = getTodayLocal();
-      
-      // Filtrar solo los registros de hoy (en hora local)
-      const todayRecords = allProgress.filter(record => {
+      // El backend acota a la ventana UTC que puede contener ese día local (±1 día);
+      // el filtro de abajo la reduce al día local exacto del navegador.
+      const dayProgress = await ApiService.Progress.getByDate(today);
+
+      const todayRecords = dayProgress.filter(record => {
         if (!record.completedAt) return false;
-        
-        const completedDate = new Date(record.completedAt);
-        const localDateStr = completedDate.getFullYear() + '-' + 
-                            String(completedDate.getMonth() + 1).padStart(2, '0') + '-' +
-                            String(completedDate.getDate()).padStart(2, '0');
-        
-        return localDateStr === today;
+        return toLocalDateStr(record.completedAt) === today;
       });
-      
+
       // Convertir a mapa para fácil acceso por taskId
       // Los registros vienen ordenados desc (más reciente primero), 
       // así que solo guardamos el PRIMER registro de cada taskId (el más reciente).
@@ -79,20 +82,13 @@ export function useProgressByDate(date: string) {
   return useQuery({
     queryKey: queryKeys.progressByDate(date),
     queryFn: async () => {
-      const allProgress = await ApiService.Progress.getAll();
-      
-      // Filtrar por fecha
-      const dateRecords = allProgress.filter(record => {
+      const dayProgress = await ApiService.Progress.getByDate(date);
+
+      const dateRecords = dayProgress.filter(record => {
         if (!record.completedAt) return false;
-        
-        const completedDate = new Date(record.completedAt);
-        const localDateStr = completedDate.getFullYear() + '-' + 
-                            String(completedDate.getMonth() + 1).padStart(2, '0') + '-' +
-                            String(completedDate.getDate()).padStart(2, '0');
-        
-        return localDateStr === date;
+        return toLocalDateStr(record.completedAt) === date;
       });
-      
+
       return dateRecords.reduce((acc, record) => {
         acc[record.taskId] = record;
         return acc;

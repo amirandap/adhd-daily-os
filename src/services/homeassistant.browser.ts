@@ -7,6 +7,10 @@
  *
  * La configuración se guarda en localStorage bajo 'ha_browser_config'.
  */
+import { Logger } from '../utils/logger';
+import { apiFetch } from './apiFetch';
+
+export const HA_ENV_URLS_PATH = '/api/monitoring/homeassistant/env-urls';
 
 export interface HABrowserConfig {
   enabled: boolean;
@@ -32,7 +36,8 @@ export function getHAConfig(): HABrowserConfig {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { enabled: false, url: 'http://homeassistant.local:8123', token: '' };
     return JSON.parse(raw) as HABrowserConfig;
-  } catch {
+  } catch (err) {
+    Logger.warn('[HA Browser] Config en localStorage ilegible, usando valores por defecto', err);
     return { enabled: false, url: 'http://homeassistant.local:8123', token: '' };
   }
 }
@@ -47,25 +52,23 @@ export function saveHAConfig(config: HABrowserConfig): void {
  * config is blank or still has the old homeassistant.local default.
  * This enables the browser HA fallback without manual admin panel setup.
  */
-export async function initHABrowserConfig(apiUrl: string, apiKey: string): Promise<void> {
+export async function initHABrowserConfig(_apiUrl?: string, _apiKey?: string): Promise<void> {
   try {
     const current = getHAConfig();
     const isDefault = !current.url || current.url.includes('homeassistant.local');
     if (!isDefault && current.token) return; // already configured
 
-    const res = await fetch(`${apiUrl}/api/monitoring/homeassistant/env-urls`, {
-      headers: { 'x-api-key': apiKey },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) return;
-
-    const data = await res.json() as { internalUrl: string | null; externalUrl: string | null; token: string | null };
-    const url = data.internalUrl || data.externalUrl;
+    const data = await apiFetch<{ internalUrl: string | null; externalUrl: string | null; token: string | null }>(
+      HA_ENV_URLS_PATH,
+      { signal: AbortSignal.timeout(5000) },
+    );
+    const url = data?.internalUrl || data?.externalUrl;
     if (url && data.token) {
       saveHAConfig({ enabled: true, url, token: data.token });
     }
-  } catch {
-    // silently ignore — HA is optional
+  } catch (err) {
+    // HA es opcional: no rompe el arranque, pero el fallo debe quedar visible
+    Logger.warn('[HA Browser] No se pudo auto-configurar desde el servidor', err);
   }
 }
 

@@ -2,8 +2,9 @@
  * React Query Configuration
  * Configuración centralizada del QueryClient con mejores prácticas
  */
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, MutationCache } from '@tanstack/react-query';
 import { Logger } from '../utils/logger';
+import { mutationErrorToast } from '../services/mutationErrorToast.service';
 
 /**
  * Configuración por defecto para todas las queries
@@ -52,6 +53,18 @@ const defaultQueryConfig = {
  */
 export const queryClient = new QueryClient({
   defaultOptions: defaultQueryConfig,
+  // MutationCache-level onError corre para TODAS las mutations, incluso las
+  // que ya definen su propio onError (rollback) — a diferencia de
+  // defaultOptions.mutations.onError, que ese se pisa apenas la mutation trae
+  // el suyo. Es lo que permite mostrarle al admin un error visible sin tener
+  // que tocar cada useMutation uno por uno.
+  mutationCache: new MutationCache({
+    onError: (error, _variables, _context, mutation) => {
+      if (mutation.meta?.silent) return;
+      const message = error instanceof Error ? error.message : 'Ocurrió un error inesperado.';
+      mutationErrorToast.notify(message);
+    },
+  }),
 });
 
 /**
@@ -72,7 +85,7 @@ export const queryKeys = {
   // Rewards
   rewards: ['rewards'] as const,
   reward: (id: string) => ['rewards', id] as const,
-  rewardCategories: ['reward-categories'] as const,
+  rewardCategories: ['categories', 'time_slot'] as const,
   
   // User Stats
   userStats: ['user-stats'] as const,

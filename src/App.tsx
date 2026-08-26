@@ -3,14 +3,19 @@ import { lazy, Suspense, useEffect } from 'react';
 import { AppProvider } from './context/AppContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { FamilyProvider } from './context/FamilyContext';
+import { ICSCalendarProvider } from './context/ICSCalendarProvider';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { useBrowserSession } from './hooks/useBrowserSession';
 import { initHABrowserConfig } from './services/homeassistant.browser';
 import { environment } from './core/config/environment';
 import './App.css';
 
-// Dynamic imports para code-splitting
-const MVPView = lazy(() => import('./components/MVPView').then(m => ({ default: m.MVPView })));
+// Dynamic imports para code-splitting.
+// MVPView es la vista de Chichi (el caso de uso dominante): se arranca su
+// descarga al evaluar este módulo, no cuando el auth resuelve, para que el
+// chunk baje en paralelo con la request de sesión y no en una segunda ola.
+const mvpViewChunk = import('./components/MVPView').then(m => ({ default: m.MVPView }));
+const MVPView = lazy(() => mvpViewChunk);
 const TimelineView = lazy(() => import('./components/TimelineView').then(m => ({ default: m.TimelineView })));
 const CalendarTimelineView = lazy(() => import('./components/CalendarTimelineView').then(m => ({ default: m.CalendarTimelineView })));
 const PapaView = lazy(() => import('./components/PapaView'));
@@ -26,19 +31,12 @@ const SignupView = lazy(() => import('./components/SignupView').then(m => ({ def
 const SlugView = lazy(() => import('./components/SlugView').then(m => ({ default: m.SlugView })));
 const LandingView = lazy(() => import('./components/LandingView').then(m => ({ default: m.LandingView })));
 
-// Root route: landing for unauthenticated, MVPView for authenticated
-function RootRoute() {
-  const { isAuthenticated, isLoading } = useAuth();
-  if (isLoading) return null;
-  return isAuthenticated ? <MVPView /> : <LandingView />;
-}
-
 // Loading component simple
 const LoadingScreen = () => (
-  <div style={{ 
-    display: 'flex', 
-    justifyContent: 'center', 
-    alignItems: 'center', 
+  <div style={{
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
     height: '100vh',
     fontSize: '2rem',
     fontFamily: 'Comic Sans MS, cursive'
@@ -46,6 +44,13 @@ const LoadingScreen = () => (
     ⏳ Cargando...
   </div>
 );
+
+// Root route: landing for unauthenticated, MVPView for authenticated
+function RootRoute() {
+  const { isAuthenticated, isLoading } = useAuth();
+  if (isLoading) return <LoadingScreen />;
+  return isAuthenticated ? <MVPView /> : <LandingView />;
+}
 
 /**
  * Componente principal de la aplicación
@@ -84,7 +89,7 @@ function App() {
             <Route path="/timeline" element={<ProtectedRoute><TimelineView /></ProtectedRoute>} />
 
             {/* Nuevo timeline con calendario ICS */}
-            <Route path="/calendario" element={<ProtectedRoute><CalendarTimelineView /></ProtectedRoute>} />
+            <Route path="/calendario" element={<ProtectedRoute><ICSCalendarProvider><CalendarTimelineView /></ICSCalendarProvider></ProtectedRoute>} />
             
             {/* Ruta para papá/mamá - timeline */}
             <Route path="/papa" element={<ProtectedRoute requiredRole="parent"><PapaView /></ProtectedRoute>} />

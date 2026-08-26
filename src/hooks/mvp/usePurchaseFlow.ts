@@ -1,5 +1,6 @@
 import { Logger } from '../../utils/logger';
 import { SoundService } from '../../services';
+import { ApiError } from '../../core/services/api.service';
 import type { Reward } from '../../models/interfaces';
 import type { MvpUiState } from './useMvpUiState';
 
@@ -8,11 +9,78 @@ interface UsePurchaseFlowParams {
   redeemRewardAction: (rewardId: string) => Promise<boolean>;
 }
 
+const COOLDOWN_MESSAGE = '⏳ Debes esperar 5 minutos antes de volver a canjear este premio.';
+
+/**
+ * Contadores que acompañan a cada código de límite en `details`. Se ramifica
+ * por `code`, nunca por el texto del mensaje: el copy en español del backend
+ * puede reescribirse sin romper estos flujos.
+ *
+ * Las claves son los códigos del catálogo (`backend/src/errors.ts`) en
+ * SCREAMING_SNAKE_CASE. `normalizeCode` sube a mayúsculas lo que venga, así
+ * que un backend viejo que aún mande sólo `error: 'daily_limit_reached'`
+ * sigue entrando por la misma rama.
+ */
+const LIMIT_COUNTERS: Record<string, { count: string; limit: string }> = {
+  DAILY_LIMIT_REACHED: { count: 'dailyCount', limit: 'dailyLimit' },
+  WEEKLY_LIMIT_REACHED: { count: 'weeklyCount', limit: 'weeklyLimit' },
+  GLOBAL_LIMIT_REACHED: { count: 'globalCount', limit: 'globalLimit' },
+};
+
+function normalizeCode(code: string | null): string | null {
+  return code ? code.toUpperCase() : null;
+}
+
+function toNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * `ApiError.details` recoge todo lo que no sea `error`/`message`/`code`, así
+ * que los datos estructurados llegan planos y, además, anidados bajo
+ * `details`. Se leen los dos, con el plano primero.
+ */
+function detail(error: ApiError, key: string): number | null {
+  const flat = toNumber(error.details[key]);
+  if (flat !== null) return flat;
+  const nested = error.details.details;
+  if (nested && typeof nested === 'object') {
+    return toNumber((nested as Record<string, unknown>)[key]);
+  }
+  return null;
+}
+
+function describeRedeemError(error: unknown): string {
+  const fallback = error instanceof Error ? error.message : String(error);
+  if (!(error instanceof ApiError)) return fallback;
+
+  const code = normalizeCode(error.code);
+
+  if (code === 'COOLDOWN_ACTIVE') return COOLDOWN_MESSAGE;
+
+  const counters = code ? LIMIT_COUNTERS[code] : undefined;
+  if (counters) {
+    const count = detail(error, counters.count);
+    const limit = detail(error, counters.limit);
+    return count !== null && limit !== null
+      ? `🚫 ${error.message} Llevas ${count} de ${limit}.`
+      : `🚫 ${error.message}`;
+  }
+
+  const required = detail(error, 'required');
+  const available = detail(error, 'available');
+  if (required !== null && available !== null) {
+    return `🪙 Te faltan ${required - available} monedas para este premio.`;
+  }
+
+  return error.message || fallback;
+}
+
 /**
  * Encapsulates the three distinct purchase flows of MVPView — the adult reward
  * info modal, the classic shop, and the kid shop — each with its own
- * confirm/cancel/receipt handling. Pure structural extraction: no logic,
- * timing, or messaging is changed.
+ * confirm/cancel/receipt handling. Los tres muestran el error al usuario vía
+ * `describeRedeemError` y se auto-cierran a los 3.5s.
  */
 export function usePurchaseFlow({ ui, redeemRewardAction }: UsePurchaseFlowParams) {
   const redeemReward = async (reward: Reward) => {
@@ -33,18 +101,12 @@ export function usePurchaseFlow({ ui, redeemRewardAction }: UsePurchaseFlowParam
       ui.setSelectedReward(null);
     } catch (error) {
       Logger.error('Error redeeming reward:', error);
-      const msg = error instanceof Error ? error.message : String(error);
-      if (msg.includes('cooldown_active') || msg.includes('5 minutos')) {
-        ui.setRedeemError('⏳ Debes esperar 5 minutos antes de volver a canjear este premio.');
-        // Auto-close the modal after showing the message
-        setTimeout(() => {
-          ui.setRedeemError(null);
-          ui.setSelectedReward(null);
-        }, 3500);
-      } else {
-        // Other errors: close modal
+      ui.setRedeemError(describeRedeemError(error));
+      // Auto-close the modal after showing the message
+      setTimeout(() => {
+        ui.setRedeemError(null);
         ui.setSelectedReward(null);
-      }
+      }, 3500);
     }
   };
 
@@ -63,6 +125,7 @@ export function usePurchaseFlow({ ui, redeemRewardAction }: UsePurchaseFlowParam
   const handleConfirmPurchase = async () => {
     if (!ui.pendingReward) return;
 
+    ui.setRedeemError(null);
     try {
       // Llamada al contexto para redimir la recompensa
       const updatedStats = await redeemRewardAction(ui.pendingReward.id);
@@ -88,8 +151,13 @@ export function usePurchaseFlow({ ui, redeemRewardAction }: UsePurchaseFlowParam
       }
     } catch (error) {
       Logger.error('Error redeeming reward:', error);
-      ui.setShowConfirmation(false);
-      ui.setPendingReward(null);
+      ui.setRedeemError(describeRedeemError(error));
+      // Auto-close after showing the message
+      setTimeout(() => {
+        ui.setRedeemError(null);
+        ui.setShowConfirmation(false);
+        ui.setPendingReward(null);
+      }, 3500);
     }
   };
 
@@ -113,6 +181,7 @@ export function usePurchaseFlow({ ui, redeemRewardAction }: UsePurchaseFlowParam
   const handleConfirmPurchaseKid = async () => {
     if (!ui.pendingRewardKid) return;
 
+    ui.setRedeemError(null);
     try {
       // Llamada al contexto para redimir la recompensa
       const updatedStats = await redeemRewardAction(ui.pendingRewardKid.id);
@@ -137,8 +206,13 @@ export function usePurchaseFlow({ ui, redeemRewardAction }: UsePurchaseFlowParam
       }
     } catch (error) {
       Logger.error('Error redeeming reward:', error);
-      ui.setShowConfirmationKid(false);
-      ui.setPendingRewardKid(null);
+      ui.setRedeemError(describeRedeemError(error));
+      // Auto-close after showing the message
+      setTimeout(() => {
+        ui.setRedeemError(null);
+        ui.setShowConfirmationKid(false);
+        ui.setPendingRewardKid(null);
+      }, 3500);
     }
   };
 

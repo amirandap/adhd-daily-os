@@ -22,17 +22,6 @@ export function useTasks() {
 }
 
 /**
- * Hook para obtener una tarea específica por ID
- */
-export function useTask(taskId: string) {
-  return useQuery({
-    queryKey: queryKeys.task(taskId),
-    queryFn: () => ApiService.Tasks.getById(taskId),
-    enabled: !!taskId, // Solo ejecutar si tenemos un taskId válido
-  });
-}
-
-/**
  * Hook auxiliar para obtener una tarea desde el cache de todas las tareas
  * Más eficiente que hacer un query individual si ya tenemos todas las tareas cargadas
  */

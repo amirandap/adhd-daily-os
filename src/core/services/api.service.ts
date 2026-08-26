@@ -12,7 +12,9 @@ import type {
   UserStats,
   TimelineEvent,
   CompleteTaskDTO,
+  CompleteTaskResponse,
   RedeemRewardDTO,
+  TaskPatchDTO,
   ApiResponse,
   RouletteState,
   DifficultyFeedback,
@@ -21,7 +23,8 @@ import type {
   RewardPriceHistoryEntry,
   Punishment,
   AuthUser,
-  LoginResponse
+  LoginResponse,
+  TaskConsistency
 } from '../../models';
 import { environment } from '../config/environment';
 import { Logger } from '../../utils/logger';
@@ -33,6 +36,36 @@ import { Logger } from '../../utils/logger';
  * indefinidamente en vez de invitar a iniciar sesión de nuevo.
  */
 export const AUTH_EXPIRED_EVENT = 'chichi:auth-expired';
+
+/**
+ * Un `error` snake_case del backend (`daily_limit_reached`) es un código para
+ * el cliente, NO un texto para Chichi. Aplanar la respuesta a un solo string
+ * hacía que el código ganara sobre el `message` en español y terminara en
+ * pantalla. `ApiError` mantiene ambos separados: `message` siempre legible,
+ * `code` para que la UI decida, `details` con los contadores del backend.
+ */
+const ERROR_CODE_PATTERN = /^[a-z0-9_]+$/;
+
+export class ApiError extends Error {
+  readonly code: string | null;
+  readonly status: number;
+  readonly details: Readonly<Record<string, unknown>>;
+
+  constructor(
+    message: string,
+    options: { code?: string | null; status: number; details?: Record<string, unknown> }
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = options.code ?? null;
+    this.status = options.status;
+    this.details = Object.freeze({ ...(options.details ?? {}) });
+  }
+}
+
+function asString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
 
 class ApiServiceClass {
   private readonly baseUrl: string = environment.apiUrl;
@@ -79,15 +112,18 @@ class ApiServiceClass {
     } else {
       Logger.error(`API Error [${endpoint}]:`, error);
     }
+    // Re-lanzar el ApiError original: aplanarlo a `new Error(message)` perdía
+    // `code`/`details` justo antes de que la UI pudiera usarlos.
+    if (error instanceof ApiError) throw error;
     throw new Error(errorMessage);
   }
 
   /**
-   * Extrae un mensaje de error de una respuesta HTTP no exitosa.
+   * Construye un ApiError a partir de una respuesta HTTP no exitosa.
    * Soporta JSON, texto plano (ej. "Too many requests..." de express-rate-limit)
    * y respuestas vacías. Garantiza un mensaje útil para el usuario.
    */
-  private async extractErrorMessage(response: Response): Promise<string> {
+  private async extractApiError(response: Response): Promise<ApiError> {
     // Mensajes amigables por código de estado
     const statusFallback = (() => {
       switch (response.status) {
@@ -103,22 +139,35 @@ class ApiServiceClass {
       }
     })();
 
+    const plainError = (message: string) => new ApiError(message, { status: response.status });
+
     try {
       const text = await response.text();
-      if (!text) return statusFallback;
+      if (!text) return plainError(statusFallback);
       // Intentar parsear como JSON
       try {
-        const data = JSON.parse(text);
-        return data?.error || data?.message || statusFallback;
+        const data = JSON.parse(text) as Record<string, unknown>;
+        const rawError = asString(data?.error);
+        const rawMessage = asString(data?.message);
+        const isCode = !!rawError && ERROR_CODE_PATTERN.test(rawError);
+        const { error: _error, message: _message, code: _code, ...details } = data ?? {};
+        return new ApiError(
+          rawMessage || (isCode ? statusFallback : rawError) || statusFallback,
+          {
+            code: asString(data?.code) ?? (isCode ? rawError : null),
+            status: response.status,
+            details,
+          }
+        );
       } catch {
         // No es JSON: usar texto plano si es razonablemente corto
         const trimmed = text.trim();
-        if (trimmed.length > 0 && trimmed.length < 200) return trimmed;
-        return statusFallback;
+        if (trimmed.length > 0 && trimmed.length < 200) return plainError(trimmed);
+        return plainError(statusFallback);
       }
     } catch (err) {
       Logger.warn('Failed to read error response body', err);
-      return statusFallback;
+      return plainError(statusFallback);
     }
   }
   
@@ -135,7 +184,7 @@ class ApiServiceClass {
         if (response.status === 401) {
           window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
         }
-        throw new Error(await this.extractErrorMessage(response));
+        throw await this.extractApiError(response);
       }
 
       return await response.json() as T;
@@ -159,7 +208,7 @@ class ApiServiceClass {
         if (response.status === 401) {
           window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
         }
-        throw new Error(await this.extractErrorMessage(response));
+        throw await this.extractApiError(response);
       }
 
       return await response.json() as T;
@@ -183,7 +232,7 @@ class ApiServiceClass {
         if (response.status === 401) {
           window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
         }
-        throw new Error(await this.extractErrorMessage(response));
+        throw await this.extractApiError(response);
       }
 
       return await response.json() as T;
@@ -206,10 +255,15 @@ class ApiServiceClass {
         if (response.status === 401) {
           window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
         }
-        throw new Error(await this.extractErrorMessage(response));
+        throw await this.extractApiError(response);
       }
 
-      return await response.json() as T;
+      // Un DELETE exitoso responde 204 sin body; parsearlo tiraría error.
+      if (response.status === 204) {
+        return undefined as T;
+      }
+      const text = await response.text();
+      return (text ? JSON.parse(text) : undefined) as T;
     } catch (error) {
       return this.handleError(error, endpoint);
     }
@@ -230,7 +284,7 @@ class ApiServiceClass {
         if (response.status === 401) {
           window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
         }
-        throw new Error(await this.extractErrorMessage(response));
+        throw await this.extractApiError(response);
       }
 
       return await response.json() as T;
@@ -263,6 +317,14 @@ export const TaskRepository = {
   getById: async (id: string): Promise<Task> => {
     return ApiClient.get<Task>(`/api/tasks/${id}`);
   },
+
+  /**
+   * Constancia de cada tarea en la ventana móvil de 7 días.
+   * Alimenta la tira de días y la lista de tareas en caída del panel de papá.
+   */
+  getConsistency: async (): Promise<TaskConsistency[]> => {
+    return ApiClient.get<TaskConsistency[]>('/api/tasks/consistency');
+  },
   
   /**
    * Crea una nueva tarea
@@ -277,12 +339,19 @@ export const TaskRepository = {
   update: async (id: string, updates: Partial<Task>): Promise<Task> => {
     return ApiClient.put<Task, Partial<Task>>(`/api/tasks/${id}`, updates);
   },
-  
+
+  /**
+   * Actualiza parcialmente una tarea (solo los campos enviados)
+   */
+  patch: async (id: string, updates: TaskPatchDTO): Promise<{ message: string }> => {
+    return ApiClient.patch<{ message: string }, TaskPatchDTO>(`/api/tasks/${id}`, updates);
+  },
+
   /**
    * Elimina una tarea
    */
-  delete: async (id: string): Promise<{ success: boolean; message: string }> => {
-    return ApiClient.delete<{ success: boolean; message: string }>(`/api/tasks/${id}`);
+  delete: async (id: string): Promise<void> => {
+    return ApiClient.delete<void>(`/api/tasks/${id}`);
   },
 
   /**
@@ -335,8 +404,15 @@ export const TaskRepository = {
     taskName: string,
     coins: number,
     difficultyFeedback?: 'angry' | 'neutral' | 'happy'
-  ): Promise<ApiResponse<ProgressRecord>> => {
-    const response = await ApiClient.post<ApiResponse<ProgressRecord>, CompleteTaskDTO>('/api/progress/complete', {
+  ): Promise<CompleteTaskResponse> => {
+    const response = await ApiClient.post<
+      ApiResponse<ProgressRecord> & {
+        consistencyBonus?: number;
+        consistencyLabel?: string | null;
+        consistencyRatio?: number;
+      },
+      CompleteTaskDTO
+    >('/api/progress/complete', {
       taskId,
       taskName,
       coins,
@@ -348,6 +424,9 @@ export const TaskRepository = {
     // handles the userStats refetch automatically.
     return {
       ...response,
+      // El backend decide el bonus por constancia; el cliente sólo lo muestra.
+      consistencyBonus: response.consistencyBonus ?? 0,
+      consistencyLabel: response.consistencyLabel ?? null,
       data: {
         taskId,
         completed: true,
@@ -406,8 +485,8 @@ export const RewardRepository = {
   /**
    * Elimina una recompensa
    */
-  delete: async (id: string): Promise<{ success: boolean; message: string }> => {
-    return ApiClient.delete<{ success: boolean; message: string }>(`/api/rewards/${id}`);
+  delete: async (id: string): Promise<void> => {
+    return ApiClient.delete<void>(`/api/rewards/${id}`);
   },
   
   /**
@@ -436,19 +515,52 @@ export const RewardRepository = {
 };
 
 // Nuevo: Repositorio de categorías de recompensas
+// El router /api/reward-categories fue eliminado: solo aplanaba
+// metadata ⇄ {startHour, endHour} sobre /api/categories?type=time_slot.
+// Ese mapeo vive ahora acá, del lado del cliente.
+interface TimeSlotCategoryDTO {
+  id: string;
+  name: string;
+  emoji: string;
+  orderIndex?: number;
+  metadata?: { startHour?: string | null; endHour?: string | null } | null;
+}
+
+const toRewardCategory = (cat: TimeSlotCategoryDTO): RewardCategory => ({
+  id: cat.id,
+  name: cat.name,
+  emoji: cat.emoji,
+  orderIndex: cat.orderIndex,
+  startHour: cat.metadata?.startHour ?? null,
+  endHour: cat.metadata?.endHour ?? null,
+});
+
 export const RewardCategoryRepository = {
   /**
    * Obtiene todas las categorías de recompensas
    */
   getAll: async (): Promise<RewardCategory[]> => {
-    return ApiClient.get<RewardCategory[]>('/api/reward-categories');
+    const categories = await ApiClient.get<TimeSlotCategoryDTO[]>('/api/categories?type=time_slot');
+    return categories.map(toRewardCategory);
   },
-  
+
   /**
    * Crea una nueva categoría de recompensa
    */
   create: async (category: Partial<RewardCategory>): Promise<RewardCategory> => {
-    return ApiClient.post<RewardCategory, Partial<RewardCategory>>('/api/reward-categories', category);
+    const created = await ApiClient.post<TimeSlotCategoryDTO, Record<string, unknown>>('/api/categories', {
+      id: category.id,
+      name: category.name,
+      emoji: category.emoji,
+      type: 'time_slot',
+      applicableTo: 'rewards',
+      orderIndex: category.orderIndex ?? 0,
+      metadata: {
+        startHour: category.startHour ?? null,
+        endHour: category.endHour ?? null,
+      },
+    });
+    return toRewardCategory(created);
   },
 };
 
@@ -492,8 +604,8 @@ export const CategoryRepository = {
   /**
    * Elimina una categoría
    */
-  delete: async (id: string): Promise<{ success: boolean; message: string }> => {
-    return ApiClient.delete<{ success: boolean; message: string }>(`/api/categories/${id}`);
+  delete: async (id: string): Promise<void> => {
+    return ApiClient.delete<void>(`/api/categories/${id}`);
   },
   
   // Helper methods
@@ -596,10 +708,10 @@ export const PunishmentRepository = {
   update: async (id: string, updates: Partial<Punishment>): Promise<{ message: string }> => {
     return ApiClient.put<{ message: string }, Partial<Punishment>>(`/api/punishments/${id}`, updates);
   },
-  delete: async (id: string): Promise<{ message: string }> => {
-    return ApiClient.delete<{ message: string }>(`/api/punishments/${id}`);
+  delete: async (id: string): Promise<void> => {
+    return ApiClient.delete<void>(`/api/punishments/${id}`);
   },
-  apply: async (id: string): Promise<{ message: string; coinsDeducted: number; coinsRemaining: number }> => {
+  apply: async (id: string): Promise<{ coinsSpent: number; coinsRemaining: number }> => {
     return ApiClient.post(`/api/punishments/${id}/apply`, {});
   },
 };
@@ -616,8 +728,9 @@ export const AuthRepository = {
   // GET /api/child-auth/users responds with the raw DB row shape
   // (avatar_emoji, child_id) — map it to AuthUser's camelCase here so every
   // caller gets the same shape login() already returns.
-  getUsers: async (): Promise<AuthUser[]> => {
-    const rows = await ApiClient.get<RawAuthUser[]>('/api/child-auth/users');
+  getUsers: async (familySlug?: string): Promise<AuthUser[]> => {
+    const qs = familySlug ? `?familySlug=${encodeURIComponent(familySlug)}` : '';
+    const rows = await ApiClient.get<RawAuthUser[]>(`/api/child-auth/users${qs}`);
     return rows.map(row => ({
       id: row.id,
       name: row.name,
@@ -628,9 +741,6 @@ export const AuthRepository = {
   },
   login: async (userId: number, pin: string): Promise<LoginResponse> => {
     return ApiClient.post<LoginResponse, { userId: number; pin: string }>('/api/child-auth/login', { userId, pin });
-  },
-  me: async (): Promise<{ user: AuthUser }> => {
-    return ApiClient.get<{ user: AuthUser }>('/api/child-auth/me');
   },
 };
 
@@ -683,7 +793,14 @@ export const RouletteRepository = {
    * Devuelve el estado de la ruleta para hoy (o null si no hay entrada aún)
    */
   getToday: async (): Promise<RouletteState | null> => {
-    return ApiClient.get<RouletteState | null>('/api/roulette/today');
+    try {
+      return await ApiClient.get<RouletteState | null>('/api/roulette/today');
+    } catch (error) {
+      // "Todavía no giró hoy" es un 404, no un fallo: se traduce a null para
+      // que la UI distinga ausencia de error real.
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
   },
 
   /**

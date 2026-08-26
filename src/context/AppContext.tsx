@@ -9,7 +9,7 @@ import { queryClient } from '../config/queryClient';
 // Importamos el Provider del módulo de estado
 import { TaskProvider } from '../state/tasks/TaskProvider';
 import { RewardProvider } from './RewardContext';
-import { ICSCalendarProvider } from './ICSCalendarProvider';
+import { MutationErrorToast } from '../components/MutationErrorToast';
 
 interface AppProviderProps {
   children: ReactNode;
@@ -22,11 +22,10 @@ interface AppProviderProps {
 export function AppProvider({ children }: AppProviderProps) {
   return (
     <QueryClientProvider client={queryClient}>
+      <MutationErrorToast />
       <TaskProvider>
         <RewardProvider>
-          <ICSCalendarProvider>
-            {children}
-          </ICSCalendarProvider>
+          {children}
         </RewardProvider>
       </TaskProvider>
     </QueryClientProvider>

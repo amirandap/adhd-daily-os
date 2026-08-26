@@ -1,4 +1,6 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { apiFetch } from '../services/apiFetch';
+import { ApiError } from '../core/services/api.service';
 
 interface FamilyChild {
   id: number;
@@ -26,37 +28,47 @@ interface FamilyContextValue {
 
 const FamilyContext = createContext<FamilyContextValue | null>(null);
 
-const API_KEY = import.meta.env.VITE_API_KEY || '';
+export const FAMILY_PATH = '/api/family';
+export const LAST_FAMILY_SLUG_KEY = 'chichi:lastFamilySlug';
 
-async function fetchFamily(slug: string): Promise<FamilyInfo> {
-  const res = await fetch(`/api/family/${slug}`, {
-    headers: { 'X-API-Key': API_KEY }
-  });
-  if (!res.ok) {
-    if (res.status === 404) throw new Error('Familia no encontrada');
-    throw new Error('Error al cargar la familia');
+async function fetchFamily(slug: string, signal?: AbortSignal): Promise<FamilyInfo> {
+  try {
+    return await apiFetch<FamilyInfo>(`${FAMILY_PATH}/${encodeURIComponent(slug)}`, { signal, retries: 1 });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) throw new Error('Familia no encontrada');
+    throw new Error(err instanceof Error ? err.message : 'Error al cargar la familia');
   }
-  return res.json();
 }
 
 export function FamilyProvider({ children }: { children: ReactNode }) {
   const [family, setFamily] = useState<FamilyInfo | null>(null);
-  const [currentSlug, setCurrentSlug] = useState<string | null>(null);
+  const [currentSlug, setCurrentSlug] = useState<string | null>(
+    () => localStorage.getItem(LAST_FAMILY_SLUG_KEY)
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const setSlug = (slug: string) => {
     setCurrentSlug(slug);
+    // Se recuerda para que un marcador directo a /login (sin slug en la URL)
+    // sepa de qué familia mostrar los niños.
+    try { localStorage.setItem(LAST_FAMILY_SLUG_KEY, slug); } catch { /* modo privado */ }
   };
 
   useEffect(() => {
     if (!currentSlug) return;
+    const controller = new AbortController();
     setIsLoading(true);
     setError(null);
-    fetchFamily(currentSlug)
-      .then(f => { setFamily(f); })
-      .catch(e => { setError(e.message); setFamily(null); })
-      .finally(() => setIsLoading(false));
+    fetchFamily(currentSlug, controller.signal)
+      .then(f => { if (!controller.signal.aborted) setFamily(f); })
+      .catch((e: unknown) => {
+        if (controller.signal.aborted) return;
+        setError(e instanceof Error ? e.message : 'Error al cargar la familia');
+        setFamily(null);
+      })
+      .finally(() => { if (!controller.signal.aborted) setIsLoading(false); });
+    return () => controller.abort();
   }, [currentSlug]);
 
   return (

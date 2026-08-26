@@ -5,6 +5,7 @@
 // Interfaz para la configuración del entorno
 export interface EnvironmentConfig {
   apiUrl: string;
+  apiKey: string;
   logLevel: string;
   enableMocks: boolean;
   calendar: {
@@ -23,6 +24,7 @@ const NODE_ENV = (import.meta.env.DEV ? 'development' : import.meta.env.PROD ? '
 const configs = {
   development: {
     apiUrl: '', // Use relative URLs for Vite proxy in development
+    apiKey: import.meta.env.VITE_API_KEY || '',
     logLevel: 'debug',
     enableMocks: false,
     calendar: {
@@ -32,6 +34,7 @@ const configs = {
   },
   production: {
     apiUrl: import.meta.env.VITE_API_URL || 'https://app.example.com',
+    apiKey: import.meta.env.VITE_API_KEY || '',
     logLevel: 'warn',
     enableMocks: false,
     calendar: {
@@ -41,6 +44,7 @@ const configs = {
   },
   test: {
     apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:3001',
+    apiKey: import.meta.env.VITE_API_KEY || '',
     logLevel: 'debug',
     enableMocks: true,
     calendar: {

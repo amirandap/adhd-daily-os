@@ -10,7 +10,7 @@ import { sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable';
 import { Logger } from '../../utils/logger';
 import { SoundService, TaskActivationService } from '../../services';
 import { getTaskCompletionPhrase, getExtraCoinsPhrase, type MotivationalPhrase } from '../../utils/motivationalPhrases';
-import type { Task } from '../../models';
+import type { Task, TaskPatchDTO } from '../../models';
 import type { RouletteState } from '../../models/interfaces';
 import type { TaskContextType, TaskState } from '../../state/tasks/taskTypes';
 import type { useUpdateTaskCategory } from '../reactQuery';
@@ -18,6 +18,8 @@ import type { useCompleteRouletteTask } from '../queries/useRoulette';
 import type { MvpUiState } from './useMvpUiState';
 
 type TaskWithCompleted = Task & { completed: boolean };
+
+type TaskCategoryUpdate = TaskPatchDTO;
 
 interface UseTaskInteractionsParams {
   ui: MvpUiState;
@@ -110,8 +112,7 @@ export function useTaskInteractions({
 
       // Verificar si es un incentivo para usar la frase correcta
       const task = getTaskById(taskIdToComplete);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const taskType = task ? ((task as any).task_type_id || task.taskTypeId) : null;
+      const taskType = task ? task.taskTypeId : null;
       const isIncentivo = taskType === 'incentivos';
 
       // 🎡 Si es la tarea elegida por la ruleta del día y aún no se reclamó,
@@ -209,15 +210,11 @@ export function useTaskInteractions({
       Logger.info('🔄 Converting incentivo → rutina:', draggedTaskId);
       const task = getTaskById(draggedTaskId);
       if (task) {
-        updateTaskCategoryMutation.mutate({
-          taskId: draggedTaskId,
-          updates: {
-            categoryId: 'rutinas',
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            skill: (task as any).skillId || (task as any).skill || 'general',
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any,
-        });
+        const updates: TaskCategoryUpdate = {
+          categoryId: 'rutinas',
+          skill: task.skillId || 'general',
+        };
+        updateTaskCategoryMutation.mutate({ taskId: draggedTaskId, updates });
       }
       return;
     }
@@ -227,15 +224,11 @@ export function useTaskInteractions({
       Logger.info('🔄 Converting rutina → incentivo:', draggedTaskId);
       const task = getTaskById(draggedTaskId);
       if (task) {
-        updateTaskCategoryMutation.mutate({
-          taskId: draggedTaskId,
-          updates: {
-            categoryId: 'incentivos',
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            skill: (task as any).skillId || (task as any).skill || 'general',
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any,
-        });
+        const updates: TaskCategoryUpdate = {
+          categoryId: 'incentivos',
+          skill: task.skillId || 'general',
+        };
+        updateTaskCategoryMutation.mutate({ taskId: draggedTaskId, updates });
       }
       return;
     }
@@ -245,8 +238,7 @@ export function useTaskInteractions({
       const oldIndex = incentivoTasksWithStatus.findIndex(t => t.id === draggedTaskId);
       const newIndex = incentivoTasksWithStatus.findIndex(t => t.id === overId);
       if (oldIndex !== -1 && newIndex !== -1 && oldIndex !== newIndex) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const reordered = arrayMove(incentivoTasksWithStatus as any[], oldIndex, newIndex)
+        const reordered = arrayMove(incentivoTasksWithStatus, oldIndex, newIndex)
           .map((t, i) => ({ ...t, displayOrder: i + 1 }));
         handleTaskReorder(reordered);
       }
@@ -258,8 +250,7 @@ export function useTaskInteractions({
       const oldIndex = rutinaTasks.findIndex(t => t.id === draggedTaskId);
       const newIndex = rutinaTasks.findIndex(t => t.id === overId);
       if (oldIndex !== -1 && newIndex !== -1 && oldIndex !== newIndex) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const reordered = arrayMove(rutinaTasks as any[], oldIndex, newIndex)
+        const reordered = arrayMove(rutinaTasks, oldIndex, newIndex)
           .map((t, i) => ({ ...t, displayOrder: i + 1 }));
         handleTaskReorder(reordered);
       }

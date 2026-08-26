@@ -20,6 +20,10 @@ export function useRedeemReward() {
       return await ApiService.Rewards.redeem(rewardId);
     },
 
+    // Silenciado en el toast global de errores: usePurchaseFlow ya muestra
+    // el error en el overlay de RewardInfoModal/ConfirmationSheet/ConfirmationModalKid.
+    meta: { silent: true },
+
     // Optimistic update
     onMutate: async (rewardId) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.userStats });
@@ -68,8 +72,13 @@ export function useRedeemReward() {
       // 1. backend explicitly deferred (mode=internal), OR
       // 2. backend failed the HA call, OR
       // 3. user has browser HA enabled
-      const backendDeferred = data?.homeAssistantDeferredToBrowser === true;
-      const backendHAFailed = data?.homeAssistantActionExecuted === false;
+      // El backend agrupa el estado de HA en `homeAssistant`; se lee también la
+      // forma plana anterior por si queda una respuesta vieja en vuelo.
+      const ha = data?.homeAssistant;
+      const backendDeferred =
+        ha?.requiresManualActivation === true || data?.homeAssistantDeferredToBrowser === true;
+      const backendHAFailed =
+        ha?.executed === false || data?.homeAssistantActionExecuted === false;
       const haConfig = getHAConfig();
       if (backendDeferred || backendHAFailed || haConfig.enabled) {
         const rewards = queryClient.getQueryData<Reward[]>(queryKeys.rewards);

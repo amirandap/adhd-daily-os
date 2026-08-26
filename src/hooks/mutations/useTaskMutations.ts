@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiService } from '../../core/services/api.service';
 import { queryKeys } from '../../config/queryClient';
 import { Logger } from '../../utils/logger';
-import type { DifficultyFeedback, ProgressRecord, UserStats, Task } from '../../models';
+import type { DifficultyFeedback, ProgressRecord, UserStats, Task, TaskPatchDTO } from '../../models';
 
 /**
  * Hook para completar una tarea con optimistic update
@@ -28,6 +28,10 @@ export function useCompleteTask() {
     }) => {
       return await ApiService.Tasks.complete(taskId, taskName, coins || 0, difficultyFeedback);
     },
+
+    // Silenciado en el toast global de errores: useTaskInteractions ya
+    // muestra un alert() al usuario para los errores reales.
+    meta: { silent: true },
 
     // Optimistic update: actualizar cache inmediatamente
     onMutate: async ({ taskId, coins, difficultyFeedback }) => {
@@ -135,6 +139,10 @@ export function useUncompleteTask() {
       return await ApiService.Progress.uncompleteTask(taskId, taskName, coins);
     },
 
+    // Silenciado en el toast global de errores: useTaskInteractions ya
+    // muestra un alert() al usuario para los errores reales.
+    meta: { silent: true },
+
     onMutate: async ({ taskId, coins }) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.todayProgress });
       await queryClient.cancelQueries({ queryKey: queryKeys.userStats });
@@ -232,6 +240,8 @@ export function useToggleTask() {
         return completeTask.mutateAsync({ taskId, taskName, coins, difficultyFeedback });
       }
     },
+    // El error ya lo maneja/silencia la mutation delegada (complete/uncomplete).
+    meta: { silent: true },
   });
 }
 
@@ -297,9 +307,9 @@ export function useUpdateTaskCategory() {
       updates,
     }: {
       taskId: string;
-      updates: Partial<Task>;
+      updates: TaskPatchDTO;
     }) => {
-      return await ApiService.Tasks.update(taskId, updates);
+      return await ApiService.Tasks.patch(taskId, updates);
     },
 
     onMutate: async ({ taskId, updates }) => {
@@ -307,10 +317,20 @@ export function useUpdateTaskCategory() {
 
       const previousTasks = queryClient.getQueryData<Task[]>(queryKeys.tasks);
 
+      // `updates` viene en la forma de escritura (skill/categoryId); el modelo
+      // de lectura usa skillId/taskTypeId, así que hay que traducir.
+      const readShape: Partial<Task> = {};
+      if (updates.name !== undefined) readShape.name = updates.name;
+      if (updates.description !== undefined) readShape.description = updates.description;
+      if (updates.coins !== undefined) readShape.coins = updates.coins;
+      if (updates.emoji !== undefined) readShape.emoji = updates.emoji;
+      if (updates.skill !== undefined) readShape.skillId = updates.skill;
+      if (updates.categoryId !== undefined) readShape.taskTypeId = updates.categoryId;
+
       queryClient.setQueryData<Task[]>(queryKeys.tasks, (old) => {
         if (!old) return old;
         return old.map(t =>
-          t.id === taskId ? { ...t, ...updates } : t
+          t.id === taskId ? { ...t, ...readShape } : t
         );
       });
 

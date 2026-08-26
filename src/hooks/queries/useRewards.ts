@@ -21,17 +21,6 @@ export function useRewards() {
 }
 
 /**
- * Hook para obtener una recompensa específica por ID
- */
-export function useReward(rewardId: string) {
-  return useQuery({
-    queryKey: queryKeys.reward(rewardId),
-    queryFn: () => ApiService.Rewards.getById(rewardId),
-    enabled: !!rewardId,
-  });
-}
-
-/**
  * Hook para obtener categorías de recompensas
  */
 export function useRewardCategories() {

@@ -104,6 +104,43 @@ export interface ProgressRecord {
   difficultyFeedback?: DifficultyFeedback;
 }
 
+/**
+ * Respuesta de POST /api/progress/complete.
+ *
+ * Incluye el bonus por constancia para que la celebración pueda decir POR QUÉ
+ * se ganó el extra, en vez de mostrar un número mayor sin explicación.
+ */
+export interface CompleteTaskResponse extends ApiResponse<ProgressRecord> {
+  consistencyBonus: number;
+  consistencyLabel: string | null;
+}
+
+// Un día de la ventana móvil de constancia
+export interface ConsistencyDay {
+  date: string;       // YYYY-MM-DD
+  scheduled: boolean; // ¿la tarea tocaba ese día?
+  completed: boolean;
+}
+
+/**
+ * Constancia de una tarea en la ventana móvil (GET /api/tasks/consistency).
+ *
+ * Reemplaza a la racha consecutiva: fallar un día baja el ratio en vez de
+ * resetear el progreso a cero, y la tira de días deja ver el estado completo
+ * sin tener que recordarlo.
+ */
+export interface TaskConsistency {
+  taskId: string;
+  name: string;
+  emoji: string;
+  days: ConsistencyDay[];
+  completedDays: number;
+  scheduledDays: number;
+  ratio: number;        // 0–1
+  bonusCoins: number;   // lo que paga hoy este ritmo
+  needsAttention: boolean;
+}
+
 // Estadísticas del usuario (fuente de verdad: GET /api/stats → SUM activity_log)
 export interface UserStats {
   totalCoins: number;    // Net balance = SUM(coins_change)
@@ -164,6 +201,22 @@ export interface CompleteTaskDTO {
 }
 
 // DTO para redimir recompensa
+// DTO para actualización parcial de tarea (PATCH /api/tasks/:id).
+// Usa la forma de escritura del backend (`skill`, `categoryId`), distinta del
+// modelo de lectura `Task` (`skillId`, `taskTypeId`).
+export interface TaskPatchDTO {
+  name?: string;
+  description?: string;
+  skill?: string;
+  coins?: number;
+  emoji?: string;
+  categoryId?: string;
+  startTime?: string;
+  endTime?: string;
+  bonusTime?: number;
+}
+
+// DTO para redimir recompensa
 export interface RedeemRewardDTO {
   rewardId: string;
 }
@@ -173,8 +226,18 @@ export interface ApiResponse<T> {
   data?: T;
   message?: string;
   error?: string;
+  coinsSpent?: number;
   coinsRemaining?: number;
+  tasksCompleted?: number;
+  currentStreak?: number;
+  homeAssistant?: {
+    executed: boolean;
+    /** Se cobraron las monedas pero la acción no se ejecutó: alguien debe activarla a mano. */
+    requiresManualActivation: boolean;
+  };
+  /** @deprecated Reemplazados por `homeAssistant`. */
   homeAssistantActionExecuted?: boolean;
+  /** @deprecated Reemplazados por `homeAssistant`. */
   homeAssistantDeferredToBrowser?: boolean;
 }
 
