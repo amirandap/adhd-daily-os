@@ -10,6 +10,7 @@ import { batchQueue } from '../utils/batchQueue.js';
 import { getNowUTC } from '../utils/dateUtils.js';
 import { validateBody, schemas } from '../middleware/validation.js';
 import { toSnakeCase, mapFields } from '../utils/mappers.js';
+import { bumpStreakOnTaskComplete } from '../utils/streak.js';
 
 const router = Router();
 
@@ -50,6 +51,13 @@ const completeTaskHandler = async (req: Request, res: Response) => {
     await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData, childId);
     // NOTE: activity_log is the single source of truth for coins.
     // No write to user_stats — balance is always SUM(coins_change) from activity_log.
+
+    try {
+      await bumpStreakOnTaskComplete(childId);
+    } catch (streakErr) {
+      // Non-fatal — la tarea ya quedó registrada, el streak es un extra
+      console.warn('[Streak] No se pudo actualizar el streak:', streakErr);
+    }
 
     console.log('✅ Task completed');
     res.json({

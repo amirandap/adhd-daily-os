@@ -17,6 +17,7 @@ import { batchQueue } from '../utils/batchQueue.js';
 import { getNowUTC, getTodayUTC } from '../utils/dateUtils.js';
 import { validateBody } from '../middleware/validation.js';
 import { toSnakeCase } from '../utils/mappers.js';
+import { bumpStreakOnTaskComplete } from '../utils/streak.js';
 
 const router = Router();
 
@@ -215,6 +216,13 @@ router.post('/complete', validateBody(completeRouletteSchema), async (req: Reque
       `UPDATE daily_roulette SET completed_at = UTC_TIMESTAMP() WHERE id = ?`,
       [entry.id]
     );
+
+    try {
+      await bumpStreakOnTaskComplete(childId);
+    } catch (streakErr) {
+      // Non-fatal — la tarea ya quedó registrada, el streak es un extra
+      console.warn('[Streak] No se pudo actualizar el streak:', streakErr);
+    }
 
     // Read fresh balance for response (best-effort)
     let coinsRemaining: number | undefined;

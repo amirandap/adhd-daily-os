@@ -2,11 +2,10 @@ import { Router, Request, Response } from 'express';
 import {
   TABLES,
   getAllRecords,
-  updateRecord,
   sumField,
   type ChildStats
 } from '../services/database.js';
-import { mapFields, toSnakeCase } from '../utils/mappers.js';
+import { mapFields } from '../utils/mappers.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 const router = Router();
@@ -40,27 +39,11 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
   });
 }));
 
-// PATCH /api/stats - Update non-coin stats (streak, tasks_completed only) for the resolved child
-// totalCoins is NOT accepted here — activity_log is the single source of truth
-router.patch('/', asyncHandler(async (req: Request, res: Response) => {
-  const childId = req.childId!;
-  const { tasksCompleted, currentStreak } = req.body;
-
-  const records = await getAllRecords<ChildStats>(TABLES.CHILD_STATS, { childId });
-
-  if (records.length === 0) {
-    res.status(404).json({ error: 'Stats not found for this child' });
-    return;
-  }
-
-  const dbUpdate = toSnakeCase({
-    tasksCompleted,
-    currentStreak
-  });
-
-  await updateRecord<ChildStats>(TABLES.CHILD_STATS, records[0].id, dbUpdate, false, childId);
-
-  res.json({ message: 'Stats updated successfully' });
-}));
+// Nota: hubo un PATCH /api/stats que era el único writer de current_streak,
+// pero nada en el frontend lo llamaba nunca — el streak quedó en 0 pese a
+// tasks_completed=240 en producción. Se eliminó ese endpoint muerto: el streak
+// ahora se recalcula en el momento de completar la tarea
+// (bumpStreakOnTaskComplete, en progress.ts y roulette.ts), no vía un cron
+// nocturno ni vía un PATCH aparte que dependía de que alguien lo llamara.
 
 export default router;
