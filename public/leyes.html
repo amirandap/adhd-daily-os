@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ley No. 360-24 sobre Padres</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Cinzel+Decorative:wght@700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --paper:#f6ecd6;
+    --paper-dark:#efe0bd;
+    --ink:#2c1b12;
+    --ink-soft:#4a3524;
+    --wine:#7a1f2b;
+    --wine-dark:#5c1620;
+    --gold:#a8792f;
+    --gold-light:#c99b4a;
+    --line:#c9a86a;
+  }
+
+  * { box-sizing: border-box; }
+
+  html,body{
+    margin:0;
+    padding:0;
+    background:#3b2a1d;
+    color:var(--ink);
+    font-family:"EB Garamond", Georgia, serif;
+  }
+
+  body{
+    padding: clamp(16px, 4vw, 56px) 0 80px;
+    background:
+      radial-gradient(circle at 20% 10%, rgba(255,255,255,0.05), transparent 40%),
+      #3b2a1d;
+  }
+
+  .sheet{
+    position:relative;
+    max-width: 880px;
+    margin: 0 auto;
+    background:
+      radial-gradient(ellipse at top left, rgba(255,255,255,0.35), transparent 55%),
+      radial-gradient(ellipse at bottom right, rgba(0,0,0,0.06), transparent 55%),
+      var(--paper);
+    padding: 14px;
+    box-shadow: 0 30px 60px rgba(0,0,0,0.55), 0 6px 18px rgba(0,0,0,0.35);
+    border-radius: 2px;
+  }
+
+  .frame{
+    position:relative;
+    border: 2px solid var(--gold);
+    outline: 1px solid var(--wine);
+    outline-offset: 6px;
+    padding: clamp(28px, 5vw, 60px) clamp(24px, 6vw, 68px) 48px;
+  }
+
+  .corner{
+    position:absolute;
+    width: 34px;
+    height: 34px;
+    border: 2px solid var(--wine);
+    opacity:.75;
+  }
+  .corner.tl{ top:-9px; left:-9px; border-right:none; border-bottom:none; }
+  .corner.tr{ top:-9px; right:-9px; border-left:none; border-bottom:none; }
+  .corner.bl{ bottom:-9px; left:-9px; border-right:none; border-top:none; }
+  .corner.br{ bottom:-9px; right:-9px; border-left:none; border-top:none; }
+
+  header.official{
+    text-align:center;
+    margin-bottom: 18px;
+  }
+
+  .crest{ display:block; margin: 0 auto 10px; width: 92px; height: 92px; }
+
+  .nation{
+    font-family:"Cinzel", serif;
+    font-weight:700;
+    letter-spacing:.32em;
+    font-size: clamp(11px, 1.6vw, 13px);
+    color: var(--wine-dark);
+    text-transform: uppercase;
+  }
+
+  .gaceta{
+    font-family:"EB Garamond", serif;
+    font-style: italic;
+    color: var(--ink-soft);
+    font-size: 13px;
+    margin-top: 4px;
+    letter-spacing:.04em;
+  }
+
+  .rule{
+    width: 220px;
+    max-width: 60%;
+    height: 2px;
+    margin: 16px auto;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  }
+
+  h1.title{
+    font-family:"Cinzel Decorative", "Cinzel", serif;
+    font-weight:900;
+    color: var(--wine);
+    text-align:center;
+    font-size: clamp(26px, 5vw, 42px);
+    line-height:1.15;
+    margin: 6px 0 4px;
+    text-shadow: 0 1px 0 rgba(255,255,255,.4);
+  }
+
+  h2.subtitle{
+    font-family:"Cinzel", serif;
+    font-weight:600;
+    text-align:center;
+    color: var(--ink);
+    font-size: clamp(14px, 2.4vw, 19px);
+    letter-spacing:.04em;
+    margin: 0 0 4px;
+  }
+
+  .num-ley{
+    text-align:center;
+    font-family:"Cinzel", serif;
+    letter-spacing:.18em;
+    color: var(--gold);
+    font-weight:700;
+    font-size: 14px;
+    margin-top: 6px;
+  }
+
+  section.preamble{
+    margin: 34px 0 8px;
+    font-size: 18px;
+    line-height: 1.75;
+    color: var(--ink-soft);
+  }
+
+  .preamble p{ margin: 0 0 14px; text-align: justify; }
+
+  .dropcap{
+    float:left;
+    font-family:"Cinzel Decorative", serif;
+    font-size: 66px;
+    line-height: .78;
+    padding: 4px 10px 0 0;
+    color: var(--wine);
+  }
+
+  .considerandos{
+    list-style:none;
+    margin: 18px 0 0;
+    padding: 0;
+    font-style: italic;
+    color: var(--ink-soft);
+    font-size: 16px;
+  }
+  .considerandos li{
+    margin-bottom: 8px;
+    padding-left: 1.4em;
+    text-indent: -1.4em;
+  }
+  .considerandos li::before{
+    content: "CONSIDERANDO: ";
+    font-style: normal;
+    font-family:"Cinzel", serif;
+    font-size: 11px;
+    letter-spacing: .08em;
+    color: var(--wine);
+    margin-right: 6px;
+  }
+
+  .promulgacion{
+    text-align:center;
+    margin: 30px 0 4px;
+    font-family:"Cinzel", serif;
+    font-weight:600;
+    color: var(--wine-dark);
+    font-size: 15px;
+    letter-spacing:.06em;
+  }
+
+  h3.titulo{
+    font-family:"Cinzel", serif;
+    text-align:center;
+    color: var(--wine);
+    font-size: clamp(15px, 2.2vw, 18px);
+    letter-spacing: .16em;
+    margin: 46px 0 2px;
+  }
+  h3.titulo .roman{ display:block; font-size: 11px; color: var(--gold); letter-spacing:.3em; margin-bottom: 4px; }
+
+  .titulo-rule{
+    width: 90px;
+    height: 1px;
+    background: var(--gold);
+    margin: 10px auto 26px;
+  }
+
+  article.articulo{
+    margin: 0 0 22px;
+    font-size: 17px;
+    line-height: 1.7;
+    color: var(--ink);
+  }
+
+  .art-head{
+    font-family:"Cinzel", serif;
+    font-weight:700;
+    color: var(--wine-dark);
+    font-size: 14px;
+    letter-spacing: .05em;
+    margin-right: 6px;
+  }
+
+  .icon{
+    font-size: 15px;
+    margin-right: 2px;
+    filter: saturate(0.9);
+  }
+
+  .numerales{
+    list-style:none;
+    margin: 10px 0 0 0;
+    padding: 0 0 0 26px;
+    border-left: 2px solid var(--line);
+  }
+  .numerales li{
+    margin-bottom: 12px;
+    padding-left: 4px;
+  }
+  .numerales .n{
+    font-family:"Cinzel", serif;
+    font-weight:700;
+    color: var(--wine);
+    font-size: 13px;
+    margin-right: 6px;
+  }
+  .numerales li.destacado{
+    background: linear-gradient(90deg, rgba(122,31,43,0.07), transparent);
+    padding: 8px 10px;
+    border-left: 3px solid var(--wine);
+    margin-left: -4px;
+    border-radius: 0 4px 4px 0;
+  }
+  .numerales li.destacado .n{ color: var(--wine); }
+
+  .nota-al-margen{
+    display:block;
+    font-family:"EB Garamond", serif;
+    font-style: italic;
+    font-size: 13px;
+    color: var(--gold);
+    margin-top: 6px;
+  }
+
+  footer.firmas{
+    margin-top: 56px;
+    text-align:center;
+  }
+
+  .fecha-lugar{
+    font-family:"EB Garamond", serif;
+    font-style: italic;
+    color: var(--ink-soft);
+    font-size: 15px;
+    margin-bottom: 34px;
+  }
+
+  .firmas-grid{
+    display:flex;
+    justify-content:center;
+    gap: 60px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+
+  .firma{
+    width: 210px;
+    text-align:center;
+  }
+  .firma .linea{
+    border-bottom: 1.5px solid var(--ink);
+    height: 46px;
+    margin-bottom: 8px;
+  }
+  .firma .cargo{
+    font-family:"Cinzel", serif;
+    font-size: 11px;
+    letter-spacing: .08em;
+    color: var(--wine-dark);
+    text-transform: uppercase;
+  }
+
+  .sello{
+    position: relative;
+    width: 108px;
+    height: 108px;
+    margin: -10px auto 26px;
+  }
+
+  .articulo-final-nota{
+    text-align:center;
+    font-size: 13px;
+    color: var(--gold);
+    font-family:"EB Garamond", serif;
+    font-style: italic;
+    margin-top: 8px;
+  }
+
+  @media print{
+    body{ background: white; padding:0; }
+    .sheet{ box-shadow:none; }
+  }
+
+  @media (max-width: 520px){
+    .frame{ padding: 26px 18px 36px; }
+    .numerales{ padding-left: 16px; }
+    .firmas-grid{ gap: 30px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sheet">
+  <div class="frame">
+    <div class="corner tl"></div>
+    <div class="corner tr"></div>
+    <div class="corner bl"></div>
+    <div class="corner br"></div>
+
+    <header class="official">
+      <svg class="crest" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <g fill="none" stroke="#7a1f2b" stroke-width="2">
+          <path d="M50 6 C 66 6, 80 14, 80 14 L 80 46 C 80 68, 65 84, 50 92 C 35 84, 20 68, 20 46 L 20 14 C 20 14, 34 6, 50 6 Z" fill="#f6ecd6" stroke="#a8792f"/>
+        </g>
+        <path d="M32 30 C 40 22, 60 22, 68 30" fill="none" stroke="#a8792f" stroke-width="1.5"/>
+        <g fill="#7a1f2b">
+          <rect x="38" y="38" width="10" height="10" rx="1.5" transform="rotate(-8 43 43)"/>
+          <rect x="50" y="42" width="10" height="10" rx="1.5" transform="rotate(6 55 47)"/>
+        </g>
+        <path d="M30 58 Q50 70 70 58" fill="none" stroke="#7a1f2b" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M50 60 l0 -3" stroke="#7a1f2b" stroke-width="2" stroke-linecap="round"/>
+        <text x="50" y="80" text-anchor="middle" font-family="Cinzel, serif" font-size="9" fill="#7a1f2b" font-weight="700">R.D.H.</text>
+        <path d="M14 20 C 8 30, 8 44, 16 54" stroke="#a8792f" stroke-width="1.4" fill="none"/>
+        <path d="M86 20 C 92 30, 92 44, 84 54" stroke="#a8792f" stroke-width="1.4" fill="none"/>
+      </svg>
+
+      <div class="nation">República del Hogar</div>
+      <div class="gaceta">Gaceta Oficial del Hogar &middot; Publicada por la Convención de Padres y Madres</div>
+
+      <div class="rule"></div>
+
+      <h2 class="subtitle">Convención de Padres y Madres, reunida en Sesión Extraordinaria</h2>
+      <h1 class="title">LEY No. 360-24</h1>
+      <h2 class="subtitle">SOBRE LOS DERECHOS, DEBERES Y LÍMITES DE PADRES E HIJOS</h2>
+      <div class="num-ley">Promulgada el 28 de agosto del año 2026</div>
+    </header>
+
+    <section class="preamble">
+      <p><span class="dropcap">N</span>osotros, los padres y las madres de este hogar, reunidos en Convención General en la cocina, después de que los niños por fin se durmieran, en pleno uso de nuestra paciencia restante y nuestro derecho inalienable a terminar una conversación sin ser interrumpidos, hemos decidido poner en orden, de una vez y para siempre, la convivencia de esta casa.</p>
+      <p><em>Reconociendo</em> que ser padre o madre es un cargo difícil, mal pagado y sin vacaciones, pero <em>conscientes</em> de que todo poder ejercido sin límites deja de ser justo; <em>reconociendo igualmente</em> que ser niño o niña tiene también sus obligaciones; y <em>deseando</em> que nadie, ni grande ni chiquito, tenga que inventar una razón nueva cada vez que alguien pregunte "¿por qué?", promulgamos la siguiente Constitución del Hogar.</p>
+
+      <ul class="considerandos">
+        <li>Que un hogar sin reglas claras es un hogar donde nadie sabe si hoy toca bañarse antes o después de la merienda.</li>
+        <li>Que el amor de un padre no se mide en juguetes comprados, sino en cuentos leídos con las voces correctas.</li>
+        <li>Que todo padre necesita, de vez en cuando, un motivo más contundente que "porque yo lo digo" — y que esta Ley existe, precisamente, para dárselo.</li>
+      </ul>
+
+      <div class="promulgacion">Reunidos, pues, en Convención, Por Tanto Decretamos la Siguiente Ley:</div>
+    </section>
+
+    <!-- TÍTULO I -->
+    <h3 class="titulo"><span class="roman">Título Primero</span>Disposiciones Generales</h3>
+    <div class="titulo-rule"></div>
+
+    <article class="articulo">
+      <span class="art-head">Artículo 1.</span> Se reconoce el hogar como una república libre y soberana, en la cual todo ciudadano menor de edad tiene derecho a ser escuchado, aunque este derecho no incluye, necesariamente, el de ser obedecido.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 2.</span> Todo padre y toda madre queda investido, desde el nacimiento del primer hijo, con el cargo de <em>Autoridad Suprema del Hogar</em>. Dicho cargo no es hereditario, no admite renuncia, y no genera derecho a salario alguno.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 3.</span> <span class="icon">🤗</span>Se declara el abrazo como el saludo oficial de la República. Ningún padre podrá negarse a un abrazo debidamente solicitado, salvo que se encuentre, en ese preciso instante, cargando algo caliente.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 4.</span> <span class="icon">📖</span>Queda establecido el cuento de buenas noches como servicio público esencial e ininterrumpible. Solo podrá suspenderse mediante huelga formal, notificada con no menos de veinticuatro horas de antelación.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 5.</span> <span class="icon">🍦</span>Se instituye el helado como alimento constitucionalmente protegido durante los días viernes, sin que su consumo pueda condicionarse a méritos, notas o buen comportamiento retroactivo.
+    </article>
+
+    <!-- TÍTULO II -->
+    <h3 class="titulo"><span class="roman">Título Segundo</span>De los Derechos de los Padres</h3>
+    <div class="titulo-rule"></div>
+
+    <article class="articulo">
+      <span class="art-head">Artículo 6.</span> <span class="icon">☕</span>Todo padre tiene, en teoría, derecho a terminarse una taza de café caliente. La presente ley reconoce, sin embargo, que este derecho rara vez llega a ejercerse en la práctica.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 7.</span> Se reconoce el derecho de los padres a invocar la frase "porque yo lo digo" como argumento válido, exclusivamente en situaciones de máxima emergencia, tales como la hora de dormir, la hora del baño, o el agotamiento total de razones mejores.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 8.</span> Se garantiza a todo padre el derecho a veinte segundos de silencio absoluto al llegar a casa. Este Congreso reconoce que dicho derecho es, en la práctica, más teórico que real.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 9.</span> <span class="icon">🍟</span>Los padres tendrán derecho a comerse las últimas papitas del plato, siempre que estén dispuestos a compartirlas de inmediato si son observados fijamente por más de tres segundos.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 10.</span> <span class="icon">🏃</span>Todo padre tiene derecho a ganar una carrera de vez en cuando, sin que se le acuse de "hacer trampa" por el simple hecho de tener las piernas más largas.
+    </article>
+
+    <!-- TÍTULO III -->
+    <h3 class="titulo"><span class="roman">Título Tercero</span>De los Deberes y Prohibiciones de los Padres</h3>
+    <div class="titulo-rule"></div>
+
+    <article class="articulo">
+      <span class="art-head">Artículo 11.</span> <span class="icon">👻</span>Es deber de todo padre revisar que no haya monstruos debajo de la cama, las veces que sean necesarias, y sin poner los ojos en blanco.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 12.</span> <span class="icon">🍕</span>Queda prohibido a los padres comerse el último pedazo de pizza sin preguntar antes, aunque la respuesta, invariablemente, sea "sí, cómetelo tú".
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 13.</span> Ningún padre podrá cantar la canción equivocada, cambiar la voz de un personaje a mitad de cuento, ni saltarse páginas, bajo pena de tener que reiniciar la lectura desde el principio absoluto.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 14.</span> Se prohíbe a los padres decir "ahorita" cuando lo que en realidad desean decir es "no". La presente ley exige sinceridad legislativa inmediata en todo el territorio del hogar.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 15.</span> Queda terminantemente prohibido reírse durante un berrinche, aun cuando dicho berrinche resulte, objetivamente, muy gracioso.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 16.</span> <span class="icon">🎨</span>Todo padre tiene la obligación de fingir sorpresa genuina ante cada dibujo, torre de bloques o "invento" que se le presente, sin importar cuántas veces se repita dicho acto en un mismo día.
+    </article>
+
+    <!-- TÍTULO IV -->
+    <h3 class="titulo"><span class="roman">Título Cuarto</span>De los Deberes de los Niños y Niñas</h3>
+    <div class="titulo-rule"></div>
+
+    <article class="articulo">
+      <span class="art-head">Artículo 17.</span> Todo niño y niña debe irse a la cama a la hora establecida por sus padres, sin que la ausencia de sueño declarada en ese momento constituya defensa válida ante esta Ley.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 18.</span> <span class="icon">🦷</span>Es deber ineludible de todo menor cepillarse los dientes cada noche, quedando expresamente prohibido alegar que "ya me los cepillé con la lengua".
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 19.</span> <span class="icon">🥦</span>Todo niño deberá probar, al menos, un bocado de lo servido en el plato antes de declarar solemnemente que "no le gusta".
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 20.</span> Se establece como obligatorio decir "por favor" al pedir algo y "gracias" al recibirlo, en todo momento, sin excepción por cansancio, hambre o mal humor.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 21.</span> Todo niño tiene el deber de compartir sus juguetes con otros niños de visita, por el tiempo razonable que dure dicha visita, sin que ello implique renuncia a la propiedad de los mismos.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 22.</span> <span class="icon">🚸</span>Es obligación de todo menor sostener la mano de un adulto responsable al cruzar la calle, entrar o salir de un estacionamiento, o transitar por cualquier lugar con carros en movimiento.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 23.</span> <span class="icon">🚗</span>El cinturón de seguridad deberá abrocharse antes de que el vehículo se ponga en marcha, sin negociación, protesta, ni intento de distracción al conductor.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 24.</span> Tras toda pelea, discusión o desacuerdo entre hermanos o amigos, ambas partes quedan obligadas a pedirse disculpas, aunque en ese momento no lo sientan del todo.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 25.</span> <span class="icon">📱</span>Toda pantalla deberá apagarse cuando el padre o la madre lo indique, quedando prohibida la solicitud de "un video más" transcurridos los sesenta segundos siguientes al aviso.
+    </article>
+
+    <!-- TÍTULO V -->
+    <h3 class="titulo"><span class="roman">Título Quinto</span>De las Responsabilidades Compartidas del Hogar</h3>
+    <div class="titulo-rule"></div>
+
+    <article class="articulo">
+      <span class="art-head">Artículo 26.</span> <span class="icon">🧸</span>En materia de orden, limpieza y destino final de los juguetes, se establecen los siguientes numerales:
+      <ul class="numerales">
+        <li><span class="n">26.1</span>Los juguetes que un niño saca, un niño los guarda. Este principio es de aplicación general y no admite excepciones por cansancio del menor.</li>
+        <li><span class="n">26.2</span>Se reconoce el derecho de todo padre a pisar una pieza de Lego a las tres de la madrugada sin proferir palabras impropias del cargo, permitiéndosele, únicamente, un grito ahogado.</li>
+        <li><span class="n">26.3</span>Los juguetes dejados en la sala después de las 8:00 p.m. podrán ser reubicados, de forma temporal, en la "Caja Misteriosa", conforme al debido proceso familiar.</li>
+        <li><span class="n">26.4</span>Queda establecido que la frase "ya lo voy a guardar" no constituye una acción, sino una promesa; y en esta República, las promesas también son ley.</li>
+        <li class="destacado"><span class="n">26.5</span>Queda formal y expresamente PROHIBIDO a los padres recoger los juguetes de sus hijos. Toda infracción a este numeral podrá ser señalada, de inmediato y en voz alta, por cualquier menor presente en el hogar.</li>
+      </ul>
+    </article>
+
+    <!-- TÍTULO VI -->
+    <h3 class="titulo"><span class="roman">Título Sexto</span>De la Hora de Dormir</h3>
+    <div class="titulo-rule"></div>
+
+    <article class="articulo">
+      <span class="art-head">Artículo 27.</span> <span class="icon">⏰</span>Se establece que "cinco minutos más" es una unidad de tiempo de naturaleza elástica, cuya duración exacta escapa al alcance de la presente ley.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 28.</span> Todo padre está en la obligación de dejar la puerta "así, tantito abierta", conforme a especificaciones de apertura que solo el menor de la casa conoce con precisión milimétrica.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 29.</span> <span class="icon">💧</span>El último vaso de agua de la noche se reconoce como derecho inalienable del niño, y como legítima prueba de resistencia para el padre.
+    </article>
+
+    <!-- TÍTULO VII -->
+    <h3 class="titulo"><span class="roman">Título Séptimo</span>Disposiciones Finales</h3>
+    <div class="titulo-rule"></div>
+
+    <article class="articulo">
+      <span class="art-head">Artículo 30.</span> <span class="icon">💛</span>Los abrazos, los "te quiero" y las meriendas compartidas quedan exceptuados de cualquier límite establecido en la presente ley, por considerarse de utilidad pública ilimitada.
+    </article>
+    <article class="articulo">
+      <span class="art-head">Artículo 31.</span> La presente Ley entra en vigor de manera inmediata, es de cumplimiento obligatorio en todo el territorio del hogar para padres e hijos por igual, y solo podrá ser modificada por consenso familiar o por un abrazo suficientemente convincente.
+    </article>
+
+    <div class="articulo-final-nota">Dada, firmada y sellada por la Convención de Padres y Madres, en la mesa de la cocina, a altas horas de la noche.</div>
+
+    <footer class="firmas">
+      <div class="fecha-lugar">a los 28 días del mes de agosto del año 2026</div>
+
+      <svg class="sello" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="60" cy="60" r="54" fill="none" stroke="#7a1f2b" stroke-width="2"/>
+        <circle cx="60" cy="60" r="46" fill="none" stroke="#a8792f" stroke-width="1"/>
+        <path id="circlePath" d="M 60,14 A 46,46 0 1 1 59.9,14" fill="none"/>
+        <text font-family="Cinzel, serif" font-size="8.4" fill="#7a1f2b" letter-spacing="2">
+          <textPath href="#circlePath" startOffset="2%">REPÚBLICA DEL HOGAR · LEY 360-24 · </textPath>
+        </text>
+        <text x="60" y="56" text-anchor="middle" font-family="Cinzel Decorative, serif" font-size="15" fill="#7a1f2b" font-weight="700">R.D.H.</text>
+        <text x="60" y="72" text-anchor="middle" font-family="Cinzel, serif" font-size="7" fill="#a8792f" letter-spacing="1">SELLO OFICIAL</text>
+      </svg>
+
+      <div class="firmas-grid">
+        <div class="firma">
+          <div class="linea"></div>
+          <div class="cargo">Los Padres y las Madres &middot; Autores de esta Ley</div>
+        </div>
+        <div class="firma">
+          <div class="linea"></div>
+          <div class="cargo">Los Niños y Niñas &middot; Sujetos a esta Ley</div>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+
+</body>
+</html>
