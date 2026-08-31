@@ -15,8 +15,10 @@ import type { Reward } from '../types.js';
 import { getNowUTC } from '../utils/dateUtils.js';
 import { HomeAssistantService } from '../services/homeassistant.service.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
+import { requireParentOrg } from '../middleware/auth.js';
 import { mapFields, toSnakeCase } from '../utils/mappers.js';
 import { isDuplicateKeyError } from '../utils/dbErrors.js';
+import { invalidateTableCache } from '../utils/cache.js';
 import { strictLimiter } from '../middleware/rateLimiters.js';
 import { ERROR_CODES, apiError, internalError } from '../errors.js';
 
@@ -541,5 +543,104 @@ router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async
     internalError(res, 'Error redeeming reward', error);
   }
 });
+
+/**
+ * POST /api/rewards/redemptions/:activityLogId/unclaim
+ *
+ * Revierte un canje accidental. Solo padres (requireParentOrg) — un niño no
+ * puede devolverse su propio premio. Borra la fila de `activity_log`: como el
+ * balance es SUM(coins_change), eso ya devuelve las monedas y restaura los
+ * contadores de límite diario/semanal/global (derivados de esa misma tabla).
+ *
+ * Si ese canje disparó el spike de precio dinámico (×1.5) Y nadie volvió a
+ * canjear el mismo premio desde entonces (el `cost` actual sigue siendo
+ * exactamente ese spike), también se revierte `rewards.cost`. Si hubo canjes
+ * posteriores, no se toca el precio — reconstruir la cadena sería impreciso;
+ * solo se refunden las monedas.
+ */
+router.post(
+  '/redemptions/:activityLogId/unclaim',
+  requireParentOrg,
+  validateParams(schemas.activityLogIdParam),
+  async (req: Request, res: Response) => {
+    try {
+      const childId = req.childId!;
+      const activityLogId = Number(req.params.activityLogId);
+
+      const [rows] = await pool.execute(
+        `SELECT id, reward_id, reward_name, coins_change, timestamp
+           FROM activity_log
+          WHERE id = ? AND child_id = ? AND type = 'reward' AND action = 'redeem'`,
+        [activityLogId, childId]
+      ) as any[];
+      const redemption = (rows as any[])[0];
+      if (!redemption) {
+        return apiError(
+          res, 404, ERROR_CODES.REDEMPTION_NOT_FOUND,
+          'No se encontró ese canje (puede que ya haya sido devuelto).'
+        );
+      }
+
+      const connection = await pool.getConnection();
+      let priceReverted = false;
+      try {
+        await connection.beginTransaction();
+
+        const [delResult] = await connection.execute(
+          `DELETE FROM activity_log WHERE id = ? AND child_id = ? AND type = 'reward' AND action = 'redeem'`,
+          [activityLogId, childId]
+        ) as any[];
+        if ((delResult as any).affectedRows !== 1) {
+          throw new Error('La fila de canje desapareció antes de poder revertirla.');
+        }
+
+        const [histRows] = await connection.execute(
+          `SELECT id, old_cost, new_cost FROM reward_price_history
+            WHERE reward_id = ? AND child_id = ? AND reason = 'high_redemption'
+              AND created_at BETWEEN ? AND DATE_ADD(?, INTERVAL 10 SECOND)
+            ORDER BY created_at DESC LIMIT 1`,
+          [redemption.reward_id, childId, redemption.timestamp, redemption.timestamp]
+        ) as any[];
+        const hist = (histRows as any[])[0];
+
+        if (hist) {
+          const [curRows] = await connection.execute(
+            `SELECT cost FROM rewards WHERE id = ? AND child_id = ?`,
+            [redemption.reward_id, childId]
+          ) as any[];
+          const currentCost = Number((curRows as any[])[0]?.cost);
+          if (currentCost === Number(hist.new_cost)) {
+            await connection.execute(
+              `UPDATE rewards SET cost = ?, price_trend = 'down', last_price_change = NOW() WHERE id = ? AND child_id = ?`,
+              [hist.old_cost, redemption.reward_id, childId]
+            );
+            await connection.execute(`DELETE FROM reward_price_history WHERE id = ?`, [hist.id]);
+            priceReverted = true;
+          }
+        }
+
+        await connection.commit();
+      } catch (txErr) {
+        await connection.rollback();
+        throw txErr;
+      } finally {
+        connection.release();
+      }
+
+      invalidateTableCache(TABLES.ACTIVITY_LOG);
+      invalidateTableCache(TABLES.REWARDS);
+
+      const coinsRefunded = -Number(redemption.coins_change);
+      res.json({
+        message: `Se devolvió "${redemption.reward_name}".`,
+        rewardName: redemption.reward_name,
+        coinsRefunded,
+        priceReverted
+      });
+    } catch (error) {
+      internalError(res, 'Error unclaiming reward redemption', error);
+    }
+  }
+);
 
 export default router;

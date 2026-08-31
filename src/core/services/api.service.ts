@@ -534,6 +534,18 @@ export const RewardRepository = {
   },
 
   /**
+   * Devuelve un canje accidental (solo padres). Borra la fila de activity_log
+   * correspondiente — refunda las monedas y, si aplica, revierte el spike de
+   * precio dinámico que ese canje haya disparado.
+   */
+  unclaim: async (activityLogId: number): Promise<ApiResponse<{ rewardName: string; coinsRefunded: number; priceReverted: boolean }>> => {
+    return ApiClient.post<ApiResponse<{ rewardName: string; coinsRefunded: number; priceReverted: boolean }>, Record<string, never>>(
+      `/api/rewards/redemptions/${activityLogId}/unclaim`,
+      {}
+    );
+  },
+
+  /**
    * Historial de precios dinámicos de rewards (todos los cambios recientes)
    */
   getPriceHistory: async (limit: number = 50): Promise<RewardPriceHistoryEntry[]> => {

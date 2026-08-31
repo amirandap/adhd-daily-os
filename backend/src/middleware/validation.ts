@@ -167,5 +167,10 @@ export const schemas = {
   // ID parameter
   idParam: z.object({
     id: z.string().min(1)
+  }),
+
+  // Numeric activity_log row id (reward redemption unclaim)
+  activityLogIdParam: z.object({
+    activityLogId: z.coerce.number().int().positive()
   })
 };

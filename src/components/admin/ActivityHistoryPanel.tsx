@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { ApiClient } from '../../core/services/api.service';
+import { useState, useEffect, useCallback } from 'react';
+import { ApiClient, RewardRepository } from '../../core/services/api.service';
 
 // ─── Activity History Panel ───────────────────────────────────────────────────
 
@@ -31,9 +31,11 @@ export function ActivityHistoryPanel() {
   const [data, setData] = useState<HistoryResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unclaimingId, setUnclaimingId] = useState<number | null>(null);
+  const [unclaimError, setUnclaimError] = useState<string | null>(null);
   const limit = 50;
 
-  useEffect(() => {
+  const fetchHistory = useCallback(() => {
     setLoading(true);
     setError(null);
     const params = new URLSearchParams({
@@ -44,11 +46,31 @@ export function ActivityHistoryPanel() {
     if (from) params.set('from', from);
     if (to) params.set('to', to);
 
-    ApiClient.get<HistoryResponse>(`/api/timeline/activity?${params}`)
+    return ApiClient.get<HistoryResponse>(`/api/timeline/activity?${params}`)
       .then(d => setData(d))
       .catch(() => setError('No se pudo cargar el historial'))
       .finally(() => setLoading(false));
   }, [filter, from, to, page]);
+
+  useEffect(() => {
+    fetchHistory();
+  }, [fetchHistory]);
+
+  const handleUnclaim = async (item: HistoryItem) => {
+    if (!window.confirm(`¿Devolver "${item.rewardName}"? Se reembolsan ${Math.abs(item.coinsChange)} monedas.`)) {
+      return;
+    }
+    setUnclaimError(null);
+    setUnclaimingId(item.id);
+    try {
+      await RewardRepository.unclaim(item.id);
+      await fetchHistory();
+    } catch {
+      setUnclaimError(`No se pudo devolver "${item.rewardName}".`);
+    } finally {
+      setUnclaimingId(null);
+    }
+  };
 
   const formatDate = (ts: string) => {
     const d = new Date(ts);
@@ -128,6 +150,9 @@ export function ActivityHistoryPanel() {
       {error && (
         <div className="text-red-500 text-sm py-4">{error}</div>
       )}
+      {unclaimError && (
+        <div className="text-red-500 text-sm py-2">{unclaimError}</div>
+      )}
       {!loading && data && (
         <>
           <div className="overflow-x-auto rounded-lg border border-gray-200">
@@ -138,11 +163,13 @@ export function ActivityHistoryPanel() {
                   <th className="px-4 py-3 text-left">Tipo</th>
                   <th className="px-4 py-3 text-left">Nombre</th>
                   <th className="px-4 py-3 text-right">Monedas</th>
+                  <th className="px-4 py-3 text-right">Acción</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {data.items.map(item => {
                   const isReward = item.type === 'reward';
+                  const isRedeem = isReward && item.action === 'redeem';
                   const name = item.rewardName || item.taskName || item.punishmentName || '—';
                   const coins = item.coinsChange;
                   return (
@@ -165,12 +192,23 @@ export function ActivityHistoryPanel() {
                       }`}>
                         {coins > 0 ? '+' : ''}{coins}
                       </td>
+                      <td className="px-4 py-3 text-right">
+                        {isRedeem && (
+                          <button
+                            onClick={() => handleUnclaim(item)}
+                            disabled={unclaimingId === item.id}
+                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-600 hover:bg-indigo-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                          >
+                            {unclaimingId === item.id ? 'Devolviendo…' : '↩️ Devolver'}
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
                 {data.items.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center text-gray-400">Sin registros</td>
+                    <td colSpan={5} className="px-4 py-8 text-center text-gray-400">Sin registros</td>
                   </tr>
                 )}
               </tbody>
