@@ -41,17 +41,24 @@ export const pool = mysql.createPool({
   charsetNumber: 224 // utf8mb4_unicode_ci charset number
 });
 
-// Test connection on startup
-(async () => {
-  try {
-    const connection = await pool.getConnection();
-    console.log('✅ MySQL connection pool established with UTF-8 support');
-    connection.release();
-  } catch (error) {
-    console.error('❌ MySQL connection failed:', error);
-    throw error;
-  }
-})();
+// Test connection on startup.
+// Se omite bajo NODE_ENV=test: los tests mockean el pool con `vi.mock`, pero
+// módulos que importan `pool` directamente (p. ej. middleware/auth.ts) cargan
+// este archivo real. Sin este guard, el `pool.getConnection()` de arranque
+// intenta una conexión real, falla con ECONNREFUSED y el `throw` queda como
+// unhandled rejection que Vitest cuenta como fallo de la corrida.
+if (process.env.NODE_ENV !== 'test') {
+  (async () => {
+    try {
+      const connection = await pool.getConnection();
+      console.log('✅ MySQL connection pool established with UTF-8 support');
+      connection.release();
+    } catch (error) {
+      console.error('❌ MySQL connection failed:', error);
+      throw error;
+    }
+  })();
+}
 
 // =====================================================
 // TABLA NAMES
