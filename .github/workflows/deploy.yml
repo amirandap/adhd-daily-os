@@ -38,12 +38,41 @@ jobs:
       - name: 🔍 Lint + TypeCheck
         run: npm run lint && npm run type-check
 
+      # Única fuente de verdad para VITE_*: Doppler CHICHIRUTINAS_FRONTEND_ENV.
+      # Antes vivían en secrets.VITE_API_KEY / secrets.VITE_API_URL de GitHub, un
+      # segundo lugar que se desincronizó y quedó vacío -> bundle sin API key ->
+      # sitio entero en 401 (incidentes 2026-07-16 y 2026-09-10). Vite solo lee
+      # vars VITE_ desde archivos .env, nunca desde el entorno del shell.
+      - name: 🔑 Fetch frontend env from Doppler
+        uses: dopplerhq/cli-action@v3
+
+      - name: 🔑 Write .env.production.local + guard
+        run: |
+          doppler secrets get CHICHIRUTINAS_FRONTEND_ENV --plain \
+            --project repos --config prd > .env.production.local
+          KEY=$(grep '^VITE_API_KEY=' .env.production.local | cut -d= -f2-)
+          if [ "${#KEY}" -lt 10 ]; then
+            echo "::error::VITE_API_KEY ausente o corta en Doppler CHICHIRUTINAS_FRONTEND_ENV — abortando"
+            exit 1
+          fi
+        env:
+          DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
+
       - name: 🏗️ Build
         run: npm run build
         env:
           NODE_ENV: production
-          VITE_API_URL: ${{ secrets.VITE_API_URL }}
-          VITE_API_KEY: ${{ secrets.VITE_API_KEY }}
+
+      - name: ✅ Verify API key baked into bundle
+        run: |
+          KEY=$(grep '^VITE_API_KEY=' .env.production.local | cut -d= -f2-)
+          ENTRY=$(grep -o 'index-[^"]*\.js' dist/index.html | head -1)
+          if ! grep -Fq "$KEY" "dist/assets/$ENTRY"; then
+            echo "::error::VITE_API_KEY no quedó embebida en dist/assets/$ENTRY — abortando deploy"
+            exit 1
+          fi
+          rm -f .env.production.local
+          echo "✓ key embebida en $ENTRY"
 
       - name: 📤 Upload dist artifact
         uses: actions/upload-artifact@v4
@@ -177,11 +206,12 @@ jobs:
             # Install/update production deps only (no rebuild)
             npm ci --omit=dev
 
-            # chichirutinas-backend runs under root's PM2 daemon on this shared
-            # droplet (203.0.113.13, hostname chatwoot-do1 — also hosts
-            # Chatwoot, apex-portal, etc. via Caddy). This SSH session already
-            # IS root, so plain `pm2` talks directly to the daemon that owns
-            # port 3001 — no sudo/PM2_HOME juggling needed.
+            # chichirutinas-backend corre bajo el PM2 daemon de github-deploy en
+            # digitaloc-ubuntu25 (203.0.113.10) — droplet compartido, nginx como
+            # proxy (vhost /etc/nginx/sites-enabled/app.example.com) enrutando
+            # /api/ -> 127.0.0.1:3001 y sirviendo /opt/chichirutinas/dist estático.
+            # Esta sesión SSH ya ES github-deploy, así que `pm2` habla directo con
+            # el daemon dueño del puerto 3001 — sin sudo ni PM2_HOME juggling.
             pm2 startOrRestart /opt/chichirutinas/ecosystem.config.cjs --update-env
             pm2 save
 

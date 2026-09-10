@@ -4,94 +4,105 @@ App gamificada para que niños y niñas con TDAH o TEA maneje rutinas diarias co
 
 ## Servidor de producción
 
-> **Corregido 2026-08-18.** Este archivo documentaba `203.0.113.10` como servidor de
-> producción — **es incorrecto y nunca lo fue** para este dominio (verificado: `app.example.com`
-> no resuelve ahí, y ese droplet no tiene ni tuvo ningún proceso `chichirutinas-backend`). El
-> servidor real se descubrió inspeccionando a qué IP resuelve realmente `app.example.com` y qué
-> Caddyfile la sirve. `203.0.113.10` (alias SSH `docean_ubuntu`) es un droplet real pero de
-> **otros** proyectos (doctorcita, gpesports, sdkarting, MCPs de DB) — no toques ahí nada de
-> chichirutinas. El CI/CD llevaba apuntando ahí desde siempre (nunca se validó de punta a punta por
-> la excusa de "sin créditos de Actions"), y por eso nadie lo notó.
+> **Reverificado 2026-09-10** (`dig`, vhost nginx, `pm2 list`, prueba de API key end-to-end).
+> Historial del baile de servidores: el doc apuntó a `203.0.113.10`, se "corrigió" a
+> `203.0.113.13` (chatwoot-do1) el 2026-08-18, y el 2026-09-06 una migración movió la app
+> **de vuelta** a `203.0.113.10` bajo `github-deploy` + nginx (vhost propio, cert LE, token
+> Doppler) sin actualizar este doc ni el CI. El 2026-09-10 el sitio estaba en 401 total porque
+> (a) el bundle live se había compilado con `VITE_API_KEY` vacía y (b) el CI seguía desplegando
+> a chatwoot-do1, donde el backend ya estaba `stopped`. Ambas causas resueltas ese día.
 
 ```
-Host:    203.0.113.13  (hostname interno: chatwoot-do1)
-User:    root
-Key:     ~/.ssh/id_ed25519_dockerocean
-Acceso:  ssh chatwoot_do   (alias equivalente: dockerocean)
+Host:    203.0.113.10  (hostname: digitaloc-ubuntu25)
+User:    github-deploy   (deploy/CI)  ·  root (admin, vía alias docean_ubuntu)
+Proxy:   nginx
+Acceso:  ssh docean_ubuntu            # entra como root
+         ssh github-deploy@203.0.113.10   # usuario de deploy
 ```
 
-Droplet **compartido**: además de chichirutinas corre Chatwoot, `apex`/`apex-portal`
-(gpesportsrd.com), y otros sites vía **Caddy** (no nginx). El proxy es Caddy, config en
-`/etc/caddy/Caddyfile` — bloque `app.example.com`: `handle /api/*` → `reverse_proxy
-127.0.0.1:3001`, el resto sirve `/opt/chichirutinas/dist` como estático con `try_files`.
+Droplet **compartido** (misma caja que doctorcita, gpesports, sdkarting, vivaldi, ramonlizardo,
+MCPs, etc. — ~20 procesos pm2 bajo `github-deploy`). El proxy es **nginx** (no Caddy), vhost en
+`/etc/nginx/sites-enabled/app.example.com`: `location /api/` → `proxy_pass
+http://127.0.0.1:3001/api/`; el resto sirve `/opt/chichirutinas/dist` estático con
+`try_files $uri $uri/ /index.html`. Cert Let's Encrypt propio en el server
+(`/etc/letsencrypt/live/app.example.com/`).
 
-⚠️ **`GET /health` no está bajo `/api/*`**, así que Caddy NO lo proxea al backend — pegarle desde
-afuera devuelve el `index.html` de la SPA (200, pero es el fallback de `try_files`, no el health
-real). Para chequear el backend de verdad: `ssh chatwoot_do "curl -s http://localhost:3001/health"`,
-o cualquier ruta bajo `/api/` desde afuera (ej. `curl https://app.example.com/api/tasks` con
-`x-api-key`).
+> El backend viejo en chatwoot-do1 (`203.0.113.13`) quedó **stopped** a propósito — no lo
+> reinicies ni despliegues ahí. Si `app.example.com` deja de resolver a `203.0.113.10`,
+> el DNS se movió otra vez: verificá con `dig +short app.example.com` antes de tocar nada.
+
+⚠️ **`GET /health` no está bajo `/api/`**, así que nginx NO lo proxea al backend — pegarle desde
+afuera devuelve el `index.html` de la SPA (200, fallback de `try_files`, no el health real). Para
+chequear el backend de verdad: `ssh docean_ubuntu "curl -s http://localhost:3001/health"`, o
+cualquier ruta bajo `/api/` desde afuera (ej. `curl https://app.example.com/api/tasks -H
+'x-api-key: <API_SECRET>'`).
 
 ### Paths en el servidor
 
 | Qué | Path |
 |-----|------|
-| Frontend compilado (servido por Caddy) | `/opt/chichirutinas/dist/` |
+| Frontend compilado (servido por nginx) | `/opt/chichirutinas/dist/` |
 | Backend compilado | `/opt/chichirutinas/backend/dist/` |
 | .env backend (API_SECRET, DB, HA) | `/opt/chichirutinas/backend/.env` |
 | ecosystem.config.cjs | `/opt/chichirutinas/ecosystem.config.cjs` |
 | Logs PM2 | `/opt/chichirutinas/logs/` |
-| Caddy config | `/etc/caddy/Caddyfile` (bloque `app.example.com`) |
+| nginx vhost | `/etc/nginx/sites-enabled/app.example.com` |
+| token Doppler en el server | `/etc/doppler/repos.token` (project `repos`, owner `github-deploy`) |
 
-### PM2 — corre bajo root en este droplet (NO github-deploy)
+### PM2 — corre bajo `github-deploy` en este droplet
 
-A diferencia de otros repos de Alejandro (donde el patrón es `github-deploy` con sudoers acotado),
-en **este** droplet compartido el proceso que sirve tráfico real de chichirutinas
-(`chichirutinas-backend`, puerto 3001) corre bajo el **pm2 de root** — así se lo encontró
-funcionando (estable, no algo que se decidió ahora). Existe un usuario `github-deploy` en este
-droplet con una key dedicada (`github-actions-deploy`, usada por otros repos como `apex`), pero
-`chichirutinas` nunca tuvo ese acceso configurado — el CI se apuntó directo a `root` el 2026-08-18
-al corregir el pipeline, que es lo que realmente estaba sirviendo tráfico. Migrar a `github-deploy`
-propiamente (least privilege) queda pendiente como mejora futura, no bloqueante.
+`chichirutinas-backend` (puerto 3001, `fork`, `instances: 1`) corre en el pm2 daemon de
+**`github-deploy`**, junto al resto de los proyectos de la caja. El CI entra por SSH como
+`github-deploy`, así que `pm2` sin sudo ya habla con el daemon correcto.
 
-Comandos útiles:
+Comandos útiles (equivalentes: `docean_ubuntu` entra como root, `pm2` de root NO ve este
+proceso — usá `sudo -u github-deploy pm2 …` o entrá como `github-deploy@203.0.113.10`):
 ```bash
-ssh chatwoot_do "pm2 list"
-ssh chatwoot_do "pm2 logs chichirutinas-backend --lines 50"
-ssh chatwoot_do "pm2 restart chichirutinas-backend --update-env"
+ssh github-deploy@203.0.113.10 "pm2 list"
+ssh github-deploy@203.0.113.10 "pm2 logs chichirutinas-backend --lines 50"
+ssh github-deploy@203.0.113.10 "pm2 restart chichirutinas-backend --update-env"
 ```
 
 ## CI/CD — GitHub Actions
 
-**Corregido 2026-08-18** — `SSH_HOST`/`SSH_USERNAME`/`SSH_KEY` apuntaban al droplet equivocado
-(`203.0.113.10` como `github-deploy`, un usuario que ni existe en el servidor real). Actualizados a
-`203.0.113.13` / `root` / `~/.ssh/id_ed25519_dockerocean`. La nota vieja sobre "Actions sin
-créditos desde 2026-07-10" puede haber sido parte del problema (o una tapadera para que nadie
-notara que tampoco habría funcionado contra el host correcto). **Preferir siempre dejar que el CI
-haga el deploy** (`git push origin main`) en vez de rsync manual — así no se satura el droplet
-compartido con builds/pasos manuales y queda un log de Actions verificable (`gh run watch`).
+**Reapuntado 2026-09-10** al servidor real (`203.0.113.10` / `github-deploy`, key CI dedicada
+`~/.ssh/id_ed25519_chichi_ci` cuyo `.pub` está en `github-deploy@203.0.113.10:~/.ssh/authorized_keys`).
+Antes apuntaba a `203.0.113.13` / `root` (chatwoot-do1), que dejó de servir tráfico el 2026-09-06.
+**Preferir siempre dejar que el CI haga el deploy** (`git push origin main`) en vez de rsync manual —
+queda log de Actions verificable (`gh run watch`).
 
 Push a `main` → `.github/workflows/deploy.yml`:
-1. Build frontend (lint + typecheck + vite build) → artifact `frontend-dist`
-2. Build backend (typecheck + tsc) → artifact `backend-dist`
-3. Antes de reiniciar, el job **refresca `backend/.env` jalándolo de Doppler** (`doppler secrets get CHICHIRUTINAS_BACKEND_ENV --project repos --config prd`) — un `.env` editado a mano en el servidor se pierde en el próximo deploy si no se actualiza también en Doppler.
-4. rsync artifacts al servidor → `npm ci --omit=dev` → `pm2 startOrRestart` (como root) → health check (interno, `localhost:3001/health` — no pasa por Caddy)
+1. **Build frontend** — lint + typecheck, luego **jala `CHICHIRUTINAS_FRONTEND_ENV` de Doppler**
+   (`repos`/`prd`) a `.env.production.local`, con **guard fail-fast** si `VITE_API_KEY` viene
+   vacía/corta. Tras `vite build`, un paso **verifica que la key quedó embebida en el bundle**
+   (`grep -F` contra `dist/assets/index-*.js`) y aborta si no. → artifact `frontend-dist`
+2. **Build backend** — typecheck + tsc → artifact `backend-dist`
+3. Antes de reiniciar, el job **refresca `backend/.env` de Doppler** (`doppler secrets get
+   CHICHIRUTINAS_BACKEND_ENV --project repos --config prd`) leyendo el token de
+   `/etc/doppler/repos.token` en el server — un `.env` editado a mano se pierde en el próximo
+   deploy si no se actualiza también en Doppler.
+4. rsync artifacts → `npm ci --omit=dev` → `pm2 startOrRestart` (como `github-deploy`) → health
+   check interno (`localhost:3001/health` — no pasa por nginx).
 
-**Secrets en GitHub:**
+**Secrets en GitHub** (única fuente de verdad de los `VITE_*` es Doppler, no GitHub):
 
 | Secret | Valor |
 |--------|-------|
-| `SSH_HOST` | `203.0.113.13` |
-| `SSH_USERNAME` | `root` |
-| `SSH_KEY` | llave `~/.ssh/id_ed25519_dockerocean` |
-| `VITE_API_URL` | `https://app.example.com` |
-| `VITE_API_KEY` | mismo valor que `API_SECRET` en backend/.env |
+| `SSH_HOST` | `203.0.113.10` |
+| `SSH_USERNAME` | `github-deploy` |
+| `SSH_KEY` | privada de `~/.ssh/id_ed25519_chichi_ci` (ed25519 dedicada al CI de este repo) |
+| `DOPPLER_TOKEN` | service token read-only `github-actions-ci` de `repos`/`prd` (para el build del frontend) |
 
-El CI en PRs corre solo lint+build (sin deploy) — `.github/workflows/ci.yml`.
+> Los secrets `VITE_API_KEY` / `VITE_API_URL` de GitHub **ya no se usan** — el build los saca de
+> Doppler `CHICHIRUTINAS_FRONTEND_ENV`. Fueron la causa raíz del 401 del 2026-09-10 (segundo lugar
+> donde vivía la key, se desincronizó y quedó vacío). Si siguen en la lista de secrets, borralos.
+
+El CI en PRs corre solo lint+build+tests (sin deploy) — `.github/workflows/ci.yml`.
 
 ### Deploy manual (solo si el CI está roto o urge algo antes de que corra)
 
 Preferir siempre `git push origin main` y dejar correr `.github/workflows/deploy.yml`. Si hace falta
-manual, usar el alias `chatwoot_do`, **no** `docean_ubuntu` (ese es el droplet equivocado):
+manual, el target es `github-deploy@203.0.113.10` (o `docean_ubuntu` para pasos como root):
 
 ```bash
 # 1. Backend (si cambió)
@@ -113,13 +124,14 @@ grep -Fq "$KEY" "dist/assets/$ENTRY" && echo "✓ key baked en $ENTRY" || { echo
 rm -f .env.production.local   # limpiar (ya está gitignoreado, pero por higiene)
 
 # 3. Deploy
-rsync -avz --delete dist/ chatwoot_do:/opt/chichirutinas/dist/                  # frontend
-rsync -avz backend/dist/ chatwoot_do:/opt/chichirutinas/backend/dist/           # backend, si cambió
-ssh chatwoot_do "cd /opt/chichirutinas/backend && npm ci --omit=dev"           # si cambiaron deps
-ssh chatwoot_do "pm2 restart chichirutinas-backend --update-env"
+DEPLOY=github-deploy@203.0.113.10
+rsync -avz --delete dist/ $DEPLOY:/opt/chichirutinas/dist/                       # frontend
+rsync -avz backend/dist/ $DEPLOY:/opt/chichirutinas/backend/dist/               # backend, si cambió
+ssh $DEPLOY "cd /opt/chichirutinas/backend && npm ci --omit=dev"                # si cambiaron deps
+ssh $DEPLOY "pm2 restart chichirutinas-backend --update-env"
 
-# 4. Verificar (health real, no vía Caddy — ver nota arriba):
-ssh chatwoot_do "curl -s http://localhost:3001/health"
+# 4. Verificar (health real, no vía nginx — ver nota arriba):
+ssh $DEPLOY "curl -s http://localhost:3001/health"
 NEWENTRY=$(curl -s https://app.example.com/ | grep -o 'index-[^"]*\.js' | head -1)
 echo "deployed entry: $NEWENTRY"   # debe coincidir con dist/ local
 # Confirmar que el bundle SERVIDO tiene la key (no vacía) — el check que faltaba:
@@ -133,7 +145,7 @@ curl -s "https://app.example.com/assets/$NEWENTRY" | grep -Fq "$KEY" \
 > `.env.production.local` de arriba. **Siempre correr el grep de verificación de la
 > key contra el bundle antes y después de desplegar.**
 
-Si el `.env` del backend necesita un cambio, aplicarlo en **ambos lados**: `ssh chatwoot_do` a mano en `/opt/chichirutinas/backend/.env` (efecto inmediato) *y* en el secret de Doppler `CHICHIRUTINAS_BACKEND_ENV` (`project repos`, `config prd`) — si no, el próximo deploy (manual o automático) lo revierte.
+Si el `.env` del backend necesita un cambio, aplicarlo en **ambos lados**: `ssh github-deploy@203.0.113.10` a mano en `/opt/chichirutinas/backend/.env` (efecto inmediato) *y* en el secret de Doppler `CHICHIRUTINAS_BACKEND_ENV` (`project repos`, `config prd`) — si no, el próximo deploy (manual o automático) lo revierte.
 
 ## Stack
 
@@ -247,12 +259,12 @@ npm run dev   # frontend :5173 + backend :3001
 
 ## pm2 en el servidor real — ver "Servidor de producción" arriba
 
-> Este section duplicaba (con datos incorrectos, del droplet `docean_ubuntu`/`203.0.113.10`
-> equivocado) lo que ya está corregido en "Servidor de producción" al inicio del archivo. Eliminado
-> 2026-08-18 para no dejar dos versiones contradictorias — la fuente de verdad es la de arriba
-> (servidor real `203.0.113.13` / `chatwoot_do`, pm2 bajo **root**, no github-deploy).
+> Fuente de verdad única: la sección "Servidor de producción" al inicio del archivo
+> (`203.0.113.10` / `digitaloc-ubuntu25`, nginx, pm2 bajo `github-deploy`). Reverificado
+> 2026-09-10. No dupliques los datos acá.
 
 El deploy real es por CI (`git push origin main` → GitHub Actions → `pm2 startOrRestart`). No
 edites `/opt/chichirutinas` a mano ni uses rsync/scp como flujo normal — el próximo push del CI
 sobrescribe esos cambios sin aviso. Deploy manual solo como excepción, ver receta arriba.
 | 2026-07-13 | `AIRTABLE_API_KEY` hardcodeado en `src/components/IncidentReportForm.tsx` (oct 2025, integración Airtable abandonada) quedó expuesto en git history; el archivo se borró en feb 2026 (`ac69fb1`) por ese leak, pero la key siguió viva en Doppler `CHICHIRUTINAS_BACKEND_ENV` y en el `.env` de prod ~5 meses sin que nada la usara | `AIRTABLE_API_KEY` y `AIRTABLE_BASE_ID` eliminados de Doppler y del `.env` del servidor. El feature de incidentes se reconstruyó contra MySQL (`/api/incidentes`, migración `009_registro_incidentes.sql`) sin depender de Airtable |
+| 2026-09-10 | Sitio completo en 401 ("API key required") — 2 causas: (1) el bundle live en `203.0.113.10:/opt/chichirutinas/dist` se había compilado con `VITE_API_KEY` vacía; (2) el CI (`SSH_HOST`) seguía apuntando a `203.0.113.13` (chatwoot-do1), servidor que quedó fuera de servicio en la migración del 2026-09-06, así que ningún push actualizaba el server real. `VITE_API_KEY` vivía a la vez en un secret de GitHub (vacío) y en Doppler — se desincronizaron sin que nadie lo notara porque Vite bakea string vacío sin fallar. | (1) Rebuild con la key de Doppler + rsync manual al server real. (2) Secrets `SSH_HOST`/`SSH_USERNAME`/`SSH_KEY` reapuntados a `203.0.113.10`/`github-deploy`/key CI dedicada; `deploy.yml` ahora saca `VITE_API_KEY` de Doppler `CHICHIRUTINAS_FRONTEND_ENV` (nuevo secret `DOPPLER_TOKEN`) con guard fail-fast + verificación de que la key quedó embebida en el bundle antes de desplegar. Secrets `VITE_*` de GitHub quedan obsoletos. |
