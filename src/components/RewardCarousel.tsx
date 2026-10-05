@@ -85,7 +85,7 @@ export function RewardCarousel({
   /* Card size tokens */
   const card = size === 'full'
     ? { w: 'flex-shrink-0', h: 'h-auto', iconSize: 72, rounded: 'rounded-3xl', padding: 'p-3 sm:p-4', text: 'text-base sm:text-lg', priceIcon: 'text-2xl', priceText: 'text-2xl' }
-    : { w: 'flex-shrink-0 w-14 sm:w-20', h: 'h-20 sm:h-24', iconSize: 24, rounded: 'rounded-2xl', padding: 'p-1.5 sm:p-2', text: 'text-[10px] sm:text-xs', priceIcon: 'text-[10px] sm:text-xs', priceText: 'text-[10px] sm:text-xs' };
+    : { w: 'flex-shrink-0 w-16 sm:w-[4.5rem]', h: 'h-20 sm:h-[5.5rem]', iconSize: 24, rounded: 'rounded-2xl', padding: 'p-1.5 sm:p-2', text: 'text-[10px] sm:text-xs', priceIcon: 'text-xs', priceText: 'text-xs sm:text-sm' };
 
   const slideWidth = size === 'full'
     ? 'clamp(140px, 18vw, 220px)'

@@ -65,14 +65,14 @@ const GridContent: FC<{
         ref={setNodeRef}
         data-section="draggable-task-grid"
         data-droppable-id={droppableId || variant}
-        className={
-          variant === 'incentive'
-            // incentive column = 2/5 of screen → one fewer column per breakpoint
-            ? "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-1.5 flex-1 min-h-0 overflow-y-auto overflow-x-hidden smooth-scroll p-1"
-            : "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-1.5 flex-1 min-h-0 overflow-y-auto overflow-x-hidden smooth-scroll p-1"
-        }
+        // Columnas por ancho disponible (no por breakpoint) y filas que miden lo
+        // que necesita su contenido. El scroll vive en MVPView, no aquí.
+        className="grid gap-2 p-1"
         style={{
-          alignContent: 'start'
+          gridTemplateColumns: variant === 'incentive'
+            ? 'repeat(auto-fill, minmax(8rem, 1fr))'
+            : 'repeat(auto-fill, minmax(9rem, 1fr))',
+          alignContent: 'start',
         }}
       >
         {prefixElement}

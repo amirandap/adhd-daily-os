@@ -72,7 +72,7 @@ export function EmblaCarousel({
   const scrollNext = useCallback(() => emblaApi?.scrollNext(), [emblaApi]);
 
   const arrowSizeMap = {
-    sm: { icon: 16, btn: 'w-6 h-6' },
+    sm: { icon: 20, btn: 'w-11 h-6' },
     md: { icon: 24, btn: 'w-10 h-10' },
     lg: { icon: 32, btn: 'w-14 h-14' },
   };
@@ -86,7 +86,15 @@ export function EmblaCarousel({
   return (
     <div data-section={dataSection} className={`relative ${className}`}>
       {/* Viewport */}
-      <div ref={emblaRef} className="overflow-hidden">
+      <div
+        ref={emblaRef}
+        className="overflow-hidden"
+        // Difumina el borde derecho cuando hay más premios, para que no parezca un corte
+        style={canScrollNext ? {
+          maskImage: 'linear-gradient(to right, black 88%, transparent)',
+          WebkitMaskImage: 'linear-gradient(to right, black 88%, transparent)',
+        } : undefined}
+      >
         <div
           className={`grid ${gridRowsClass} ${gap}`}
           style={{

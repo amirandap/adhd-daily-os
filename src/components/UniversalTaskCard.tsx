@@ -138,14 +138,14 @@ const getVariantStyles = (variant: CardVariant) => {
   const styles = {
     routine: {
       iconDisplaySize: 52,
-      titleSize: 'clamp(0.55rem, 1.3vw, 0.75rem)',
-      buttonSize: 'clamp(2rem, 6vw, 3rem)',
+      titleSize: 'clamp(0.8rem, 1.5vw, 0.95rem)',
+      buttonSize: 'clamp(2.5rem, 6vw, 3rem)',
       coinTextSize: '40',
     },
     incentive: {
       iconDisplaySize: 36,
-      titleSize: '0.75rem',               // fixed 12px — legible in compact 4-col grid
-      buttonSize: 'clamp(2rem, 5.5vw, 2.8rem)',
+      titleSize: '0.85rem',
+      buttonSize: 'clamp(2.5rem, 5.5vw, 2.8rem)',
       coinTextSize: '38',
     }
   };
@@ -387,7 +387,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
       {/* ── LAYOUT COMPACTO: siempre para incentivos, tablet/móvil para tareas ── */}
       {/* Grid 2 columnas: emoji | moneda arriba, título abajo col-span-2 */}
       <div
-        className={`p-1.5 grid gap-1 w-full ${variant === 'incentive' ? '' : 'lg:hidden'}`}
+        className={`p-1.5 grid gap-1 w-full ${variant === 'incentive' ? '' : 'xl:hidden'}`}
         style={{
           gridTemplateColumns: '1fr 1fr',
           gridTemplateRows: 'auto auto',
@@ -486,7 +486,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
 
       {/* ── LAYOUT ESTÉTICO: desktop (lg+), solo para tareas ── */}
       {/* Vertical: emoji arriba centrado, título en medio, moneda abajo */}
-      <div className={`${variant === 'incentive' ? 'hidden' : 'hidden lg:flex'} flex-col items-center gap-2 p-3 w-full`}>
+      <div className={`${variant === 'incentive' ? 'hidden' : 'hidden xl:flex'} flex-col items-center gap-2 p-3 w-full`}>
         {/* Emoji/ícono centrado arriba */}
         <IconDisplay
           icon={task.emoji}

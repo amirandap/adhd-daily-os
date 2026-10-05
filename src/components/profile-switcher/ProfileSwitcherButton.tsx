@@ -48,7 +48,7 @@ export function ProfileSwitcherButton({ className = '' }: Props) {
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.9 }}
         onClick={() => setOpen(true)}
-        className={`relative w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden border-2 border-white shadow-lg flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-indigo-400 to-purple-500 ${className}`}
+        className={`relative w-11 h-11 rounded-full overflow-hidden border-2 border-white shadow-lg flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-indigo-400 to-purple-500 ${className}`}
         title={`Cambiar perfil (${label})`}
         aria-label="Cambiar perfil"
       >

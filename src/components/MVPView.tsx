@@ -27,6 +27,7 @@ import { useNow } from '../hooks/useNow';
 import { useMvpUiState } from '../hooks/mvp/useMvpUiState';
 import { usePurchaseFlow } from '../hooks/mvp/usePurchaseFlow';
 import { useTaskInteractions } from '../hooks/mvp/useTaskInteractions';
+import { useScrollMore } from '../hooks/mvp/useScrollMore';
 import { ProfileSwitcherButton } from './profile-switcher';
 import type { FC } from 'react';
 
@@ -118,6 +119,7 @@ export const MVPView: FC = () => {
   // Estado para long press en Sparkles
   // Timeout ID type is number in browsers
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { setRef: setScrollRef, hasMore: hasMoreBelow } = useScrollMore();
 
   // Extraer datos del context
   const { loading } = taskState;
@@ -313,11 +315,11 @@ export const MVPView: FC = () => {
               }}
               whileHover={{ scale: 1.15 }}
               whileTap={{ scale: 0.9 }}
-              className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/25 hover:bg-white/40 backdrop-blur-sm border border-white/40 shadow-md flex-shrink-0"
+              className="flex items-center justify-center w-11 h-11 rounded-xl bg-white/25 hover:bg-white/40 backdrop-blur-sm border border-white/40 shadow-md flex-shrink-0"
               title="Volver a Home Assistant"
               aria-label="Volver a Home Assistant"
             >
-              <Home size={16} className="text-white drop-shadow" />
+              <Home size={20} className="text-white drop-shadow" />
             </motion.button>
           </div>
         </div>
@@ -328,13 +330,20 @@ export const MVPView: FC = () => {
         collisionDetection={closestCenter}
         onDragEnd={handleCrossSectionDragEnd}
       >
-      <div data-section="mvp-content" className="grid grid-cols-1 md:grid-cols-5 gap-2 flex-1 min-h-0">
-        {/* Tareas Diarias - 3/5 del ancho en tablet landscape+, full width en mobile/portrait */}
-        <div data-section="task-grid-routine" className="md:col-span-3 flex flex-col min-h-0">
+      <div className="relative flex-1 min-h-0">
+      <div
+        ref={setScrollRef}
+        data-section="mvp-content"
+        className="h-full overflow-y-auto overflow-x-hidden smooth-scroll flex flex-col gap-2 pb-2"
+      >
+        {/* Un solo scroll: rutinas arriba, puntos extra debajo. Las columnas de cada
+            grid se calculan por ancho disponible, así que sirve igual en tablet
+            horizontal y vertical. */}
+        <div data-section="task-grid-routine" className="flex flex-col">
           <motion.div
             initial={{ opacity: 0, x: -50 }}
             animate={{ opacity: 1, x: 0 }}
-            className="bg-white rounded-2xl p-1.5 sm:p-2 shadow-xl flex-1 flex flex-col min-h-0"
+            className="bg-white rounded-2xl p-1.5 sm:p-2 shadow-xl flex flex-col"
           >
             {/* Draggable Task Grid */}
             <DraggableTaskGrid
@@ -427,20 +436,20 @@ export const MVPView: FC = () => {
         </div>
 
         {/* Puntos Extra / Tareas Incentivo - 2/5 del ancho en desktop, debajo en mobile */}
-        <div data-section="task-grid-incentive" className="md:col-span-2 flex flex-col min-h-0">
+        <div data-section="task-grid-incentive" className="flex flex-col">
           <motion.div
             initial={{ opacity: 0, x: 50 }}
             animate={{ opacity: 1, x: 0 }}
-            className="bg-white rounded-2xl p-1.5 sm:p-2 shadow-xl flex-1 flex flex-col min-h-0"
+            className="bg-white rounded-2xl p-1.5 sm:p-2 shadow-xl flex flex-col"
           >
             {/* Sort toggle — small, tucked at top-right of incentivos panel */}
             {incentivoTasksWithStatus.length > 1 && (
-              <div className="flex justify-end gap-0.5 mb-1">
+              <div className="flex justify-end gap-1 mb-1">
                 {([['coins-desc','🔽💰'],['coins-asc','🔼💰'],['manual','✋']] as [typeof incentivosSort, string][]).map(([val, label]) => (
                   <button
                     key={val}
                     onClick={() => updateIncentivosSort(val)}
-                    className={`text-[9px] px-1.5 py-0.5 rounded font-bold transition-colors ${
+                    className={`min-w-[44px] min-h-[44px] text-base px-2 rounded-xl font-bold transition-colors ${
                       incentivosSort === val
                         ? 'bg-purple-500 text-white'
                         : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
@@ -476,6 +485,15 @@ export const MVPView: FC = () => {
             )}
           </motion.div>
         </div>
+      </div>
+      {hasMoreBelow && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-14 rounded-b-2xl bg-gradient-to-t from-purple-100 via-purple-50/80 to-transparent flex items-end justify-center pb-1"
+        >
+          <span className="text-2xl animate-bounce drop-shadow">⬇️</span>
+        </div>
+      )}
       </div>
       </DndContext>
 
