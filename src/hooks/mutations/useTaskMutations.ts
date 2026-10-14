@@ -96,6 +96,10 @@ export function useCompleteTask() {
     // de useTodayProgress/useUserStats cubre la sincronización cross-device.
     onSuccess: (data) => {
       Logger.debug('✅ Tarea completada en el servidor:', data);
+      // Server ledger includes consistency bonus in a separate activity_log row.
+      // Optimistic base coins aren't authoritative; reconcile immediately.
+      queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
+      queryClient.invalidateQueries({ queryKey: queryKeys.taskConsistency });
 
       // Actualizar todayProgress con datos reales del servidor
       if (data.data) {
@@ -193,6 +197,9 @@ export function useUncompleteTask() {
 
     onSuccess: () => {
       Logger.debug('✅ Tarea descompletada en el servidor');
+      // The server may reverse both the base award and consistency bonus.
+      queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
+      queryClient.invalidateQueries({ queryKey: queryKeys.taskConsistency });
     },
 
     // Solo invalidar si hay error — el optimistic update ya cubre el caso exitoso.

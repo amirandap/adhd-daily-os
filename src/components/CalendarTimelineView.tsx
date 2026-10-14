@@ -228,7 +228,7 @@ export const CalendarTimelineView: FC = () => {
   // Refs para auto-scroll
   const eventRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
 
-  const totalCoins = userStats?.availableCoins || userStats?.totalCoins || 0;
+  const totalCoins = userStats?.availableCoins ?? 0;
 
   // Cargar eventos de hoy
   const loadTodayEvents = useCallback(async () => {

@@ -279,7 +279,7 @@ export const TimelineView: FC = () => {
   const taskRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
   const timelineContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const totalCoins = userStats?.availableCoins || userStats?.totalCoins || 0;
+  const totalCoins = userStats?.availableCoins ?? 0;
 
   // Tareas con estado de completado
   const tasksWithCompletionStatus = taskState.tasksWithCompleted;

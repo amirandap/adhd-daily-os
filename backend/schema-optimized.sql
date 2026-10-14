@@ -277,7 +277,7 @@ SELECT
   c.id as child_id,
   c.name as child_name,
   c.nickname as child_nickname,
-  cs.total_coins,
+  COALESCE(balance.ledger_coins, 0) AS total_coins,
   cs.tasks_completed,
   cs.rewards_redeemed,
   cs.level,
@@ -287,6 +287,11 @@ SELECT
 FROM users u
 INNER JOIN children c ON u.id = c.user_id
 LEFT JOIN child_stats cs ON c.id = cs.child_id
+LEFT JOIN (
+  SELECT child_id, SUM(coins_change) AS ledger_coins
+  FROM activity_log
+  GROUP BY child_id
+) balance ON balance.child_id = c.id
 WHERE c.active = TRUE;
 
 -- =====================================================
@@ -314,7 +319,6 @@ BEGIN
     UPDATE child_stats 
     SET 
       tasks_completed = tasks_completed + 1,
-      total_coins = total_coins + NEW.coins_change,
       experience_points = experience_points + NEW.coins_change, -- XP = coins
       last_activity_date = DATE(NEW.timestamp)
     WHERE child_id = NEW.child_id;
@@ -348,7 +352,6 @@ BEGIN
     UPDATE child_stats 
     SET 
       tasks_completed = GREATEST(0, tasks_completed - 1),
-      total_coins = GREATEST(0, total_coins + NEW.coins_change),
       experience_points = GREATEST(0, experience_points + NEW.coins_change),
       last_activity_date = DATE(NEW.timestamp)
     WHERE child_id = NEW.child_id;
@@ -369,7 +372,6 @@ BEGIN
     UPDATE child_stats 
     SET 
       rewards_redeemed = rewards_redeemed + 1,
-      total_coins = GREATEST(0, total_coins + NEW.coins_change),
       last_activity_date = DATE(NEW.timestamp)
     WHERE child_id = NEW.child_id;
   END IF;

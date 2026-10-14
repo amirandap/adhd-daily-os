@@ -123,7 +123,7 @@ export const MVPView: FC = () => {
 
   // Extraer datos del context
   const { loading } = taskState;
-  const totalCoins = userStats?.availableCoins || userStats?.totalCoins || 0;
+  const totalCoins = userStats?.availableCoins ?? 0;
 
   // Estado de loading removido - ya no necesitamos cargar tareas separadamente
   const loadingIncentivos = loading;
