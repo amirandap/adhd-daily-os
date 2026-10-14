@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { IconDisplay } from '../IconDisplay';
+import { RewardPrerequisitesNotice } from './RewardPrerequisitesNotice';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import type { Reward } from '../../models/interfaces';
 import type { Task } from '../../models';
@@ -160,6 +161,10 @@ export function RewardInfoModal({
                 )}
               </div>
 
+              <div className="px-4 pb-3">
+                <RewardPrerequisitesNotice status={selectedReward.prerequisiteStatus} />
+              </div>
+
               {/* Tareas sugeridas — solo cuando no puede pagar */}
               {!canAffordSelected && suggestedTasks.length > 0 && (
                 <div className="px-4 pb-3 overflow-y-auto flex-1">
@@ -200,7 +205,7 @@ export function RewardInfoModal({
                 >
                   Cerrar
                 </button>
-                {canAffordSelected && (
+                {canAffordSelected && selectedReward.prerequisiteStatus?.eligible !== false && (
                   <motion.button
                     type="button"
                     whileHover={isRedeeming ? undefined : { scale: 1.05 }}

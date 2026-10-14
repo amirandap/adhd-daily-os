@@ -21,6 +21,7 @@ import { isDuplicateKeyError } from '../utils/dbErrors.js';
 import { invalidateTableCache } from '../utils/cache.js';
 import { strictLimiter } from '../middleware/rateLimiters.js';
 import { ERROR_CODES, apiError, internalError } from '../errors.js';
+import { getRewardPrerequisiteStatus } from '../services/rewardPrerequisites.js';
 
 const router = Router();
 
@@ -135,8 +136,30 @@ router.get('/', async (req: Request, res: Response) => {
 
     const rewards: Reward[] = records.map(convertToReward);
 
+    // Decorate only rewards with configured rules. The server remains authoritative
+    // at redemption time; this status is strictly for kid-friendly UI.
+    let requirementRows: Array<{reward_id:string}> = [];
+    try {
+      const [rows] = await pool.execute(
+        "SELECT DISTINCT reward_id FROM reward_prerequisites WHERE child_id=? AND enabled=1",
+        [childId]
+      ) as any[];
+      requirementRows = rows as typeof requirementRows;
+    } catch (error) {
+      if ((error as {code?:string})?.code !== 'ER_NO_SUCH_TABLE') throw error;
+      console.warn('[Prerequisites] Migration 010 not installed yet');
+    }
+    const statuses = await Promise.all(
+      requirementRows.map(({reward_id}) =>
+        getRewardPrerequisiteStatus(childId, reward_id)
+      )
+    );
+    const statusMap = new Map(statuses.map(status => [status.rewardId, status]));
     console.log('Mapped rewards:', rewards.length);
-    res.json(rewards);
+    res.json(rewards.map(reward => ({
+      ...reward,
+      prerequisiteStatus: statusMap.get(reward.id) ?? null
+    })));
   } catch (error) {
     internalError(res, 'Error fetching rewards from database', error);
   }
@@ -272,6 +295,112 @@ router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res:
   }
 });
 
+// GET /api/rewards/:id/prerequisites: applies only to the signed-in child.
+router.get('/:id/prerequisites', validateParams(schemas.idParam), async (req: Request, res: Response) => {
+  try {
+    const childId = req.childId!;
+    const rewardId = req.params.id;
+    const [rows] = await pool.execute(
+      'SELECT id FROM rewards WHERE id=? AND child_id=? LIMIT 1',
+      [rewardId, childId]
+    ) as any[];
+    if (!(rows as any[]).length) {
+      return apiError(res, 404, ERROR_CODES.REWARD_NOT_FOUND, 'Ese premio no existe.');
+    }
+    res.json(await getRewardPrerequisiteStatus(childId, rewardId));
+  } catch (error) {
+    internalError(res, 'Error fetching reward prerequisites', error);
+  }
+});
+
+// Parent-only CRUD. Never trust childId from the request body.
+async function parentOwnsReward(req: Request, rewardId: string): Promise<boolean> {
+  if (!req.childId || !req.organizationId) return false;
+  const [rows] = await pool.execute(
+    `SELECT r.id FROM rewards r
+       JOIN children c ON c.id=r.child_id
+      WHERE r.id=? AND r.child_id=? AND c.organization_id=? LIMIT 1`,
+    [rewardId, req.childId, req.organizationId]
+  ) as any[];
+  return (rows as any[]).length > 0;
+}
+
+router.get('/:id/prerequisites/config', requireParentOrg, validateParams(schemas.idParam),
+  async (req: Request, res: Response) => {
+    try {
+      if (!(await parentOwnsReward(req, req.params.id))) {
+        return apiError(res, 404, ERROR_CODES.REWARD_NOT_FOUND, 'Ese premio no existe.');
+      }
+      const [rows] = await pool.execute(
+        `SELECT p.task_id AS taskId, t.name AS taskName, p.days_of_week AS daysOfWeek,
+                p.enabled, p.sort_order AS sortOrder
+           FROM reward_prerequisites p
+           JOIN tasks t ON t.id=p.task_id AND t.child_id=p.child_id
+          WHERE p.child_id=? AND p.reward_id=? ORDER BY p.sort_order,p.id`,
+        [req.childId!, req.params.id]
+      ) as any[];
+      res.json(rows);
+    } catch (error) {
+      internalError(res, 'Error fetching prerequisites configuration', error);
+    }
+  }
+);
+
+router.put('/:id/prerequisites', requireParentOrg, validateParams(schemas.idParam),
+  async (req: Request, res: Response) => {
+    try {
+      if (!(await parentOwnsReward(req, req.params.id))) {
+        return apiError(res, 404, ERROR_CODES.REWARD_NOT_FOUND, 'Ese premio no existe.');
+      }
+      const { taskId, daysOfWeek, enabled } = req.body ?? {};
+      const days = typeof daysOfWeek === 'string'
+        ? daysOfWeek.split(',').map((day: string) => Number(day.trim()))
+        : [];
+      if (typeof taskId !== 'string' || !taskId || taskId.length > 50 ||
+          !days.length || days.some((n: number) => !Number.isInteger(n) || n < 1 || n > 7) ||
+          new Set(days).size !== days.length || typeof enabled !== 'boolean') {
+        return apiError(res, 400, ERROR_CODES.MISSING_REQUIRED_FIELDS,
+          'Selecciona una actividad, los días de la semana y su estado.');
+      }
+      const [tasks] = await pool.execute(
+        'SELECT id FROM tasks WHERE id=? AND child_id=? LIMIT 1',
+        [taskId, req.childId!]
+      ) as any[];
+      if (!(tasks as any[]).length) {
+        return apiError(res, 404, ERROR_CODES.TASK_NOT_FOUND, 'Esa actividad no existe.');
+      }
+      await pool.execute(
+        `INSERT INTO reward_prerequisites
+          (child_id,reward_id,task_id,days_of_week,enabled)
+          VALUES (?,?,?,?,?)
+          ON DUPLICATE KEY UPDATE days_of_week=VALUES(days_of_week),
+                                  enabled=VALUES(enabled)`,
+        [req.childId!, req.params.id, taskId, days.join(','), enabled ? 1 : 0]
+      );
+      res.json({ ok: true, status: await getRewardPrerequisiteStatus(req.childId!, req.params.id) });
+    } catch (error) {
+      internalError(res, 'Error saving reward prerequisite', error);
+    }
+  }
+);
+
+router.delete('/:id/prerequisites/:taskId', requireParentOrg,
+  async (req: Request, res: Response) => {
+    try {
+      if (!(await parentOwnsReward(req, req.params.id))) {
+        return apiError(res, 404, ERROR_CODES.REWARD_NOT_FOUND, 'Ese premio no existe.');
+      }
+      await pool.execute(
+        'DELETE FROM reward_prerequisites WHERE child_id=? AND reward_id=? AND task_id=?',
+        [req.childId!, req.params.id, req.params.taskId]
+      );
+      res.json({ ok: true });
+    } catch (error) {
+      internalError(res, 'Error deleting reward prerequisite', error);
+    }
+  }
+);
+
 // POST /api/rewards/:id/redeem - Redeem a reward
 router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
@@ -389,6 +518,14 @@ router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async
     const statsRecords = await getAllRecords<ChildStats>(TABLES.CHILD_STATS, { childId });
     const stats = statsRecords[0]?.fields ?? { tasks_completed: 0, current_streak: 0 };
 
+    // Prerequisites cannot be bypassed by paying more coins.
+    const requirementStatus = await getRewardPrerequisiteStatus(childId, rewardId);
+    if (!requirementStatus.eligible) {
+      return apiError(res, 409, ERROR_CODES.REWARD_PREREQUISITES_NOT_MET,
+        'Antes de canjear este premio, completa tus actividades pendientes.',
+        { missing: requirementStatus.missing });
+    }
+
     // 4. Calculate available coins from activity_log (source of truth) — fast
     // pre-check so an obviously-broke child fails without waiting on the
     // per-child queue below.
@@ -409,6 +546,12 @@ router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async
     // the same child both pass the balance pre-check above before either has
     // written its debit (the pre-check alone is not atomic with the insert).
     const redeemOutcome = await runExclusiveForChild(childId, async () => {
+      // Re-check inside child mutex so a requirement undone during purchase
+      // does not authorize Home Assistant or deduct any coins.
+      const currentRequirements = await getRewardPrerequisiteStatus(childId, rewardId);
+      if (!currentRequirements.eligible) {
+        return { committed: false as const, missingRequirements: currentRequirements.missing };
+      }
       const balanceAtCommit = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: childId });
       if (balanceAtCommit < cost) {
         return { committed: false as const, available: balanceAtCommit };
@@ -460,6 +603,11 @@ router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async
     });
 
     if (!redeemOutcome.committed) {
+      if ('missingRequirements' in redeemOutcome) {
+        return apiError(res, 409, ERROR_CODES.REWARD_PREREQUISITES_NOT_MET,
+          'Antes de canjear este premio, completa tus actividades pendientes.',
+          { missing: redeemOutcome.missingRequirements });
+      }
       return apiError(
         res, 400, ERROR_CODES.NOT_ENOUGH_COINS,
         `Te faltan ${cost - redeemOutcome.available} monedas para este premio.`,

@@ -158,7 +158,8 @@ describe('POST /api/progress/complete — anti-acuñación', () => {
 
 describe('POST /api/progress/uncomplete — no puede dejar el saldo en negativo', () => {
   it('descuenta el valor de la DB, no el del body', async () => {
-    execute.mockResolvedValue([[{ coins: 5 }], []]);
+    execute.mockImplementation(async (sql: string) => /FROM tasks/i.test(sql)
+      ? [[{ id: 'cepillarse' }], []] : [[{ action: 'complete', coins_change: 5 }], []]);
     sumField.mockResolvedValue(100);
 
     const res = await request(makeApp())
@@ -171,7 +172,8 @@ describe('POST /api/progress/uncomplete — no puede dejar el saldo en negativo'
   });
 
   it('400 y cero escrituras si descontar dejaría el saldo negativo', async () => {
-    execute.mockResolvedValue([[{ coins: 50 }], []]);
+    execute.mockImplementation(async (sql: string) => /FROM tasks/i.test(sql)
+      ? [[{ id: 'cepillarse' }], []] : [[{ action: 'complete', coins_change: 50 }], []]);
     sumField.mockResolvedValue(10);
 
     const res = await request(makeApp())
@@ -182,8 +184,35 @@ describe('POST /api/progress/uncomplete — no puede dejar el saldo en negativo'
     expect(addCreate).not.toHaveBeenCalled();
   });
 
+  it('reverses the historical 25 coins even after task price is changed to 5', async () => {
+    execute.mockImplementation(async (sql: string) => /FROM tasks/i.test(sql)
+      ? [[{ id: 'comer-almuerzo', coins: 5 }], []]
+      : [[{ action: 'complete', coins_change: 25 }], []]);
+    sumField.mockResolvedValue(50);
+
+    const res = await request(makeApp())
+      .post('/api/progress/uncomplete')
+      .send({ taskId: 'comer-almuerzo', taskName: 'Comer el almuerzo', coins: 5 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.coins).toBe(-25);
+    expect(activityWritten()?.coins_change).toBe(-25);
+  });
+
+  it('rejects duplicate undo when last task action is uncomplete', async () => {
+    execute.mockImplementation(async (sql: string) => /FROM tasks/i.test(sql)
+      ? [[{ id: 'comer-almuerzo' }], []]
+      : [[{ action: 'uncomplete', coins_change: -25 }], []]);
+    const res = await request(makeApp())
+      .post('/api/progress/uncomplete')
+      .send({ taskId: 'comer-almuerzo', taskName: 'Comer el almuerzo', coins: 5 });
+    expect(res.status).toBe(409);
+    expect(addCreate).not.toHaveBeenCalled();
+  });
+
   it('calcula el saldo desde activity_log filtrado por child_id', async () => {
-    execute.mockResolvedValue([[{ coins: 5 }], []]);
+    execute.mockImplementation(async (sql: string) => /FROM tasks/i.test(sql)
+      ? [[{ id: 'cepillarse' }], []] : [[{ action: 'complete', coins_change: 5 }], []]);
     sumField.mockResolvedValue(100);
 
     await request(makeApp(CHILD_ID))

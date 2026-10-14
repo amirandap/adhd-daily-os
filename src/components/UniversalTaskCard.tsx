@@ -6,6 +6,7 @@ import {
 import { fixMojibake } from '../utils/textEncoding';
 import { soundPlayer } from '../utils/sounds';
 import { useTaskOverride } from '../hooks/useTaskOverride';
+import { useTaskConsistency } from '../hooks/queries/useConsistency';
 import { PasswordModal } from './PasswordModal';
 import { IconDisplay } from './IconDisplay';
 import type { FC } from 'react';
@@ -208,6 +209,12 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
     };
   }, []);
   
+  // React Query deduplicates requests across cards. Show the potential
+  // consistency bonus persistently, not only in a 4-second celebration.
+  const { data: consistencyEntries } = useTaskConsistency();
+  const consistency = consistencyEntries?.find(entry => entry.taskId === task.id);
+  const consistencyExtra = !task.completed ? (consistency?.bonusCoins ?? 0) : 0;
+
   const positiveName = getPositiveTaskName(fixMojibake(task.name));
   const categoryColor = getCategoryColor(task.skillId || 'higiene');
   const variantStyles = getVariantStyles(variant);
@@ -342,6 +349,16 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {consistencyExtra > 0 && !isRouletteActive && (
+        <div
+          className="absolute bottom-1 left-1 z-20 rounded-full border border-amber-700 bg-gradient-to-r from-amber-400 to-yellow-300 px-1.5 py-0.5 text-[11px] font-black text-amber-950 shadow-md pointer-events-none"
+          aria-label={`Si completas esta tarea, puedes obtener ${consistencyExtra} monedas extra por constancia`}
+          title={`Constancia: +${consistencyExtra} monedas adicionales`}
+        >
+          🔥 +{consistencyExtra} extra
+        </div>
+      )}
 
       {/* Badge ruleta 3× — bottom-left para no tapar el monto de monedas (que está arriba-derecha) */}
       {isRouletteActive && !showCelebration && (

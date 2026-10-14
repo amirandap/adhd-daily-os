@@ -1,16 +1,12 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { IconDisplay } from "./IconDisplay";
 import { useModalA11y } from "../hooks/useModalA11y";
+import { RewardPrerequisitesNotice } from "./mvp/RewardPrerequisitesNotice";
+import type { Reward } from "../models/interfaces";
 
 interface ConfirmationModalKidProps {
   isOpen: boolean;
-  reward: {
-    id: string;
-    emoji: string;
-    name: string;
-    cost: number;
-    rewardTypeId?: string;
-  } | null;
+  reward: Reward | null;
   redeemError?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
@@ -119,6 +115,8 @@ export function ConfirmationModalKid({
               </span>
             </motion.div>
 
+            <RewardPrerequisitesNotice status={reward.prerequisiteStatus} />
+
             {/* Botones GRANDES con emojis */}
             <div className="flex gap-4">
               <motion.button
@@ -138,13 +136,14 @@ export function ConfirmationModalKid({
               <motion.button
                 type="button"
                 onClick={onConfirm}
+                disabled={reward.prerequisiteStatus?.eligible === false}
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}
                 className="flex-1 flex items-center justify-center gap-3 px-6 py-6 
                            bg-green-500 hover:bg-green-600 text-white rounded-2xl 
                            text-4xl font-black border-4 border-green-700 shadow-lg
                            transition-colors"
-                aria-label="Sí, comprar"
+                aria-label={reward.prerequisiteStatus?.eligible === false ? 'Completa las actividades pendientes' : 'Sí, comprar'}
               >
                 <span className="text-5xl">✅</span>
               </motion.button>

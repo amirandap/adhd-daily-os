@@ -57,6 +57,18 @@ function describeRedeemError(error: unknown): string {
   const code = normalizeCode(error.code);
 
   if (code === 'COOLDOWN_ACTIVE') return COOLDOWN_MESSAGE;
+  if (code === 'REWARD_PREREQUISITES_NOT_MET') {
+    const missing = error.details.missing;
+    if (Array.isArray(missing)) {
+      const names = missing
+        .map(item => item && typeof item === 'object' && 'taskName' in item
+          ? String((item as {taskName: unknown}).taskName)
+          : '')
+        .filter(Boolean);
+      if (names.length) return `🔒 Primero completa: ${names.join(', ')}`;
+    }
+    return '🔒 Completa tus actividades pendientes antes de canjear.';
+  }
 
   const counters = code ? LIMIT_COUNTERS[code] : undefined;
   if (counters) {

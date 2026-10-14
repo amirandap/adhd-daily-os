@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus, Edit2, Trash2, Save, X, Search } from 'lucide-react';
 import { Logger } from '../../utils/logger';
 import CreateRewardModal from '../CreateRewardModal';
+import { RewardPrerequisiteEditor } from './RewardPrerequisiteEditor';
 import { useRewards, useRewardCategories } from '../../hooks/reactQuery';
 import { useCreateReward, useUpdateReward, useDeleteReward } from '../../hooks/reactQuery';
 import type { Reward } from '../../models/interfaces';
@@ -255,6 +256,8 @@ export function RewardsAdminSection() {
                   </div>
                 </div>
               </div>
+
+              <RewardPrerequisiteEditor rewardId={reward.id} />
 
               <div className="flex gap-2 justify-end">
                 <button

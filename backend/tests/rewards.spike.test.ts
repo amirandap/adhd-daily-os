@@ -16,6 +16,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import express from 'express';
 import request from 'supertest';
+import { getRewardPrerequisiteStatus } from '../src/services/rewardPrerequisites.js';
 
 // ── Estado simulado ───────────────────────────────────────────────────────
 
@@ -98,6 +99,14 @@ vi.mock('../src/middleware/rateLimiters.js', () => ({
   strictLimiter: (_req: unknown, _res: unknown, next: () => void) => next(),
   standardLimiter: (_req: unknown, _res: unknown, next: () => void) => next(),
   authLimiter: (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
+
+// Spike tests focus on pricing, not task prerequisites. The dedicated tests
+// cover weekday requirement evaluation separately.
+vi.mock('../src/services/rewardPrerequisites.js', () => ({
+  getRewardPrerequisiteStatus: vi.fn(async (_childId: number, rewardId: string) => ({
+    rewardId, eligible: true, requirements: [], missing: []
+  }))
 }));
 
 const rewardsRouter = (await import('../src/routes/rewards.js')).default;
@@ -381,5 +390,29 @@ describe('códigos de error del catálogo', () => {
     const res = await redeem();
 
     expect(res.body.message).toBe('Te faltan 7 monedas para este premio.');
+  });
+});
+
+describe('reward prerequisite enforcement', () => {
+  it('rejects a purchase with enough coins if a required task is missing', async () => {
+    vi.mocked(getRewardPrerequisiteStatus).mockResolvedValueOnce({
+      rewardId: 'youtube-tv-30min',
+      eligible: false,
+      requirements: [{
+        taskId: 'quitarse-uniforme', taskName: 'Quitarse el uniforme',
+        daysOfWeek: '1,2,3,4,5', appliesToday: true, completedToday: false
+      }],
+      missing: [{
+        taskId: 'quitarse-uniforme', taskName: 'Quitarse el uniforme',
+        daysOfWeek: '1,2,3,4,5', appliesToday: true, completedToday: false
+      }]
+    });
+
+    const res = await redeem();
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('REWARD_PREREQUISITES_NOT_MET');
+    expect(res.body.details.missing[0].taskId).toBe('quitarse-uniforme');
+    expect(activityRows).toHaveLength(0);
+    expect(balance).toBe(100_000);
   });
 });

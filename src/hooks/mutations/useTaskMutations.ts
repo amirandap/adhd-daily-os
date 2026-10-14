@@ -100,6 +100,7 @@ export function useCompleteTask() {
       // Optimistic base coins aren't authoritative; reconcile immediately.
       queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
       queryClient.invalidateQueries({ queryKey: queryKeys.taskConsistency });
+      queryClient.invalidateQueries({ queryKey: queryKeys.rewards });
 
       // Actualizar todayProgress con datos reales del servidor
       if (data.data) {
@@ -197,6 +198,7 @@ export function useUncompleteTask() {
 
     onSuccess: () => {
       Logger.debug('✅ Tarea descompletada en el servidor');
+      queryClient.invalidateQueries({ queryKey: queryKeys.rewards });
       // The server may reverse both the base award and consistency bonus.
       queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
       queryClient.invalidateQueries({ queryKey: queryKeys.taskConsistency });

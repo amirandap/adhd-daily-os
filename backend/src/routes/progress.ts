@@ -7,6 +7,7 @@ import {
 } from '../services/database.js';
 import { batchQueue } from '../utils/batchQueue.js';
 import { getNowUTC } from '../utils/dateUtils.js';
+import { localCalendarDay } from '../services/rewardPrerequisites.js';
 import { validateBody, schemas } from '../middleware/validation.js';
 import { toSnakeCase } from '../utils/mappers.js';
 import { bumpStreakOnTaskComplete } from '../utils/streak.js';
@@ -106,17 +107,37 @@ router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Req
     const childId = req.childId!;
     const { taskId, taskName } = req.body;
 
-    // SECURITY: same as /complete — derive the coin amount from the DB task,
-    // never trust the client-supplied value.
+    // Never derive a reversal from tasks.coins: prices can change after
+    // the original completion (e.g. lunch 25 -> 5). Read the actual ledger
+    // credit for this task on the same Dominican local day instead.
     const [taskRows] = await pool.execute(
-      `SELECT coins FROM tasks WHERE id = ? AND child_id = ?`,
+      'SELECT id FROM tasks WHERE id = ? AND child_id = ? LIMIT 1',
       [taskId, childId]
     ) as any[];
-    const task = (taskRows as any[])[0];
-    if (!task) {
+    if (!(taskRows as any[]).length) {
       return apiError(res, 404, ERROR_CODES.TASK_NOT_FOUND, 'Esa tarea no existe.');
     }
-    const coins = Number(task.coins);
+
+    const now = getNowUTC();
+    const { startUtc, endUtc } = localCalendarDay(new Date(now));
+    const [previousRows] = await pool.execute(
+      `SELECT action, coins_change FROM activity_log
+        WHERE child_id=? AND task_id=? AND type='task'
+          AND action IN ('complete','uncomplete')
+          AND timestamp >= ? AND timestamp < ? AND timestamp <= ?
+        ORDER BY timestamp DESC, id DESC LIMIT 1`,
+      [childId, taskId, startUtc, endUtc, now.slice(0, 19).replace('T', ' ')]
+    ) as any[];
+    const latest = (previousRows as Array<{ action: string; coins_change: number }>)[0];
+    if (!latest || latest.action !== 'complete') {
+      return apiError(res, 409, ERROR_CODES.MISSING_REQUIRED_FIELDS,
+        'Esta actividad no está completada hoy.');
+    }
+    const coins = Number(latest.coins_change);
+    if (!Number.isFinite(coins) || coins < 0) {
+      return apiError(res, 409, ERROR_CODES.MISSING_REQUIRED_FIELDS,
+        'El crédito original de esta actividad no es válido.');
+    }
 
     // Descompletar también revierte el bonus por constancia que esa
     // completación haya pagado hoy — si no, quedaría cobrado sin la tarea
@@ -136,8 +157,6 @@ router.post('/uncomplete', validateBody(schemas.uncompleteTask), async (req: Req
     }
 
     const bonusRevertido = await reverseTodayBonus(childId, taskId);
-
-    const now = getNowUTC();
 
     // Create activity log entry (using mappers)
     const activityData = toSnakeCase({

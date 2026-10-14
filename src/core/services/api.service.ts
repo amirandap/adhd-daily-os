@@ -486,7 +486,32 @@ export const ApiRepository = {
 };
 
 // Repositorio de recompensas
+export interface PrerequisiteConfigRow {
+  taskId: string;
+  taskName: string;
+  daysOfWeek: string;
+  enabled: number | boolean;
+  sortOrder: number;
+}
+
 export const RewardRepository = {
+  getPrerequisitesConfig: async (rewardId: string): Promise<PrerequisiteConfigRow[]> => {
+    return ApiClient.get<PrerequisiteConfigRow[]>(`/api/rewards/${encodeURIComponent(rewardId)}/prerequisites/config`);
+  },
+  savePrerequisite: async (rewardId: string, params: {
+    taskId: string;
+    daysOfWeek: string;
+    enabled: boolean;
+  }): Promise<{ok: boolean}> => {
+    return ApiClient.put<{ok: boolean}, typeof params>(
+      `/api/rewards/${encodeURIComponent(rewardId)}/prerequisites`, params
+    );
+  },
+  deletePrerequisite: async (rewardId: string, taskId: string): Promise<{ok: boolean}> => {
+    return ApiClient.delete<{ok: boolean}>(
+      `/api/rewards/${encodeURIComponent(rewardId)}/prerequisites/${encodeURIComponent(taskId)}`
+    );
+  },
   /**
    * Obtiene todas las recompensas
    */

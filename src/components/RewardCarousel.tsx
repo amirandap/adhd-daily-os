@@ -78,8 +78,8 @@ export function RewardCarousel({
 
   /* Sort: unlocked first, then locked */
   const sorted = [
-    ...filtered.filter(r => balance >= r.cost),
-    ...filtered.filter(r => balance < r.cost),
+    ...filtered.filter(r => balance >= r.cost && r.prerequisiteStatus?.eligible !== false),
+    ...filtered.filter(r => balance < r.cost || r.prerequisiteStatus?.eligible === false),
   ];
 
   /* Card size tokens */
@@ -106,6 +106,8 @@ export function RewardCarousel({
       {sorted.map((reward) => {
         const isFree     = reward.cost === 0;
         const canAfford  = isFree || balance >= reward.cost;
+        const needsTasks = reward.prerequisiteStatus?.eligible === false;
+        const missingNames = reward.prerequisiteStatus?.missing.map(r => r.taskName).join(', ') ?? '';
         const coinsNeeded = Math.max(0, reward.cost - balance);
         const colors     = getColors(reward.rewardTypeId);
 
@@ -121,16 +123,15 @@ export function RewardCarousel({
               `bg-gradient-to-br ${colors.bg}`,
               `border-2 ${colors.border}`,
               'transition-all duration-300 cursor-pointer',
-              canAfford ? colors.glow : 'opacity-60 shadow-md',
+              canAfford && !needsTasks ? colors.glow : 'opacity-60 shadow-md',
             ].join(' ')}
             aria-label={
-              isFree
-                ? `${reward.name}, gratis`
-                : `${reward.name}, ${reward.cost} fichas${!canAfford ? `, faltan ${coinsNeeded}` : ''}`
+              `${reward.name}, ${isFree ? 'gratis' : `${reward.cost} fichas`}${!canAfford ? `, faltan ${coinsNeeded}` : ''}${needsTasks ? `, bloqueado: completa ${missingNames}` : ''}`
             }
+            title={needsTasks ? `Completa: ${missingNames}` : undefined}
           >
             {/* Lock badge */}
-            {!canAfford && (
+            {(!canAfford || needsTasks) && (
               <motion.div
                 className={`absolute -top-1 -right-1 ${size === 'full' ? 'text-4xl' : 'text-sm sm:text-lg'} z-10`}
                 animate={{ rotate: [0, -10, 10, -10, 0] }}
@@ -141,7 +142,7 @@ export function RewardCarousel({
             )}
 
             {/* Sparkle badge */}
-            {canAfford && (
+            {canAfford && !needsTasks && (
               <motion.div
                 className={`absolute -top-1 -right-1 ${size === 'full' ? 'text-3xl' : 'text-sm sm:text-lg'} z-10`}
                 animate={{ scale: [1, 1.3, 1], rotate: [0, 20, 0] }}
@@ -185,6 +186,13 @@ export function RewardCarousel({
                   <span className={`${card.priceText} font-black text-yellow-900 tabular-nums`}>{reward.cost}</span>
                 </div>
               )
+            )}
+
+            {/* Show actionable prerequisites; coins alone never unlock this card. */}
+            {needsTasks && size === 'full' && (
+              <div role="status" className="w-full mt-1 rounded-xl bg-white/90 text-purple-950 font-bold text-center text-xs px-2 py-1 leading-tight">
+                🔒 Antes: {missingNames}
+              </div>
             )}
 
             {/* "Te faltan X" hint — full size only */}

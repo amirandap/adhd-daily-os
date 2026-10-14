@@ -58,9 +58,29 @@ export interface Task {
   lastPriceChange?: string;
 }
 
+export interface RewardPrerequisiteStatus {
+  rewardId: string;
+  eligible: boolean;
+  requirements: Array<{
+    taskId: string;
+    taskName: string;
+    daysOfWeek: string;
+    appliesToday: boolean;
+    completedToday: boolean;
+  }>;
+  missing: Array<{
+    taskId: string;
+    taskName: string;
+    daysOfWeek: string;
+    appliesToday: boolean;
+    completedToday: boolean;
+  }>;
+}
+
 // Modelo de recompensa
 export interface Reward {
   id: string;
+  prerequisiteStatus?: RewardPrerequisiteStatus | null;
   name: string;
   rewardTypeId?: string; // FK a categories (type='reward_type')
   timeSlotId?: string; // FK a categories (type='time_slot')

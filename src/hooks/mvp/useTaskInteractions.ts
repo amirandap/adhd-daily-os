@@ -158,9 +158,9 @@ export function useTaskInteractions({
       const bonus = resultado?.consistencyBonus ?? 0;
       const phrase: MotivationalPhrase = bonus > 0
         ? {
-            text: resultado?.consistencyLabel ?? '¡Qué constancia!',
+            text: `🌟 +${task?.coins ?? 0} por actividad · +${bonus} EXTRA por constancia`,
             emoji: '🔥',
-            soundEffect: `+${bonus} 🪙 extra`,
+            soundEffect: `${resultado?.consistencyLabel ?? '¡Qué constancia!'} · Total +${(task?.coins ?? 0) + bonus} 🪙`,
           }
         : (isIncentivo ? getExtraCoinsPhrase() : getTaskCompletionPhrase());
       ui.setCelebrationPhrase(phrase);
