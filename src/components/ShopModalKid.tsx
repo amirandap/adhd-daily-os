@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { RewardCarousel } from "./RewardCarousel";
 import type { Reward } from "../models";
@@ -20,6 +20,11 @@ interface ShopModalKidProps {
   balance: number;
   rewards: Reward[];
   onRedeemRequest: (reward: Reward) => void;
+  allowedCategoryIds?: string[];
+  title?: string;
+  closeLabel?: string;
+  closing?: boolean;
+  error?: string | null;
 }
 
 // Mapear IDs de time_slot a nombres y emojis legibles
@@ -59,14 +64,37 @@ export function ShopModalKid({
   balance,
   rewards,
   onRedeemRequest,
+  allowedCategoryIds,
+  title = 'TIENDA',
+  closeLabel,
+  closing = false,
+  error,
 }: ShopModalKidProps) {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const previouslyFocused = document.activeElement;
+    closeButtonRef.current?.focus();
+    return () => {
+      if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) previouslyFocused.focus();
+    };
+  }, [open]);
+  // Scope before building filters: "Todos" includes only this routine window.
+  // An empty allow-list grants no categories; uncategorized rewards stay hidden.
+  const scopedRewards = useMemo(() => allowedCategoryIds === undefined
+    ? rewards
+    : rewards.filter(reward => !!reward.timeSlotId && allowedCategoryIds.includes(reward.timeSlotId)),
+  [rewards, allowedCategoryIds]);
+  const effectiveCategory = scopedRewards.some(reward => reward.timeSlotId === selectedCategory)
+    ? selectedCategory : null;
 
   // Construir categorías dinámicamente desde los rewards
   const timeSlotCategories = useMemo(() => {
     const categoryMap = new Map<string, TimeSlotCategory>();
     
-    rewards.forEach(reward => {
+    scopedRewards.forEach(reward => {
       if (reward.timeSlotId) {
         const existing = categoryMap.get(reward.timeSlotId);
         if (existing) {
@@ -124,7 +152,7 @@ export function ShopModalKid({
     if (weeklyCategory) ordered.push(weeklyCategory);
     ordered.push(...otherCategories);
     return ordered;
-  }, [rewards]);
+  }, [scopedRewards]);
 
   // Obtener IDs de categorías activas
   const activeCategoryIds = useMemo(() => {
@@ -135,12 +163,12 @@ export function ShopModalKid({
   const filteredRewards = useMemo(() => {
     let filtered: Reward[];
     
-    if (selectedCategory) {
+    if (effectiveCategory) {
       // Si hay categoría seleccionada, filtrar por ella
-      filtered = rewards.filter(r => r.timeSlotId === selectedCategory);
+      filtered = scopedRewards.filter(r => r.timeSlotId === effectiveCategory);
     } else {
       // Si no hay categoría o no hay timeSlotIds, mostrar todos
-      filtered = rewards.filter(r => {
+      filtered = scopedRewards.filter(r => {
         // Si tiene timeSlotId, verificar que esté en categorías activas
         if (r.timeSlotId && activeCategoryIds.size > 0) {
           return activeCategoryIds.has(r.timeSlotId);
@@ -152,7 +180,7 @@ export function ShopModalKid({
     
     // Ordenar de más caros a más baratos (como solicitó el usuario)
     return filtered.sort((a, b) => b.cost - a.cost);
-  }, [selectedCategory, rewards, activeCategoryIds]);
+  }, [effectiveCategory, scopedRewards, activeCategoryIds]);
 
   if (!open) return null;
 
@@ -164,26 +192,46 @@ export function ShopModalKid({
         exit={{ opacity: 0 }}
         className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-blue-900 to-purple-900"
         data-section="shop-modal-kid"
-        onClick={onClose}
+        onClick={() => !closing && onClose()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="kid-shop-title"
       >
         <motion.div
+          ref={dialogRef}
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.8, opacity: 0 }}
           className="w-full h-full flex flex-col"
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={event => {
+            if (event.key === 'Escape' && !closing) {
+              event.preventDefault();
+              onClose();
+            }
+            if (event.key !== 'Tab') return;
+            const buttons = dialogRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+            if (!buttons?.length) return;
+            const first = buttons[0];
+            const last = buttons[buttons.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+              event.preventDefault(); last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault(); first.focus();
+            }
+          }}
         >
           {/* HEADER - Estilo HUD/Game */}
           <div data-section="shop-header" className="flex items-center justify-between p-3 sm:p-4 gap-2">
             {/* Título tipo cartoon */}
             <div className="flex items-center gap-3 flex-shrink-0">
               <span className="text-5xl sm:text-6xl">🏪</span>
-              <h2 className="text-4xl sm:text-5xl font-black text-white drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]"
+              <h2 id="kid-shop-title" className="text-2xl sm:text-4xl font-black text-white drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]"
                   style={{ 
                     textShadow: '3px 3px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000',
                     fontFamily: 'Comic Sans MS, cursive'
                   }}>
-                TIENDA
+                {title}
               </h2>
             </div>
 
@@ -197,18 +245,20 @@ export function ShopModalKid({
 
             {/* Botón cerrar - flex-shrink-0 garantiza visibilidad en móvil */}
             <motion.button
+              ref={closeButtonRef}
               onClick={onClose}
+              disabled={closing}
               whileHover={{ scale: 1.1, rotate: 90 }}
               whileTap={{ scale: 0.9 }}
               className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center rounded-full bg-red-500 border-4 border-red-700 shadow-lg text-white text-2xl sm:text-3xl hover:bg-red-400 transition-colors"
-              aria-label="Cerrar tienda"
+              aria-label={closeLabel || 'Cerrar tienda'}
             >
               ✕
             </motion.button>
           </div>
 
           {/* FILTROS POR CATEGORÍA */}
-          <div data-section="shop-filters" className="px-4 sm:px-8 mb-3">
+          {timeSlotCategories.length > 1 && <div data-section="shop-filters" className="px-4 sm:px-8 mb-3">
             <div className="flex gap-2 sm:gap-3 overflow-x-auto pb-2" style={{ scrollbarWidth: 'none' }}>
               {/* Botón "Todos" */}
               <motion.button
@@ -218,7 +268,7 @@ export function ShopModalKid({
                 className={`
                   flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-3 rounded-2xl font-black text-lg sm:text-xl
                   border-4 transition-all whitespace-nowrap
-                  ${selectedCategory === null
+                  ${effectiveCategory === null
                     ? 'bg-gradient-to-r from-purple-500 to-pink-500 border-purple-700 text-white shadow-lg'
                     : 'bg-white/20 border-white/30 text-white hover:bg-white/30'
                   }
@@ -227,7 +277,7 @@ export function ShopModalKid({
                 <span className="text-2xl sm:text-3xl">✨</span>
                 <span>Todos</span>
                 <span className="bg-white/30 px-2 py-1 rounded-lg text-sm">
-                  {rewards.filter(r => r.timeSlotId && activeCategoryIds.has(r.timeSlotId)).length}
+                  {scopedRewards.length}
                 </span>
               </motion.button>
 
@@ -241,7 +291,7 @@ export function ShopModalKid({
                   className={`
                     relative flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-3 rounded-2xl font-black text-lg sm:text-xl
                     border-4 transition-all whitespace-nowrap
-                    ${selectedCategory === category.id
+                    ${effectiveCategory === category.id
                       ? 'bg-gradient-to-r from-blue-500 to-cyan-500 border-blue-700 text-white shadow-lg'
                       : 'bg-white/20 border-white/30 text-white hover:bg-white/30'
                     }
@@ -255,7 +305,9 @@ export function ShopModalKid({
                 </motion.button>
               ))}
             </div>
-          </div>
+          </div>}
+
+          {error && <p role="alert" className="mx-4 mb-3 rounded-xl bg-red-100 p-3 text-center text-red-900">{error}</p>}
 
           {/* CARRUSEL CON FLECHAS — 2 filas, powered by Embla */}
           <div data-section="shop-carousel" className="flex-1 min-h-0 px-2 sm:px-4">
@@ -272,7 +324,7 @@ export function ShopModalKid({
               <RewardCarousel
                 rewards={filteredRewards}
                 balance={balance}
-                onRewardClick={onRedeemRequest}
+                onRewardClick={reward => { if (!closing) onRedeemRequest(reward); }}
                 rows={2}
                 size="full"
                 showIcon
@@ -282,6 +334,9 @@ export function ShopModalKid({
               />
             )}
           </div>
+          {closeLabel && <div className="shrink-0 px-4 py-3 sm:px-8">
+            <button type="button" onClick={onClose} disabled={closing} className="min-h-12 w-full rounded-2xl border-2 border-white/40 bg-white/20 px-5 py-3 text-lg font-bold text-white hover:bg-white/30 focus-visible:outline focus-visible:outline-4 focus-visible:outline-white disabled:opacity-50">{closing ? 'Un momento…' : closeLabel}</button>
+          </div>}
         </motion.div>
       </motion.div>
     </AnimatePresence>

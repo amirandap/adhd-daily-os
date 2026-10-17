@@ -6,21 +6,39 @@ import {
   createRecord,
   updateRecord,
   deleteRecord,
-  pool,
-  type ActivityLog
+  pool
 } from '../services/database.js';
 import type { Task } from '../types.js';
-import { getTodayUTC } from '../utils/dateUtils.js';
+import { getRoutineDayWindow } from '../services/routine.js';
 import { mapFields, toSnakeCase } from '../utils/mappers.js';
 import { isDuplicateKeyError } from '../utils/dbErrors.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { getConsistencyOverview } from '../services/consistencyService.js';
 
-// Helper to escape single quotes in SQL strings (used when building filterByFormula)
-import { escapeSqlString } from '../services/mysql.js';
-
 const router = Router();
+
+async function getTodayProgressMap(childId: number, taskId?: string): Promise<Map<string, boolean>> {
+  const now = new Date();
+  const { startUtc, endUtc } = await getRoutineDayWindow(childId, now);
+  const [rows] = await pool.execute(
+    `SELECT task_id, action FROM activity_log
+      WHERE child_id=? AND type='task' AND action IN ('complete','uncomplete')
+        AND timestamp >= ? AND timestamp < ? AND timestamp <= ?
+        ${taskId === undefined ? '' : 'AND task_id=?'}
+      ORDER BY timestamp DESC, id DESC`,
+    [childId, startUtc, endUtc, now.toISOString().slice(0, 19).replace('T', ' '),
+      ...(taskId === undefined ? [] : [taskId])]
+  );
+  // The latest action wins: undoing a task must clear its completed state.
+  const progress = new Map<string, boolean>();
+  for (const row of rows as Array<{ task_id: string | null; action: string }>) {
+    if (row.task_id && !progress.has(row.task_id)) {
+      progress.set(row.task_id, row.action === 'complete');
+    }
+  }
+  return progress;
+}
 
 // Convert database record to Task interface (using mappers)
 const convertToTask = (
@@ -64,25 +82,8 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
   });
   console.log('Raw records from database:', records.length);
 
-  // 2. Fetch ALL today's progress in a single query (1 request instead of N)
-  const today = getTodayUTC();
-  const allProgress = await getAllRecords<ActivityLog>(
-    TABLES.ACTIVITY_LOG,
-    {
-      filterByFormula: `AND({timestamp} >= '${today}', {type} = 'task', {action} = 'complete')`,
-      useCache: true,
-      childId
-    }
-  );
-  console.log('Today progress records:', allProgress.length);
-
-  // 3. Create lookup map for O(1) access (using mappers)
-  const progressMap = new Map<string, boolean>(
-    allProgress.map(p => {
-      const log = mapFields<any>(p);
-      return [log.taskId || '', true];
-    })
-  );
+  // 2. Resolve the last action in the child's local day in one query.
+  const progressMap = await getTodayProgressMap(childId);
 
   // 4. Map tasks without additional queries
   const tasks: Task[] = records.map(record => convertToTask(record, progressMap));
@@ -105,21 +106,7 @@ router.get('/:id', validateParams(schemas.idParam), asyncHandler(async (req: Req
     return;
   }
 
-  // Obtener progreso de hoy en una sola query
-  const today = getTodayUTC();
-  // escape values to eliminate quotes
-  const safeId = escapeSqlString(id);
-  const safeToday = escapeSqlString(today);
-  const progressRecords = await getAllRecords<ActivityLog>(
-    TABLES.ACTIVITY_LOG,
-    {
-      filterByFormula: `AND({task_id} = '${safeId}', {timestamp} >= ${safeToday}, {type} = 'task', {action} = 'complete')`,
-      useCache: true,
-      childId
-    }
-  );
-
-  const progressMap = new Map([[id, progressRecords.length > 0]]);
+  const progressMap = await getTodayProgressMap(childId, id);
   const task = convertToTask(records[0], progressMap);
 
   res.json(task);

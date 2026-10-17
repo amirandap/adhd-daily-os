@@ -1,0 +1,45 @@
+/** Shared wire contract for /api/routine; revision protects concurrent edits. */
+export interface RoutineCalendarLink {
+  uid: string;
+  title: string;
+  anchor: 'start' | 'end';
+  offsetMinutes: number;
+}
+
+export interface RoutineBlock {
+  id: string;
+  kind: 'task' | 'shop';
+  title: string;
+  taskId?: string;
+  categoryIds?: string[];
+  /** ISO weekdays: Monday=1, Sunday=7. */
+  daysOfWeek: number[];
+  /** Fixed daily window; also fallback when an iCalendar event is unavailable. */
+  startTime: string;
+  endTime: string;
+  calendarLink?: RoutineCalendarLink;
+}
+
+export interface RoutineSchedule {
+  enabled: boolean;
+  name: string;
+  timeZone: string;
+  revision: number;
+  blocks: RoutineBlock[];
+}
+
+export interface RoutineShopAccess {
+  blockId: string;
+  categoryIds: string[];
+  startTime: string;
+  endTime: string;
+}
+
+export interface RoutineState {
+  childId: number;
+  schedule: RoutineSchedule | null;
+  date: string;
+  completedTaskIds: string[];
+  completedBlockIds: string[];
+  shopAccess: RoutineShopAccess[];
+}

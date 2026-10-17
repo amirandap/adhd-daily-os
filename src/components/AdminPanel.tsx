@@ -9,13 +9,15 @@ import { ActivityHistoryPanel } from './admin/ActivityHistoryPanel';
 import { TasksAdminSection } from './admin/TasksAdminSection';
 import { RewardsAdminSection } from './admin/RewardsAdminSection';
 import { CategoriesAdminSection } from './admin/CategoriesAdminSection';
+import { RoutineScheduleEditor } from './admin/RoutineScheduleEditor';
 
 interface AdminPanelProps {
   onClose?: () => void;
 }
 
 const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
-  const [activeTab, setActiveTab] = useState<'tasks' | 'rewards' | 'categories' | 'config' | 'history' | 'castigos' | 'access' | 'consistency'>('tasks');
+  const [activeTab, setActiveTab] = useState<'tasks' | 'rewards' | 'categories' | 'schedule' | 'config' | 'history' | 'castigos' | 'access' | 'consistency'>('tasks');
+  const [scheduleOpened, setScheduleOpened] = useState(false);
 
   // ─── React Query: single source of truth ────────────────────────────
   const { data: tasks = [], isLoading: loadingTasks } = useTasks();
@@ -42,7 +44,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
         <div className="max-w-7xl mx-auto flex justify-between items-center">
           <div>
             <h1 className="text-2xl font-bold text-gray-800">⚙️ Panel de Administración</h1>
-            <p className="text-sm text-gray-600">Gestiona tareas, recompensas y categorías</p>
+            <p className="text-sm text-gray-600">Gestiona la rutina, sus horarios y recompensas</p>
           </div>
           <div className="flex items-center gap-3">
             <ProfileSwitcherButton />
@@ -61,7 +63,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
       {/* Tabs */}
       <div className="bg-white border-b border-gray-200 flex-shrink-0">
         <div className="max-w-7xl mx-auto px-6">
-          <div className="flex gap-4">
+          <div className="flex gap-4 overflow-x-auto whitespace-nowrap">
+            <button
+              onClick={() => { setScheduleOpened(true); setActiveTab('schedule'); }}
+              className={`px-4 py-3 font-medium border-b-2 transition-colors ${
+                activeTab === 'schedule'
+                  ? 'border-indigo-600 text-indigo-600'
+                  : 'border-transparent text-gray-600 hover:text-gray-800'
+              }`}
+            >
+              🗓️ Horario
+            </button>
             <button
               onClick={() => setActiveTab('tasks')}
               className={`px-4 py-3 font-medium border-b-2 transition-colors ${
@@ -165,6 +177,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
 
           {/* CATEGORÍAS TAB */}
           <div hidden={activeTab !== 'categories'}><CategoriesAdminSection /></div>
+
+          {/* Keep the schedule draft when moving between admin tabs. */}
+          {scheduleOpened && <div hidden={activeTab !== 'schedule'}><RoutineScheduleEditor /></div>}
 
           {/* CONFIG TAB */}
           {activeTab === 'config' && <HAConfigPanel />}
