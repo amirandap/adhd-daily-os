@@ -10,16 +10,19 @@ import { TasksAdminSection } from './admin/TasksAdminSection';
 import { RewardsAdminSection } from './admin/RewardsAdminSection';
 import { CategoriesAdminSection } from './admin/CategoriesAdminSection';
 import { RoutineScheduleEditor } from './admin/RoutineScheduleEditor';
-import { DEFAULT_ADMIN_TAB, type AdminTab } from './admin/adminTabs';
+import { DEFAULT_ADMIN_TAB, type AdminTab, type TasksView } from './admin/adminTabs';
 
 interface AdminPanelProps {
   onClose?: () => void;
   /** Tab controlada desde la URL (/admin/:tab). Sin ella, el panel lleva su propio estado. */
   tab?: AdminTab;
   onTabChange?: (tab: AdminTab) => void;
+  /** Vista de la tab Tareas controlada desde la URL (/admin/tareas/:view). */
+  tasksView?: TasksView;
+  onTasksViewChange?: (view: TasksView) => void;
 }
 
-const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, tab, onTabChange }) => {
+const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, tab, onTabChange, tasksView, onTasksViewChange }) => {
   const [localTab, setLocalTab] = useState<AdminTab>(DEFAULT_ADMIN_TAB);
   const activeTab = tab ?? localTab;
   const setActiveTab = (next: AdminTab) => (onTabChange ? onTabChange(next) : setLocalTab(next));
@@ -169,7 +172,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, tab, onTabChange }) =>
               on mount (Historial, Accesos) and shouldn't do so eagerly, or
               have no filter state worth persisting. */}
           {/* TAREAS TAB */}
-          <div hidden={activeTab !== 'tasks'}><TasksAdminSection /></div>
+          <div hidden={activeTab !== 'tasks'}><TasksAdminSection view={tasksView} onViewChange={onTasksViewChange} /></div>
 
           {/* RECOMPENSAS TAB */}
           <div hidden={activeTab !== 'rewards'}><RewardsAdminSection /></div>

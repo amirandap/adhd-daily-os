@@ -21,3 +21,15 @@ export function tabFromSlug(slug: string | undefined): AdminTab | null {
   const entry = Object.entries(ADMIN_TAB_SLUGS).find(([, s]) => s === slug);
   return entry ? (entry[0] as AdminTab) : null;
 }
+
+export type TasksView = 'list' | 'agenda';
+
+/** Sub-ruta de la tab Tareas: /admin/tareas/lista y /admin/tareas/agenda. */
+export const TASKS_VIEW_SLUGS: Record<TasksView, string> = { list: 'lista', agenda: 'agenda' };
+
+export const DEFAULT_TASKS_VIEW: TasksView = 'list';
+
+export function tasksViewFromSlug(slug: string | undefined): TasksView | null {
+  const entry = Object.entries(TASKS_VIEW_SLUGS).find(([, s]) => s === slug);
+  return entry ? (entry[0] as TasksView) : null;
+}

@@ -7,6 +7,7 @@ import { useCreateTask, useUpdateTask, useDeleteTask } from '../../hooks/reactQu
 import type { Task as APITask } from '../../models/interfaces';
 import type { EditFormState } from './types';
 import { TasksAgendaView } from './TasksAgendaView';
+import type { TasksView } from './adminTabs';
 
 // Tipos locales basados en la API (extended from API Task)
 // AdminPanel uses skillId and categoryId for legacy compatibility
@@ -33,7 +34,13 @@ function getSkillColor(skill: string): string {
   return 'bg-gray-50 border-gray-300 text-gray-900';
 }
 
-export function TasksAdminSection() {
+interface TasksAdminSectionProps {
+  /** Vista controlada desde la URL; sin ella la sección lleva su propio estado. */
+  view?: TasksView;
+  onViewChange?: (view: TasksView) => void;
+}
+
+export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps = {}) {
   const { data: tasks = [] } = useTasks();
   const { data: taskCategories = [] } = useTaskCategories();
 
@@ -46,7 +53,9 @@ export function TasksAdminSection() {
   const [taskTypeFilter, setTaskTypeFilter] = useState<string>('all'); // 'all', 'rutinas', 'incentivos'
   const [taskSearchText, setTaskSearchText] = useState('');
   const [showCreateTaskModal, setShowCreateTaskModal] = useState(false);
-  const [viewMode, setViewMode] = useState<'list' | 'agenda'>('list');
+  const [localView, setLocalView] = useState<TasksView>('list');
+  const viewMode = view ?? localView;
+  const setViewMode = (next: TasksView) => (onViewChange ? onViewChange(next) : setLocalView(next));
   const [editForm, setEditForm] = useState<EditFormState>({});
 
   // TAREAS - Handlers
