@@ -26,7 +26,7 @@ function ConnectedRoutineFlow(props: RoutineFlowProps) {
   const now = useNow(15_000);
   // Solo con el calendario cargado sin error se puede afirmar que un evento "no existe hoy".
   const calendarReady = isConfigured && !state.error && !state.loading;
-  const events = calendarReady ? state.events : [];
+  const events = useMemo(() => (calendarReady ? state.events : []), [calendarReady, state.events]);
   const blocks = useMemo(() => resolveRoutine(
     props.schedule, events, now, props.completedTaskIds, props.completedBlockIds, calendarReady,
   ), [props.schedule, props.completedTaskIds, props.completedBlockIds, events, calendarReady, now]);
