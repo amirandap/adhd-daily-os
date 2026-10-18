@@ -35,7 +35,13 @@ import type { RoutineBlock } from '../types/routine';
 import type { Reward } from '../models';
 import type { FC } from 'react';
 
-export const MVPView: FC = () => {
+interface MVPViewProps {
+  /** /horario: muestra la rutina lineal; en cualquier otra ruta se mantiene la vista clásica. */
+  routineMode?: boolean;
+}
+
+export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
+  const homePath = routineMode ? '/horario' : '/';
   const navigate = useNavigate();
   const location = useLocation();
   // Incentivos sort: 'coins-desc' | 'coins-asc' | 'manual', persisted in localStorage
@@ -70,7 +76,7 @@ export const MVPView: FC = () => {
   const routineQuery = useRoutine();
   const advanceRoutineBlock = useAdvanceRoutineBlock();
   const routineSchedule = routineQuery.data?.schedule;
-  const routineEnabled = !!routineSchedule?.enabled;
+  const routineEnabled = routineMode && !!routineSchedule?.enabled;
   const [routineShopBlockId, setRoutineShopBlockId] = useState<string | null>(null);
   const [routineError, setRoutineError] = useState<string | null>(null);
   const [purchasedRoutineBlockId, setPurchasedRoutineBlockId] = useState<string | null>(null);
@@ -114,9 +120,9 @@ export const MVPView: FC = () => {
   useEffect(() => {
     if (showToast) {
       if (routineShopBlockId) setPurchasedRoutineBlockId(routineShopBlockId);
-      navigate('/', { replace: true });
+      navigate(homePath, { replace: true });
     }
-  }, [showToast, routineShopBlockId, navigate]);
+  }, [showToast, routineShopBlockId, navigate, homePath]);
 
   // 🎡 Daily Roulette state
   const [showRouletteModal, setShowRouletteModal] = useState(false);
@@ -135,12 +141,12 @@ export const MVPView: FC = () => {
       // A bookmarked shop URL cannot open a restricted routine window.
       if (routineQuery.isError || (routineEnabled && !routineShopAccess)) {
         if (showShopKid) setShowShopKid(false);
-        navigate('/', { replace: true });
+        navigate(homePath, { replace: true });
       } else if (!showShopKid) {
         setShowShopKid(true);
       }
     }
-  }, [location.pathname, routineQuery.isPending, routineQuery.isError, routineEnabled, routineShopAccess, navigate, showShopKid, showToast, setShowShopKid]);
+  }, [location.pathname, routineQuery.isPending, routineQuery.isError, routineEnabled, routineShopAccess, navigate, homePath, showShopKid, showToast, setShowShopKid]);
 
   useEffect(() => {
     if (routineEnabled && routineShopBlockId && !routineShopAccess) {
@@ -148,9 +154,9 @@ export const MVPView: FC = () => {
       setShowConfirmationKid(false);
       setPendingRewardKid(null);
       setRoutineShopBlockId(null);
-      navigate('/', { replace: true });
+      navigate(homePath, { replace: true });
     }
-  }, [routineEnabled, routineShopBlockId, routineShopAccess, navigate, setShowShopKid, setShowConfirmationKid, setPendingRewardKid]);
+  }, [routineEnabled, routineShopBlockId, routineShopAccess, navigate, homePath, setShowShopKid, setShowConfirmationKid, setPendingRewardKid]);
 
   // Update URL when kid shop modal closes/opens
   const openShopKidWithUrl = () => {
@@ -159,7 +165,7 @@ export const MVPView: FC = () => {
   };
   const closeShopKidWithUrl = () => {
     setShowShopKid(false);
-    navigate('/', { replace: true });
+    navigate(homePath, { replace: true });
   };
 
   const openRoutineShop = (block: RoutineBlock) => {
@@ -175,7 +181,7 @@ export const MVPView: FC = () => {
       await advanceRoutineBlock.mutateAsync(blockId);
       setShowShopKid(false);
       setRoutineShopBlockId(null);
-      navigate('/', { replace: true });
+      navigate(homePath, { replace: true });
     } catch {
       setRoutineError('No pudimos guardar este paso. Inténtalo de nuevo.');
     }

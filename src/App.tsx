@@ -92,6 +92,9 @@ function App() {
             {/* Ruta principal: landing si no autenticado, app si autenticado */}
             <Route path="/" element={<RootRoute />} />
             
+            {/* Rutina lineal por horario (alternativa a la vista clásica de "/") */}
+            <Route path="/horario" element={<ProtectedRoute><MVPView routineMode /></ProtectedRoute>} />
+
             {/* Rutas de modales via URL — abren MVPView con modal activo */}
             <Route path="/tienda" element={<ProtectedRoute><MVPView /></ProtectedRoute>} />
             <Route path="/tienda/premios" element={<ProtectedRoute><MVPView /></ProtectedRoute>} />
