@@ -7,6 +7,7 @@ import { useCreateTask, useUpdateTask, useUpdateTaskCategory, useDeleteTask } fr
 import type { Task as APITask } from '../../models/interfaces';
 import type { EditFormState } from './types';
 import { TasksAgendaView } from './TasksAgendaView';
+import { formatTime12h } from '../../utils/timeHelpers';
 import type { TasksView } from './adminTabs';
 
 // Tipos locales basados en la API (extended from API Task)
@@ -402,7 +403,7 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
                     </span>
                     {task.startTime && task.endTime && (
                       <span className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-medium">
-                        ⏰ {task.startTime} - {task.endTime}
+                        ⏰ {formatTime12h(task.startTime)} - {formatTime12h(task.endTime)}
                       </span>
                     )}
                   </div>

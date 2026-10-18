@@ -15,6 +15,7 @@ interface TasksAgendaViewProps {
 // Fecha ancla: la agenda es un día genérico, solo importan las horas.
 const ANCHOR_DATE = '2000-01-03';
 const DEFAULT_TASK_MINUTES = 20;
+const TIME_FORMAT_12H = { hour: 'numeric', minute: '2-digit', hour12: true, meridiem: 'short' } as const;
 
 const hhmm = (value: string) => value.slice(0, 5);
 const toIso = (time: string) => `${ANCHOR_DATE}T${hhmm(time)}:00`;
@@ -74,7 +75,11 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
         slotMaxTime="23:00:00"
         scrollTime="06:00:00"
         height="auto"
-        locale="es"
+        locale="en"
+        dayHeaders={false}
+        slotLabelFormat={TIME_FORMAT_12H}
+        eventTimeFormat={TIME_FORMAT_12H}
+        eventResizableFromStart
         events={events}
         eventDrop={save}
         eventResize={save}

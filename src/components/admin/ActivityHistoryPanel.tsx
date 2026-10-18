@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ApiClient, RewardRepository } from '../../core/services/api.service';
+import { formatClock12h } from '../../utils/timeHelpers';
 
 // ─── Activity History Panel ───────────────────────────────────────────────────
 
@@ -75,7 +76,7 @@ export function ActivityHistoryPanel() {
   const formatDate = (ts: string) => {
     const d = new Date(ts);
     return d.toLocaleDateString('es-DO', { day: '2-digit', month: 'short', year: 'numeric' }) +
-      ' ' + d.toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit', hour12: false });
+      ' ' + formatClock12h(d);
   };
 
   const totalPages = data ? Math.ceil(data.total / limit) : 0;

@@ -18,6 +18,7 @@ import { Logger } from '../utils/logger';
 import { fixMojibake } from '../utils/textEncoding';
 import { ShopGapCard } from './mvp/ShopGapCard';
 import { computeGapsBefore } from '../utils/timelineGaps';
+import { formatTime12h } from '../utils/timeHelpers';
 
 // Ancho del carril (max-w-md) y centro del círculo w-40: el conector une el
 // centro del círculo de una tarea con el de la siguiente en zigzag.
@@ -52,7 +53,7 @@ const PathConnector: FC<{ fromLeft: boolean; done: boolean }> = ({ fromLeft, don
 };
 
 /** "06:00:00" → "06:00" */
-const hhmm = (time?: string | null) => (time ? time.slice(0, 5) : '');
+const hhmm = formatTime12h;
 
 const formatWindow = (task: Task) =>
   task.startTime && task.endTime
