@@ -50,13 +50,16 @@ export const routineScheduleSchema = z.object({
     ctx.addIssue({ code: 'custom', path: ['blocks'], message: 'Agrega un bloque antes de activar la rutina.' });
   }
   const ids = new Set<string>();
-  const taskIds = new Set<string>();
+  const taskDays = new Map<string, Set<number>>();
   value.blocks.forEach((entry, index) => {
     if (ids.has(entry.id)) ctx.addIssue({ code: 'custom', path: ['blocks', index, 'id'], message: 'El identificador del bloque está repetido.' });
     ids.add(entry.id);
     if (entry.taskId) {
-      if (taskIds.has(entry.taskId)) ctx.addIssue({ code: 'custom', path: ['blocks', index, 'taskId'], message: 'Cada tarea puede aparecer una sola vez.' });
-      taskIds.add(entry.taskId);
+      // La misma tarea puede repetirse con otro horario solo en días distintos.
+      const used = taskDays.get(entry.taskId) ?? new Set<number>();
+      if (entry.daysOfWeek.some(day => used.has(day))) ctx.addIssue({ code: 'custom', path: ['blocks', index, 'taskId'], message: 'Una tarea no puede repetirse el mismo día.' });
+      entry.daysOfWeek.forEach(day => used.add(day));
+      taskDays.set(entry.taskId, used);
     }
   });
 });
@@ -249,7 +252,7 @@ export async function saveRoutineSchedule(childId: number, organizationId: strin
     if ((existing?.revision ?? 0) !== schedule.revision) {
       throw new RoutineError(409, 'ROUTINE_REVISION_CONFLICT', 'El horario cambió. Recárgalo antes de guardar.', { revision: existing?.revision ?? 0 });
     }
-    const taskIds = schedule.blocks.flatMap(entry => entry.taskId ? [entry.taskId] : []);
+    const taskIds = [...new Set(schedule.blocks.flatMap(entry => entry.taskId ? [entry.taskId] : []))];
     if (taskIds.length) {
       const [tasks] = await connection.execute(
         `SELECT id FROM tasks WHERE child_id=? AND id IN (${taskIds.map(() => '?').join(',')})`, [childId, ...taskIds],
@@ -259,8 +262,8 @@ export async function saveRoutineSchedule(childId: number, organizationId: strin
     const categoryIds = [...new Set(schedule.blocks.flatMap(entry => entry.categoryIds ?? []))];
     if (categoryIds.length) {
       const [categories] = await connection.execute(
-        `SELECT category_id FROM categories WHERE type='time_slot' AND applicable_to IN ('rewards','both')
-           AND category_id IN (${categoryIds.map(() => '?').join(',')})`, categoryIds,
+        `SELECT id FROM categories WHERE type='time_slot' AND applicable_to IN ('rewards','both')
+           AND id IN (${categoryIds.map(() => '?').join(',')})`, categoryIds,
       ) as any[];
       if (categories.length !== categoryIds.length) throw new RoutineError(400, 'ROUTINE_INVALID_CATEGORY', 'Selecciona categorías de tienda existentes.');
     }

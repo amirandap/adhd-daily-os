@@ -41,7 +41,7 @@ function validate(schedule: RoutineSchedule, taskIds: Set<string>, categoryIds: 
     errors.push('La zona horaria no es válida. Usa una zona IANA, por ejemplo America/Santo_Domingo.');
   }
   if (schedule.enabled && !schedule.blocks.length) errors.push('Añade al menos un paso antes de activar la rutina.');
-  const usedTasks = new Set<string>();
+  const taskDays = new Map<string, Set<number>>();
   for (const [index, block] of schedule.blocks.entries()) {
     const label = `Paso ${index + 1}`;
     if (!block.title.trim()) errors.push(`${label}: escribe un título.`);
@@ -51,8 +51,12 @@ function validate(schedule: RoutineSchedule, taskIds: Set<string>, categoryIds: 
     }
     if (block.kind === 'task') {
       if (!block.taskId || !taskIds.has(block.taskId)) errors.push(`${label}: elige una tarea existente.`);
-      if (block.taskId && usedTasks.has(block.taskId)) errors.push(`${label}: esta tarea ya está en otro paso.`);
-      if (block.taskId) usedTasks.add(block.taskId);
+      if (block.taskId) {
+        const used = taskDays.get(block.taskId) ?? new Set<number>();
+        if (block.daysOfWeek.some(day => used.has(day))) errors.push(`${label}: esta tarea ya está en otro paso el mismo día.`);
+        block.daysOfWeek.forEach(day => used.add(day));
+        taskDays.set(block.taskId, used);
+      }
       if (block.calendarLink && (!block.calendarLink.uid || !Number.isInteger(block.calendarLink.offsetMinutes) || Math.abs(block.calendarLink.offsetMinutes) > 1440)) {
         errors.push(`${label}: el enlace al calendario requiere un evento y un desfase entero de hasta 1.440 minutos.`);
       }
@@ -291,7 +295,7 @@ function RoutineScheduleForm() {
                     }}>
                       <option value="">Selecciona una tarea</option>
                       {block.taskId && !tasks.some(task => task.id === block.taskId) && <option value={block.taskId}>Tarea eliminada ({block.taskId})</option>}
-                      {tasks.map(task => <option key={task.id} value={task.id} disabled={draft.blocks.some(other => other.id !== block.id && other.taskId === task.id)}>{task.emoji} {task.name}{task.active === false ? ' (inactiva)' : ''}</option>)}
+                      {tasks.map(task => <option key={task.id} value={task.id} disabled={draft.blocks.some(other => other.id !== block.id && other.taskId === task.id && other.daysOfWeek.some(day => block.daysOfWeek.includes(day)))}>{task.emoji} {task.name}{task.active === false ? ' (inactiva)' : ''}</option>)}
                     </select>
                   </label>}
                   {block.kind === 'shop' && <fieldset className="sm:col-span-2"><legend className="mb-2 text-sm font-medium text-slate-700">Categorías que se abren en este momento</legend>

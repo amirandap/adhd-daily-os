@@ -75,7 +75,7 @@ beforeEach(() => {
     if (sql.includes('FROM routine_block_progress')) return [advances, []];
     if (sql.includes('FROM children')) return [[{ id: 2 }], []];
     if (sql.includes('FROM tasks')) return [[{ id: 'comer-almuerzo' }], []];
-    if (sql.includes('FROM categories')) return [[{ category_id: 'pantallas' }, { category_id: 'premios' }], []];
+    if (sql.includes('FROM categories')) return [[{ id: 'pantallas' }, { id: 'premios' }], []];
     if (sql.includes('INSERT INTO routine_schedules')) { stored = { ...stored!, revision: 2 }; return [{ affectedRows: 1 }, []]; }
     if (sql.includes('INSERT INTO routine_block_progress')) { advances = [{ block_id: 'descanso' }]; return [{ affectedRows: 1 }, []]; }
     return [[], []];
@@ -91,9 +91,16 @@ describe('routine schedule validation', () => {
     expect(routineScheduleSchema.safeParse(value).success).toBe(true);
   });
 
+  it('allows the same task in blocks on disjoint weekdays', () => {
+    const value = plan();
+    value.blocks[0].daysOfWeek = [1, 3];
+    value.blocks.push({ ...value.blocks[0], id: 'otro-horario', daysOfWeek: [2, 4], startTime: '17:45', endTime: '18:15' });
+    expect(routineScheduleSchema.safeParse(value).success).toBe(true);
+  });
+
   it.each([
     ['duplicate block ids', (value: RoutineSchedule) => { value.blocks[1].id = value.blocks[0].id; }],
-    ['duplicate tasks', (value: RoutineSchedule) => { value.blocks.push({ ...value.blocks[0], id: 'duplicado' }); }],
+    ['duplicate tasks on the same days', (value: RoutineSchedule) => { value.blocks.push({ ...value.blocks[0], id: 'duplicado' }); }],
     ['empty shop categories', (value: RoutineSchedule) => { value.blocks[1].categoryIds = []; }],
     ['invalid time zone', (value: RoutineSchedule) => { value.timeZone = 'Mars/Olympus'; }],
     ['overnight hours', (value: RoutineSchedule) => { value.blocks[0].endTime = '01:00'; }],
@@ -211,7 +218,7 @@ describe('routine API and scoped persistence', () => {
     expect(response.body.childId).toBe(2);
     expect(mocks.connection.commit).toHaveBeenCalled();
     expect(mocks.execute).toHaveBeenCalledWith(expect.stringContaining('FROM tasks WHERE child_id=?'), [2, 'comer-almuerzo']);
-    expect(mocks.execute).toHaveBeenCalledWith(expect.stringContaining('AND category_id IN'), ['pantallas', 'premios']);
+    expect(mocks.execute).toHaveBeenCalledWith(expect.stringContaining('AND id IN'), ['pantallas', 'premios']);
   });
   it('blocks advancing a shop before pending tasks, then records a skipped visit', async () => {
     expect((await request(app).post('/api/routine/blocks/descanso/advance').send({ action: 'skipped' })).status).toBe(409);
