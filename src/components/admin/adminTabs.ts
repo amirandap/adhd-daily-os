@@ -22,10 +22,14 @@ export function tabFromSlug(slug: string | undefined): AdminTab | null {
   return entry ? (entry[0] as AdminTab) : null;
 }
 
-export type TasksView = 'list' | 'agenda';
+export type TasksView = 'list' | 'agenda' | 'simple';
 
-/** Sub-ruta de la tab Tareas: /admin/tareas/lista y /admin/tareas/agenda. */
-export const TASKS_VIEW_SLUGS: Record<TasksView, string> = { list: 'lista', agenda: 'agenda' };
+/** Sub-ruta de la tab Tareas: /admin/tareas/lista, /admin/tareas/agenda y /admin/tareas/agenda/simple. */
+export const TASKS_VIEW_SLUGS: Record<TasksView, string> = {
+  list: 'lista',
+  agenda: 'agenda',
+  simple: 'agenda/simple',
+};
 
 export const DEFAULT_TASKS_VIEW: TasksView = 'list';
 

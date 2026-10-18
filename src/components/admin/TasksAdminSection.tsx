@@ -7,6 +7,7 @@ import { useCreateTask, useUpdateTask, useUpdateTaskCategory, useDeleteTask } fr
 import type { Task as APITask } from '../../models/interfaces';
 import type { EditFormState } from './types';
 import { TasksAgendaView } from './TasksAgendaView';
+import { TasksSimpleView } from './TasksSimpleView';
 import { formatTime12h } from '../../utils/timeHelpers';
 import type { TasksView } from './adminTabs';
 
@@ -34,6 +35,8 @@ function getSkillColor(skill: string): string {
   if (normalized.includes('social') || normalized.includes('comunicación')) return 'bg-yellow-50 border-yellow-300 text-yellow-900';
   return 'bg-gray-50 border-gray-300 text-gray-900';
 }
+
+const VIEW_LABELS: Record<TasksView, string> = { list: 'Lista', agenda: 'Agenda', simple: 'Simple' };
 
 interface TasksAdminSectionProps {
   /** Vista controlada desde la URL; sin ella la sección lleva su propio estado. */
@@ -130,7 +133,7 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
     <div className="space-y-4">
       <div className="flex justify-between items-center mb-4">
         <div className="inline-flex rounded-lg border border-gray-300 overflow-hidden" role="group" aria-label="Vista de tareas">
-          {(['list', 'agenda'] as const).map(mode => (
+          {(['list', 'agenda', 'simple'] as const).map(mode => (
             <button
               key={mode}
               type="button"
@@ -138,7 +141,7 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
               onClick={() => setViewMode(mode)}
               className={`px-4 py-2 text-sm font-medium ${viewMode === mode ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}
             >
-              {mode === 'list' ? 'Lista' : 'Agenda'}
+              {VIEW_LABELS[mode]}
             </button>
           ))}
         </div>
@@ -245,6 +248,14 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
           tasks={searchedTasks}
           onTimeChange={changeTaskTime}
           onSelect={(task) => { setViewMode('list'); startEditTask(task); }}
+        />
+      )}
+
+      {viewMode === 'simple' && (
+        <TasksSimpleView
+          tasks={searchedTasks}
+          onTimeChange={changeTaskTime}
+          onEdit={(task) => { setViewMode('list'); startEditTask(task); }}
         />
       )}
 

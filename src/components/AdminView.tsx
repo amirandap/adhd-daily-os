@@ -15,7 +15,8 @@ import {
  */
 export function AdminView() {
   const navigate = useNavigate();
-  const { tab: slug, view: viewSlug } = useParams<{ tab?: string; view?: string }>();
+  const { tab: slug, view, sub } = useParams<{ tab?: string; view?: string; sub?: string }>();
+  const viewSlug = [view, sub].filter(Boolean).join('/');
   const tab = tabFromSlug(slug);
   const tasksView = tasksViewFromSlug(viewSlug);
 
