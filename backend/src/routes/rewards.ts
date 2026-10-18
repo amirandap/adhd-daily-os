@@ -22,9 +22,9 @@ import { invalidateTableCache } from '../utils/cache.js';
 import { strictLimiter } from '../middleware/rateLimiters.js';
 import { ERROR_CODES, apiError, internalError } from '../errors.js';
 import { getRewardPrerequisiteStatus } from '../services/rewardPrerequisites.js';
+import { assertRoutineRewardAccess, RoutineError } from '../services/routine.js';
 
 const router = Router();
-
 // In-memory cooldown map: rewardId:childId → last redeem timestamp (ms)
 // Synchronous check prevents the async race where multiple concurrent requests
 // all pass the DB SELECT before any of them has done the INSERT.
@@ -416,7 +416,7 @@ router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async
     const rewardFields = rewardRecords[0].fields;
     const cost = rewardFields.cost;
     const rewardName = rewardFields.name;
-
+    const rewardCategoryId = convertToReward(rewardRecords[0]).timeSlotId;
     // 2. Check redeem limits before deducting coins
     // Query raw DB fields (snake_case) since the mapper may not include new columns yet
     const [rawReward] = await pool.execute(
@@ -428,6 +428,8 @@ router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async
     const weeklyLimit: number | null = rawFields.weekly_redeem_limit ?? null;
     const globalLimit: number | null = rawFields.global_redeem_limit ?? null;
 
+    // A direct /tienda request must obey the same linear schedule as the UI.
+    await assertRoutineRewardAccess(childId, rewardCategoryId);
     if (dailyLimit !== null) {
       const [dailyRows] = await pool.execute(
         `SELECT COUNT(*) AS cnt FROM activity_log
@@ -546,7 +548,8 @@ router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async
     // the same child both pass the balance pre-check above before either has
     // written its debit (the pre-check alone is not atomic with the insert).
     const redeemOutcome = await runExclusiveForChild(childId, async () => {
-      // Re-check inside child mutex so a requirement undone during purchase
+      await assertRoutineRewardAccess(childId, rewardCategoryId);
+      // Re-check so a requirement undone during purchase
       // does not authorize Home Assistant or deduct any coins.
       const currentRequirements = await getRewardPrerequisiteStatus(childId, rewardId);
       if (!currentRequirements.eligible) {
@@ -688,6 +691,9 @@ router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async
       }
     });
   } catch (error) {
+    if (error instanceof RoutineError) {
+      return res.status(error.status).json({ code: error.code, error: error.code.toLowerCase(), message: error.message });
+    }
     internalError(res, 'Error redeeming reward', error);
   }
 });

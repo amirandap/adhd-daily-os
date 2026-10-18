@@ -196,14 +196,15 @@ export function RewardCarousel({
             )}
 
             {/* "Te faltan X" hint — full size only */}
+            {/* Dentro de la tarjeta (no absoluto): flotando fuera se montaba sobre la fila de abajo. */}
             {size === 'full' && !canAfford && (
               <motion.div
-                initial={{ opacity: 0, y: 5 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="absolute -bottom-8 left-1/2 -translate-x-1/2
-                           bg-amber-100 text-amber-800 border-2 border-amber-300
-                           px-3 py-1 rounded-xl text-xs sm:text-sm font-bold
-                           whitespace-nowrap shadow-lg"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.2, ease: 'easeOut' }}
+                className="w-full mt-1 rounded-xl bg-amber-100 text-amber-900
+                           border-2 border-amber-300 px-2 py-1 text-center
+                           text-xs sm:text-sm font-bold leading-tight tabular-nums"
               >
                 Te faltan {coinsNeeded} 🪙
               </motion.div>

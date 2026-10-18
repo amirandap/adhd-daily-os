@@ -29,9 +29,19 @@ import { usePurchaseFlow } from '../hooks/mvp/usePurchaseFlow';
 import { useTaskInteractions } from '../hooks/mvp/useTaskInteractions';
 import { useScrollMore } from '../hooks/mvp/useScrollMore';
 import { ProfileSwitcherButton } from './profile-switcher';
+import { RoutineFlow } from './RoutineFlow';
+import { useRoutine, useAdvanceRoutineBlock } from '../hooks/queries/useRoutine';
+import type { RoutineBlock } from '../types/routine';
+import type { Reward } from '../models';
 import type { FC } from 'react';
 
-export const MVPView: FC = () => {
+interface MVPViewProps {
+  /** /horario: muestra la rutina lineal; en cualquier otra ruta se mantiene la vista clásica. */
+  routineMode?: boolean;
+}
+
+export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
+  const homePath = routineMode ? '/horario' : '/';
   const navigate = useNavigate();
   const location = useLocation();
   // Incentivos sort: 'coins-desc' | 'coins-asc' | 'manual', persisted in localStorage
@@ -62,7 +72,23 @@ export const MVPView: FC = () => {
   // Mutation for cross-section drag (category change)
   const updateTaskCategoryMutation = useUpdateTaskCategory();
 
-  const now = useNow();
+  const now = useNow(15_000);
+  const routineQuery = useRoutine();
+  const advanceRoutineBlock = useAdvanceRoutineBlock();
+  const routineSchedule = routineQuery.data?.schedule;
+  const routineEnabled = routineMode && !!routineSchedule?.enabled;
+  const [routineShopBlockId, setRoutineShopBlockId] = useState<string | null>(null);
+  const [routineError, setRoutineError] = useState<string | null>(null);
+  const [purchasedRoutineBlockId, setPurchasedRoutineBlockId] = useState<string | null>(null);
+  const [routineTaskCompleting, setRoutineTaskCompleting] = useState(false);
+  const routineShopWindows = useMemo(() => {
+    if (!routineSchedule || !routineQuery.data) return [];
+    const localTime = new Intl.DateTimeFormat('en-GB', {
+      timeZone: routineSchedule.timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).format(now);
+    return routineQuery.data.shopAccess.filter(access => localTime >= access.startTime && localTime < access.endTime);
+  }, [routineSchedule, routineQuery.data, now]);
+  const routineShopAccess = routineShopWindows.find(access => access.blockId === routineShopBlockId);
 
   // Local UI state consolidated via reducer (extracted hook keeps the same API)
   const ui = useMvpUiState();
@@ -87,7 +113,16 @@ export const MVPView: FC = () => {
     setCelebrationPhrase,
     setShowShop,
     setShowShopKid,
+    setShowConfirmationKid,
+    setPendingRewardKid,
   } = ui;
+
+  useEffect(() => {
+    if (showToast) {
+      if (routineShopBlockId) setPurchasedRoutineBlockId(routineShopBlockId);
+      navigate(homePath, { replace: true });
+    }
+  }, [showToast, routineShopBlockId, navigate, homePath]);
 
   // 🎡 Daily Roulette state
   const [showRouletteModal, setShowRouletteModal] = useState(false);
@@ -102,9 +137,26 @@ export const MVPView: FC = () => {
   useEffect(() => {
     const path = location.pathname;
     if (path === '/tienda' || path.startsWith('/tienda/')) {
-      setShowShopKid(true);
+      if (routineQuery.isPending || showToast) return;
+      // A bookmarked shop URL cannot open a restricted routine window.
+      if (routineQuery.isError || (routineEnabled && !routineShopAccess)) {
+        if (showShopKid) setShowShopKid(false);
+        navigate(homePath, { replace: true });
+      } else if (!showShopKid) {
+        setShowShopKid(true);
+      }
     }
-  }, [location.pathname]);
+  }, [location.pathname, routineQuery.isPending, routineQuery.isError, routineEnabled, routineShopAccess, navigate, homePath, showShopKid, showToast, setShowShopKid]);
+
+  useEffect(() => {
+    if (routineEnabled && routineShopBlockId && !routineShopAccess) {
+      setShowShopKid(false);
+      setShowConfirmationKid(false);
+      setPendingRewardKid(null);
+      setRoutineShopBlockId(null);
+      navigate(homePath, { replace: true });
+    }
+  }, [routineEnabled, routineShopBlockId, routineShopAccess, navigate, homePath, setShowShopKid, setShowConfirmationKid, setPendingRewardKid]);
 
   // Update URL when kid shop modal closes/opens
   const openShopKidWithUrl = () => {
@@ -113,7 +165,26 @@ export const MVPView: FC = () => {
   };
   const closeShopKidWithUrl = () => {
     setShowShopKid(false);
-    navigate('/', { replace: true });
+    navigate(homePath, { replace: true });
+  };
+
+  const openRoutineShop = (block: RoutineBlock) => {
+    if (!routineShopWindows.some(access => access.blockId === block.id)) return;
+    setRoutineError(null);
+    setRoutineShopBlockId(block.id);
+    setShowShopKid(true);
+  };
+  const finishRoutineShop = async (blockId: string) => {
+    if (advanceRoutineBlock.isPending) return;
+    setRoutineError(null);
+    try {
+      await advanceRoutineBlock.mutateAsync(blockId);
+      setShowShopKid(false);
+      setRoutineShopBlockId(null);
+      navigate(homePath, { replace: true });
+    } catch {
+      setRoutineError('No pudimos guardar este paso. Inténtalo de nuevo.');
+    }
   };
 
   // Estado para long press en Sparkles
@@ -235,7 +306,7 @@ export const MVPView: FC = () => {
     }
   };
 
-  if (loading) {
+  if (loading || routineQuery.isPending) {
     return (
       <div className="h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-4 flex items-center justify-center">
         <div className="text-center">
@@ -246,8 +317,46 @@ export const MVPView: FC = () => {
     );
   }
 
+  if (routineQuery.isError) {
+    return <div className="flex min-h-screen items-center justify-center bg-purple-50 p-6">
+      <div role="alert" className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-lg">
+        <p aria-hidden="true" className="mb-4 text-5xl">☁️</p>
+        <h1 className="text-2xl font-bold text-slate-800">No pudimos cargar tu rutina</h1>
+        <p className="mt-3 text-slate-600">Revisa la conexión y vuelve a intentarlo.</p>
+        <button type="button" onClick={() => void routineQuery.refetch()} disabled={routineQuery.isFetching} className="mt-6 min-h-12 w-full rounded-xl bg-teal-600 px-5 py-3 font-bold text-white disabled:opacity-50">{routineQuery.isFetching ? 'Cargando…' : 'Volver a intentar'}</button>
+        <div className="mt-5 flex justify-center"><ProfileSwitcherButton /></div>
+      </div>
+    </div>;
+  }
+
+  const requestShopReward = (reward: Reward) => {
+    if (routineEnabled && (!routineShopAccess || !reward.timeSlotId || !routineShopAccess.categoryIds.includes(reward.timeSlotId))) return;
+    handleShopKidRedeemRequest(reward);
+  };
+
   return (
     <div data-section="mvp-root" className="fixed-viewport bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-2 sm:p-3 flex flex-col overflow-hidden">
+      {routineEnabled && routineSchedule && routineQuery.data ? <>
+        <header className="mx-auto mb-3 flex w-full max-w-3xl shrink-0 items-center justify-between gap-4 px-2 py-2 sm:py-3">
+          <div className="flex items-center gap-3 rounded-2xl bg-amber-100 px-4 py-3 text-amber-900" aria-label={`${totalCoins} monedas disponibles`}>
+            <span aria-hidden="true" className="text-3xl">🪙</span><span className="text-2xl font-extrabold tabular-nums">{totalCoins}</span>
+          </div>
+          <ProfileSwitcherButton />
+        </header>
+        <RoutineFlow
+          schedule={routineSchedule}
+          tasks={taskState.tasks}
+          completedTaskIds={routineQuery.data.completedTaskIds}
+          completedBlockIds={routineQuery.data.completedBlockIds}
+          shopAccess={routineShopWindows}
+          onTaskClick={taskId => handleTaskClick(taskId, { routineAuthorized: true })}
+          onOpenShop={openRoutineShop}
+          onSkipShop={blockId => void finishRoutineShop(blockId)}
+          busy={showFeedbackModal || !!ui.pendingTaskId || routineTaskCompleting || showCelebration || advanceRoutineBlock.isPending}
+          error={routineError}
+          shopHasPurchase={!!purchasedRoutineBlockId && routineShopWindows.some(access => access.blockId === purchasedRoutineBlockId)}
+        />
+      </> : <>
       {/* Header optimizado en una sola fila */}
       <motion.div
         data-section="mvp-header"
@@ -496,6 +605,7 @@ export const MVPView: FC = () => {
       )}
       </div>
       </DndContext>
+      </>}
 
       {/* Modal de información de recompensa */}
       <RewardInfoModal
@@ -529,7 +639,11 @@ export const MVPView: FC = () => {
       <DifficultyFeedbackModal
         isOpen={showFeedbackModal}
         taskId={ui.pendingTaskId}
-        onFeedbackSelect={handleFeedbackSelect}
+        onFeedbackSelect={async feedback => {
+          setRoutineTaskCompleting(routineEnabled);
+          try { await handleFeedbackSelect(feedback); }
+          finally { setRoutineTaskCompleting(false); }
+        }}
         onCancel={handleFeedbackCancel}
       />
 
@@ -560,11 +674,15 @@ export const MVPView: FC = () => {
 
       {/* Tienda KID (versión game-style) */}
       <ShopModalKid
-        open={showShopKid}
-        onClose={closeShopKidWithUrl}
+        open={showShopKid && (!routineEnabled || !!routineShopAccess)}
+        onClose={routineEnabled && routineShopBlockId ? () => void finishRoutineShop(routineShopBlockId) : closeShopKidWithUrl}
         balance={totalCoins}
         rewards={rewards}
-        onRedeemRequest={handleShopKidRedeemRequest}
+        onRedeemRequest={requestShopReward}
+        allowedCategoryIds={routineEnabled ? routineShopAccess?.categoryIds ?? [] : undefined}
+        closeLabel={routineEnabled ? 'Volver a mi rutina' : undefined}
+        closing={advanceRoutineBlock.isPending}
+        error={routineError}
       />
 
       {/* Confirmación KID */}

@@ -16,6 +16,8 @@ import hpp from 'hpp';
 // Import database routes
 import tasksRouter from './routes/tasks.js';
 import rewardsRouter from './routes/rewards.js';
+import routineRouter from './routes/routine.js';
+import calendarRouter from './routes/calendar.js';
 import progressRouter from './routes/progress.js';
 import statsRouter from './routes/stats.js';
 import timelineRouter from './routes/timeline.js';
@@ -207,6 +209,8 @@ app.use('/api/progress', strictLimiter);
 // the better-auth session's organization), no default-child fallback.
 app.use('/api/tasks', requireChild, tasksRouter);
 app.use('/api/rewards', requireChild, rewardsRouter);
+app.use('/api/routine', requireChild, routineRouter);
+app.use('/api/calendar', requireChild, calendarRouter);
 app.use('/api/categories', categoriesRouter);
 app.use('/api/progress', requireChild, progressRouter);
 app.use('/api/stats', requireChild, statsRouter);

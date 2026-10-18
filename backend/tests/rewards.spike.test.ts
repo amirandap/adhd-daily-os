@@ -109,6 +109,13 @@ vi.mock('../src/services/rewardPrerequisites.js', () => ({
   }))
 }));
 
+// Scheduled access is tested against the real router in routine.test.ts.
+// Pricing fixtures represent a child with no enabled scheduled routine.
+vi.mock('../src/services/routine.js', async importOriginal => {
+  const actual = await importOriginal<typeof import('../src/services/routine.js')>();
+  return { ...actual, assertRoutineRewardAccess: vi.fn(async () => undefined) };
+});
+
 const rewardsRouter = (await import('../src/routes/rewards.js')).default;
 
 // ── App de prueba ─────────────────────────────────────────────────────────

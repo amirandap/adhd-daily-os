@@ -10,7 +10,10 @@ export interface ICSCalendarContextType {
   state: CalendarState;
   
   // Acciones
-  setFeedUrl: (url: string) => void;
+  setFeedUrl: (url: string) => Promise<void>;
+  /** Borra la URL guardada en el servidor para este perfil. */
+  disconnectCalendar: () => Promise<void>;
+  importCalendar: (text: string) => Promise<void>;
   refreshEvents: () => Promise<void>;
   getTodayEvents: () => Promise<ChichiCalendarEvent[]>;
   getEventsForDate: (date: string) => Promise<ChichiCalendarEvent[]>;
@@ -20,6 +23,7 @@ export interface ICSCalendarContextType {
   // Configuración
   isConfigured: boolean;
   feedUrl?: string;
+  sourceMode: 'feed' | 'file' | 'server' | 'none';
 }
 
 export const ICSCalendarContext = createContext<ICSCalendarContextType | null>(null);

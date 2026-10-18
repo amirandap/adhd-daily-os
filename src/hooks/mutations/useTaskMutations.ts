@@ -117,6 +117,7 @@ export function useCompleteTask() {
     // Solo en error: invalidar para forzar resincronización con el servidor
     // (el rollback en onError ya restauró el estado optimista anterior).
     onSettled: (_data, error) => {
+      queryClient.invalidateQueries({ queryKey: ['routine'] });
       if (error) {
         queryClient.invalidateQueries({ queryKey: queryKeys.todayProgress });
         queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
@@ -206,6 +207,7 @@ export function useUncompleteTask() {
 
     // Solo invalidar si hay error — el optimistic update ya cubre el caso exitoso.
     onSettled: (_data, error) => {
+      queryClient.invalidateQueries({ queryKey: ['routine'] });
       if (error) {
         queryClient.invalidateQueries({ queryKey: queryKeys.todayProgress });
         queryClient.invalidateQueries({ queryKey: queryKeys.userStats });

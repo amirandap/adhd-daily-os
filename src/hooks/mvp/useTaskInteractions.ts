@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import {
   PointerSensor,
   KeyboardSensor,
@@ -53,7 +53,9 @@ export function useTaskInteractions({
   rutinaTasks,
   incentivoTasksWithStatus,
 }: UseTaskInteractionsParams) {
-  const handleTaskClick = (taskId: string) => {
+  const pendingRoutineAuthorizedRef = useRef(false);
+  const handleTaskClick = (taskId: string, options?: { routineAuthorized?: boolean }) => {
+    if (taskState.loading) return;
     const task = getTaskById(taskId);
     if (!task) return;
 
@@ -64,14 +66,17 @@ export function useTaskInteractions({
     }
 
     // Obtener estado de completado actual
-    const isCompleted = taskState.todayProgress[taskId]?.completed || false;
+    // RoutineFlow already checked today's server snapshot in the schedule's
+    // timezone. Browser-day progress can refer to a different calendar day.
+    const isCompleted = !options?.routineAuthorized && (taskState.todayProgress[taskId]?.completed || false);
 
     if (isCompleted) {
       // Si ya está completada, descompletarla directamente
       Logger.debug(' Tarea completada, descompletando:', taskId);
       handleUncompleteTask(taskId);
-    } else if (TaskActivationService.canCompleteTask(task)) {
+    } else if (options?.routineAuthorized || TaskActivationService.canCompleteTask(task)) {
       // Si no está completada y está disponible, mostrar modal de feedback
+      pendingRoutineAuthorizedRef.current = !!options?.routineAuthorized;
       ui.setPendingTaskId(taskId);
       ui.setShowFeedbackModal(true);
     }
@@ -92,6 +97,7 @@ export function useTaskInteractions({
   const handleFeedbackSelect = async (feedback: 'angry' | 'neutral' | 'happy') => {
     // IMPORTANTE: Capturar el taskId al inicio del callback para evitar condiciones de carrera
     const taskIdToComplete = ui.pendingTaskId;
+    const routineAuthorized = pendingRoutineAuthorizedRef.current;
 
     if (!taskIdToComplete) {
       Logger.warn('⚠️ No hay taskId pendiente');
@@ -101,10 +107,11 @@ export function useTaskInteractions({
     // Cerrar el modal inmediatamente para evitar múltiples clicks
     ui.setPendingTaskId(null);
     ui.setShowFeedbackModal(false);
+    pendingRoutineAuthorizedRef.current = false;
 
     try {
       // Verificar si la tarea ya está completada en el estado actual
-      const alreadyCompleted = taskState.todayProgress[taskIdToComplete]?.completed || false;
+      const alreadyCompleted = !routineAuthorized && (taskState.todayProgress[taskIdToComplete]?.completed || false);
       if (alreadyCompleted) {
         Logger.warn(' Tarea ya completada, cancelando operación');
         return;
@@ -182,6 +189,7 @@ export function useTaskInteractions({
   };
 
   const handleFeedbackCancel = () => {
+    pendingRoutineAuthorizedRef.current = false;
     ui.setPendingTaskId(null);
     ui.setShowFeedbackModal(false);
   };

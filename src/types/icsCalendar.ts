@@ -24,6 +24,9 @@ export interface ChichiCalendarEvent {
   startTime: string; // HH:MM format
   endTime: string; // HH:MM format
   date: string; // YYYY-MM-DD format
+  startAt?: string; // ISO instant, including UTC offset (serialized as UTC)
+  endAt?: string;
+  allDay?: boolean;
   category: 'higiene' | 'orden' | 'responsabilidad' | 'creatividad' | 'ejercicio' | 'otro';
   location?: string;
   emoji?: string;

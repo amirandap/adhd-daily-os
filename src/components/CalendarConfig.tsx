@@ -1,200 +1,81 @@
-/**
- * Calendar Config Component
- * Componente para configurar la URL del feed ICS del calendario
- */
-import React, { useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { motion } from 'framer-motion';
-import { Calendar, Save, X, AlertCircle, CheckCircle } from 'lucide-react';
+import { Calendar, Save, X, AlertCircle, CheckCircle, Upload } from 'lucide-react';
 import { useICSCalendar } from '../hooks/useICSCalendar';
+import { MAX_ICS_BYTES } from '../services/icsCalendar.service';
 
-interface CalendarConfigProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
+interface CalendarConfigProps { isOpen: boolean; onClose: () => void }
 
-export const CalendarConfig: React.FC<CalendarConfigProps> = ({ isOpen, onClose }) => {
-  const { setFeedUrl, refreshEvents, isConfigured, feedUrl } = useICSCalendar();
+export function CalendarConfig({ isOpen, onClose }: CalendarConfigProps) {
+  const { setFeedUrl, disconnectCalendar, importCalendar, feedUrl, sourceMode, isConfigured } = useICSCalendar();
   const [inputUrl, setInputUrl] = useState(feedUrl || '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
-  const handleSave = async () => {
-    if (!inputUrl.trim()) {
-      setError('Por favor ingresa una URL válida');
-      return;
-    }
+  useEffect(() => {
+    if (isOpen) setInputUrl(feedUrl || '');
+  }, [isOpen, feedUrl]);
+  useEffect(() => {
+    setError(null); setSuccess(null);
+  }, [isOpen]);
 
-    // Validar que sea una URL válida
-    try {
-      new URL(inputUrl);
-    } catch {
-      setError('La URL no es válida');
-      return;
-    }
-
-    setSaving(true);
-    setError(null);
-
-    try {
-      setFeedUrl(inputUrl.trim());
-      await refreshEvents();
-      setSuccess(true);
-      
-      // Cerrar modal después de 1 segundo
-      setTimeout(() => {
-        onClose();
-        setSuccess(false);
-      }, 1000);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al conectar con el calendario');
-    } finally {
-      setSaving(false);
-    }
+  const connect = async (load: () => Promise<void>, message: string) => {
+    setSaving(true); setError(null); setSuccess(null);
+    try { await load(); setSuccess(message); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo conectar el calendario.'); }
+    finally { setSaving(false); }
   };
-
-  const handleCancel = () => {
-    setInputUrl(feedUrl || '');
-    setError(null);
-    setSuccess(false);
-    onClose();
+  const handleSave = () => {
+    if (!inputUrl.trim()) { setError('Ingresa una URL HTTPS o webcal.'); return; }
+    void connect(() => setFeedUrl(inputUrl.trim()), 'Calendario conectado y cargado correctamente.');
+  };
+  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > MAX_ICS_BYTES) { setError('El archivo supera el límite de 2 MB.'); return; }
+    await connect(async () => importCalendar(await file.text()), 'Archivo importado y guardado para este perfil.');
   };
 
   if (!isOpen) return null;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
-    >
-      <motion.div
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.9, opacity: 0 }}
-        className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center">
-              <Calendar size={24} className="text-purple-600" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-gray-900">
-                Configurar Calendario
-              </h2>
-              <p className="text-sm text-gray-500">
-                Conecta con tu calendario ICS
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={handleCancel}
-            className="p-2 hover:bg-gray-100 rounded-full transition-colors"
-          >
-            <X size={20} className="text-gray-500" />
-          </button>
+  return <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+    className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <motion.div role="dialog" aria-modal="true" aria-labelledby="calendar-config-title"
+      initial={{ scale: 0.95 }} animate={{ scale: 1 }}
+      className="bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6">
+      <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center gap-3">
+          <Calendar size={26} className="text-purple-600" />
+          <h2 id="calendar-config-title" className="text-xl font-bold text-gray-900">Conectar calendario</h2>
         </div>
-
-        {/* Form */}
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              URL del Feed ICS
-            </label>
-            <input
-              type="url"
-              value={inputUrl}
-              onChange={(e) => setInputUrl(e.target.value)}
-              placeholder="https://calendar.google.com/calendar/ical/..."
-              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none"
-            />
-            <p className="text-xs text-gray-500 mt-2">
-              Pega aquí la URL pública del calendario ICS de tu hijo/a
-            </p>
-          </div>
-
-          {/* Estado actual */}
-          {isConfigured && (
-            <div className="bg-green-50 border border-green-200 rounded-xl p-3">
-              <div className="flex items-center gap-2">
-                <CheckCircle size={16} className="text-green-600" />
-                <span className="text-sm text-green-800">
-                  Calendario configurado correctamente
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* Error */}
-          {error && (
-            <div className="bg-red-50 border border-red-200 rounded-xl p-3">
-              <div className="flex items-center gap-2">
-                <AlertCircle size={16} className="text-red-600" />
-                <span className="text-sm text-red-800">{error}</span>
-              </div>
-            </div>
-          )}
-
-          {/* Success */}
-          {success && (
-            <div className="bg-green-50 border border-green-200 rounded-xl p-3">
-              <div className="flex items-center gap-2">
-                <CheckCircle size={16} className="text-green-600" />
-                <span className="text-sm text-green-800">
-                  ¡Calendario conectado exitosamente!
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Actions */}
-        <div className="flex gap-3 mt-6">
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={handleCancel}
-            className="flex-1 px-4 py-3 border border-gray-200 rounded-xl text-gray-700 font-medium hover:bg-gray-50 transition-colors"
-          >
-            Cancelar
-          </motion.button>
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={handleSave}
-            disabled={saving || success}
-            className="flex-1 px-4 py-3 bg-purple-600 text-white rounded-xl font-medium hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
-          >
-            {saving ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Conectando...
-              </>
-            ) : success ? (
-              <>
-                <CheckCircle size={16} />
-                Conectado
-              </>
-            ) : (
-              <>
-                <Save size={16} />
-                Guardar
-              </>
-            )}
-          </motion.button>
-        </div>
-
-        {/* Help */}
-        <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-xl">
-          <p className="text-xs text-blue-800">
-            💡 <strong>¿Cómo obtener la URL?</strong><br />
-            En Google Calendar: Configuración → Calendarios → [Tu calendario] → Integrar calendario → URL ICS pública
-          </p>
-        </div>
-      </motion.div>
+        <button aria-label="Cerrar configuración" onClick={onClose} disabled={saving} className="p-2 hover:bg-gray-100 rounded-full">
+          <X size={20} />
+        </button>
+      </div>
+      <p className="text-sm text-gray-600 mb-5">Conecta el calendario de este perfil para usar sus eventos en los bloques de rutina. El servidor lee la dirección y la actualiza solo; si cancelas un evento en el calendario, la rutina lo refleja.</p>
+      <label htmlFor="calendar-feed-url" className="block text-sm font-medium text-gray-700 mb-2">URL iCalendar</label>
+      <input id="calendar-feed-url" type="text" autoComplete="off" spellCheck={false}
+        value={inputUrl} onChange={event => setInputUrl(event.target.value)} disabled={saving}
+        placeholder="https://… o webcal://…"
+        className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none" />
+      <p className="text-xs text-gray-500 mt-2">La dirección se guarda en el servidor y no se muestra de nuevo. Una dirección secreta da acceso a todo el calendario: compártela solo con personas de confianza.</p>
+      <button onClick={handleSave} disabled={saving} className="mt-4 w-full px-4 py-3 bg-purple-600 text-white rounded-xl font-medium disabled:opacity-50 flex justify-center items-center gap-2">
+        <Save size={18} /> {saving ? 'Cargando…' : 'Conectar URL'}
+      </button>
+      <div className="my-5 border-t border-gray-100" />
+      <p className="text-sm font-medium text-gray-800">También puedes importar un archivo .ics</p>
+      <p className="text-xs text-gray-500 mt-1">Úsalo si el proveedor bloquea la conexión (CORS). Es una copia local de hasta 2 MB; vuelve a importarla cuando cambie el calendario.</p>
+      <input ref={fileInput} type="file" accept=".ics,text/calendar" onChange={handleFile} disabled={saving} className="hidden" />
+      <button onClick={() => fileInput.current?.click()} disabled={saving} className="mt-3 w-full px-4 py-3 border border-purple-200 text-purple-700 rounded-xl font-medium flex justify-center items-center gap-2 disabled:opacity-50">
+        <Upload size={18} /> Importar archivo .ics
+      </button>
+      {isConfigured && !success && <p className="mt-4 text-sm text-gray-600">Fuente actual: {sourceMode === 'file' ? 'archivo importado' : sourceMode === 'server' ? 'URL conectada en el servidor' : 'URL del calendario'}. Se conserva si una nueva conexión falla.</p>}
+      {sourceMode === 'server' && <button onClick={() => void connect(disconnectCalendar, 'Calendario desconectado.')} disabled={saving} className="mt-3 w-full px-4 py-3 border border-red-200 text-red-700 rounded-xl font-medium disabled:opacity-50">Desconectar calendario</button>}
+      {error && <div role="alert" className="mt-4 flex items-start gap-2 p-3 bg-red-50 text-red-800 rounded-xl text-sm"><AlertCircle size={18} className="shrink-0" />{error}</div>}
+      {success && <div role="status" className="mt-4 flex items-start gap-2 p-3 bg-green-50 text-green-800 rounded-xl text-sm"><CheckCircle size={18} className="shrink-0" />{success}</div>}
+      <button onClick={onClose} disabled={saving} className="mt-5 w-full px-4 py-3 bg-gray-100 rounded-xl text-gray-700 font-medium">Listo</button>
     </motion.div>
-  );
-};
+  </motion.div>;
+}
