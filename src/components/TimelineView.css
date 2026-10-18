@@ -36,15 +36,6 @@
 }
 
 /* Efecto parallax suave en scroll (opcional) */
-@media (prefers-reduced-motion: no-preference) {
-  .timeline-task-card {
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  
-  .timeline-task-card:hover {
-    transform: translateY(-4px);
-  }
-}
 
 /* Pulso suave para tareas disponibles */
 @keyframes subtle-pulse {
@@ -56,8 +47,10 @@
   }
 }
 
-.task-available-pulse {
-  animation: subtle-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+@media (prefers-reduced-motion: no-preference) {
+  .task-available-pulse {
+    animation: subtle-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
 }
 
 /* Efecto de brillo en curvas SVG */
@@ -93,14 +86,15 @@
 }
 
 .start-button-gradient {
-  background: linear-gradient(
-    90deg,
-    #10b981,
-    #059669,
-    #10b981
-  );
+  /* Verde más oscuro: texto blanco con contraste >= 4.5:1 */
+  background: linear-gradient(90deg, #047857, #059669, #047857);
   background-size: 200% 200%;
-  animation: gradient-shift 3s ease infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .start-button-gradient {
+    animation: gradient-shift 3s ease infinite;
+  }
 }
 
 /* Mejoras para accesibilidad */

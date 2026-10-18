@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
-import { motion } from 'framer-motion';
-import { Home, BarChart3, Star, LayoutGrid } from 'lucide-react';
+import { motion, MotionConfig } from 'framer-motion';
+import { LayoutGrid } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
@@ -15,39 +15,54 @@ import type { Task } from '../models/interfaces';
 import type { FC } from 'react';
 import './TimelineView.css';
 import { Logger } from '../utils/logger';
+import { fixMojibake } from '../utils/textEncoding';
+import { ShopGapCard } from './mvp/ShopGapCard';
+import { computeGapsBefore } from '../utils/timelineGaps';
 
-// Componente de curva SVG punteada
-const DashedCurve: FC<{ reverse?: boolean; height?: number }> = ({ reverse = false, height = 120 }) => {
-  // Curva más pronunciada para mejor efecto visual
-  const pathD = reverse
-    ? `M 0 0 Q 200 ${height}, 400 0` // Curva hacia la derecha
-    : `M 400 0 Q 200 ${height}, 0 0`; // Curva hacia la izquierda
+// Ancho del carril (max-w-md) y centro del círculo w-40: el conector une el
+// centro del círculo de una tarea con el de la siguiente en zigzag.
+const LANE_WIDTH = 448;
+const CIRCLE_CENTER = 80;
+const CONNECTOR_HEIGHT = 72;
 
+const PathConnector: FC<{ fromLeft: boolean; done: boolean }> = ({ fromLeft, done }) => {
+  const [x1, x2] = fromLeft
+    ? [CIRCLE_CENTER, LANE_WIDTH - CIRCLE_CENTER]
+    : [LANE_WIDTH - CIRCLE_CENTER, CIRCLE_CENTER];
+  const h = CONNECTOR_HEIGHT;
   return (
-    <div className="relative w-full flex justify-center" style={{ height: `${height}px` }}>
-      <svg
-        width="400"
-        height={height + 20}
-        viewBox={`0 0 400 ${height + 20}`}
-        className="absolute"
-        preserveAspectRatio="xMidYMid meet"
-      >
-        <path
-          d={pathD}
-          stroke="#D1D5DB"
-          strokeWidth="4"
-          strokeDasharray="12 12"
-          fill="none"
-          strokeLinecap="round"
-        />
-        {/* Puntitos decorativos en la curva */}
-        <circle cx="100" cy={height / 2} r="4" fill="#9CA3AF" opacity="0.5" />
-        <circle cx="200" cy={height} r="4" fill="#9CA3AF" opacity="0.5" />
-        <circle cx="300" cy={height / 2} r="4" fill="#9CA3AF" opacity="0.5" />
-      </svg>
-    </div>
+    <svg
+      viewBox={`0 0 ${LANE_WIDTH} ${h}`}
+      preserveAspectRatio="none"
+      className="mx-auto block w-full max-w-md"
+      style={{ height: h }}
+      aria-hidden="true"
+    >
+      <path
+        d={`M ${x1} 0 C ${x1} ${h * 0.55}, ${x2} ${h * 0.45}, ${x2} ${h}`}
+        fill="none"
+        stroke={done ? '#a78bfa' : '#d1d5db'}
+        strokeWidth="4"
+        strokeDasharray="10 10"
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
   );
 };
+
+/** "06:00:00" → "06:00" */
+const hhmm = (time?: string | null) => (time ? time.slice(0, 5) : '');
+
+const formatWindow = (task: Task) =>
+  task.startTime && task.endTime
+    ? `${hhmm(task.startTime)} – ${hhmm(task.endTime)}`
+    : task.startTime
+      ? `Desde las ${hhmm(task.startTime)}`
+      : `Hasta las ${hhmm(task.endTime)}`;
+
+// Entrada corta y sin rebote: aparece, no "salta".
+const ENTER_EASE = [0.23, 1, 0.32, 1] as const;
 
 // Componente de tarjeta de tarea en timeline
 interface TimelineTaskCardProps {
@@ -60,31 +75,29 @@ interface TimelineTaskCardProps {
   index: number;
 }
 
-const TimelineTaskCard: FC<TimelineTaskCardProps> = ({ 
-  task, 
-  isAvailable, 
-  isCompleted, 
-  isNextTask = false,
-  onClick, 
-  position, 
-  index 
-}) => {
-  // Colores por categoría
-  const categoryColors = {
-    higiene: { bg: 'from-purple-200 to-purple-100', shadow: 'shadow-purple-200', emoji: '🦷' },
-    orden: { bg: 'from-blue-200 to-blue-100', shadow: 'shadow-blue-200', emoji: '🧹' },
-    responsabilidad: { bg: 'from-green-200 to-green-100', shadow: 'shadow-green-200', emoji: '🐕' },
-    creatividad: { bg: 'from-yellow-200 to-yellow-100', shadow: 'shadow-yellow-200', emoji: '🎨' },
-    ejercicio: { bg: 'from-pink-200 to-pink-100', shadow: 'shadow-pink-200', emoji: '🏃' },
-  };
+const CATEGORY_COLORS = {
+  higiene: { bg: 'from-purple-200 to-purple-100', shadow: 'shadow-purple-200', emoji: '🦷' },
+  orden: { bg: 'from-blue-200 to-blue-100', shadow: 'shadow-blue-200', emoji: '🧹' },
+  responsabilidad: { bg: 'from-green-200 to-green-100', shadow: 'shadow-green-200', emoji: '🐕' },
+  creatividad: { bg: 'from-yellow-200 to-yellow-100', shadow: 'shadow-yellow-200', emoji: '🎨' },
+  ejercicio: { bg: 'from-pink-200 to-pink-100', shadow: 'shadow-pink-200', emoji: '🏃' },
+};
 
-  const colors = categoryColors[task.skillId as keyof typeof categoryColors] || {
+const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
+  task,
+  isAvailable,
+  isCompleted,
+  isNextTask = false,
+  onClick,
+  position,
+  index,
+}) => {
+  const colors = CATEGORY_COLORS[task.skillId as keyof typeof CATEGORY_COLORS] || {
     bg: 'from-gray-200 to-gray-100',
     shadow: 'shadow-gray-200',
     emoji: '😊',
   };
 
-  // Estados visuales
   const isLocked = !isAvailable && !isCompleted;
   const isInteractive = isAvailable && !isCompleted;
   const statusLabel = isCompleted
@@ -94,164 +107,85 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
       : isNextTask
         ? 'Próxima actividad'
         : 'Disponible';
-
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    event.preventDefault();
-    onClick();
-  };
+  const name = fixMojibake(task.name);
+  const hasWindow = !!(task.startTime || task.endTime);
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.8 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ 
-        delay: index * 0.15,
-        type: "spring",
-        stiffness: 200,
-        damping: 15
-      }}
-      className={`relative w-full max-w-md mx-auto flex items-center gap-6 ${
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: Math.min(index, 6) * 0.04, duration: 0.3, ease: ENTER_EASE }}
+      className={`mx-auto flex w-full max-w-md items-center gap-4 ${
         position === 'right' ? 'flex-row-reverse' : 'flex-row'
       }`}
     >
-      {/* Sticker/Avatar del personaje - MUCHO MÁS GRANDE */}
-      <motion.div
-        whileHover={isAvailable && !isCompleted ? { scale: 1.15, rotate: 8 } : {}}
-        whileTap={isAvailable && !isCompleted ? { scale: 0.92 } : {}}
-        className={`
-          relative flex-shrink-0
-          w-40 h-40 rounded-full 
-          flex items-center justify-center
-          shadow-2xl cursor-pointer
-          bg-gradient-to-br ${isCompleted ? 'from-gray-200 to-gray-300 completed-character' : colors.bg}
-          border-8 ${isNextTask ? 'border-yellow-400' : 'border-white'}
-          ${!isCompleted && !isLocked ? colors.shadow : ''}
-          ${isAvailable && !isCompleted ? 'task-available-pulse' : ''}
-          ${isNextTask ? 'ring-4 ring-yellow-300 ring-opacity-75' : ''}
-          no-select timeline-interactive
-        `}
+      {/* Personaje: botón táctil de 128px (el centro coincide con el conector) */}
+      <motion.button
+        type="button"
+        disabled={!isInteractive}
+        whileTap={isInteractive ? { scale: 0.96 } : undefined}
+        transition={{ duration: 0.15, ease: ENTER_EASE }}
         onClick={isInteractive ? onClick : undefined}
-        onKeyDown={isInteractive ? handleKeyDown : undefined}
-        role={isInteractive ? 'button' : undefined}
-        tabIndex={isInteractive ? 0 : undefined}
-        aria-label={isInteractive ? `${task.name}. ${statusLabel}` : undefined}
-        style={{
-          filter: isLocked ? 'grayscale(100%)' : 'none',
-        }}
+        aria-label={`${name}. ${statusLabel}`}
+        className={`
+          relative h-32 w-32 flex-shrink-0 rounded-full border-4 border-white
+          flex items-center justify-center shadow-xl no-select timeline-interactive
+          bg-gradient-to-br ${isCompleted ? 'from-gray-200 to-gray-300' : colors.bg}
+          ${isNextTask && !isCompleted ? 'ring-4 ring-amber-300 task-available-pulse' : ''}
+          ${isInteractive ? 'cursor-pointer' : 'cursor-default'}
+          ${isLocked && !isNextTask ? 'grayscale opacity-70' : ''}
+        `}
       >
-        {/* Emoji del personaje - GIGANTE */}
-        <div className="text-8xl transform scale-110" aria-hidden="true">
-          <IconDisplay icon={task.emoji || colors.emoji} size={96} />
+        <IconDisplay icon={task.emoji || colors.emoji} size={64} />
+        {isCompleted && (
+          <span className="absolute -right-1 -top-1 flex h-10 w-10 items-center justify-center rounded-full border-4 border-white bg-green-500 text-xl font-black text-white shadow-lg">
+            ✓
+          </span>
+        )}
+      </motion.button>
+
+      {/* Etiqueta: nombre, horario, estado y acción en una sola tarjeta */}
+      <div
+        className={`flex min-w-0 flex-1 flex-col gap-2 rounded-3xl border-2 p-4 shadow-md ${
+          isCompleted
+            ? 'border-gray-300 bg-gray-100'
+            : isLocked
+              ? 'border-gray-200 bg-white/70'
+              : 'border-white bg-white'
+        }`}
+      >
+        <p className={`text-lg font-extrabold leading-snug ${isCompleted ? 'text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
+          {name}
+          <span className="sr-only"> — {statusLabel}</span>
+        </p>
+
+        {hasWindow && (
+          <p className={`text-sm font-semibold tabular-nums ${isNextTask && !isCompleted ? 'text-orange-700' : 'text-gray-600'}`}>
+            {formatWindow(task)}
+          </p>
+        )}
+
+        <div className="flex items-center justify-between gap-2">
+          <span aria-label={`${task.coins || 0} de 3 estrellas`} className="flex gap-0.5 text-base">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <span key={i} aria-hidden="true" className={i < (task.coins || 0) ? 'opacity-100' : 'opacity-25'}>⭐</span>
+            ))}
+          </span>
+          {isCompleted && <span className="text-sm font-bold text-green-700">Listo</span>}
+          {isLocked && <span className="text-sm font-bold text-gray-600">🔒 {task.startTime ? `A las ${hhmm(task.startTime)}` : 'Bloqueada'}</span>}
+          {isNextTask && !isCompleted && isAvailable && <span className="text-sm font-bold text-orange-700">Ahora</span>}
         </div>
 
-        {/* Badge de completado */}
-        {isCompleted && (
-          <motion.div 
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            className="absolute -top-3 -right-3 w-14 h-14 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center text-white shadow-xl border-4 border-white"
-          >
-            <span className="text-3xl">✓</span>
-          </motion.div>
-        )}
-        
-        {/* Badge de "Próxima actividad" */}
-        {isNextTask && !isCompleted && (
-          <motion.div 
-            initial={{ scale: 0, rotate: -20 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ delay: 0.3 }}
-            className="absolute -top-2 -left-2 px-3 py-1 bg-gradient-to-r from-yellow-400 to-orange-500 rounded-full text-white text-xs font-bold shadow-xl border-2 border-white"
-          >
-            ⏰ PRÓXIMA
-          </motion.div>
-        )}
-        
-        {/* Candado para bloqueadas */}
-        {isLocked && (
-          <div className="absolute -bottom-4 w-12 h-12 bg-gray-700 rounded-full flex items-center justify-center shadow-xl text-2xl">
-            🔒
-          </div>
-        )}
-      </motion.div>
-
-      {/* Etiqueta de nombre + Botón Start */}
-      <div className="flex-1 flex flex-col items-center gap-3">
-        <motion.div
-          whileHover={isAvailable && !isCompleted ? { scale: 1.05 } : {}}
-          className={`
-            w-full max-w-[220px]
-            rounded-3xl px-8 py-4 shadow-lg
-            ${isCompleted 
-              ? 'bg-gray-200 border-4 border-gray-400' 
-              : isLocked 
-                ? 'bg-gray-100 border-2 border-gray-300 opacity-60'
-                : `bg-gradient-to-br ${colors.bg} border-2 border-white`
-            }
-          `}
-        >
-          <div className="text-center">
-            <div className={`font-black text-lg ${
-              isCompleted ? 'text-gray-600' : 'text-gray-800'
-            }`}>
-              {task.name}
-              <span className="sr-only"> — {statusLabel}</span>
-            </div>
-
-            {/* Información de horario */}
-            {(task.startTime || task.endTime) && (
-              <div className={`text-sm mt-1 ${
-                isNextTask ? 'text-orange-600 font-semibold' : 'text-gray-500'
-              }`}>
-                {task.startTime && task.endTime ? 
-                  `${task.startTime} - ${task.endTime}` :
-                  task.startTime ? 
-                    `Desde ${task.startTime}` :
-                    `Hasta ${task.endTime}`
-                }
-              </div>
-            )}
-
-            {/* Estrellas de dificultad */}
-            {task.coins && (
-              <div
-                className="flex justify-center gap-1 mt-2"
-                aria-label={`${task.coins} de 3 estrellas`}
-              >
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <span
-                    key={i}
-                    aria-hidden="true"
-                    className={`text-2xl ${i < (task.coins || 0) ? 'opacity-100' : 'opacity-30'}`}
-                  >
-                    ⭐
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </motion.div>
-
-        {/* Botón Start/Done */}
-        {isAvailable && !isCompleted && (
+        {isInteractive && (
           <motion.button
             type="button"
-            aria-label={`Empezar ${task.name}`}
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            whileHover={{ scale: 1.15 }}
-            whileTap={{ scale: 0.9 }}
+            aria-label={`Empezar ${name}`}
+            whileTap={{ scale: 0.97 }}
+            transition={{ duration: 0.15, ease: ENTER_EASE }}
             onClick={onClick}
-            className="
-              start-button-gradient
-              text-white rounded-full
-              px-10 py-3 font-black text-lg shadow-xl
-              transition-all border-4 border-white
-              no-select timeline-interactive
-            "
+            className="start-button-gradient no-select timeline-interactive min-h-14 w-full cursor-pointer rounded-2xl text-lg font-black text-white shadow-md"
           >
-            Start
+            ¡Empezar!
           </motion.button>
         )}
       </div>
@@ -299,6 +233,8 @@ export const TimelineView: FC = () => {
         return timeA.localeCompare(timeB);
       });
   }, [tasksWithCompletionStatus]);
+
+  const gapsBefore = useMemo(() => computeGapsBefore(scheduledTasks), [scheduledTasks]);
 
   // Encontrar la próxima actividad según la hora del día
   const findNextAvailableTask = useMemo(() => {
@@ -431,7 +367,7 @@ export const TimelineView: FC = () => {
 
   if (taskState.loading) {
     return (
-      <div className="h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center">
+      <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center">
         <div className="text-center" role="status" aria-live="polite">
           <div className="text-6xl mb-4" aria-hidden="true">⏳</div>
           <div className="text-xl text-gray-600">Cargando rutinas...</div>
@@ -441,48 +377,33 @@ export const TimelineView: FC = () => {
   }
 
   return (
-    <div className="h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden">
-      {/* Header con avatar y monedas */}
-      <motion.div
-        initial={{ opacity: 0, y: -30 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-white rounded-b-3xl shadow-xl p-4 mb-4 flex-shrink-0"
-      >
-        <div className="flex items-center justify-between max-w-md mx-auto">
-          {/* Avatar */}
-          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-purple-300 to-pink-300 border-4 border-white shadow-lg overflow-hidden" aria-hidden="true">
-            <div className="w-full h-full flex items-center justify-center text-3xl">
-              👤
-            </div>
-          </div>
-
-          {/* Monedas */}
-          <motion.div
-            className="flex items-center gap-2 bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full px-6 py-3 shadow-lg"
-            whileHover={{ scale: 1.05 }}
+    <MotionConfig reducedMotion="user">
+    <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden">
+      {/* Header: monedas y volver a tarjetas */}
+      <header className="mb-2 flex-shrink-0 rounded-b-3xl bg-white p-4 shadow-lg">
+        <div className="mx-auto flex max-w-md items-center justify-between gap-3">
+          <div
+            className="flex items-center gap-2 rounded-full bg-amber-100 px-5 py-2 text-amber-900"
             role="status"
-            aria-live="polite"
             aria-label={`${totalCoins} monedas`}
           >
-            <div className="text-3xl font-black text-white" aria-hidden="true">
-              {totalCoins} 🔥
-            </div>
-          </motion.div>
+            <span aria-hidden="true" className="text-2xl">🪙</span>
+            <span className="text-2xl font-extrabold tabular-nums">{totalCoins}</span>
+          </div>
 
-          {/* Botón para volver a Cards View */}
           <motion.button
             type="button"
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
+            whileTap={{ scale: 0.96 }}
+            transition={{ duration: 0.15, ease: ENTER_EASE }}
             onClick={() => navigate('/')}
-            className="p-3 bg-purple-500 rounded-full shadow-lg hover:bg-purple-600 transition-colors"
-            title="Ver como Tarjetas"
-            aria-label="Ver como Tarjetas"
+            className="flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-purple-600 px-5 text-base font-bold text-white shadow-md"
+            aria-label="Ver como tarjetas"
           >
-            <LayoutGrid size={24} className="text-white" />
+            <LayoutGrid size={22} aria-hidden="true" />
+            Tarjetas
           </motion.button>
         </div>
-      </motion.div>
+      </header>
 
       {/* Timeline de tareas */}
       <div 
@@ -493,7 +414,7 @@ export const TimelineView: FC = () => {
           WebkitOverflowScrolling: 'touch'
         }}
       >
-        <div className="max-w-3xl mx-auto px-4 pb-32 pt-4">
+        <div className="mx-auto max-w-3xl px-4 pb-12 pt-4">
           {scheduledTasks.length === 0 && (
             <div className="text-center py-16 px-6">
               <div className="text-6xl mb-4">🗺️</div>
@@ -511,12 +432,22 @@ export const TimelineView: FC = () => {
             const isNextTask = findNextAvailableTask?.id === task.id;
             const showCurve = index < scheduledTasks.length - 1;
 
+            const gap = gapsBefore[index];
+
             return (
               <div 
                 key={task.id} 
                 ref={(el) => { taskRefs.current[task.id] = el; }}
                 className="relative timeline-task-card"
               >
+                {/* Hueco de tiempo libre: tienda de premios */}
+                {gap && (
+                  <div className="mb-4">
+                    <ShopGapCard from={gap.from} to={gap.to} />
+                    <div aria-hidden="true" className="mx-auto h-6 w-0 border-l-4 border-dashed border-gray-300" />
+                  </div>
+                )}
+
                 {/* Tarjeta de tarea */}
                 <TimelineTaskCard
                   task={task}
@@ -528,54 +459,13 @@ export const TimelineView: FC = () => {
                   index={index}
                 />
 
-                {/* Curva punteada conectando tareas */}
-                {showCurve && (
-                  <div className="my-2">
-                    <DashedCurve reverse={position === 'left'} height={100} />
-                  </div>
-                )}
+                {/* Conector punteado: del centro de este círculo al del siguiente */}
+                {showCurve && <PathConnector fromLeft={position === 'left'} done={isCompleted} />}
               </div>
             );
           })}
         </div>
       </div>
-
-      {/* Bottom Navigation */}
-      <motion.div
-        initial={{ opacity: 0, y: 50 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="fixed bottom-0 left-0 right-0 bg-white rounded-t-3xl shadow-2xl p-4"
-      >
-        <div className="flex justify-around items-center max-w-md mx-auto">
-          <motion.button
-            type="button"
-            aria-label="Inicio"
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            className="p-4"
-          >
-            <Home size={32} className="text-gray-700" aria-hidden="true" />
-          </motion.button>
-          <motion.button
-            type="button"
-            aria-label="Estadísticas"
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            className="p-4"
-          >
-            <BarChart3 size={32} className="text-gray-400" aria-hidden="true" />
-          </motion.button>
-          <motion.button
-            type="button"
-            aria-label="Favoritos"
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            className="p-4"
-          >
-            <Star size={32} className="text-gray-400" aria-hidden="true" />
-          </motion.button>
-        </div>
-      </motion.div>
 
       {/* Modales */}
       <Celebration 
@@ -599,6 +489,7 @@ export const TimelineView: FC = () => {
         onComplete={() => setShowToast(false)}
       />
     </div>
+    </MotionConfig>
   );
 };
 
