@@ -72,8 +72,9 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
       skill: task.skillId,
       coins: task.coins,
       emoji: task.emoji,
-      startTime: task.startTime || '',
-      endTime: task.endTime || '',
+      // La API devuelve HH:MM:SS pero la validación del guardado exige HH:MM.
+      startTime: task.startTime?.slice(0, 5) || '',
+      endTime: task.endTime?.slice(0, 5) || '',
       bonusTime: task.bonusTime || 0,
       categoryId: task.taskTypeId || 'rutinas'
     });
