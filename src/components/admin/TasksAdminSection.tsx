@@ -3,7 +3,7 @@ import { Plus, Edit2, Trash2, Save, X, Search } from 'lucide-react';
 import { Logger } from '../../utils/logger';
 import CreateTaskModal from '../CreateTaskModal';
 import { useTasks, useTaskCategories } from '../../hooks/reactQuery';
-import { useCreateTask, useUpdateTask, useDeleteTask } from '../../hooks/reactQuery';
+import { useCreateTask, useUpdateTask, useUpdateTaskCategory, useDeleteTask } from '../../hooks/reactQuery';
 import type { Task as APITask } from '../../models/interfaces';
 import type { EditFormState } from './types';
 import { TasksAgendaView } from './TasksAgendaView';
@@ -46,6 +46,7 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
 
   const createTaskMutation = useCreateTask();
   const updateTaskMutation = useUpdateTask();
+  const patchTaskMutation = useUpdateTaskCategory(); // PATCH: la agenda solo manda las horas
   const deleteTaskMutation = useDeleteTask();
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -85,7 +86,7 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
   };
 
   const changeTaskTime = async (taskId: string, startTime: string, endTime: string) => {
-    await updateTaskMutation.mutateAsync({ taskId, updates: { startTime, endTime } });
+    await patchTaskMutation.mutateAsync({ taskId, updates: { startTime, endTime } });
   };
 
   const deleteTask = async (taskId: string) => {
