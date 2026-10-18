@@ -73,3 +73,16 @@ export function isValidEmoji(value?: string): boolean {
   
   return emojiPattern.test(value.trim());
 }
+
+/**
+ * Legacy cinema rewards shared the 🎬 placeholder. Distinguish them even when
+ * the DB icon migration has not run yet. A parent's custom icon always wins.
+ */
+export function getRewardDisplayIcon(reward: { id: string; emoji?: string | null }): string {
+  const icon = reward.emoji?.trim();
+  if (!icon || icon === '🎬') {
+    if (reward.id === 'ir-cine') return '/icons/movie-theater.svg';
+    if (reward.id === 'ver-pelicula') return '/icons/movie-at-home.svg';
+  }
+  return icon || DEFAULT_ICONS.reward_default;
+}
