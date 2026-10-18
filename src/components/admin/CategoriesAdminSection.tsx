@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, Trash2, ChevronDown, ChevronRight } from 'lucide-react';
 import CreateCategoryModal from '../CreateCategoryModal';
+import { IconDisplay } from '../IconDisplay';
 import { ApiService } from '../../core/services/api.service';
 import { useRewards, useRewardCategories } from '../../hooks/reactQuery';
 
@@ -116,7 +117,7 @@ export function CategoriesAdminSection() {
                       className="flex items-center justify-between bg-white p-3 rounded border border-gray-200"
                     >
                       <div className="flex items-center gap-3">
-                        <span className="text-2xl">{reward.emoji}</span>
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center" aria-hidden="true"><IconDisplay icon={reward.emoji} size={32} entityType="reward" /></span>
                         <div>
                           <div className="font-medium text-gray-800">{reward.name}</div>
                           <div className="text-sm text-gray-600">{reward.rewardTypeId}</div>

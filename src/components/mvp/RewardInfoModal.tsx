@@ -87,7 +87,7 @@ export function RewardInfoModal({
                       transition={{ repeat: Infinity, duration: 1.2 }}
                       className="text-6xl"
                     >
-                      {selectedReward.emoji}
+                      <IconDisplay icon={selectedReward.emoji} size={76} entityType="reward" />
                     </motion.div>
                     <p className="text-xl font-black text-green-600">Canjeando…</p>
                     <div className="flex gap-1.5" aria-hidden="true">
