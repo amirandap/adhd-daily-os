@@ -1,3 +1,4 @@
+import { getRewardDisplayIcon } from '../../utils/iconHelpers';
 /**
  * API Service
  * Servicio centralizado para todas las interacciones con la API backend.
@@ -516,14 +517,16 @@ export const RewardRepository = {
    * Obtiene todas las recompensas
    */
   getAll: async (): Promise<Reward[]> => {
-    return ApiClient.get<Reward[]>('/api/rewards');
+    const rewards = await ApiClient.get<Reward[]>('/api/rewards');
+    return rewards.map(reward => ({ ...reward, emoji: getRewardDisplayIcon(reward) }));
   },
   
   /**
    * Obtiene una recompensa por su ID
    */
   getById: async (id: string): Promise<Reward> => {
-    return ApiClient.get<Reward>(`/api/rewards/${id}`);
+    const reward = await ApiClient.get<Reward>(`/api/rewards/${id}`);
+    return { ...reward, emoji: getRewardDisplayIcon(reward) };
   },
   
   /**
