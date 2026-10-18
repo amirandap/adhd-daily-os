@@ -74,6 +74,17 @@ function eventInstant(event: ChichiCalendarEvent, anchor: 'start' | 'end', timeZ
   catch { return null; }
 }
 
+/** "Yoga Kids " y "yoga kids" son el mismo evento: sin mayúsculas, acentos ni espacios extra. */
+const normalizeTitle = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * Google parte una serie en dos (y cambia el UID) cuando se edita "este y los siguientes":
+ * en el feed real de Chichi, "Yoga Kids" son 8 series con UID distinto. Por eso el vínculo
+ * acepta el UID guardado O el mismo título.
+ */
+const eventMatchesLink = (event: ChichiCalendarEvent, link: NonNullable<RoutineBlock['calendarLink']>) =>
+  event.originalEventId === link.uid || normalizeTitle(event.name) === normalizeTitle(link.title);
+
 function resolveTimes(block: RoutineBlock, date: string, timeZone: string, events: ChichiCalendarEvent[]) {
   const fallback = {
     start: routineTime(date, block.startTime, timeZone),
@@ -82,7 +93,7 @@ function resolveTimes(block: RoutineBlock, date: string, timeZone: string, event
   };
   if (block.kind !== 'task' || !block.calendarLink) return fallback;
   const link = block.calendarLink;
-  const starts = events.filter(event => event.originalEventId === link.uid)
+  const starts = events.filter(event => eventMatchesLink(event, link))
     .map(event => eventInstant(event, link.anchor, timeZone))
     .filter((instant): instant is Date => instant !== null)
     .map(instant => new Date(instant.getTime() + link.offsetMinutes * 60_000))
@@ -98,14 +109,31 @@ function resolveTimes(block: RoutineBlock, date: string, timeZone: string, event
  * is actionable; completed and expired blocks release the next. Shops always
  * retain their saved fixed windows, which are independently checked by the API.
  */
+/**
+ * Pasos de hoy que el calendario canceló: tienen `onMissing: 'skip'`, el calendario cargó bien
+ * (`calendarReady`) y no hay ningún evento ese día. Sin `calendarReady` nunca se omite nada:
+ * un calendario caído no debe borrar pasos de la rutina.
+ */
+export function cancelledRoutineBlocks(
+  schedule: RoutineSchedule, events: ChichiCalendarEvent[], now: Date, calendarReady: boolean,
+): RoutineBlock[] {
+  if (!calendarReady) return [];
+  const date = routineDate(now, schedule.timeZone);
+  const weekday = new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
+  return schedule.blocks.filter(block => block.daysOfWeek.includes(weekday)
+    && block.kind === 'task' && block.calendarLink?.onMissing === 'skip'
+    && resolveTimes(block, date, schedule.timeZone, events).calendarMissing);
+}
+
 export function resolveRoutine(
   schedule: RoutineSchedule, events: ChichiCalendarEvent[], now: Date,
-  completedTaskIds: string[], completedBlockIds: string[],
+  completedTaskIds: string[], completedBlockIds: string[], calendarReady = false,
 ): ResolvedRoutineBlock[] {
   const date = routineDate(now, schedule.timeZone);
   const weekday = new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
+  const cancelled = new Set(cancelledRoutineBlocks(schedule, events, now, calendarReady).map(block => block.id));
   let foundPending = false;
-  return schedule.blocks.filter(block => block.daysOfWeek.includes(weekday)).map(block => {
+  return schedule.blocks.filter(block => block.daysOfWeek.includes(weekday) && !cancelled.has(block.id)).map(block => {
     const times = resolveTimes(block, date, schedule.timeZone, events);
     let status: ResolvedRoutineBlock['status'];
     if (block.kind === 'task' ? completedTaskIds.includes(block.taskId!) : completedBlockIds.includes(block.id)) {

@@ -4,6 +4,11 @@ export interface RoutineCalendarLink {
   title: string;
   anchor: 'start' | 'end';
   offsetMinutes: number;
+  /**
+   * Si el calendario cargó bien y ese día no hay evento (cancelado o movido a otro día):
+   * 'fallback' (por defecto) usa el horario fijo del bloque; 'skip' omite el paso ese día.
+   */
+  onMissing?: 'fallback' | 'skip';
 }
 
 export interface RoutineBlock {

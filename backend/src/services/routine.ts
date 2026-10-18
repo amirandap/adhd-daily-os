@@ -9,6 +9,7 @@ const calendarLink = z.object({
   title: z.string().trim().min(1).max(200),
   anchor: z.enum(['start', 'end']),
   offsetMinutes: z.number().int().min(-1440).max(1440),
+  onMissing: z.enum(['fallback', 'skip']).optional(),
 }).strict();
 
 const block = z.object({

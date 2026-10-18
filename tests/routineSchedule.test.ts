@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import ICAL from 'ical.js';
-import { buildRoutineIcs, resolveRoutine, routineTime } from '../src/services/routineSchedule';
+import { buildRoutineIcs, cancelledRoutineBlocks, resolveRoutine, routineTime } from '../src/services/routineSchedule';
 import type { RoutineSchedule, RoutineBlock } from '../src/types/routine';
 import type { ChichiCalendarEvent } from '../src/types/icsCalendar';
 
@@ -8,6 +8,46 @@ const task: RoutineBlock = { id: 'brush', kind: 'task', title: 'Cepilla tus dien
 const shop: RoutineBlock = { id: 'shop', kind: 'shop', title: 'Mi tienda', categoryIds: ['games'], daysOfWeek: [1,2,3,4,5,6,7], startTime: '08:00', endTime: '10:00' };
 const schedule: RoutineSchedule = { enabled: true, name: 'Mi día', timeZone: 'America/Santo_Domingo', revision: 4, blocks: [task, shop] };
 const event: ChichiCalendarEvent = { id: 'school-1', name: 'Escuela', date: '2026-10-17', startTime: '11:00', endTime: '12:00', category: 'otro', originalEventId: 'school' };
+
+describe('calendar-linked steps and cancellations', () => {
+  const NOW = new Date('2026-10-17T12:30:00Z'); // sábado 08:30 en Santo Domingo
+  const link = (extra = {}) => ({ uid: 'school', title: 'Escuela', anchor: 'start' as const, offsetMinutes: 0, ...extra });
+  const linkedPlan = (extra = {}) => ({ ...schedule, blocks: [{ ...task, calendarLink: link(extra) }] });
+
+  it('encuentra el evento por título cuando Google cambió el UID al partir la serie', () => {
+    const split = { ...event, originalEventId: 'uid-nuevo-de-la-serie', name: ' ESCUELA ' };
+    const [step] = resolveRoutine(linkedPlan(), [split], NOW, [], []);
+    expect(step.calendarMissing).toBe(false);
+    expect(step.start.toISOString()).toBe('2026-10-17T15:00:00.000Z'); // 11:00 locales, no el respaldo
+  });
+  it('ignora diferencias de acentos y mayúsculas en el título', () => {
+    const accented = { ...event, originalEventId: 'otro', name: 'Revisión médica' };
+    const plan = linkedPlan({ uid: 'x', title: 'revision medica' });
+    expect(resolveRoutine(plan, [accented], NOW, [], [])[0].calendarMissing).toBe(false);
+  });
+  it('omite el paso si el evento se canceló (onMissing=skip) y el calendario cargó', () => {
+    const plan = linkedPlan({ onMissing: 'skip' });
+    expect(resolveRoutine(plan, [], NOW, [], [], true)).toEqual([]);
+    expect(cancelledRoutineBlocks(plan, [], NOW, true).map(b => b.id)).toEqual(['brush']);
+  });
+  it('NO omite nada si el calendario no cargó: un calendario caído no borra pasos', () => {
+    const plan = linkedPlan({ onMissing: 'skip' });
+    expect(resolveRoutine(plan, [], NOW, [], [], false)).toHaveLength(1);
+    expect(cancelledRoutineBlocks(plan, [], NOW, false)).toEqual([]);
+  });
+  it('con onMissing por defecto mantiene el paso en su horario de respaldo', () => {
+    const [step] = resolveRoutine(linkedPlan(), [], NOW, [], [], true);
+    expect(step.calendarMissing).toBe(true);
+    expect(step.start.toISOString()).toBe('2026-10-17T12:00:00.000Z');
+  });
+  it('un evento de otro día cuenta como cancelado hoy', () => {
+    const tomorrow = { ...event, date: '2026-10-18' };
+    expect(resolveRoutine(linkedPlan({ onMissing: 'skip' }), [tomorrow], NOW, [], [], true)).toEqual([]);
+  });
+  it('un evento presente mantiene el paso aunque tenga onMissing=skip', () => {
+    expect(resolveRoutine(linkedPlan({ onMissing: 'skip' }), [event], NOW, [], [], true)).toHaveLength(1);
+  });
+});
 
 describe('linear routine resolution', () => {
   it('requires the preceding task before exposing an overlapping shop', () => {

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { ICSCalendarProvider } from '../context/ICSCalendarProvider';
 import { useICSCalendar } from '../hooks/useICSCalendar';
 import { useNow } from '../hooks/useNow';
-import { resolveRoutine } from '../services/routineSchedule';
+import { cancelledRoutineBlocks, resolveRoutine } from '../services/routineSchedule';
 import { LinearRoutine } from './mvp/LinearRoutine';
 import type { RoutineSchedule, RoutineBlock } from '../types/routine';
 import type { Task } from '../models';
@@ -24,15 +24,22 @@ interface RoutineFlowProps {
 function ConnectedRoutineFlow(props: RoutineFlowProps) {
   const { state, isConfigured } = useICSCalendar();
   const now = useNow(15_000);
+  // Solo con el calendario cargado sin error se puede afirmar que un evento "no existe hoy".
+  const calendarReady = isConfigured && !state.error && !state.loading;
+  const events = calendarReady ? state.events : [];
   const blocks = useMemo(() => resolveRoutine(
-    props.schedule, !isConfigured || state.error || state.loading ? [] : state.events, now,
-    props.completedTaskIds, props.completedBlockIds,
-  ), [props.schedule, props.completedTaskIds, props.completedBlockIds, state.events, state.error, state.loading, isConfigured, now]);
+    props.schedule, events, now, props.completedTaskIds, props.completedBlockIds, calendarReady,
+  ), [props.schedule, props.completedTaskIds, props.completedBlockIds, events, calendarReady, now]);
+  const cancelled = useMemo(
+    () => cancelledRoutineBlocks(props.schedule, events, now, calendarReady),
+    [props.schedule, events, calendarReady, now],
+  );
   const usesCalendar = props.schedule.blocks.some(block => !!block.calendarLink);
   const calendarNotice = !usesCalendar ? undefined
     : !isConfigured ? 'El calendario no está conectado. Se usa el horario de respaldo.'
     : state.error ? 'No se pudo actualizar el calendario. Se usa el horario de respaldo.'
     : state.loading ? 'Se está actualizando el calendario. Se usa el horario de respaldo.'
+    : cancelled.length ? `El calendario canceló hoy: ${cancelled.map(item => item.title).join(', ')}. Se omite en la rutina.`
     : blocks.some(item => item.calendarMissing) ? 'Falta un evento vinculado. Ese paso usa su horario de respaldo.'
     : undefined;
 
