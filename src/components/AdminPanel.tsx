@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTasks, useRewards, useRewardCategories, useTaskCategories } from '../hooks/reactQuery';
 import { ProfileSwitcherButton } from './profile-switcher';
 import { AccessTab } from './admin/AccessTab';
@@ -10,14 +10,23 @@ import { TasksAdminSection } from './admin/TasksAdminSection';
 import { RewardsAdminSection } from './admin/RewardsAdminSection';
 import { CategoriesAdminSection } from './admin/CategoriesAdminSection';
 import { RoutineScheduleEditor } from './admin/RoutineScheduleEditor';
+import { DEFAULT_ADMIN_TAB, type AdminTab } from './admin/adminTabs';
 
 interface AdminPanelProps {
   onClose?: () => void;
+  /** Tab controlada desde la URL (/admin/:tab). Sin ella, el panel lleva su propio estado. */
+  tab?: AdminTab;
+  onTabChange?: (tab: AdminTab) => void;
 }
 
-const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
-  const [activeTab, setActiveTab] = useState<'tasks' | 'rewards' | 'categories' | 'schedule' | 'config' | 'history' | 'castigos' | 'access' | 'consistency'>('tasks');
-  const [scheduleOpened, setScheduleOpened] = useState(false);
+const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, tab, onTabChange }) => {
+  const [localTab, setLocalTab] = useState<AdminTab>(DEFAULT_ADMIN_TAB);
+  const activeTab = tab ?? localTab;
+  const setActiveTab = (next: AdminTab) => (onTabChange ? onTabChange(next) : setLocalTab(next));
+  const [scheduleOpened, setScheduleOpened] = useState(activeTab === 'schedule');
+  useEffect(() => {
+    if (activeTab === 'schedule') setScheduleOpened(true);
+  }, [activeTab]);
 
   // ─── React Query: single source of truth ────────────────────────────
   const { data: tasks = [], isLoading: loadingTasks } = useTasks();
@@ -65,7 +74,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
         <div className="max-w-7xl mx-auto px-6">
           <div className="flex gap-4 overflow-x-auto whitespace-nowrap">
             <button
-              onClick={() => { setScheduleOpened(true); setActiveTab('schedule'); }}
+              onClick={() => setActiveTab('schedule')}
               className={`px-4 py-3 font-medium border-b-2 transition-colors ${
                 activeTab === 'schedule'
                   ? 'border-indigo-600 text-indigo-600'
