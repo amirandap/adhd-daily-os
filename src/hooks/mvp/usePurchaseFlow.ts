@@ -69,6 +69,7 @@ function describeRedeemError(error: unknown): string {
     }
     return '🔒 Completa tus actividades pendientes antes de canjear.';
   }
+  if (code === 'REWARD_LOCKED_BY_WINDOW') return `🕒 ${error.message}`;
 
   const counters = code ? LIMIT_COUNTERS[code] : undefined;
   if (counters) {

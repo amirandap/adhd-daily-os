@@ -8,6 +8,8 @@ import { useRewards, useRewardCategories } from '../../hooks/reactQuery';
 import { useCreateReward, useUpdateReward, useDeleteReward } from '../../hooks/reactQuery';
 import type { Reward } from '../../models/interfaces';
 import type { EditFormState } from './types';
+import { RewardWindowsEditor } from './RewardWindowsEditor';
+import { summarizeWindow } from './summarizeWindow';
 
 interface NewReward {
   id: string;
@@ -44,6 +46,7 @@ export function RewardsAdminSection() {
       dailyRedeemLimit: reward.dailyRedeemLimit ?? null,
       weeklyRedeemLimit: reward.weeklyRedeemLimit ?? null,
       globalRedeemLimit: reward.globalRedeemLimit ?? null,
+      unlockWindows: reward.unlockWindows ?? [],
     });
   };
 
@@ -265,6 +268,10 @@ export function RewardsAdminSection() {
               </div>
 
               <RewardPrerequisiteEditor rewardId={reward.id} />
+              <RewardWindowsEditor
+                windows={editForm.unlockWindows ?? []}
+                onChange={(unlockWindows) => setEditForm({ ...editForm, unlockWindows })}
+              />
 
               <div className="flex gap-2 justify-end">
                 <button
@@ -322,6 +329,11 @@ export function RewardsAdminSection() {
                         ⛔ {reward.globalRedeemLimit}×total
                       </span>
                     )}
+                    {reward.unlockWindows?.map((w, i) => (
+                      <span key={i} className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium" title="Ventana de desbloqueo">
+                        🕒 {summarizeWindow(w)}
+                      </span>
+                    ))}
                   </div>
                 </div>
               </div>

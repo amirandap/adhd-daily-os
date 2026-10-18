@@ -23,6 +23,7 @@ import { strictLimiter } from '../middleware/rateLimiters.js';
 import { ERROR_CODES, apiError, internalError } from '../errors.js';
 import { getRewardPrerequisiteStatus } from '../services/rewardPrerequisites.js';
 import { assertRoutineRewardAccess, RoutineError } from '../services/routine.js';
+import { checkUnlockWindows, describeWindowBlock, parseUnlockWindows, validateUnlockWindows } from '../utils/rewardWindows.js';
 
 const router = Router();
 // In-memory cooldown map: rewardId:childId → last redeem timestamp (ms)
@@ -70,8 +71,19 @@ const convertToReward = (record: { id: string; fields: any }): Reward => {
     }
   }
   
+  let unlockWindows = null;
+  const rawWindows = (record.fields as Record<string, unknown>).unlock_windows;
+  if (rawWindows) {
+    try {
+      unlockWindows = parseUnlockWindows(rawWindows);
+    } catch (error) {
+      console.error('Error parsing unlock_windows JSON:', error);
+    }
+  }
+
   return {
     ...reward,
+    unlockWindows,
     rewardTypeId: rewardTypeRecordId,
     timeSlotId: timeSlotRecordId,
     homeAssistantAction
@@ -189,12 +201,17 @@ router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Re
 router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
-    const { id, name, type, cost, emoji, categoryId, dailyRedeemLimit, weeklyRedeemLimit, globalRedeemLimit } = req.body;
+    const { id, name, type, cost, emoji, categoryId, dailyRedeemLimit, weeklyRedeemLimit, globalRedeemLimit, unlockWindows } = req.body;
 
     const missing = ['id', 'name', 'type', 'emoji'].find(f => !req.body[f])
       ?? (typeof cost !== 'number' ? 'cost' : undefined);
     if (missing) {
       return apiError(res, 400, ERROR_CODES.MISSING_REQUIRED_FIELDS, 'Faltan datos obligatorios del premio.', { field: missing });
+    }
+
+    const windowsError = unlockWindows ? validateUnlockWindows(unlockWindows) : null;
+    if (windowsError) {
+      return apiError(res, 400, ERROR_CODES.MISSING_REQUIRED_FIELDS, windowsError, { field: 'unlockWindows' });
     }
 
     // Verificar si ya existe
@@ -215,6 +232,7 @@ router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Res
       dailyRedeemLimit: dailyRedeemLimit ?? null,
       weeklyRedeemLimit: weeklyRedeemLimit ?? null,
       globalRedeemLimit: globalRedeemLimit ?? null,
+      unlockWindows: unlockWindows?.length ? JSON.stringify(unlockWindows) : null,
       createdAt: now,
       updatedAt: now
     });
@@ -237,12 +255,17 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardD
   try {
     const childId = req.childId!;
     const { id } = req.params;
-    const { name, type, cost, emoji, categoryId, haAction, dailyRedeemLimit, weeklyRedeemLimit, globalRedeemLimit } = req.body;
+    const { name, type, cost, emoji, categoryId, haAction, dailyRedeemLimit, weeklyRedeemLimit, globalRedeemLimit, unlockWindows } = req.body;
 
     const missing = ['name', 'type', 'emoji'].find(f => !req.body[f])
       ?? (typeof cost !== 'number' ? 'cost' : undefined);
     if (missing) {
       return apiError(res, 400, ERROR_CODES.MISSING_REQUIRED_FIELDS, 'Faltan datos obligatorios del premio.', { field: missing });
+    }
+
+    const windowsError = unlockWindows ? validateUnlockWindows(unlockWindows) : null;
+    if (windowsError) {
+      return apiError(res, 400, ERROR_CODES.MISSING_REQUIRED_FIELDS, windowsError, { field: 'unlockWindows' });
     }
 
     const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id, true, childId);
@@ -263,6 +286,9 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardD
       ...(dailyRedeemLimit !== undefined && { dailyRedeemLimit }),
       ...(weeklyRedeemLimit !== undefined && { weeklyRedeemLimit }),
       ...(globalRedeemLimit !== undefined && { globalRedeemLimit }),
+      ...(unlockWindows !== undefined && {
+        unlockWindows: unlockWindows?.length ? JSON.stringify(unlockWindows) : null,
+      }),
       updatedAt: now
     });
 
@@ -420,7 +446,7 @@ router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async
     // 2. Check redeem limits before deducting coins
     // Query raw DB fields (snake_case) since the mapper may not include new columns yet
     const [rawReward] = await pool.execute(
-      `SELECT daily_redeem_limit, weekly_redeem_limit, global_redeem_limit FROM rewards WHERE id = ? AND child_id = ?`,
+      `SELECT daily_redeem_limit, weekly_redeem_limit, global_redeem_limit, unlock_windows FROM rewards WHERE id = ? AND child_id = ?`,
       [rewardId, childId]
     ) as any[];
     const rawFields = (rawReward as any[])[0] ?? {};
@@ -430,6 +456,22 @@ router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async
 
     // A direct /tienda request must obey the same linear schedule as the UI.
     await assertRoutineRewardAccess(childId, rewardCategoryId);
+    // 2a. Ventana horaria de desbloqueo (ej. helado no antes de 2:15 PM).
+    // Falla cerrado: si el JSON está corrupto no se deja canjear.
+    let windowCheck;
+    try {
+      windowCheck = checkUnlockWindows(parseUnlockWindows(rawFields.unlock_windows));
+    } catch (windowErr) {
+      return internalError(res, 'Error evaluating reward unlock windows', windowErr);
+    }
+    if (!windowCheck.allowed) {
+      return apiError(
+        res, 403, ERROR_CODES.REWARD_LOCKED_BY_WINDOW,
+        describeWindowBlock(windowCheck.applicable),
+        { windows: windowCheck.applicable }
+      );
+    }
+
     if (dailyLimit !== null) {
       const [dailyRows] = await pool.execute(
         `SELECT COUNT(*) AS cnt FROM activity_log
