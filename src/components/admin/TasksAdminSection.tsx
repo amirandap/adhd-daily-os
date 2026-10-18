@@ -6,6 +6,7 @@ import { useTasks, useTaskCategories } from '../../hooks/reactQuery';
 import { useCreateTask, useUpdateTask, useDeleteTask } from '../../hooks/reactQuery';
 import type { Task as APITask } from '../../models/interfaces';
 import type { EditFormState } from './types';
+import { TasksAgendaView } from './TasksAgendaView';
 
 // Tipos locales basados en la API (extended from API Task)
 // AdminPanel uses skillId and categoryId for legacy compatibility
@@ -45,6 +46,7 @@ export function TasksAdminSection() {
   const [taskTypeFilter, setTaskTypeFilter] = useState<string>('all'); // 'all', 'rutinas', 'incentivos'
   const [taskSearchText, setTaskSearchText] = useState('');
   const [showCreateTaskModal, setShowCreateTaskModal] = useState(false);
+  const [viewMode, setViewMode] = useState<'list' | 'agenda'>('list');
   const [editForm, setEditForm] = useState<EditFormState>({});
 
   // TAREAS - Handlers
@@ -71,6 +73,10 @@ export function TasksAdminSection() {
     } catch (error) {
       Logger.error('Error saving task:', error);
     }
+  };
+
+  const changeTaskTime = async (taskId: string, startTime: string, endTime: string) => {
+    await updateTaskMutation.mutateAsync({ taskId, updates: { startTime, endTime } });
   };
 
   const deleteTask = async (taskId: string) => {
@@ -112,7 +118,19 @@ export function TasksAdminSection() {
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center mb-4">
-        <h2 className="text-xl font-semibold text-gray-800">📋 Gestión de Tareas</h2>
+        <div className="inline-flex rounded-lg border border-gray-300 overflow-hidden" role="group" aria-label="Vista de tareas">
+          {(['list', 'agenda'] as const).map(mode => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={viewMode === mode}
+              onClick={() => setViewMode(mode)}
+              className={`px-4 py-2 text-sm font-medium ${viewMode === mode ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}
+            >
+              {mode === 'list' ? 'Lista' : 'Agenda'}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           onClick={() => setShowCreateTaskModal(true)}
@@ -211,7 +229,15 @@ export function TasksAdminSection() {
         })}
       </div>
 
-      {searchedTasks.map((task) => (
+      {viewMode === 'agenda' && (
+        <TasksAgendaView
+          tasks={searchedTasks}
+          onTimeChange={changeTaskTime}
+          onSelect={(task) => { setViewMode('list'); startEditTask(task); }}
+        />
+      )}
+
+      {viewMode === 'list' && searchedTasks.map((task) => (
         <div
           key={task.id}
           className={`bg-white rounded-lg border-2 p-4 transition-all ${

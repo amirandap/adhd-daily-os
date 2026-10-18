@@ -48,31 +48,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, tab, onTabChange }) =>
 
   return (
     <div className="h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex flex-col overflow-hidden">
-      {/* Header */}
-      <div className="bg-white shadow-md px-6 py-4 flex-shrink-0">
-        <div className="max-w-7xl mx-auto flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800">⚙️ Panel de Administración</h1>
-            <p className="text-sm text-gray-600">Gestiona la rutina, sus horarios y recompensas</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <ProfileSwitcherButton />
-            {onClose && (
-              <button
-                onClick={onClose}
-                className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
-              >
-                Volver
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="bg-white border-b border-gray-200 flex-shrink-0">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="flex gap-4 overflow-x-auto whitespace-nowrap">
+      {/* Tabs: son la cabecera del panel; perfil y Volver van a la derecha */}
+      <div className="bg-white shadow-sm border-b border-gray-200 flex-shrink-0">
+        <div className="max-w-7xl mx-auto px-6 flex items-center justify-between gap-4">
+          <div className="flex gap-4 overflow-x-auto whitespace-nowrap min-w-0" role="tablist" aria-label="Panel de administración">
             <button
               onClick={() => setActiveTab('schedule')}
               className={`px-4 py-3 font-medium border-b-2 transition-colors ${
@@ -163,6 +142,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, tab, onTabChange }) =>
             >
               🔐 Accesos
             </button>
+          </div>
+          <div className="flex items-center gap-3 flex-shrink-0">
+            <ProfileSwitcherButton />
+            {onClose && (
+              <button
+                onClick={onClose}
+                className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
+              >
+                Volver
+              </button>
+            )}
           </div>
         </div>
       </div>
