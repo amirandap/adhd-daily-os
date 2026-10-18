@@ -232,24 +232,38 @@ describe('routine API and scoped persistence', () => {
 });
 
 describe('direct reward redemption gate', () => {
+  // El horario solo restringe los canjes hechos desde /horario (cabecera x-routine-mode).
+  const fromRoutine = (path: string) => request(app).post(path).set('x-routine-mode', '1').send({});
   it('cannot buy a shop category through the API while its block is locked', async () => {
-    const response = await request(app).post('/api/rewards/locked-reward/redeem').send({});
+    const response = await fromRoutine('/api/rewards/locked-reward/redeem');
     expect(response.status).toBe(409);
     expect(response.body.code).toBe('ROUTINE_SHOP_CLOSED');
     expect(mocks.createRecord).not.toHaveBeenCalled();
   });
   it('denies a category after its shop block was advanced', async () => {
     events = [{ task_id: 'comer-almuerzo', action: 'complete' }]; advances = [{ block_id: 'descanso' }];
-    const response = await request(app).post('/api/rewards/wrong-category/redeem').send({});
+    const response = await fromRoutine('/api/rewards/wrong-category/redeem');
     expect(response.status).toBe(409);
     expect(mocks.createRecord).not.toHaveBeenCalled();
   });
   it('permits the current category and rechecks the schedule before debit', async () => {
     events = [{ task_id: 'comer-almuerzo', action: 'complete' }];
-    const response = await request(app).post('/api/rewards/current-category/redeem').send({});
+    const response = await fromRoutine('/api/rewards/current-category/redeem');
     expect(response.status).toBe(200);
     expect(mocks.createRecord).toHaveBeenCalledOnce();
     expect(mocks.execute.mock.calls.filter(([sql]) => sql.includes('FROM routine_schedules'))).toHaveLength(2);
+  });
+  it('vista clásica (sin cabecera): no se bloquea aunque el bloque de tienda esté cerrado', async () => {
+    const response = await request(app).post('/api/rewards/locked-reward/redeem').send({});
+    expect(response.status).toBe(200);
+    expect(mocks.createRecord).toHaveBeenCalledOnce();
+    expect(mocks.execute.mock.calls.filter(([sql]) => sql.includes('FROM routine_schedules'))).toHaveLength(0);
+  });
+  it('desde /horario pero en un día sin bloques: no se bloquea', async () => {
+    stored!.blocks.forEach(entry => { entry.daysOfWeek = [7]; }); // hoy (lunes) no hay ningún bloque
+    const response = await fromRoutine('/api/rewards/no-blocks-day-reward/redeem');
+    expect(response.status).toBe(200);
+    expect(mocks.createRecord).toHaveBeenCalledOnce();
   });
   it('keeps the previous purchase behavior when the plan is disabled', async () => {
     stored!.enabled = false;

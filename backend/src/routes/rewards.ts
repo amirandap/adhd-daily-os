@@ -22,7 +22,7 @@ import { invalidateTableCache } from '../utils/cache.js';
 import { strictLimiter } from '../middleware/rateLimiters.js';
 import { ERROR_CODES, apiError, internalError } from '../errors.js';
 import { getRewardPrerequisiteStatus } from '../services/rewardPrerequisites.js';
-import { assertRoutineRewardAccess, RoutineError } from '../services/routine.js';
+import { assertRoutineRewardAccess, isRoutineModeRequest, ROUTINE_MODE_HEADER, RoutineError } from '../services/routine.js';
 import { checkUnlockWindows, describeWindowBlock, parseUnlockWindows, validateUnlockWindows } from '../utils/rewardWindows.js';
 
 const router = Router();
@@ -454,8 +454,9 @@ router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async
     const weeklyLimit: number | null = rawFields.weekly_redeem_limit ?? null;
     const globalLimit: number | null = rawFields.global_redeem_limit ?? null;
 
-    // A direct /tienda request must obey the same linear schedule as the UI.
-    await assertRoutineRewardAccess(childId, rewardCategoryId);
+    // Desde /horario el canje obedece el horario lineal; en la vista clásica no aplica.
+    const routineMode = isRoutineModeRequest(req.header(ROUTINE_MODE_HEADER));
+    await assertRoutineRewardAccess(childId, rewardCategoryId, routineMode);
     // 2a. Ventana horaria de desbloqueo (ej. helado no antes de 2:15 PM).
     // Falla cerrado: si el JSON está corrupto no se deja canjear.
     let windowCheck;
@@ -590,7 +591,7 @@ router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async
     // the same child both pass the balance pre-check above before either has
     // written its debit (the pre-check alone is not atomic with the insert).
     const redeemOutcome = await runExclusiveForChild(childId, async () => {
-      await assertRoutineRewardAccess(childId, rewardCategoryId);
+      await assertRoutineRewardAccess(childId, rewardCategoryId, routineMode);
       // Re-check so a requirement undone during purchase
       // does not authorize Home Assistant or deduct any coins.
       const currentRequirements = await getRewardPrerequisiteStatus(childId, rewardId);

@@ -230,10 +230,29 @@ export async function getRoutineState(
   } catch (error) { return databaseError(error); }
 }
 
-/** Called before purchase and again inside the existing per-child redeem mutex. */
-export async function assertRoutineRewardAccess(childId: number, categoryId: string | undefined): Promise<void> {
-  const state = await getRoutineState(childId);
-  if (!state.schedule?.enabled) return;
+/** Header que envía el cliente cuando el canje se hace desde /horario. */
+export const ROUTINE_MODE_HEADER = 'x-routine-mode';
+export const isRoutineModeRequest = (value: string | undefined): boolean => value === '1';
+
+/** ¿Tiene el horario algún bloque programado hoy (en la zona del horario)? */
+export function hasRoutineBlocksToday(schedule: RoutineSchedule, now: Date = new Date()): boolean {
+  const { weekday } = routineLocalDay(now, schedule.timeZone);
+  return schedule.blocks.some(entry => entry.daysOfWeek.includes(weekday));
+}
+
+/**
+ * Called before purchase and again inside the existing per-child redeem mutex.
+ *
+ * El horario es una vista ALTERNATIVA (/horario): solo restringe los canjes hechos desde ahí
+ * (`routineMode`). La vista clásica y los días sin bloques no se bloquean. Es una regla de
+ * experiencia, no de seguridad: quien omita la cabecera canjea como en la vista clásica.
+ */
+export async function assertRoutineRewardAccess(
+  childId: number, categoryId: string | undefined, routineMode = false, now: Date = new Date(),
+): Promise<void> {
+  if (!routineMode) return;
+  const state = await getRoutineState(childId, now);
+  if (!state.schedule?.enabled || !hasRoutineBlocksToday(state.schedule, now)) return;
   if (!categoryId || !state.shopAccess.some(entry => entry.categoryIds.includes(categoryId))) {
     throw new RoutineError(409, 'ROUTINE_SHOP_CLOSED', 'Esta categoría de la tienda se abre en su espacio de la rutina.');
   }

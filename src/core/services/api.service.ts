@@ -198,11 +198,11 @@ class ApiServiceClass {
   /**
    * Método genérico para peticiones POST
    */
-  public async post<T, R = unknown>(endpoint: string, data: R): Promise<T> {
+  public async post<T, R = unknown>(endpoint: string, data: R, extraHeaders?: Record<string, string>): Promise<T> {
     try {
       const response = await fetch(`${this.baseUrl}${endpoint}`, {
         method: 'POST',
-        headers: this.getHeaders(),
+        headers: { ...this.getHeaders(), ...extraHeaders },
         body: JSON.stringify(data),
       });
 
@@ -555,9 +555,12 @@ export const RewardRepository = {
    * Stats se actualizan vía React Query invalidation en onSettled, no aquí.
    */
   redeem: async (rewardId: string): Promise<ApiResponse<{ totalCoins: number; tasksCompleted: number; currentStreak: number }>> => {
+    // Desde /horario el servidor aplica las ventanas de tienda del horario lineal.
+    const fromRoutineView = window.location.pathname.startsWith('/horario');
     return ApiClient.post<ApiResponse<{ totalCoins: number; tasksCompleted: number; currentStreak: number }>, RedeemRewardDTO>(
       `/api/rewards/${rewardId}/redeem`,
-      { rewardId }
+      { rewardId },
+      fromRoutineView ? { 'X-Routine-Mode': '1' } : undefined
     );
   },
 
