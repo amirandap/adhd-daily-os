@@ -7,7 +7,7 @@ import { MAX_ICS_BYTES } from '../services/icsCalendar.service';
 interface CalendarConfigProps { isOpen: boolean; onClose: () => void }
 
 export function CalendarConfig({ isOpen, onClose }: CalendarConfigProps) {
-  const { setFeedUrl, importCalendar, feedUrl, sourceMode, isConfigured } = useICSCalendar();
+  const { setFeedUrl, disconnectCalendar, importCalendar, feedUrl, sourceMode, isConfigured } = useICSCalendar();
   const [inputUrl, setInputUrl] = useState(feedUrl || '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,13 +54,13 @@ export function CalendarConfig({ isOpen, onClose }: CalendarConfigProps) {
           <X size={20} />
         </button>
       </div>
-      <p className="text-sm text-gray-600 mb-5">Conecta eventos para usarlos como referencia de tus bloques de rutina. La fuente se guarda para este perfil en este navegador.</p>
+      <p className="text-sm text-gray-600 mb-5">Conecta el calendario de este perfil para usar sus eventos en los bloques de rutina. El servidor lee la dirección y la actualiza solo; si cancelas un evento en el calendario, la rutina lo refleja.</p>
       <label htmlFor="calendar-feed-url" className="block text-sm font-medium text-gray-700 mb-2">URL iCalendar</label>
       <input id="calendar-feed-url" type="text" autoComplete="off" spellCheck={false}
         value={inputUrl} onChange={event => setInputUrl(event.target.value)} disabled={saving}
         placeholder="https://… o webcal://…"
         className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none" />
-      <p className="text-xs text-gray-500 mt-2">La URL se consulta directamente al proveedor. Una URL privada puede dar acceso a tu calendario: compártela sólo con personas de confianza.</p>
+      <p className="text-xs text-gray-500 mt-2">La dirección se guarda en el servidor y no se muestra de nuevo. Una dirección secreta da acceso a todo el calendario: compártela solo con personas de confianza.</p>
       <button onClick={handleSave} disabled={saving} className="mt-4 w-full px-4 py-3 bg-purple-600 text-white rounded-xl font-medium disabled:opacity-50 flex justify-center items-center gap-2">
         <Save size={18} /> {saving ? 'Cargando…' : 'Conectar URL'}
       </button>
@@ -71,7 +71,8 @@ export function CalendarConfig({ isOpen, onClose }: CalendarConfigProps) {
       <button onClick={() => fileInput.current?.click()} disabled={saving} className="mt-3 w-full px-4 py-3 border border-purple-200 text-purple-700 rounded-xl font-medium flex justify-center items-center gap-2 disabled:opacity-50">
         <Upload size={18} /> Importar archivo .ics
       </button>
-      {isConfigured && !success && <p className="mt-4 text-sm text-gray-600">Fuente actual: {sourceMode === 'file' ? 'archivo importado' : 'URL del calendario'}. Se conserva si una nueva conexión falla.</p>}
+      {isConfigured && !success && <p className="mt-4 text-sm text-gray-600">Fuente actual: {sourceMode === 'file' ? 'archivo importado' : sourceMode === 'server' ? 'URL conectada en el servidor' : 'URL del calendario'}. Se conserva si una nueva conexión falla.</p>}
+      {sourceMode === 'server' && <button onClick={() => void connect(disconnectCalendar, 'Calendario desconectado.')} disabled={saving} className="mt-3 w-full px-4 py-3 border border-red-200 text-red-700 rounded-xl font-medium disabled:opacity-50">Desconectar calendario</button>}
       {error && <div role="alert" className="mt-4 flex items-start gap-2 p-3 bg-red-50 text-red-800 rounded-xl text-sm"><AlertCircle size={18} className="shrink-0" />{error}</div>}
       {success && <div role="status" className="mt-4 flex items-start gap-2 p-3 bg-green-50 text-green-800 rounded-xl text-sm"><CheckCircle size={18} className="shrink-0" />{success}</div>}
       <button onClick={onClose} disabled={saving} className="mt-5 w-full px-4 py-3 bg-gray-100 rounded-xl text-gray-700 font-medium">Listo</button>
