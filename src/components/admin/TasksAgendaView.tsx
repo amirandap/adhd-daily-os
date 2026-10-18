@@ -65,6 +65,7 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
         headerToolbar={false}
         allDaySlot={false}
         editable
+        slotEventOverlap={false}
         eventDurationEditable
         eventStartEditable
         snapDuration="00:05:00"
