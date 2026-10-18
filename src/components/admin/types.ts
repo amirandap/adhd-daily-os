@@ -1,3 +1,5 @@
+import type { UnlockWindow } from '../../models/interfaces';
+
 // Shared edit-form state used by the Tasks and Rewards admin sections.
 export interface EditFormState {
   name?: string;
@@ -14,4 +16,5 @@ export interface EditFormState {
   dailyRedeemLimit?: number | null;
   weeklyRedeemLimit?: number | null;
   globalRedeemLimit?: number | null;
+  unlockWindows?: UnlockWindow[] | null;
 }

@@ -112,6 +112,11 @@ export const schemas = {
     dailyRedeemLimit: z.number().int().min(1).nullable().optional(),
     weeklyRedeemLimit: z.number().int().min(1).nullable().optional(),
     globalRedeemLimit: z.number().int().min(1).nullable().optional(),
+    unlockWindows: z.array(z.object({
+      days: z.array(z.number().int().min(1).max(7)).optional(),
+      from: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+      until: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+    })).max(10).nullable().optional(),
   }),
 
   // Create/Update Punishment

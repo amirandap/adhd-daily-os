@@ -103,6 +103,9 @@ export interface Reward {
   dailyRedeemLimit?: number | null;
   weeklyRedeemLimit?: number | null;
   globalRedeemLimit?: number | null;
+
+  // Ventanas horarias de canje (NULL = sin restricción). Ver utils/rewardWindows.ts
+  unlockWindows?: { days?: number[]; from?: string; until?: string }[] | null;
 }
 
 // ============================================

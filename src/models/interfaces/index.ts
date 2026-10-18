@@ -78,6 +78,15 @@ export interface Reward {
   dailyRedeemLimit?: number | null;
   weeklyRedeemLimit?: number | null;
   globalRedeemLimit?: number | null;
+  // Ventanas horarias de canje (null/[] = sin restricción)
+  unlockWindows?: UnlockWindow[] | null;
+}
+
+// Regla de ventana horaria: días 1=Lun … 7=Dom; from inclusivo, until exclusivo ("HH:MM")
+export interface UnlockWindow {
+  days?: number[];
+  from?: string;
+  until?: string;
 }
 
 // Modelo de categoría de recompensa

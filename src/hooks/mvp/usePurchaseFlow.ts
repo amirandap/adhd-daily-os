@@ -57,6 +57,7 @@ function describeRedeemError(error: unknown): string {
   const code = normalizeCode(error.code);
 
   if (code === 'COOLDOWN_ACTIVE') return COOLDOWN_MESSAGE;
+  if (code === 'REWARD_LOCKED_BY_WINDOW') return `🕒 ${error.message}`;
 
   const counters = code ? LIMIT_COUNTERS[code] : undefined;
   if (counters) {
