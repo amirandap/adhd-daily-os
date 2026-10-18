@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus, Edit2, Trash2, Save, X, Search } from 'lucide-react';
 import { Logger } from '../../utils/logger';
 import CreateRewardModal from '../CreateRewardModal';
+import { IconDisplay } from '../IconDisplay';
 import { RewardPrerequisiteEditor } from './RewardPrerequisiteEditor';
 import { useRewards, useRewardCategories } from '../../hooks/reactQuery';
 import { useCreateReward, useUpdateReward, useDeleteReward } from '../../hooks/reactQuery';
@@ -161,15 +162,21 @@ export function RewardsAdminSection() {
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="reward-edit-emoji" className="block text-sm font-medium text-gray-700 mb-1">Emoji</label>
-                  <input
-                    id="reward-edit-emoji"
-                    type="text"
-                    value={editForm.emoji}
-                    onChange={(e) => setEditForm({ ...editForm, emoji: e.target.value })}
-                    className="w-full border border-gray-300 rounded px-3 py-2 text-2xl text-center"
-                    maxLength={2}
-                  />
+                  <label htmlFor="reward-edit-emoji" className="block text-sm font-medium text-gray-700 mb-1">Ícono (emoji o ruta SVG)</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="reward-edit-emoji"
+                      type="text"
+                      value={editForm.emoji ?? ''}
+                      onChange={(e) => setEditForm({ ...editForm, emoji: e.target.value })}
+                      className="min-w-0 flex-1 border border-gray-300 rounded px-3 py-2 text-sm"
+                      maxLength={255}
+                      placeholder="🎁 o /icons/youtube.svg"
+                    />
+                    <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-purple-50 border border-purple-200" aria-hidden="true">
+                      <IconDisplay icon={editForm.emoji || '🎁'} size={36} entityType="reward" />
+                    </div>
+                  </div>
                 </div>
                 <div>
                   <label htmlFor="reward-edit-cost" className="block text-sm font-medium text-gray-700 mb-1">Costo 🪙</label>
@@ -285,7 +292,9 @@ export function RewardsAdminSection() {
             // VIEW MODE
             <div className="flex items-start justify-between">
               <div className="flex items-start gap-4">
-                <div className="text-4xl" aria-hidden="true">{reward.emoji}</div>
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-50" aria-hidden="true">
+                  <IconDisplay icon={reward.emoji} size={48} entityType="reward" />
+                </div>
                 <div>
                   <h3 className="font-semibold text-lg text-gray-800">{reward.name}</h3>
                   <p className="text-sm text-gray-600 mb-2">{reward.rewardTypeId}</p>
