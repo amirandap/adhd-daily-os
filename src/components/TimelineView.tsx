@@ -165,32 +165,25 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
               : 'border-white bg-white'
         }`}
       >
-        <p className={`text-lg font-extrabold leading-snug ${isCompleted ? 'text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
-          {name}
-          <span className="sr-only"> — {statusLabel}</span>
-        </p>
-
-        {hasWindow && (
-          <p className={`text-sm font-semibold tabular-nums ${isNextTask && !isCompleted ? 'text-orange-700' : 'text-gray-600'}`}>
-            {formatWindow(task)}
+        <div className="flex items-start justify-between gap-2">
+          <p className={`text-lg font-extrabold leading-snug ${isCompleted ? 'text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
+            {name}
+            <span className="sr-only"> — {statusLabel}</span>
           </p>
-        )}
-
-        <div className="flex flex-wrap items-center gap-2">
           <span
             aria-label={`Ganas ${coins} monedas`}
-            className="flex items-center gap-1 rounded-xl border-2 border-yellow-600 bg-yellow-400/90 px-2 py-0.5 text-base font-black tabular-nums text-yellow-900"
+            className="flex flex-shrink-0 items-center gap-1 rounded-xl border-2 border-yellow-600 bg-yellow-400/90 px-2 py-0.5 text-base font-black tabular-nums text-yellow-900"
           >
             <span aria-hidden="true">🪙</span>
             +{coins}
           </span>
-          {extraCoins > 0 && (
-            <span
-              aria-label={`Y ${extraCoins} monedas extra por constancia`}
-              className="rounded-full border border-amber-700 bg-gradient-to-r from-amber-400 to-yellow-300 px-2 py-0.5 text-xs font-black text-amber-950"
-            >
-              🔥 +{extraCoins} extra
-            </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          {hasWindow && (
+            <p className={`text-sm font-semibold tabular-nums ${isNextTask && !isCompleted ? 'text-orange-700' : 'text-gray-600'}`}>
+              {formatWindow(task)}
+            </p>
           )}
           <span className="ml-auto text-sm font-bold">
             {isCompleted && <span className="text-green-700">Listo</span>}
@@ -198,6 +191,16 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
             {isNextTask && !isCompleted && isAvailable && <span className="text-orange-700">Ahora</span>}
           </span>
         </div>
+
+        {extraCoins > 0 && (
+          <p
+            aria-label={`Bono por días seguidos: ${extraCoins} monedas extra`}
+            className="flex items-center justify-between gap-2 rounded-xl border border-amber-700 bg-gradient-to-r from-amber-100 to-yellow-100 px-3 py-1 text-sm font-bold text-amber-900"
+          >
+            <span>🔥 Bono por días seguidos</span>
+            <span className="tabular-nums">+{extraCoins} 🪙</span>
+          </p>
+        )}
 
         {consistency && scheduledDays > 0 && (
           <div className="flex items-center justify-between gap-2">
