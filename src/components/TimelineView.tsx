@@ -5,6 +5,8 @@ import { useNavigate } from 'react-router-dom';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
 import { IconDisplay } from './IconDisplay';
+import { ConsistencyStrip } from './ConsistencyStrip';
+import { useTaskConsistency } from '../hooks/queries/useConsistency';
 import { PurchaseToast } from './PurchaseToast';
 import { getTaskCompletionPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
 import { useTaskContext } from '../state/tasks';
@@ -110,6 +112,14 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
         : 'Disponible';
   const name = fixMojibake(task.name);
   const hasWindow = !!(task.startTime || task.endTime);
+  const coins = task.coins || 0;
+
+  // Constancia de los últimos 7 días: la misma tira que ve papá, y el extra que paga hoy ese ritmo.
+  const { data: consistencyEntries } = useTaskConsistency();
+  const consistency = consistencyEntries?.find(entry => entry.taskId === task.id);
+  const extraCoins = isCompleted ? 0 : (consistency?.bonusCoins ?? 0);
+  const scheduledDays = consistency?.days.filter(day => day.scheduled).length ?? 0;
+  const doneDays = consistency?.days.filter(day => day.scheduled && day.completed).length ?? 0;
 
   return (
     <motion.div
@@ -166,27 +176,46 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
           </p>
         )}
 
-        <div className="flex items-center justify-between gap-2">
-          <span aria-label={`${task.coins || 0} de 3 estrellas`} className="flex gap-0.5 text-base">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <span key={i} aria-hidden="true" className={i < (task.coins || 0) ? 'opacity-100' : 'opacity-25'}>⭐</span>
-            ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            aria-label={`Ganas ${coins} monedas`}
+            className="flex items-center gap-1 rounded-xl border-2 border-yellow-600 bg-yellow-400/90 px-2 py-0.5 text-base font-black tabular-nums text-yellow-900"
+          >
+            <span aria-hidden="true">🪙</span>
+            +{coins}
           </span>
-          {isCompleted && <span className="text-sm font-bold text-green-700">Listo</span>}
-          {isLocked && <span className="text-sm font-bold text-gray-600">🔒 {task.startTime ? `A las ${hhmm(task.startTime)}` : 'Bloqueada'}</span>}
-          {isNextTask && !isCompleted && isAvailable && <span className="text-sm font-bold text-orange-700">Ahora</span>}
+          {extraCoins > 0 && (
+            <span
+              aria-label={`Y ${extraCoins} monedas extra por constancia`}
+              className="rounded-full border border-amber-700 bg-gradient-to-r from-amber-400 to-yellow-300 px-2 py-0.5 text-xs font-black text-amber-950"
+            >
+              🔥 +{extraCoins} extra
+            </span>
+          )}
+          <span className="ml-auto text-sm font-bold">
+            {isCompleted && <span className="text-green-700">Listo</span>}
+            {isLocked && <span className="text-gray-600">🔒 {task.startTime ? `A las ${hhmm(task.startTime)}` : 'Bloqueada'}</span>}
+            {isNextTask && !isCompleted && isAvailable && <span className="text-orange-700">Ahora</span>}
+          </span>
         </div>
+
+        {consistency && scheduledDays > 0 && (
+          <div className="flex items-center justify-between gap-2">
+            <ConsistencyStrip days={consistency.days} taskName={name} />
+            <span className="text-xs font-semibold tabular-nums text-gray-600">{doneDays}/{scheduledDays} días</span>
+          </div>
+        )}
 
         {isInteractive && (
           <motion.button
             type="button"
-            aria-label={`Empezar ${name}`}
+            aria-label={`Completar ${name}`}
             whileTap={{ scale: 0.97 }}
             transition={{ duration: 0.15, ease: ENTER_EASE }}
             onClick={onClick}
             className="start-button-gradient no-select timeline-interactive min-h-14 w-full cursor-pointer rounded-2xl text-lg font-black text-white shadow-md"
           >
-            ¡Empezar!
+            Completar
           </motion.button>
         )}
       </div>
