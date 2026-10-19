@@ -40,10 +40,16 @@ interface MVPViewProps {
   routineMode?: boolean;
 }
 
+/** Inactividad (ms) tras la que la tienda abierta desde otra vista se cierra sola. */
+const IDLE_SHOP_CLOSE_MS = 45_000;
+
 export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
-  const homePath = routineMode ? '/horario' : '/';
   const navigate = useNavigate();
   const location = useLocation();
+  // Quien abre la tienda desde otra vista (ej. /timeline) pasa `returnTo`; al
+  // cerrar se vuelve ahí en vez de caer en "/" (en un iframe no hay botón atrás).
+  const returnTo = (location.state as { returnTo?: string } | null)?.returnTo;
+  const homePath = returnTo ?? (routineMode ? '/horario' : '/');
   // Incentivos sort: 'coins-desc' | 'coins-asc' | 'manual', persisted in localStorage
   type IncentivoSort = 'coins-desc' | 'coins-asc' | 'manual';
   const [incentivosSort, setIncentivosSort] = useState<IncentivoSort>(() => {
@@ -167,6 +173,29 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
     setShowShopKid(false);
     navigate(homePath, { replace: true });
   };
+
+  // Tienda abierta desde otra vista (ej. el iframe de /timeline en la tablet de
+  // HA): sin toques durante IDLE_SHOP_CLOSE_MS se cierra sola y vuelve al origen.
+  useEffect(() => {
+    if (!returnTo || !showShopKid) return;
+    let timer = window.setTimeout(closeOnIdle, IDLE_SHOP_CLOSE_MS);
+    function closeOnIdle() {
+      setShowConfirmationKid(false);
+      setPendingRewardKid(null);
+      setShowShopKid(false);
+      navigate(returnTo!, { replace: true });
+    }
+    const resetTimer = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(closeOnIdle, IDLE_SHOP_CLOSE_MS);
+    };
+    const events = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const;
+    events.forEach(e => window.addEventListener(e, resetTimer, { passive: true }));
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach(e => window.removeEventListener(e, resetTimer));
+    };
+  }, [returnTo, showShopKid, navigate, setShowShopKid, setShowConfirmationKid, setPendingRewardKid]);
 
   const openRoutineShop = (block: RoutineBlock) => {
     if (!routineShopWindows.some(access => access.blockId === block.id)) return;
