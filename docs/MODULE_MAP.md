@@ -1,0 +1,20 @@
+# Mapa de módulos (post-refactor jul 2026)
+
+Extraído del `CLAUDE.md` en el refactor slim (2026-09-10).
+
+Los 7 "god files" (>800 líneas) se dividieron en módulos cohesivos. Al buscar código, mirar
+primero estas carpetas:
+
+| Carpeta / archivo | Qué contiene |
+|---|---|
+| `src/components/MVPView.tsx` (693) | Orquestador de la vista de Chichi. La lógica vive en hooks: |
+| `src/hooks/mvp/` | `useMvpUiState` (reducer de flags de UI), `usePurchaseFlow` (3 flujos de compra), `useTaskInteractions` (click/uncomplete/feedback/reorder/drag) |
+| `src/components/mvp/` | `RewardInfoModal` |
+| `src/components/AdminPanel.tsx` (162) | Solo contenedor de tabs + contadores. Cada tab es un componente en `src/components/admin/`: |
+| `src/components/admin/` | `TasksAdminSection`, `RewardsAdminSection`, `CategoriesAdminSection`, `HAConfigPanel`, `ActivityHistoryPanel`, `CastigosTab`, `AccessTab` (PIN/sesiones). Las 3 CRUD se mantienen montadas (`hidden`) para que su estado de filtros persista al cambiar de tab. |
+| `src/components/supermercado/` | Pantallas y modales del módulo supermercado (SupermercadoView, ProductsView, InvoicesView los importan). Tipos compartidos en `types.ts`. Hooks: `useInvoiceEditing`. |
+| `backend/src/routes/supermercado.ts` + `supermercado-variants.ts` | Router de supermercado; variants en su propio router (mismo prefijo). Helpers de negocio en `backend/src/services/supermercado.service.ts`. |
+| `backend/src/routes/supermercado-invoices.ts` | Rutas delgadas; la lógica (parsing de secciones, `findOrCreateVariant`, transacción de `/import`) está en `backend/src/services/supermercado-invoices.service.ts`. |
+
+**Regla:** ningún archivo debe volver a superar 800 líneas — al crecer una vista/router, extraer
+a estos módulos.
