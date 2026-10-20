@@ -285,7 +285,10 @@ export async function getConsistencyOverview(
   ) as any[];
 
   const [logRows] = await pool.execute(
-    `SELECT task_id, DATE(timestamp) AS dia
+    // DATE_FORMAT y no DATE(): mysql2 entrega un DATE como objeto Date (medianoche
+    // UTC) y toISODate lo lee en hora LOCAL del servidor, así que en UTC-4 el
+    // lunes se convertía en domingo y la tarea de ayer salía como día fallado.
+    `SELECT task_id, DATE_FORMAT(timestamp, '%Y-%m-%d') AS dia
        FROM activity_log
       WHERE child_id = ?
         AND type = 'task'

@@ -22,6 +22,7 @@ vi.mock('../src/services/database.js', () => ({
 
 const {
   awardConsistencyBonus,
+  getConsistencyOverview,
   loadConsistencySettings,
 } = await import('../src/services/consistencyService.js');
 
@@ -231,5 +232,43 @@ describe('awardConsistencyBonus', () => {
     wireDb({ priorDays: 6 });
 
     expect((await award()).label).toBeTruthy();
+  });
+});
+
+// ── Panel / timeline: la tira de días ─────────────────────────────────────
+
+describe('getConsistencyOverview', () => {
+  const wireOverview = (completedDays: string[]) =>
+    execute.mockImplementation(async (sql: string) => {
+      if (/consistency_bonus_enabled/i.test(sql)) {
+        return [[{ consistency_bonus_enabled: 1, consistency_window_days: 7 }], []];
+      }
+      if (/FROM tasks/i.test(sql)) {
+        return [[{ id: 'quitarse-uniforme', name: 'Quitarse el uniforme', emoji: '👕', days_of_week: '1,2,3,4,5' }], []];
+      }
+      if (/FROM activity_log/i.test(sql)) {
+        return [completedDays.map(dia => ({ task_id: 'quitarse-uniforme', dia })), []];
+      }
+      return [[], []];
+    });
+
+  it('pide la fecha ya formateada: un DATE como objeto Date se corre un día según la zona del servidor', async () => {
+    // mysql2 entrega DATE como Date a medianoche UTC; toISODate lo lee en hora
+    // local, así que en America/Santo_Domingo (UTC-4) el lunes 19 pasaba a ser
+    // el domingo 18 y la completación de ayer aparecía como día fallado.
+    wireOverview([]);
+
+    await getConsistencyOverview(CHILD, new Date(2026, 9, 20, 12));
+
+    expect(callMatching(/FROM activity_log/i)?.[0]).toMatch(/DATE_FORMAT\(\s*timestamp\s*,\s*'%Y-%m-%d'\s*\)\s+AS\s+dia/i);
+  });
+
+  it('marca como completado el día que trae la query, sin correrlo', async () => {
+    wireOverview(['2026-10-19']);
+
+    const [tarea] = await getConsistencyOverview(CHILD, new Date(2026, 9, 20, 12));
+    const lunes = tarea.days.find(d => d.date === '2026-10-19');
+
+    expect(lunes).toEqual({ date: '2026-10-19', scheduled: true, completed: true });
   });
 });

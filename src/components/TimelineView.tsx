@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
+import { Check } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
@@ -58,13 +59,6 @@ const PathConnector: FC<{ fromLeft: boolean; done: boolean }> = ({ fromLeft, don
 /** "06:00:00" → "06:00" */
 const hhmm = formatTime12h;
 
-const formatWindow = (task: Task) =>
-  task.startTime && task.endTime
-    ? `${hhmm(task.startTime)} – ${hhmm(task.endTime)}`
-    : task.startTime
-      ? `Desde las ${hhmm(task.startTime)}`
-      : `Hasta las ${hhmm(task.endTime)}`;
-
 // Entrada corta y sin rebote: aparece, no "salta".
 const ENTER_EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -112,7 +106,6 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
         ? 'Próxima actividad'
         : 'Disponible';
   const name = fixMojibake(task.name);
-  const hasWindow = !!(task.startTime || task.endTime);
   const coins = task.coins || 0;
 
   // Constancia de los últimos 7 días: la misma tira que ve papá, y el extra que paga hoy ese ritmo.
@@ -169,11 +162,21 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
               : 'border-white bg-white'
         }`}
       >
-        <div className="flex items-start justify-between gap-2">
-          <p className={`tl-title text-lg font-extrabold leading-snug ${isCompleted ? 'tl-title-done text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
-            {name}
-            <span className="sr-only"> — {statusLabel}</span>
-          </p>
+        {/* Fila superior: hora de inicio (badge) y premio */}
+        <div className="flex items-center justify-between gap-2">
+          {task.startTime ? (
+            <span
+              aria-label={`Empieza a las ${hhmm(task.startTime)}`}
+              className={`tl-time-badge flex items-center gap-1 rounded-xl px-2 py-0.5 text-sm font-bold tabular-nums ${
+                isNextTask && !isCompleted ? 'tl-meta-now bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-600'
+              }`}
+            >
+              {isLocked && <span aria-hidden="true">🔒</span>}
+              {hhmm(task.startTime)}
+            </span>
+          ) : (
+            <span />
+          )}
           <span
             aria-label={`Ganas ${coins} monedas`}
             className="flex flex-shrink-0 items-center gap-1 rounded-xl border-2 border-yellow-600 bg-yellow-400/90 px-2 py-0.5 text-base font-black tabular-nums text-yellow-900"
@@ -183,59 +186,65 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-2">
-          {hasWindow && (
-            <p className={`tl-meta text-sm font-semibold tabular-nums ${isNextTask && !isCompleted ? 'tl-meta-now text-orange-700' : 'text-gray-600'}`}>
-              {formatWindow(task)}
-            </p>
-          )}
-          <span className="ml-auto text-sm font-bold">
-            {isCompleted && <span className="tl-status tl-status-done text-green-700">Listo</span>}
-            {isLocked && <span className="tl-status tl-status-locked text-gray-600">🔒 {task.startTime ? `A las ${hhmm(task.startTime)}` : 'Bloqueada'}</span>}
-            {isNextTask && !isCompleted && isAvailable && <span className="tl-status tl-status-now text-orange-700">Ahora</span>}
-          </span>
-        </div>
-
-        {extraCoins > 0 && (
-          <p
-            aria-label={`Bono por días seguidos: ${extraCoins} monedas extra`}
-            className="flex items-center justify-between gap-2 rounded-xl border border-amber-700 bg-gradient-to-r from-amber-100 to-yellow-100 px-3 py-1 text-sm font-bold text-amber-900"
-          >
-            <span>🔥 Bono por días seguidos</span>
-            <span className="tabular-nums">+{extraCoins} 🪙</span>
-          </p>
-        )}
+        <p className={`tl-title text-lg font-extrabold leading-snug ${isCompleted ? 'tl-title-done text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
+          {name}
+          <span className="sr-only"> — {statusLabel}</span>
+        </p>
 
         {consistency && scheduledDays > 0 && (
           <div className="flex items-center justify-between gap-2">
-            <ConsistencyStrip days={consistency.days} taskName={name} hideUnscheduled />
-            <span className="text-xs font-semibold tabular-nums text-gray-600">{doneDays}/{scheduledDays} días</span>
+            <ConsistencyStrip days={consistency.days} taskName={name} hideUnscheduled showWeekdays />
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold tabular-nums text-gray-600">{doneDays}/{scheduledDays}</span>
+              {extraCoins > 0 && (
+                <span
+                  aria-label={`Bono por constancia: ${extraCoins} monedas extra`}
+                  className="rounded-lg border border-orange-300 bg-orange-100 px-1.5 py-0.5 text-xs font-black tabular-nums text-orange-800"
+                >
+                  <span aria-hidden="true">🔥</span> +{extraCoins}
+                </span>
+              )}
+            </div>
           </div>
         )}
 
-        {isInteractive && (
-          <motion.button
-            type="button"
-            aria-label={`Completar ${name}`}
-            whileTap={{ scale: 0.97 }}
-            transition={{ duration: 0.15, ease: ENTER_EASE }}
-            onClick={onClick}
-            className="start-button-gradient no-select timeline-interactive min-h-14 w-full cursor-pointer rounded-2xl text-lg font-black text-white shadow-md"
-          >
-            Completar
-          </motion.button>
-        )}
+        {/* Fila inferior: hora de fin y botón (el mismo ancho esté o no habilitado) */}
+        {(task.endTime || isInteractive || (isLocked && isNextTask)) && (
+          <div className="flex items-center gap-3">
+            {task.endTime && (
+              <span
+                aria-label={`Termina a las ${hhmm(task.endTime)}`}
+                className="tl-meta flex-shrink-0 text-sm font-semibold tabular-nums text-gray-600"
+              >
+                <span aria-hidden="true">🏁</span> {hhmm(task.endTime)}
+              </span>
+            )}
 
-        {/* Próxima actividad aún bloqueada: mismo botón que cuando se habilite, apagado y con el premio */}
-        {isLocked && isNextTask && (
-          <button
-            type="button"
-            disabled
-            aria-label={`Completar ${name} — bloqueada, ganas ${coins} monedas`}
-            className="no-select tl-button-locked min-h-14 w-full cursor-not-allowed rounded-2xl bg-gray-300 text-lg font-black text-gray-500"
-          >
-            Completar +{coins} <span aria-hidden="true">🪙</span>
-          </button>
+            {isInteractive && (
+              <motion.button
+                type="button"
+                aria-label={`Completar ${name}`}
+                whileTap={{ scale: 0.97 }}
+                transition={{ duration: 0.15, ease: ENTER_EASE }}
+                onClick={onClick}
+                className="start-button-gradient no-select timeline-interactive flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-2xl text-white shadow-md"
+              >
+                <Check size={28} strokeWidth={3} aria-hidden="true" />
+              </motion.button>
+            )}
+
+            {/* Próxima actividad aún bloqueada: el mismo botón de cuando se habilite, apagado */}
+            {isLocked && isNextTask && (
+              <button
+                type="button"
+                disabled
+                aria-label={`Completar ${name} — bloqueada${task.startTime ? ` hasta las ${hhmm(task.startTime)}` : ''}`}
+                className="no-select tl-button-locked flex min-h-12 flex-1 cursor-not-allowed items-center justify-center rounded-2xl bg-gray-300 text-gray-500"
+              >
+                <Check size={28} strokeWidth={3} aria-hidden="true" />
+              </button>
+            )}
+          </div>
         )}
       </div>
     </motion.div>

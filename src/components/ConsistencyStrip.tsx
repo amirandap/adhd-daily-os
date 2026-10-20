@@ -12,6 +12,8 @@ interface ConsistencyStripProps {
   size?: 'sm' | 'md';
   /** Omite los días en que la tarea no tocaba (en vez de dibujarlos tenues). */
   hideUnscheduled?: boolean;
+  /** Pone la inicial del día debajo de cada punto, para saber de qué día es cada marca. */
+  showWeekdays?: boolean;
 }
 
 const DAY_INITIALS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
@@ -36,7 +38,7 @@ const SIZES = {
  * con `hideUnscheduled`): no cuentan ni a favor ni en contra. Un día programado
  * que ya pasó sin completarse se marca en rojo.
  */
-export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled = false }: ConsistencyStripProps) {
+export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled = false, showWeekdays = false }: ConsistencyStripProps) {
   const hechos = days.filter(d => d.scheduled && d.completed).length;
   const tocaban = days.filter(d => d.scheduled).length;
   const s = SIZES[size];
@@ -50,7 +52,7 @@ export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled 
 
   return (
     <div
-      className={`flex items-center ${s.gap}`}
+      className={`flex ${showWeekdays ? 'items-start' : 'items-center'} ${s.gap}`}
       role="img"
       aria-label={resumen}
       title={resumen}
@@ -72,10 +74,15 @@ export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled 
         }
 
         const fallado = !day.completed && day.date < hoy;
+        const esHoy = day.date === hoy;
+        // Con inicial debajo, el punto lleva solo el estado; sin ella, la inicial
+        // de los pendientes es lo único que dice de qué día se trata.
+        const glyph = compacta
+          ? ''
+          : day.completed ? '✓' : fallado ? '✕' : showWeekdays ? '' : inicial;
 
-        return (
+        const dot = (
           <span
-            key={day.date}
             aria-hidden="true"
             className={
               `${s.dot} ${s.text} rounded-full font-bold flex items-center justify-center transition-colors ` +
@@ -83,10 +90,25 @@ export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled 
                 ? 'bg-emerald-500 text-white'
                 : fallado
                   ? 'bg-red-100 text-red-600 border border-red-400'
-                  : 'bg-gray-100 text-gray-400 border border-gray-200')
+                  : 'bg-gray-100 text-gray-400 border border-gray-200') +
+              (showWeekdays && esHoy ? ' ring-2 ring-indigo-400 ring-offset-1' : '')
             }
           >
-            {compacta ? '' : (day.completed ? '✓' : fallado ? '✕' : inicial)}
+            {glyph}
+          </span>
+        );
+
+        if (!showWeekdays || compacta) return <span key={day.date} className="contents">{dot}</span>;
+
+        return (
+          <span key={day.date} className="flex flex-col items-center gap-0.5">
+            {dot}
+            <span
+              aria-hidden="true"
+              className={`text-[9px] leading-none ${esHoy ? 'font-black text-indigo-600' : 'font-semibold text-gray-500'}`}
+            >
+              {inicial}
+            </span>
           </span>
         );
       })}
