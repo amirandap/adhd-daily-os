@@ -337,6 +337,8 @@ export function useUpdateTaskCategory() {
       if (updates.emoji !== undefined) readShape.emoji = updates.emoji;
       if (updates.skill !== undefined) readShape.skillId = updates.skill;
       if (updates.categoryId !== undefined) readShape.taskTypeId = updates.categoryId;
+      if (updates.startTime !== undefined) readShape.startTime = updates.startTime;
+      if (updates.endTime !== undefined) readShape.endTime = updates.endTime;
 
       queryClient.setQueryData<Task[]>(queryKeys.tasks, (old) => {
         if (!old) return old;

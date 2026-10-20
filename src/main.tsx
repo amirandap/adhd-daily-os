@@ -34,8 +34,15 @@ requestAnimationFrame(() => {
   document.getElementById('app-shell-loader')?.remove();
 });
 
+// En dev el SW cachea el app shell (y la página "Sin conexión" si el servidor
+// cae un momento), rompiendo localhost:4010 hasta limpiarlo a mano: solo se
+// registra en producción y en dev se desregistra cualquier SW previo.
+if ('serviceWorker' in navigator && !import.meta.env.PROD) {
+  void navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(reg => void reg.unregister()));
+}
+
 // Register service worker for offline support
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then(reg => {
       console.warn('✅ Service Worker registered:', reg.scope);

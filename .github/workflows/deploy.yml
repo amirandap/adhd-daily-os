@@ -153,27 +153,35 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.SSH_KEY }}
 
-      - name: 🌐 Add server to known_hosts
-        run: ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
+      # Host key fijado (sin ssh-keyscan / trust-on-first-use). SSH_KNOWN_HOSTS
+      # = "<SSH_HOST> ssh-ed25519 AAAA..." del droplet; rsync/ssh verifican con
+      # StrictHostKeyChecking=yes contra este known_hosts.
+      - name: 🌐 Pin server host key (known_hosts)
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          echo "${{ secrets.SSH_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          test -s ~/.ssh/known_hosts
 
       - name: 📤 Deploy frontend (rsync dist/)
         run: |
-          rsync -az --delete \
+          rsync -az --delete -e "ssh -o StrictHostKeyChecking=yes" \
             ./artifacts/dist/ \
             ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:/opt/chichirutinas/dist/
 
       - name: 📤 Deploy backend dist/ + ecosystem
         run: |
-          rsync -az --delete \
+          rsync -az --delete -e "ssh -o StrictHostKeyChecking=yes" \
             ./artifacts/backend/dist/ \
             ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:/opt/chichirutinas/backend/dist/
 
-          rsync -az \
+          rsync -az -e "ssh -o StrictHostKeyChecking=yes" \
             ./artifacts/backend/package.json \
             ./artifacts/backend/package-lock.json \
             ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:/opt/chichirutinas/backend/
 
-          rsync -az \
+          rsync -az -e "ssh -o StrictHostKeyChecking=yes" \
             ./ecosystem.config.cjs \
             ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:/opt/chichirutinas/
 
@@ -183,6 +191,7 @@ jobs:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USERNAME }}
           key: ${{ secrets.SSH_KEY }}
+          fingerprint: ${{ secrets.SSH_HOST_FINGERPRINT }}
           script: |
             set -e
 
