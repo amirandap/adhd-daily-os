@@ -2,13 +2,27 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "dev",
+      "name": "frontend",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
+        "dev:frontend"
+      ],
+      "port": 4010,
+      "env": {
+        "API_PROXY_TARGET": "http://localhost:5400"
+      }
+    },
+    {
+      "name": "backend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "backend",
+        "run",
         "dev"
       ],
-      "port": 5173
+      "port": 3001
     }
   ]
 }
