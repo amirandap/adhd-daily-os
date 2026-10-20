@@ -222,6 +222,25 @@ html.tl-embed-page #root {
 .timeline-embed .tl-status-now {
   color: #fdba74;
 }
+/* Burbujas de hora y de premio: vidrio en vez de blanco con sombra */
+.timeline-embed .tl-time-badge,
+.timeline-embed .tl-reward-bubble {
+  background: var(--tl-glass-strong);
+  border: 1px solid var(--tl-border);
+  box-shadow: none;
+}
+.timeline-embed .tl-time-badge:not(.tl-meta-now) {
+  color: var(--tl-text);
+}
+.timeline-embed .tl-button-locked {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--tl-text-muted);
+}
+.timeline-embed .tl-button-earned {
+  background: rgba(52, 211, 153, 0.2);
+  color: #6ee7b7;
+}
+
 /* El check y el tachado ya dicen "listo" */
 .timeline-embed .tl-status-done {
   display: none;

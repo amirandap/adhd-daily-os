@@ -1,6 +1,5 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
-import { Check } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
@@ -162,29 +161,18 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
               : 'border-white bg-white'
         }`}
       >
-        {/* Fila superior: hora de inicio (badge) y premio */}
-        <div className="flex items-center justify-between gap-2">
-          {task.startTime ? (
-            <span
-              aria-label={`Empieza a las ${hhmm(task.startTime)}`}
-              className={`tl-time-badge flex items-center gap-1 rounded-xl px-2 py-0.5 text-sm font-bold tabular-nums ${
-                isNextTask && !isCompleted ? 'tl-meta-now bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-600'
-              }`}
-            >
-              {isLocked && <span aria-hidden="true">🔒</span>}
-              {hhmm(task.startTime)}
-            </span>
-          ) : (
-            <span />
-          )}
+        {/* Hora de inicio: burbuja flotante */}
+        {task.startTime && (
           <span
-            aria-label={`Ganas ${coins} monedas`}
-            className="flex flex-shrink-0 items-center gap-1 rounded-xl border-2 border-yellow-600 bg-yellow-400/90 px-2 py-0.5 text-base font-black tabular-nums text-yellow-900"
+            aria-label={`Empieza a las ${hhmm(task.startTime)}`}
+            className={`tl-time-badge self-start flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm font-extrabold tabular-nums shadow-md ring-1 ring-black/5 ${
+              isNextTask && !isCompleted ? 'tl-meta-now text-orange-600' : 'text-indigo-700'
+            }`}
           >
-            <span aria-hidden="true">🪙</span>
-            +{coins}
+            {isLocked && <span aria-hidden="true">🔒</span>}
+            {hhmm(task.startTime)}
           </span>
-        </div>
+        )}
 
         <p className={`tl-title text-lg font-extrabold leading-snug ${isCompleted ? 'tl-title-done text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
           {name}
@@ -195,7 +183,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
           <div className="flex items-center justify-between gap-2">
             <ConsistencyStrip days={consistency.days} taskName={name} hideUnscheduled showWeekdays />
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold tabular-nums text-gray-600">{doneDays}/{scheduledDays}</span>
+              <span className="tl-meta text-xs font-semibold tabular-nums text-gray-600">{doneDays}/{scheduledDays}</span>
               {extraCoins > 0 && (
                 <span
                   aria-label={`Bono por constancia: ${extraCoins} monedas extra`}
@@ -208,44 +196,49 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
           </div>
         )}
 
-        {/* Fila inferior: hora de fin y botón (el mismo ancho esté o no habilitado) */}
-        {(task.endTime || isInteractive || (isLocked && isNextTask)) && (
-          <div className="flex items-center gap-3">
-            {task.endTime && (
-              <span
-                aria-label={`Termina a las ${hhmm(task.endTime)}`}
-                className="tl-meta flex-shrink-0 text-sm font-semibold tabular-nums text-gray-600"
-              >
-                <span aria-hidden="true">🏁</span> {hhmm(task.endTime)}
-              </span>
-            )}
+        {/* Burbuja inferior: hora de fin y botón con el premio. El botón no desaparece al completar. */}
+        <div
+          className={`tl-reward-bubble flex items-center gap-3 rounded-full bg-white p-1.5 shadow-lg ring-1 ring-black/5 ${
+            task.endTime ? 'justify-between pl-4' : 'justify-end'
+          }`}
+        >
+          {task.endTime && (
+            <span
+              aria-label={`Termina a las ${hhmm(task.endTime)}`}
+              className="tl-meta flex-shrink-0 text-sm font-extrabold tabular-nums text-indigo-700"
+            >
+              <span aria-hidden="true">🏁</span> {hhmm(task.endTime)}
+            </span>
+          )}
 
-            {isInteractive && (
-              <motion.button
-                type="button"
-                aria-label={`Completar ${name}`}
-                whileTap={{ scale: 0.97 }}
-                transition={{ duration: 0.15, ease: ENTER_EASE }}
-                onClick={onClick}
-                className="start-button-gradient no-select timeline-interactive flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-2xl text-white shadow-md"
-              >
-                <Check size={28} strokeWidth={3} aria-hidden="true" />
-              </motion.button>
-            )}
-
-            {/* Próxima actividad aún bloqueada: el mismo botón de cuando se habilite, apagado */}
-            {isLocked && isNextTask && (
-              <button
-                type="button"
-                disabled
-                aria-label={`Completar ${name} — bloqueada${task.startTime ? ` hasta las ${hhmm(task.startTime)}` : ''}`}
-                className="no-select tl-button-locked flex min-h-12 flex-1 cursor-not-allowed items-center justify-center rounded-2xl bg-gray-300 text-gray-500"
-              >
-                <Check size={28} strokeWidth={3} aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        )}
+          {isInteractive ? (
+            <motion.button
+              type="button"
+              aria-label={`Completar ${name} y ganar ${coins} monedas`}
+              whileTap={{ scale: 0.96 }}
+              transition={{ duration: 0.15, ease: ENTER_EASE }}
+              onClick={onClick}
+              className="start-button-gradient no-select timeline-interactive flex min-h-11 min-w-24 cursor-pointer items-center justify-center gap-1 rounded-full px-5 text-lg font-black tabular-nums text-white shadow-md"
+            >
+              +{coins} <span aria-hidden="true">🪙</span>
+            </motion.button>
+          ) : (
+            <button
+              type="button"
+              disabled
+              aria-label={
+                isCompleted
+                  ? `Ganaste ${coins} monedas`
+                  : `Ganas ${coins} monedas${task.startTime ? ` a partir de las ${hhmm(task.startTime)}` : ''}`
+              }
+              className={`no-select flex min-h-11 min-w-24 cursor-default items-center justify-center gap-1 rounded-full px-5 text-lg font-black tabular-nums ${
+                isCompleted ? 'tl-button-earned bg-emerald-100 text-emerald-700' : 'tl-button-locked bg-gray-200 text-gray-500'
+              }`}
+            >
+              +{coins} <span aria-hidden="true">🪙</span>
+            </button>
+          )}
+        </div>
       </div>
     </motion.div>
   );
