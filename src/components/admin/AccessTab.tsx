@@ -8,6 +8,7 @@ import {
 } from '../../core/services/api.service';
 import { AvatarUploadModal } from '../profile-switcher';
 import { Logger } from '../../utils/logger';
+import { formatClock12h } from '../../utils/timeHelpers';
 
 const PIN_LENGTH = 4;
 
@@ -102,9 +103,8 @@ export function AccessTab() {
 
   const fmt = (iso: string) => {
     try {
-      return new Date(iso).toLocaleString('es-DO', {
-        day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
-      });
+      const date = new Date(iso);
+      return `${date.toLocaleDateString('es-DO', { day: '2-digit', month: 'short' })} ${formatClock12h(date)}`;
     } catch {
       return iso;
     }

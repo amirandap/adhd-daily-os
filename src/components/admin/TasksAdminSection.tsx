@@ -1,11 +1,16 @@
 import { useState } from 'react';
-import { Plus, Edit2, Trash2, Save, X, Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { Logger } from '../../utils/logger';
 import CreateTaskModal from '../CreateTaskModal';
 import { useTasks, useTaskCategories } from '../../hooks/reactQuery';
-import { useCreateTask, useUpdateTask, useDeleteTask } from '../../hooks/reactQuery';
+import { useCreateTask, useUpdateTask, useUpdateTaskCategory, useDeleteTask } from '../../hooks/reactQuery';
 import type { Task as APITask } from '../../models/interfaces';
 import type { EditFormState } from './types';
+import { TasksAgendaView } from './TasksAgendaView';
+import { TasksSimpleView } from './TasksSimpleView';
+import { TaskAdminCard } from './TaskAdminCard';
+import { TaskEditForm } from './TaskEditForm';
+import type { TasksView } from './adminTabs';
 
 // Tipos locales basados en la API (extended from API Task)
 // AdminPanel uses skillId and categoryId for legacy compatibility
@@ -32,12 +37,21 @@ function getSkillColor(skill: string): string {
   return 'bg-gray-50 border-gray-300 text-gray-900';
 }
 
-export function TasksAdminSection() {
+const VIEW_LABELS: Record<TasksView, string> = { list: 'Lista', agenda: 'Agenda', simple: 'Simple' };
+
+interface TasksAdminSectionProps {
+  /** Vista controlada desde la URL; sin ella la sección lleva su propio estado. */
+  view?: TasksView;
+  onViewChange?: (view: TasksView) => void;
+}
+
+export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps = {}) {
   const { data: tasks = [] } = useTasks();
   const { data: taskCategories = [] } = useTaskCategories();
 
   const createTaskMutation = useCreateTask();
   const updateTaskMutation = useUpdateTask();
+  const patchTaskMutation = useUpdateTaskCategory(); // PATCH: la agenda solo manda las horas
   const deleteTaskMutation = useDeleteTask();
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -45,6 +59,9 @@ export function TasksAdminSection() {
   const [taskTypeFilter, setTaskTypeFilter] = useState<string>('all'); // 'all', 'rutinas', 'incentivos'
   const [taskSearchText, setTaskSearchText] = useState('');
   const [showCreateTaskModal, setShowCreateTaskModal] = useState(false);
+  const [localView, setLocalView] = useState<TasksView>('list');
+  const viewMode = view ?? localView;
+  const setViewMode = (next: TasksView) => (onViewChange ? onViewChange(next) : setLocalView(next));
   const [editForm, setEditForm] = useState<EditFormState>({});
 
   // TAREAS - Handlers
@@ -56,11 +73,17 @@ export function TasksAdminSection() {
       skill: task.skillId,
       coins: task.coins,
       emoji: task.emoji,
-      startTime: task.startTime || '',
-      endTime: task.endTime || '',
+      // La API devuelve HH:MM:SS pero la validación del guardado exige HH:MM.
+      startTime: task.startTime?.slice(0, 5) || '',
+      endTime: task.endTime?.slice(0, 5) || '',
       bonusTime: task.bonusTime || 0,
       categoryId: task.taskTypeId || 'rutinas'
     });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditForm({});
   };
 
   const saveTask = async (taskId: string) => {
@@ -71,6 +94,10 @@ export function TasksAdminSection() {
     } catch (error) {
       Logger.error('Error saving task:', error);
     }
+  };
+
+  const changeTaskTime = async (taskId: string, startTime: string, endTime: string) => {
+    await patchTaskMutation.mutateAsync({ taskId, updates: { startTime, endTime } });
   };
 
   const deleteTask = async (taskId: string) => {
@@ -109,10 +136,37 @@ export function TasksAdminSection() {
   // Obtener skills únicos
   const uniqueSkills = Array.from(new Set(tasks.map(t => t.skillId)));
 
+  const editingTask = editingId ? tasks.find(t => t.id === editingId) : undefined;
+  if (editingTask) {
+    return (
+      <TaskEditForm
+        task={editingTask}
+        categories={taskCategories}
+        form={editForm}
+        isSaving={updateTaskMutation.isPending}
+        onChange={setEditForm}
+        onSave={() => saveTask(editingTask.id)}
+        onCancel={cancelEdit}
+      />
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center mb-4">
-        <h2 className="text-xl font-semibold text-gray-800">📋 Gestión de Tareas</h2>
+        <div className="inline-flex rounded-lg border border-gray-300 overflow-hidden" role="group" aria-label="Vista de tareas">
+          {(['list', 'agenda', 'simple'] as const).map(mode => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={viewMode === mode}
+              onClick={() => setViewMode(mode)}
+              className={`px-4 py-2 text-sm font-medium ${viewMode === mode ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}
+            >
+              {VIEW_LABELS[mode]}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           onClick={() => setShowCreateTaskModal(true)}
@@ -211,191 +265,34 @@ export function TasksAdminSection() {
         })}
       </div>
 
-      {searchedTasks.map((task) => (
-        <div
-          key={task.id}
-          className={`bg-white rounded-lg border-2 p-4 transition-all ${
-            editingId === task.id ? 'border-indigo-400 shadow-lg' : 'border-gray-200 hover:border-gray-300'
-          }`}
-        >
-          {editingId === task.id ? (
-            // EDIT MODE
-            <div className="space-y-3">
-              <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <label htmlFor="task-edit-emoji" className="block text-sm font-medium text-gray-700 mb-1">Emoji</label>
-                  <input
-                    id="task-edit-emoji"
-                    type="text"
-                    value={editForm.emoji}
-                    onChange={(e) => setEditForm({ ...editForm, emoji: e.target.value })}
-                    className="w-full border border-gray-300 rounded px-3 py-2 text-2xl text-center"
-                    maxLength={2}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="task-edit-type" className="block text-sm font-medium text-gray-700 mb-1">Tipo de Tarea</label>
-                  <select
-                    id="task-edit-type"
-                    value={editForm.categoryId || 'rutinas'}
-                    onChange={(e) => setEditForm({ ...editForm, categoryId: e.target.value })}
-                    className="w-full border border-gray-300 rounded px-3 py-2"
-                  >
-                    {taskCategories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.emoji} {cat.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="task-edit-skill" className="block text-sm font-medium text-gray-700 mb-1">Habilidad</label>
-                  <select
-                    id="task-edit-skill"
-                    value={editForm.skill}
-                    onChange={(e) => setEditForm({ ...editForm, skill: e.target.value })}
-                    className="w-full border border-gray-300 rounded px-3 py-2"
-                  >
-                    <option value="Rutina">💙 Rutina</option>
-                    <option value="Autonomía">💚 Autonomía</option>
-                    <option value="Autorregulación">💜 Autorregulación</option>
-                    <option value="Habilidad social">💛 Habilidad social</option>
-                    <option value="Responsabilidad">🎯 Responsabilidad</option>
-                    <option value="Autocuidado">🧼 Autocuidado</option>
-                    <option value="Comportamiento">😇 Comportamiento</option>
-                    <option value="Ayuda">🏠 Ayuda</option>
-                    <option value="Convivencia">🤗 Convivencia</option>
-                    <option value="Orden">🛏️ Orden</option>
-                  </select>
-                </div>
-              </div>
+      {viewMode === 'agenda' && (
+        <TasksAgendaView
+          tasks={searchedTasks}
+          onTimeChange={changeTaskTime}
+          onSelect={startEditTask}
+        />
+      )}
 
-              <div>
-                <label htmlFor="task-edit-name" className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
-                <input
-                  id="task-edit-name"
-                  type="text"
-                  value={editForm.name}
-                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                  className="w-full border border-gray-300 rounded px-3 py-2"
-                />
-              </div>
+      {viewMode === 'simple' && (
+        <TasksSimpleView
+          tasks={searchedTasks}
+          onTimeChange={changeTaskTime}
+          onEdit={startEditTask}
+        />
+      )}
 
-              <div>
-                <label htmlFor="task-edit-description" className="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
-                <textarea
-                  id="task-edit-description"
-                  value={editForm.description}
-                  onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-                  className="w-full border border-gray-300 rounded px-3 py-2"
-                  rows={2}
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <label htmlFor="task-edit-coins" className="block text-sm font-medium text-gray-700 mb-1">Monedas 🪙</label>
-                  <input
-                    id="task-edit-coins"
-                    type="number"
-                    value={editForm.coins}
-                    onChange={(e) => setEditForm({ ...editForm, coins: parseInt(e.target.value) })}
-                    className="w-full border border-gray-300 rounded px-3 py-2"
-                    min={1}
-                    max={50}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="task-edit-start" className="block text-sm font-medium text-gray-700 mb-1">Hora Inicio</label>
-                  <input
-                    id="task-edit-start"
-                    type="time"
-                    value={editForm.startTime}
-                    onChange={(e) => setEditForm({ ...editForm, startTime: e.target.value })}
-                    className="w-full border border-gray-300 rounded px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="task-edit-end" className="block text-sm font-medium text-gray-700 mb-1">Hora Fin</label>
-                  <input
-                    id="task-edit-end"
-                    type="time"
-                    value={editForm.endTime}
-                    onChange={(e) => setEditForm({ ...editForm, endTime: e.target.value })}
-                    className="w-full border border-gray-300 rounded px-3 py-2"
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-2 justify-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingId(null);
-                    setEditForm({});
-                  }}
-                  className="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors flex items-center gap-2"
-                >
-                  <X size={16} aria-hidden="true" />
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => saveTask(task.id)}
-                  className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700 transition-colors flex items-center gap-2"
-                >
-                  <Save size={16} aria-hidden="true" />
-                  Guardar
-                </button>
-              </div>
-            </div>
-          ) : (
-            // VIEW MODE
-            <div className="flex items-start justify-between">
-              <div className="flex items-start gap-4">
-                <div className="text-4xl" aria-hidden="true">{task.emoji}</div>
-                <div>
-                  <h3 className="font-semibold text-lg text-gray-800">{task.name}</h3>
-                  <p className="text-sm text-gray-600 mb-2">{task.description}</p>
-                  <div className="flex gap-2 flex-wrap">
-                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${getSkillColor(task.skillId || '')}`}>
-                      {task.skillId}
-                    </span>
-                    <span className="px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-medium">
-                      {task.coins} 🪙
-                    </span>
-                    {task.startTime && task.endTime && (
-                      <span className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-medium">
-                        ⏰ {task.startTime} - {task.endTime}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => startEditTask(task)}
-                  className="p-2 text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                  title="Editar"
-                  aria-label={`Editar tarea ${task.name}`}
-                >
-                  <Edit2 size={18} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deleteTask(task.id)}
-                  className="p-2 text-red-600 hover:bg-red-50 rounded transition-colors"
-                  title="Eliminar"
-                  aria-label={`Eliminar tarea ${task.name}`}
-                >
-                  <Trash2 size={18} aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          )}
+      {viewMode === 'list' && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {searchedTasks.map((task) => (
+            <TaskAdminCard
+              key={task.id}
+              task={task}
+              onEdit={() => startEditTask(task)}
+              onDelete={() => deleteTask(task.id)}
+            />
+          ))}
         </div>
-      ))}
+      )}
 
       {searchedTasks.length === 0 && tasks.length > 0 && (
         <div className="text-center py-12 bg-white rounded-lg border-2 border-dashed border-gray-300">

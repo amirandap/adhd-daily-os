@@ -10,7 +10,7 @@
       ],
       "port": 4010,
       "env": {
-        "API_PROXY_TARGET": "http://localhost:5400"
+        "BACKEND_URL": "http://localhost:5400"
       }
     },
     {

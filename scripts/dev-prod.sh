@@ -86,7 +86,7 @@ done
 curl -sf -m 2 "http://localhost:$BACKEND_PORT/health" >/dev/null || { echo "✗ El backend no respondió en /health"; exit 1; }
 echo "✓ backend OK"
 
-(cd "$ROOT" && API_PROXY_TARGET="http://localhost:$BACKEND_PORT" "$NPM" run dev:frontend) &
+(cd "$ROOT" && BACKEND_URL="http://localhost:$BACKEND_PORT" "$NPM" run dev:frontend) &
 PIDS+=($!)
 
 echo "✓ Abre http://localhost:$FRONTEND_PORT   (Ctrl+C para parar todo)"

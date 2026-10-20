@@ -14,6 +14,7 @@ import type { ChichiCalendarEvent } from '../types/icsCalendar';
 import type { FC } from 'react';
 import './TimelineView.css';
 import { Logger } from '../utils/logger';
+import { formatTime12h } from '../utils/timeHelpers';
 
 // Componente de curva SVG punteada
 const DashedCurve: FC<{ reverse?: boolean; height?: number }> = ({ reverse = false, height = 120 }) => {
@@ -161,7 +162,7 @@ const CalendarEventCard: FC<CalendarEventCardProps> = ({
             <div className={`text-sm mt-1 ${
               isNextEvent ? 'text-orange-600 font-semibold' : 'text-gray-500'
             }`}>
-              {event.startTime} - {event.endTime}
+              {formatTime12h(event.startTime)} - {formatTime12h(event.endTime)}
             </div>
 
             {/* Ubicación */}
