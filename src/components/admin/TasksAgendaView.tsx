@@ -25,18 +25,61 @@ const TIME_FORMAT_12H = { hour: 'numeric', minute: '2-digit', hour12: true, meri
 
 const SHOP_COLOR = '#059669';
 const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const DAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
+/** Eventos más cortos no tienen alto para la fila de días: van en el tooltip. */
+const MIN_MINUTES_FOR_DAY_CHIPS = 40;
 /** Día ISO de hoy (lunes=1 … domingo=7). */
 const todayIsoDay = () => ((new Date().getDay() + 6) % 7) + 1;
+
+/** Días ISO (lunes=1 … domingo=7) en que ocurre una tarea; sin días = todos. */
+const parseDays = (value?: string | null): number[] => {
+  if (!value) return ALL_DAYS;
+  const days = value.split(',').map(Number).filter(day => day >= 1 && day <= 7);
+  return days.length ? days : ALL_DAYS;
+};
+const describeDays = (days: number[]) =>
+  days.length === 7 ? 'todos los días' : days.map(day => DAY_NAMES[day - 1]).join(', ');
 
 const hhmm = (value: string) => value.slice(0, 5);
 const toIso = (time: string) => `${ANCHOR_DATE}T${hhmm(time)}:00`;
 const formatTime = (date: Date) =>
   `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 
+/** Los 7 días con los que aplican encendidos: así se distingue Bicicross (L X) de Fútbol (M J). */
+function DayChips({ days, tone }: { days: number[]; tone: 'event' | 'bubble' }) {
+  return (
+    <span className="inline-flex gap-0.5" role="img" aria-label={`Días: ${describeDays(days)}`}>
+      {DAY_LABELS.map((label, index) => {
+        const on = days.includes(index + 1);
+        const colors =
+          tone === 'event'
+            ? on ? 'bg-white text-blue-700' : 'bg-white/15 text-white/50'
+            : on ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-400';
+        return (
+          <span
+            key={label + index}
+            aria-hidden="true"
+            className={`flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold leading-none ${colors}`}
+          >
+            {label}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 /** Agenda de un día: arrastra una tarea para cambiar su hora, o estira el borde para cambiar su duración. */
 export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaViewProps) {
-  const scheduled = useMemo(() => tasks.filter(task => task.startTime), [tasks]);
-  const unscheduled = useMemo(() => tasks.filter(task => !task.startTime), [tasks]);
+  // null = todos los días; si no, solo las tareas que ocurren ese día (lunes=1 … domingo=7).
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const visibleTasks = useMemo(
+    () => (selectedDay === null ? tasks : tasks.filter(task => parseDays(task.daysOfWeek).includes(selectedDay))),
+    [tasks, selectedDay],
+  );
+  const scheduled = useMemo(() => visibleTasks.filter(task => task.startTime), [visibleTasks]);
+  const unscheduled = useMemo(() => visibleTasks.filter(task => !task.startTime), [visibleTasks]);
 
   // Las tareas sin hora son burbujas arrastrables: al soltarlas en el calendario
   // reciben su hora de inicio (la duración por defecto la pone `eventReceive`).
@@ -59,7 +102,8 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
   // (time_slot) que se elige en cada "Momento de tienda" de /admin/horario.
   const { data: routine } = useRoutine();
   const { data: categories = [] } = useRewardCategories();
-  const [day, setDay] = useState(todayIsoDay);
+  // La tienda del Horario es por día: con "Todos" se muestra la de hoy.
+  const shopDay = selectedDay ?? todayIsoDay();
   const shopBlocks = useMemo(
     () => (routine?.schedule?.blocks ?? []).filter(block => block.kind === 'shop'),
     [routine],
@@ -72,7 +116,11 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
         id: task.id,
         title: task.name,
         // `emoji` puede ser un emoji o la ruta de un SVG (/icons/…): lo resuelve IconDisplay.
-        extendedProps: { icon: task.emoji },
+        extendedProps: {
+          icon: task.emoji,
+          days: parseDays(task.daysOfWeek),
+          minutes: end ? (new Date(end).getTime() - new Date(toIso(task.startTime!)).getTime()) / 60_000 : DEFAULT_TASK_MINUTES,
+        },
         start: toIso(task.startTime!),
         end,
         // Sin hora final FullCalendar usa su duración por defecto; la dejamos explícita.
@@ -80,7 +128,7 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
       };
     });
     const shopEvents = shopBlocks
-      .filter(block => block.daysOfWeek.includes(day))
+      .filter(block => block.daysOfWeek.includes(shopDay))
       .map(block => {
         const names = (block.categoryIds ?? [])
           .map(id => categories.find(category => category.id === id))
@@ -97,7 +145,7 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
         };
       });
     return [...taskEvents, ...shopEvents];
-  }, [scheduled, shopBlocks, categories, day]);
+  }, [scheduled, shopBlocks, categories, shopDay]);
 
   const save = async (info: EventDropArg | EventResizeDoneArg) => {
     const { event } = info;
@@ -113,7 +161,7 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
   };
 
   const renderEvent = (arg: EventContentArg) => {
-    const icon = arg.event.extendedProps.icon as string | undefined;
+    const { icon, days, minutes } = arg.event.extendedProps as { icon?: string; days?: number[]; minutes?: number };
     return (
       <div className="fc-event-main-frame">
         {arg.timeText && <div className="fc-event-time">{arg.timeText}</div>}
@@ -123,9 +171,20 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
             <span>{arg.event.title}</span>
           </div>
         </div>
+        {days && (minutes ?? 0) >= MIN_MINUTES_FOR_DAY_CHIPS && (
+          <div className="mt-1">
+            <DayChips days={days} tone="event" />
+          </div>
+        )}
       </div>
     );
   };
+
+  const setBodyClass = (name: string, on: boolean) => document.body.classList.toggle(name, on);
+  // Si la vista se desmonta a mitad de un gesto, no dejar el cursor forzado.
+  useEffect(() => () => {
+    document.body.classList.remove('agenda-resizing', 'agenda-dragging');
+  }, []);
 
   const receive = async (info: EventReceiveArg) => {
     const { event } = info;
@@ -165,6 +224,7 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
                   <span className="inline-flex items-center gap-1.5">
                     <IconDisplay icon={task.emoji} size={16} />
                     {task.name}
+                    <DayChips days={parseDays(task.daysOfWeek)} tone="bubble" />
                   </span>
                 </div>
               ))}
@@ -172,24 +232,38 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
           </>
         )}
       </div>
-      {shopBlocks.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 px-2 pb-2 text-xs text-gray-500">
-          <span>🏪 Tienda del Horario (se edita en Horario) · día:</span>
-          {DAY_LABELS.map((label, index) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={day === index + 1}
-              onClick={() => setDay(index + 1)}
-              className={`h-7 w-7 rounded-full font-medium ${
-                day === index + 1 ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-600'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2 px-2 pb-2 text-xs text-gray-500">
+        <span>Ver día:</span>
+        <button
+          type="button"
+          aria-pressed={selectedDay === null}
+          onClick={() => setSelectedDay(null)}
+          className={`h-7 rounded-full px-3 font-medium ${
+            selectedDay === null ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'
+          }`}
+        >
+          Todos
+        </button>
+        {DAY_LABELS.map((label, index) => (
+          <button
+            key={label + index}
+            type="button"
+            aria-pressed={selectedDay === index + 1}
+            aria-label={DAY_NAMES[index]}
+            onClick={() => setSelectedDay(index + 1)}
+            className={`h-7 w-7 rounded-full font-medium ${
+              selectedDay === index + 1 ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+        {shopBlocks.length > 0 && (
+          <span>
+            · 🏪 Tienda del Horario (se edita en Horario){selectedDay === null ? ' · de hoy' : ''}
+          </span>
+        )}
+      </div>
       <FullCalendar
         plugins={[timeGridPlugin, interactionPlugin]}
         initialView="timeGridDay"
@@ -216,6 +290,14 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
         eventLongPressDelay={TOUCH_HOLD_MS}
         longPressDelay={TOUCH_HOLD_MS}
         eventContent={renderEvent}
+        eventDidMount={info => {
+          const days = info.event.extendedProps.days as number[] | undefined;
+          if (days) info.el.title = `${info.event.title} · ${describeDays(days)}`;
+        }}
+        eventResizeStart={() => setBodyClass('agenda-resizing', true)}
+        eventResizeStop={() => setBodyClass('agenda-resizing', false)}
+        eventDragStart={() => setBodyClass('agenda-dragging', true)}
+        eventDragStop={() => setBodyClass('agenda-dragging', false)}
         events={events}
         eventDrop={save}
         eventResize={save}
