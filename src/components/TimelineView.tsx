@@ -1,7 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
-import { LayoutGrid } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
 import { IconDisplay } from './IconDisplay';
@@ -41,6 +40,7 @@ const PathConnector: FC<{ fromLeft: boolean; done: boolean }> = ({ fromLeft, don
       <path
         d={`M ${x1} 0 C ${x1} ${h * 0.55}, ${x2} ${h * 0.45}, ${x2} ${h}`}
         fill="none"
+        className={done ? 'tl-connector tl-connector-done' : 'tl-connector'}
         stroke={done ? '#a78bfa' : '#d1d5db'}
         strokeWidth="4"
         strokeDasharray="10 10"
@@ -129,7 +129,8 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
         aria-label={`${name}. ${statusLabel}`}
         className={`
           relative h-32 w-32 flex-shrink-0 rounded-full border-4 border-white
-          flex items-center justify-center shadow-xl no-select timeline-interactive
+          flex items-center justify-center shadow-xl no-select timeline-interactive tl-circle
+          ${isCompleted ? 'tl-circle-done' : ''}
           bg-gradient-to-br ${isCompleted ? 'from-gray-200 to-gray-300' : colors.bg}
           ${isNextTask && !isCompleted ? 'ring-4 ring-amber-300 task-available-pulse' : ''}
           ${isInteractive ? 'cursor-pointer' : 'cursor-default'}
@@ -146,7 +147,9 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
 
       {/* Etiqueta: nombre, horario, estado y acción en una sola tarjeta */}
       <div
-        className={`flex min-w-0 flex-1 flex-col gap-2 rounded-3xl border-2 p-4 shadow-md ${
+        className={`tl-label flex min-w-0 flex-1 flex-col gap-2 rounded-3xl border-2 p-4 shadow-md ${
+          isCompleted ? 'tl-label-done' : isLocked ? 'tl-label-locked' : ''
+        } ${
           isCompleted
             ? 'border-gray-300 bg-gray-100'
             : isLocked
@@ -154,13 +157,13 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
               : 'border-white bg-white'
         }`}
       >
-        <p className={`text-lg font-extrabold leading-snug ${isCompleted ? 'text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
+        <p className={`tl-title text-lg font-extrabold leading-snug ${isCompleted ? 'tl-title-done text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
           {name}
           <span className="sr-only"> — {statusLabel}</span>
         </p>
 
         {hasWindow && (
-          <p className={`text-sm font-semibold tabular-nums ${isNextTask && !isCompleted ? 'text-orange-700' : 'text-gray-600'}`}>
+          <p className={`tl-meta text-sm font-semibold tabular-nums ${isNextTask && !isCompleted ? 'tl-meta-now text-orange-700' : 'text-gray-600'}`}>
             {formatWindow(task)}
           </p>
         )}
@@ -171,9 +174,9 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
               <span key={i} aria-hidden="true" className={i < (task.coins || 0) ? 'opacity-100' : 'opacity-25'}>⭐</span>
             ))}
           </span>
-          {isCompleted && <span className="text-sm font-bold text-green-700">Listo</span>}
-          {isLocked && <span className="text-sm font-bold text-gray-600">🔒 {task.startTime ? `A las ${hhmm(task.startTime)}` : 'Bloqueada'}</span>}
-          {isNextTask && !isCompleted && isAvailable && <span className="text-sm font-bold text-orange-700">Ahora</span>}
+          {isCompleted && <span className="tl-status tl-status-done text-sm font-bold text-green-700">Listo</span>}
+          {isLocked && <span className="tl-status tl-status-locked text-sm font-bold text-gray-600">🔒 {task.startTime ? `A las ${hhmm(task.startTime)}` : 'Bloqueada'}</span>}
+          {isNextTask && !isCompleted && isAvailable && <span className="tl-status tl-status-now text-sm font-bold text-orange-700">Ahora</span>}
         </div>
 
         {isInteractive && (
@@ -194,8 +197,10 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
 };
 
 export const TimelineView: FC = () => {
-  const navigate = useNavigate();
-  
+  // ?embed=1: el timeline va dentro de un iframe de Home Assistant (tema glass, fondo transparente)
+  const [searchParams] = useSearchParams();
+  const isEmbed = searchParams.get('embed') === '1';
+
   const { 
     state: taskState, 
     completeTask: completeTaskAction,
@@ -212,6 +217,13 @@ export const TimelineView: FC = () => {
   // Refs para auto-scroll
   const taskRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
   const timelineContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Fondo transparente en html/body/#root para que se vea el degradado de HA
+  useEffect(() => {
+    if (!isEmbed) return;
+    document.documentElement.classList.add('tl-embed-page');
+    return () => document.documentElement.classList.remove('tl-embed-page');
+  }, [isEmbed]);
 
   const totalCoins = userStats?.availableCoins ?? 0;
 
@@ -269,54 +281,41 @@ export const TimelineView: FC = () => {
     return nextTask;
   }, [scheduledTasks, now]);
 
-  // Auto-scroll a la próxima tarea disponible
-  const scrollToNextTask = useCallback(() => {
-    const nextTask = findNextAvailableTask;
-    if (nextTask && taskRefs.current[nextTask.id]) {
-      const element = taskRefs.current[nextTask.id];
-      if (element) {
-        // Scroll suave al centro de la pantalla
-        element.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center',
-          inline: 'nearest'
-        });
-      }
-    }
-  }, [findNextAvailableTask]);
+  // Destino del auto-scroll: la primera tarea que falta por completar; si ya
+  // están todas, la última de la ruta.
+  const scrollTargetId = useMemo(
+    () => (scheduledTasks.find(task => !task.completed) ?? scheduledTasks[scheduledTasks.length - 1])?.id,
+    [scheduledTasks]
+  );
 
-  // Auto-scroll al montar el componente (primera carga)
+  // Se desplaza el contenedor (no scrollIntoView): dentro de un iframe,
+  // scrollIntoView también mueve la página padre.
+  const scrollToTarget = useCallback(() => {
+    const container = timelineContainerRef.current;
+    const element = scrollTargetId ? taskRefs.current[scrollTargetId] : null;
+    if (!container || !element) return;
+    const offsetInContainer =
+      element.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+    container.scrollTo({
+      top: Math.max(0, offsetInContainer - (container.clientHeight - element.offsetHeight) / 2),
+      behavior: 'smooth',
+    });
+  }, [scrollTargetId]);
+
+  // Carga inicial, cambio de destino (al completar una tarea o cambiar el día)
+  // y cierre de modales. Depender de `loading` evita intentar el scroll antes
+  // de que exista la lista renderizada.
   useEffect(() => {
-    const timer = setTimeout(() => {
-      scrollToNextTask();
-    }, 500); // Delay para que el componente se renderice completamente
-    
+    if (taskState.loading || showCelebration || showFeedbackModal) return;
+    const timer = setTimeout(scrollToTarget, 300);
     return () => clearTimeout(timer);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [taskState.loading, showCelebration, showFeedbackModal, scrollToTarget]);
 
-  // Auto-actualizar el timeline cada minuto para reflejar cambios de tiempo
+  // Pantalla de pared: volver al destino cada minuto aunque alguien haya movido el scroll
   useEffect(() => {
-    const interval = setInterval(() => {
-      // Forzar re-cálculo de la próxima tarea
-      scrollToNextTask();
-    }, 60000); // Cada minuto
-
+    const interval = setInterval(scrollToTarget, 60000);
     return () => clearInterval(interval);
-  }, [scrollToNextTask]);
-
-  // Auto-scroll después de completar una tarea
-  useEffect(() => {
-    if (!showCelebration && !showFeedbackModal) {
-      // Si no hay modales visibles, hacer scroll a la siguiente
-      const timer = setTimeout(() => {
-        scrollToNextTask();
-      }, 300);
-      
-      return () => clearTimeout(timer);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taskState.todayProgress, showCelebration, showFeedbackModal]);
+  }, [scrollToTarget]);
 
   const handleTaskClick = (taskId: string) => {
     const task = getTaskById(taskId);
@@ -350,11 +349,6 @@ export const TimelineView: FC = () => {
       const phrase = getTaskCompletionPhrase();
       setCelebrationPhrase(phrase);
       setShowCelebration(true);
-      
-      // Auto-scroll a la siguiente tarea después de la celebración
-      setTimeout(() => {
-        scrollToNextTask();
-      }, 2000); // Esperar que termine la celebración
     } catch (error) {
       Logger.error('❌ Error completing task:', error);
     }
@@ -367,8 +361,8 @@ export const TimelineView: FC = () => {
 
   if (taskState.loading) {
     return (
-      <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center">
-        <div className="text-center" role="status" aria-live="polite">
+      <div className={`timeline-root ${isEmbed ? 'timeline-embed' : ''} h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center`}>
+        <div className="tl-empty text-center" role="status" aria-live="polite">
           <div className="text-6xl mb-4" aria-hidden="true">⏳</div>
           <div className="text-xl text-gray-600">Cargando rutinas...</div>
         </div>
@@ -378,33 +372,7 @@ export const TimelineView: FC = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden">
-      {/* Header: monedas y volver a tarjetas */}
-      <header className="mb-2 flex-shrink-0 rounded-b-3xl bg-white p-4 shadow-lg">
-        <div className="mx-auto flex max-w-md items-center justify-between gap-3">
-          <div
-            className="flex items-center gap-2 rounded-full bg-amber-100 px-5 py-2 text-amber-900"
-            role="status"
-            aria-label={`${totalCoins} monedas`}
-          >
-            <span aria-hidden="true" className="text-2xl">🪙</span>
-            <span className="text-2xl font-extrabold tabular-nums">{totalCoins}</span>
-          </div>
-
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.96 }}
-            transition={{ duration: 0.15, ease: ENTER_EASE }}
-            onClick={() => navigate('/')}
-            className="flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-purple-600 px-5 text-base font-bold text-white shadow-md"
-            aria-label="Ver como tarjetas"
-          >
-            <LayoutGrid size={22} aria-hidden="true" />
-            Tarjetas
-          </motion.button>
-        </div>
-      </header>
-
+    <div className={`timeline-root ${isEmbed ? 'timeline-embed' : ''} h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden`}>
       {/* Timeline de tareas */}
       <div 
         ref={timelineContainerRef}
@@ -414,9 +382,20 @@ export const TimelineView: FC = () => {
           WebkitOverflowScrolling: 'touch'
         }}
       >
+        {/* Balance: chip pegado arriba a la derecha, flota sobre el scroll sin ocupar una fila */}
+        <div className="pointer-events-none sticky top-0 z-10 mx-auto flex h-0 max-w-3xl justify-end px-3">
+          <div
+            className="tl-balance pointer-events-auto mt-3 flex items-center gap-1.5 rounded-full px-3.5 py-1.5 shadow-md"
+            role="status"
+            aria-label={`${totalCoins} monedas`}
+          >
+            <span aria-hidden="true" className="text-xl">🪙</span>
+            <span className="text-xl font-extrabold tabular-nums">{totalCoins}</span>
+          </div>
+        </div>
         <div className="mx-auto max-w-3xl px-4 pb-12 pt-4">
           {scheduledTasks.length === 0 && (
-            <div className="text-center py-16 px-6">
+            <div className="tl-empty text-center py-16 px-6">
               <div className="text-6xl mb-4">🗺️</div>
               <p className="text-xl font-bold text-gray-600 mb-1">Sin ruta todavía</p>
               <p className="text-gray-400">
