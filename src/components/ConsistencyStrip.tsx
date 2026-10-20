@@ -10,6 +10,8 @@ interface ConsistencyStripProps {
    * donde el ancho es de ~90px y las letras no entrarían.
    */
   size?: 'sm' | 'md';
+  /** Omite los días en que la tarea no tocaba (en vez de dibujarlos tenues). */
+  hideUnscheduled?: boolean;
 }
 
 const DAY_INITIALS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
@@ -30,14 +32,17 @@ const SIZES = {
  *  · Externaliza el tiempo en algo visible en lugar de pedirle a la niña que
  *    lo sostenga en la cabeza.
  *
- * Los días en que la tarea no estaba programada se dibujan tenues: no cuentan
- * ni a favor ni en contra.
+ * Los días en que la tarea no estaba programada se dibujan tenues (o se omiten
+ * con `hideUnscheduled`): no cuentan ni a favor ni en contra. Un día programado
+ * que ya pasó sin completarse se marca en rojo.
  */
-export function ConsistencyStrip({ days, taskName, size = 'md' }: ConsistencyStripProps) {
+export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled = false }: ConsistencyStripProps) {
   const hechos = days.filter(d => d.scheduled && d.completed).length;
   const tocaban = days.filter(d => d.scheduled).length;
   const s = SIZES[size];
   const compacta = size === 'sm';
+  // Fecha local YYYY-MM-DD: un día sin completar solo cuenta como fallado si ya pasó.
+  const hoy = new Date().toLocaleDateString('en-CA');
 
   const resumen = taskName
     ? `${taskName}: ${hechos} de ${tocaban} días`
@@ -54,6 +59,7 @@ export function ConsistencyStrip({ days, taskName, size = 'md' }: ConsistencyStr
         const inicial = DAY_INITIALS[new Date(`${day.date}T12:00:00`).getDay()];
 
         if (!day.scheduled) {
+          if (hideUnscheduled) return null;
           return (
             <span
               key={day.date}
@@ -65,6 +71,8 @@ export function ConsistencyStrip({ days, taskName, size = 'md' }: ConsistencyStr
           );
         }
 
+        const fallado = !day.completed && day.date < hoy;
+
         return (
           <span
             key={day.date}
@@ -73,10 +81,12 @@ export function ConsistencyStrip({ days, taskName, size = 'md' }: ConsistencyStr
               `${s.dot} ${s.text} rounded-full font-bold flex items-center justify-center transition-colors ` +
               (day.completed
                 ? 'bg-emerald-500 text-white'
-                : 'bg-gray-100 text-gray-400 border border-gray-200')
+                : fallado
+                  ? 'bg-red-100 text-red-600 border border-red-400'
+                  : 'bg-gray-100 text-gray-400 border border-gray-200')
             }
           >
-            {compacta ? '' : (day.completed ? '✓' : inicial)}
+            {compacta ? '' : (day.completed ? '✓' : fallado ? '✕' : inicial)}
           </span>
         );
       })}

@@ -3,6 +3,8 @@ import type { Reward, Task } from '../models/interfaces';
 /** Hueco mínimo (minutos) entre dos tarjetas para ofrecer la tienda. */
 export const MIN_SHOP_GAP_MINUTES = 30;
 export const SHOP_PREVIEW_COUNT = 3;
+/** Cuántos premios caben en el carrusel horizontal de la tarjeta de tienda. */
+export const SHOP_SCROLL_COUNT = 10;
 
 export interface TimeGap {
   from: string;

@@ -207,7 +207,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
 
         {consistency && scheduledDays > 0 && (
           <div className="flex items-center justify-between gap-2">
-            <ConsistencyStrip days={consistency.days} taskName={name} />
+            <ConsistencyStrip days={consistency.days} taskName={name} hideUnscheduled />
             <span className="text-xs font-semibold tabular-nums text-gray-600">{doneDays}/{scheduledDays} días</span>
           </div>
         )}
