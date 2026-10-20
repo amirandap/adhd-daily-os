@@ -4,6 +4,13 @@ import { useHomeAssistantConfig } from '../../hooks/useHomeAssistantConfig';
 import { apiFetch } from '../../services/apiFetch';
 import { Logger } from '../../utils/logger';
 import { useTaskDeadlineEnforcement, useSetTaskDeadlineEnforcement } from '../../hooks/reactQuery';
+import {
+  useTimelineRescroll,
+  useSetTimelineRescroll,
+  DEFAULT_TIMELINE_RESCROLL_SECONDS,
+  MIN_TIMELINE_RESCROLL_SECONDS,
+  MAX_TIMELINE_RESCROLL_SECONDS,
+} from '../../hooks/queries/useTimelineRescroll';
 
 const HA_ENV_URLS_PATH = '/api/monitoring/homeassistant/env-urls';
 const SETTINGS_PATH = '/api/settings';
@@ -25,6 +32,19 @@ export function HAConfigPanel() {
   const { data: deadlineConfig, isLoading: deadlineLoading } = useTaskDeadlineEnforcement();
   const setDeadlineEnforcement = useSetTaskDeadlineEnforcement();
   const enforceTaskDeadline = !!deadlineConfig?.enforceTaskDeadline;
+
+  // ─── Re-scroll del timeline (segundos de inactividad) ─────────────────────
+  const { data: rescrollConfig, isLoading: rescrollLoading } = useTimelineRescroll();
+  const setRescroll = useSetTimelineRescroll();
+  const savedRescrollSeconds = rescrollConfig?.timelineRescrollSeconds ?? DEFAULT_TIMELINE_RESCROLL_SECONDS;
+  const [rescrollDraft, setRescrollDraft] = useState<string | null>(null);
+  const rescrollValue = rescrollDraft ?? String(savedRescrollSeconds);
+  const rescrollParsed = Number(rescrollValue);
+  const rescrollValid =
+    Number.isInteger(rescrollParsed) &&
+    rescrollParsed >= MIN_TIMELINE_RESCROLL_SECONDS &&
+    rescrollParsed <= MAX_TIMELINE_RESCROLL_SECONDS;
+  const rescrollDirty = rescrollDraft !== null && rescrollParsed !== savedRescrollSeconds;
 
   // ─── Env-suggested URLs (from server .env) ───────────────────────────────
   const [envUrls, setEnvUrls] = useState<{ internalUrl: string | null; externalUrl: string | null; token: string | null } | null>(null);
@@ -299,6 +319,54 @@ export function HAConfigPanel() {
             )}
           </button>
         </div>
+      </div>
+
+      {/* Re-scroll del timeline */}
+      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+        <div className="flex items-center gap-3 mb-4">
+          <Clock size={24} className="text-indigo-600" />
+          <div>
+            <h2 className="text-lg font-semibold text-gray-800">Re-scroll del timeline</h2>
+            <p className="text-sm text-gray-500">
+              Segundos sin tocar la pantalla antes de volver solo a la próxima actividad
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 p-4 bg-gray-50 rounded-lg">
+          <label htmlFor="timeline-rescroll-seconds" className="text-sm font-medium text-gray-800">
+            Segundos ({MIN_TIMELINE_RESCROLL_SECONDS}–{MAX_TIMELINE_RESCROLL_SECONDS})
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              id="timeline-rescroll-seconds"
+              type="number"
+              inputMode="numeric"
+              min={MIN_TIMELINE_RESCROLL_SECONDS}
+              max={MAX_TIMELINE_RESCROLL_SECONDS}
+              value={rescrollValue}
+              disabled={rescrollLoading || setRescroll.isPending}
+              onChange={(e) => setRescrollDraft(e.target.value)}
+              className="w-24 rounded-lg border border-gray-300 px-3 py-2 text-right tabular-nums disabled:opacity-50"
+            />
+            <button
+              type="button"
+              disabled={!rescrollDirty || !rescrollValid || setRescroll.isPending}
+              onClick={() => setRescroll.mutate(rescrollParsed, { onSuccess: () => setRescrollDraft(null) })}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+            >
+              {setRescroll.isPending ? <Loader2 size={14} className="animate-spin" /> : 'Guardar'}
+            </button>
+          </div>
+        </div>
+        {rescrollDraft !== null && !rescrollValid && (
+          <p role="alert" className="mt-2 text-xs text-red-600">
+            Debe ser un número entero entre {MIN_TIMELINE_RESCROLL_SECONDS} y {MAX_TIMELINE_RESCROLL_SECONDS}.
+          </p>
+        )}
+        {setRescroll.isError && (
+          <p role="alert" className="mt-2 text-xs text-red-600">No se pudo guardar. Inténtalo de nuevo.</p>
+        )}
       </div>
 
       {/* WhatsApp Scheduler Toggle */}

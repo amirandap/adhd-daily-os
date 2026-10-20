@@ -6,6 +6,7 @@ import { Celebration } from './Celebration';
 import { IconDisplay } from './IconDisplay';
 import { ConsistencyStrip } from './ConsistencyStrip';
 import { useTaskConsistency } from '../hooks/queries/useConsistency';
+import { useTimelineRescroll, DEFAULT_TIMELINE_RESCROLL_SECONDS } from '../hooks/queries/useTimelineRescroll';
 import { PurchaseToast } from './PurchaseToast';
 import { getTaskCompletionPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
 import { useTaskContext } from '../state/tasks';
@@ -224,6 +225,18 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
             Completar
           </motion.button>
         )}
+
+        {/* Próxima actividad aún bloqueada: mismo botón que cuando se habilite, apagado y con el premio */}
+        {isLocked && isNextTask && (
+          <button
+            type="button"
+            disabled
+            aria-label={`Completar ${name} — bloqueada, ganas ${coins} monedas`}
+            className="no-select tl-button-locked min-h-14 w-full cursor-not-allowed rounded-2xl bg-gray-300 text-lg font-black text-gray-500"
+          >
+            Completar +{coins} <span aria-hidden="true">🪙</span>
+          </button>
+        )}
       </div>
     </motion.div>
   );
@@ -344,11 +357,28 @@ export const TimelineView: FC = () => {
     return () => clearTimeout(timer);
   }, [taskState.loading, showCelebration, showFeedbackModal, scrollToTarget]);
 
-  // Pantalla de pared: volver al destino cada minuto aunque alguien haya movido el scroll
+  // Pantalla de pared: tras `timelineRescrollSeconds` sin interacción (config del
+  // admin, 60 s por defecto) vuelve al destino. Cualquier toque, rueda o tecla
+  // reinicia la cuenta, así que no le quita el scroll a quien está mirando.
+  const { data: rescrollConfig } = useTimelineRescroll();
+  const rescrollMs = (rescrollConfig?.timelineRescrollSeconds ?? DEFAULT_TIMELINE_RESCROLL_SECONDS) * 1000;
   useEffect(() => {
-    const interval = setInterval(scrollToTarget, 60000);
-    return () => clearInterval(interval);
-  }, [scrollToTarget]);
+    let timer = setTimeout(onIdle, rescrollMs);
+    function onIdle() {
+      scrollToTarget();
+      timer = setTimeout(onIdle, rescrollMs);
+    }
+    const onActivity = () => {
+      clearTimeout(timer);
+      timer = setTimeout(onIdle, rescrollMs);
+    };
+    const events = ['pointerdown', 'pointermove', 'wheel', 'touchstart', 'keydown'] as const;
+    events.forEach(e => window.addEventListener(e, onActivity, { passive: true }));
+    return () => {
+      clearTimeout(timer);
+      events.forEach(e => window.removeEventListener(e, onActivity));
+    };
+  }, [scrollToTarget, rescrollMs]);
 
   const handleTaskClick = (taskId: string) => {
     const task = getTaskById(taskId);
