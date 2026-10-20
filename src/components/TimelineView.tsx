@@ -27,6 +27,8 @@ import { formatTime12h } from '../utils/timeHelpers';
 const LANE_WIDTH = 448;
 const CIRCLE_CENTER = 80;
 const CONNECTOR_HEIGHT = 72;
+// Margen sobre la tarea objetivo al hacer auto-scroll
+const SCROLL_TOP_MARGIN = 16;
 
 const PathConnector: FC<{ fromLeft: boolean; done: boolean }> = ({ fromLeft, done }) => {
   const [x1, x2] = fromLeft
@@ -112,42 +114,64 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
   const consistency = consistencyEntries?.find(entry => entry.taskId === task.id);
   const extraCoins = isCompleted ? 0 : (consistency?.bonusCoins ?? 0);
   const scheduledDays = consistency?.days.filter(day => day.scheduled).length ?? 0;
-  const doneDays = consistency?.days.filter(day => day.scheduled && day.completed).length ?? 0;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index, 6) * 0.04, duration: 0.3, ease: ENTER_EASE }}
+      data-tl-card
       className={`mx-auto flex w-full max-w-md items-center gap-4 ${
         position === 'right' ? 'flex-row-reverse' : 'flex-row'
       }`}
     >
-      {/* Personaje: botón táctil de 128px (el centro coincide con el conector) */}
-      <motion.button
-        type="button"
-        disabled={!isInteractive}
-        whileTap={isInteractive ? { scale: 0.96 } : undefined}
-        transition={{ duration: 0.15, ease: ENTER_EASE }}
-        onClick={isInteractive ? onClick : undefined}
-        aria-label={`${name}. ${statusLabel}`}
-        className={`
-          relative h-32 w-32 flex-shrink-0 rounded-full border-4 border-white
-          flex items-center justify-center shadow-xl no-select timeline-interactive tl-circle
-          ${isCompleted ? 'tl-circle-done' : ''}
-          bg-gradient-to-br ${isCompleted ? 'from-gray-200 to-gray-300' : colors.bg}
-          ${isNextTask && !isCompleted ? 'ring-4 ring-amber-300 task-available-pulse' : ''}
-          ${isInteractive ? 'cursor-pointer' : 'cursor-default'}
-          ${isLocked && !isNextTask ? 'grayscale opacity-70' : ''}
-        `}
-      >
-        <IconDisplay icon={task.emoji || colors.emoji} size={64} />
-        {isCompleted && (
-          <span className="absolute -right-1 -top-1 flex h-10 w-10 items-center justify-center rounded-full border-4 border-white bg-green-500 text-xl font-black text-white shadow-lg">
-            ✓
+      {/* Columna del personaje: hora de inicio arriba, círculo de 128px (su centro coincide con el conector) y hora de fin abajo */}
+      <div className="flex w-32 flex-shrink-0 flex-col items-center gap-2">
+        {task.startTime && (
+          <span
+            aria-label={`Empieza a las ${hhmm(task.startTime)}`}
+            className={`tl-time-badge flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm font-extrabold tabular-nums shadow-md ring-1 ring-black/5 ${
+              isNextTask && !isCompleted ? 'tl-meta-now text-orange-600' : 'text-indigo-700'
+            }`}
+          >
+            {isLocked && <span aria-hidden="true">🔒</span>}
+            {hhmm(task.startTime)}
           </span>
         )}
-      </motion.button>
+        <motion.button
+          type="button"
+          disabled={!isInteractive}
+          whileTap={isInteractive ? { scale: 0.96 } : undefined}
+          transition={{ duration: 0.15, ease: ENTER_EASE }}
+          onClick={isInteractive ? onClick : undefined}
+          aria-label={`${name}. ${statusLabel}`}
+          className={`
+            relative h-32 w-32 flex-shrink-0 rounded-full border-4 border-white
+            flex items-center justify-center shadow-xl no-select timeline-interactive tl-circle
+            ${isCompleted ? 'tl-circle-done' : ''}
+            bg-gradient-to-br ${isCompleted ? 'from-gray-200 to-gray-300' : colors.bg}
+            ${isNextTask && !isCompleted ? 'ring-4 ring-amber-300 task-available-pulse' : ''}
+            ${isInteractive ? 'cursor-pointer' : 'cursor-default'}
+            ${isLocked && !isNextTask ? 'grayscale opacity-70' : ''}
+          `}
+        >
+          <IconDisplay icon={task.emoji || colors.emoji} size={64} />
+          {isCompleted && (
+            <span className="absolute -right-1 -top-1 flex h-10 w-10 items-center justify-center rounded-full border-4 border-white bg-green-500 text-xl font-black text-white shadow-lg">
+              ✓
+            </span>
+          )}
+        </motion.button>
+        {task.endTime && (
+          <span
+            aria-label={`Termina a las ${hhmm(task.endTime)}`}
+            className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"
+          >
+            <span aria-hidden="true">🏁</span>
+            {hhmm(task.endTime)}
+          </span>
+        )}
+      </div>
 
       {/* Etiqueta: nombre, horario, estado y acción en una sola tarjeta */}
       <div
@@ -161,84 +185,55 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
               : 'border-white bg-white'
         }`}
       >
-        {/* Hora de inicio: burbuja flotante */}
-        {task.startTime && (
-          <span
-            aria-label={`Empieza a las ${hhmm(task.startTime)}`}
-            className={`tl-time-badge self-start flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm font-extrabold tabular-nums shadow-md ring-1 ring-black/5 ${
-              isNextTask && !isCompleted ? 'tl-meta-now text-orange-600' : 'text-indigo-700'
-            }`}
-          >
-            {isLocked && <span aria-hidden="true">🔒</span>}
-            {hhmm(task.startTime)}
-          </span>
-        )}
-
         <p className={`tl-title text-lg font-extrabold leading-snug ${isCompleted ? 'tl-title-done text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
           {name}
           <span className="sr-only"> — {statusLabel}</span>
         </p>
 
+        {/* Constancia: la fila grande de la tarjeta; el 🔥 con el extra que paga hoy ese ritmo */}
         {consistency && scheduledDays > 0 && (
           <div className="flex items-center justify-between gap-2">
-            <ConsistencyStrip days={consistency.days} taskName={name} hideUnscheduled showWeekdays />
-            <div className="flex items-center gap-1.5">
-              <span className="tl-meta text-xs font-semibold tabular-nums text-gray-600">{doneDays}/{scheduledDays}</span>
-              {extraCoins > 0 && (
-                <span
-                  aria-label={`Bono por constancia: ${extraCoins} monedas extra`}
-                  className="rounded-lg border border-orange-300 bg-orange-100 px-1.5 py-0.5 text-xs font-black tabular-nums text-orange-800"
-                >
-                  <span aria-hidden="true">🔥</span> +{extraCoins}
-                </span>
-              )}
-            </div>
+            <ConsistencyStrip days={consistency.days} taskName={name} size="lg" hideUnscheduled showWeekdays />
+            {extraCoins > 0 && (
+              <span
+                aria-label={`Bono por constancia: ${extraCoins} monedas extra`}
+                className="tl-fire flex flex-shrink-0 flex-col items-center leading-none"
+              >
+                <span aria-hidden="true" className="text-3xl">🔥</span>
+                <span className="mt-0.5 text-base font-black tabular-nums text-orange-600">+{extraCoins}</span>
+              </span>
+            )}
           </div>
         )}
 
-        {/* Burbuja inferior: hora de fin y botón con el premio. El botón no desaparece al completar. */}
-        <div
-          className={`tl-reward-bubble flex items-center gap-3 rounded-full bg-white p-1.5 shadow-lg ring-1 ring-black/5 ${
-            task.endTime ? 'justify-between pl-4' : 'justify-end'
-          }`}
-        >
-          {task.endTime && (
-            <span
-              aria-label={`Termina a las ${hhmm(task.endTime)}`}
-              className="tl-meta flex-shrink-0 text-sm font-extrabold tabular-nums text-indigo-700"
-            >
-              <span aria-hidden="true">🏁</span> {hhmm(task.endTime)}
-            </span>
-          )}
-
-          {isInteractive ? (
-            <motion.button
-              type="button"
-              aria-label={`Completar ${name} y ganar ${coins} monedas`}
-              whileTap={{ scale: 0.96 }}
-              transition={{ duration: 0.15, ease: ENTER_EASE }}
-              onClick={onClick}
-              className="start-button-gradient no-select timeline-interactive flex min-h-11 min-w-24 cursor-pointer items-center justify-center gap-1 rounded-full px-5 text-lg font-black tabular-nums text-white shadow-md"
-            >
-              +{coins} <span aria-hidden="true">🪙</span>
-            </motion.button>
-          ) : (
-            <button
-              type="button"
-              disabled
-              aria-label={
-                isCompleted
-                  ? `Ganaste ${coins} monedas`
-                  : `Ganas ${coins} monedas${task.startTime ? ` a partir de las ${hhmm(task.startTime)}` : ''}`
-              }
-              className={`no-select flex min-h-11 min-w-24 cursor-default items-center justify-center gap-1 rounded-full px-5 text-lg font-black tabular-nums ${
-                isCompleted ? 'tl-button-earned bg-emerald-100 text-emerald-700' : 'tl-button-locked bg-gray-200 text-gray-500'
-              }`}
-            >
-              +{coins} <span aria-hidden="true">🪙</span>
-            </button>
-          )}
-        </div>
+        {/* Botón con el premio: no desaparece al completar */}
+        {isInteractive ? (
+          <motion.button
+            type="button"
+            aria-label={`Completar ${name} y ganar ${coins} monedas`}
+            whileTap={{ scale: 0.97 }}
+            transition={{ duration: 0.15, ease: ENTER_EASE }}
+            onClick={onClick}
+            className="start-button-gradient no-select timeline-interactive flex min-h-12 w-full cursor-pointer items-center justify-center gap-1 rounded-2xl text-lg font-black tabular-nums text-white shadow-md"
+          >
+            +{coins} <span aria-hidden="true">🪙</span>
+          </motion.button>
+        ) : (
+          <button
+            type="button"
+            disabled
+            aria-label={
+              isCompleted
+                ? `Ganaste ${coins} monedas`
+                : `Ganas ${coins} monedas${task.startTime ? ` a partir de las ${hhmm(task.startTime)}` : ''}`
+            }
+            className={`no-select flex min-h-12 w-full cursor-default items-center justify-center gap-1 rounded-2xl text-lg font-black tabular-nums ${
+              isCompleted ? 'tl-button-earned bg-emerald-100 text-emerald-700' : 'tl-button-locked bg-gray-200 text-gray-500'
+            }`}
+          >
+            +{coins} <span aria-hidden="true">🪙</span>
+          </button>
+        )}
       </div>
     </motion.div>
   );
@@ -329,25 +324,28 @@ export const TimelineView: FC = () => {
     return nextTask;
   }, [scheduledTasks, now]);
 
-  // Destino del auto-scroll: la primera tarea que falta por completar; si ya
-  // están todas, la última de la ruta.
-  const scrollTargetId = useMemo(
-    () => (scheduledTasks.find(task => !task.completed) ?? scheduledTasks[scheduledTasks.length - 1])?.id,
-    [scheduledTasks]
-  );
+  // Destino del auto-scroll: la última tarea completada, para que debajo se vea
+  // lo que sigue (la tienda del hueco o la próxima tarea por completar). Sin
+  // ninguna completada, la primera pendiente; con todas hechas, la última.
+  const scrollTargetId = useMemo(() => {
+    const firstPending = scheduledTasks.findIndex(task => !task.completed);
+    if (firstPending === -1) return scheduledTasks[scheduledTasks.length - 1]?.id;
+    const lastCompleted = scheduledTasks.slice(0, firstPending).reverse().find(task => task.completed);
+    return (lastCompleted ?? scheduledTasks[firstPending]).id;
+  }, [scheduledTasks]);
 
   // Se desplaza el contenedor (no scrollIntoView): dentro de un iframe,
-  // scrollIntoView también mueve la página padre.
+  // scrollIntoView también mueve la página padre. Alinea arriba la tarjeta de la
+  // tarea (sin el hueco de tienda que la precede) para dejar espacio a lo siguiente.
   const scrollToTarget = useCallback(() => {
     const container = timelineContainerRef.current;
-    const element = scrollTargetId ? taskRefs.current[scrollTargetId] : null;
-    if (!container || !element) return;
+    const card = scrollTargetId
+      ? taskRefs.current[scrollTargetId]?.querySelector<HTMLElement>('[data-tl-card]')
+      : null;
+    if (!container || !card) return;
     const offsetInContainer =
-      element.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
-    container.scrollTo({
-      top: Math.max(0, offsetInContainer - (container.clientHeight - element.offsetHeight) / 2),
-      behavior: 'smooth',
-    });
+      card.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+    container.scrollTo({ top: Math.max(0, offsetInContainer - SCROLL_TOP_MARGIN), behavior: 'smooth' });
   }, [scrollTargetId]);
 
   // Carga inicial, cambio de destino (al completar una tarea o cambiar el día)

@@ -222,15 +222,17 @@ html.tl-embed-page #root {
 .timeline-embed .tl-status-now {
   color: #fdba74;
 }
-/* Burbujas de hora y de premio: vidrio en vez de blanco con sombra */
-.timeline-embed .tl-time-badge,
-.timeline-embed .tl-reward-bubble {
+/* Burbujas de hora: vidrio en vez de blanco con sombra */
+.timeline-embed .tl-time-badge {
   background: var(--tl-glass-strong);
   border: 1px solid var(--tl-border);
   box-shadow: none;
 }
 .timeline-embed .tl-time-badge:not(.tl-meta-now) {
   color: var(--tl-text);
+}
+.timeline-embed .tl-fire span:last-child {
+  color: #fdba74;
 }
 .timeline-embed .tl-button-locked {
   background: rgba(255, 255, 255, 0.1);
