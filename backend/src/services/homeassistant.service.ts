@@ -27,6 +27,18 @@ interface HomeAssistantEndpoint {
 
 export type HaNetworkMode = 'internal' | 'external' | 'auto';
 
+/** Timeout por defecto de una petición a Home Assistant. */
+export const HA_REQUEST_TIMEOUT_MS = 3000;
+
+/**
+ * Timeout de la llamada bloqueante a un script: Home Assistant no responde
+ * hasta que el script termina, y los scripts de premios tienen delays (~10 s).
+ */
+export const HA_SCRIPT_TIMEOUT_MS = 30000;
+
+const SCRIPT_TURN_ON_SERVICE = 'script.turn_on';
+const SCRIPT_ENTITY_PATTERN = /^script\.([a-z0-9_]+)$/;
+
 export class HomeAssistantService {
   /** Read ha_network_mode from DB. Falls back to 'auto' on any error. */
   static async getNetworkMode(): Promise<HaNetworkMode> {
@@ -115,7 +127,7 @@ export class HomeAssistantService {
             'Authorization': `Bearer ${endpoint.token}`,
             'Content-Type': 'application/json'
           },
-          signal: AbortSignal.timeout(3000),
+          signal: AbortSignal.timeout(HA_REQUEST_TIMEOUT_MS),
         });
 
         results.push({
@@ -146,7 +158,8 @@ export class HomeAssistantService {
 
   private static async requestWithFallback(
     path: string,
-    init: RequestInit
+    init: RequestInit,
+    timeoutMs: number = HA_REQUEST_TIMEOUT_MS
   ): Promise<Response> {
     const endpoints = await this.getConfiguredEndpoints();
 
@@ -165,7 +178,7 @@ export class HomeAssistantService {
             'Content-Type': 'application/json',
             ...(init.headers || {})
           },
-          signal: AbortSignal.timeout(3000),
+          signal: AbortSignal.timeout(timeoutMs),
         });
 
         if (response.ok) {
@@ -278,7 +291,13 @@ export class HomeAssistantService {
   }
 
   /**
-   * Llama a un servicio de Home Assistant
+   * Llama a un servicio de Home Assistant.
+   *
+   * `script.turn_on` responde 200 apenas el script ARRANCA, así que un script
+   * que falla a mitad de camino quedaba reportado como ejecutado. Para una
+   * entidad `script.<object_id>` se llama al script como servicio propio
+   * (`/api/services/script/<object_id>`), que bloquea hasta que termina y
+   * devuelve no-2xx si un paso falla.
    */
   private static async callService(
     service: string,
@@ -291,14 +310,25 @@ export class HomeAssistantService {
       if (!domain || !serviceName) {
         throw new Error(`Formato de servicio inválido: ${service}`);
       }
-      
-      const response = await this.requestWithFallback(`/api/services/${domain}/${serviceName}`, {
-        method: 'POST',
-        body: JSON.stringify({
-          entity_id: entityId,
-          ...data,
-        }),
-      });
+
+      const scriptObjectId = service === SCRIPT_TURN_ON_SERVICE
+        ? SCRIPT_ENTITY_PATTERN.exec(entityId)?.[1]
+        : undefined;
+
+      const response = scriptObjectId
+        ? await this.requestWithFallback(`/api/services/script/${scriptObjectId}`, {
+            method: 'POST',
+            // script.turn_on recibe las variables bajo `variables`; el script
+            // llamado como servicio las recibe directo en el body.
+            body: JSON.stringify(data?.variables ?? data ?? {}),
+          }, HA_SCRIPT_TIMEOUT_MS)
+        : await this.requestWithFallback(`/api/services/${domain}/${serviceName}`, {
+            method: 'POST',
+            body: JSON.stringify({
+              entity_id: entityId,
+              ...data,
+            }),
+          });
 
       if (!response.ok) {
         throw new Error(`Error llamando servicio: ${response.statusText}`);
@@ -307,7 +337,7 @@ export class HomeAssistantService {
       console.log(`✅ Servicio ${service} ejecutado en ${entityId}`);
       return true;
     } catch (error) {
-      console.error(`❌ Error llamando servicio ${service}:`, error);
+      console.error(`❌ Error llamando servicio ${service} en ${entityId}:`, error);
       return false;
     }
   }

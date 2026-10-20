@@ -7,7 +7,11 @@ import { ApiService } from '../../core/services/api.service';
 import { queryKeys } from '../../config/queryClient';
 import { Logger } from '../../utils/logger';
 import { executeHAAction, getHAConfig, type HAAction } from '../../services/homeassistant.browser';
+import { mutationErrorToast } from '../../services/mutationErrorToast.service';
 import type { UserStats, Reward } from '../../models';
+
+const MANUAL_ACTIVATION_MESSAGE =
+  '⚠️ El premio se canjeó, pero no se pudo activar solo. Pídele a papá o mamá que lo active.';
 
 /**
  * Hook para redimir una recompensa con optimistic update
@@ -79,6 +83,9 @@ export function useRedeemReward() {
         ha?.requiresManualActivation === true || data?.homeAssistantDeferredToBrowser === true;
       const backendHAFailed =
         ha?.executed === false || data?.homeAssistantActionExecuted === false;
+      // Las monedas ya se cobraron: si el navegador tampoco logra activar el
+      // premio, hay que avisar para que alguien lo active a mano.
+      const requiresManualActivation = ha?.requiresManualActivation === true;
       const haConfig = getHAConfig();
       if (backendDeferred || backendHAFailed || haConfig.enabled) {
         const rewards = queryClient.getQueryData<Reward[]>(queryKeys.rewards);
@@ -92,7 +99,12 @@ export function useRedeemReward() {
               ? `🏠 HA browser ejecutada para ${reward.name}`
               : `⚠️  HA browser falló para ${reward.name} (no bloquea)`
             );
+            if (!ok && requiresManualActivation) {
+              mutationErrorToast.notify(MANUAL_ACTIVATION_MESSAGE);
+            }
           });
+        } else if (requiresManualActivation) {
+          mutationErrorToast.notify(MANUAL_ACTIVATION_MESSAGE);
         }
       }
     },
