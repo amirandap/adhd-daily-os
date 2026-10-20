@@ -23,6 +23,8 @@ import { computeGapsBefore } from '../utils/timelineGaps';
 const LANE_WIDTH = 448;
 const CIRCLE_CENTER = 80;
 const CONNECTOR_HEIGHT = 72;
+// Margen sobre la tarea objetivo al hacer auto-scroll
+const SCROLL_TOP_MARGIN = 16;
 
 const PathConnector: FC<{ fromLeft: boolean; done: boolean }> = ({ fromLeft, done }) => {
   const [x1, x2] = fromLeft
@@ -115,6 +117,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index, 6) * 0.04, duration: 0.3, ease: ENTER_EASE }}
+      data-tl-card
       className={`mx-auto flex w-full max-w-md items-center gap-4 ${
         position === 'right' ? 'flex-row-reverse' : 'flex-row'
       }`}
@@ -169,11 +172,13 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
         )}
 
         <div className="flex items-center justify-between gap-2">
-          <span aria-label={`${task.coins || 0} de 3 estrellas`} className="flex gap-0.5 text-base">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <span key={i} aria-hidden="true" className={i < (task.coins || 0) ? 'opacity-100' : 'opacity-25'}>⭐</span>
-            ))}
-          </span>
+          {!isInteractive && (
+            <span aria-label={`${task.coins || 0} de 3 estrellas`} className="flex gap-0.5 text-base">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <span key={i} aria-hidden="true" className={i < (task.coins || 0) ? 'opacity-100' : 'opacity-25'}>⭐</span>
+              ))}
+            </span>
+          )}
           {isCompleted && <span className="tl-status tl-status-done text-sm font-bold text-green-700">Listo</span>}
           {isLocked && <span className="tl-status tl-status-locked text-sm font-bold text-gray-600">🔒 {task.startTime ? `A las ${hhmm(task.startTime)}` : 'Bloqueada'}</span>}
           {isNextTask && !isCompleted && isAvailable && <span className="tl-status tl-status-now text-sm font-bold text-orange-700">Ahora</span>}
@@ -182,13 +187,16 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
         {isInteractive && (
           <motion.button
             type="button"
-            aria-label={`Empezar ${name}`}
+            aria-label={`Empezar ${name}, ${task.coins || 0} estrellas`}
             whileTap={{ scale: 0.97 }}
             transition={{ duration: 0.15, ease: ENTER_EASE }}
             onClick={onClick}
-            className="start-button-gradient no-select timeline-interactive min-h-14 w-full cursor-pointer rounded-2xl text-lg font-black text-white shadow-md"
+            className="start-button-gradient no-select timeline-interactive flex min-h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl text-lg font-black text-white shadow-md"
           >
             ¡Empezar!
+            <span aria-hidden="true" className="text-base">
+              {Array.from({ length: task.coins || 0 }).map(() => '⭐').join('')}
+            </span>
           </motion.button>
         )}
       </div>
@@ -281,25 +289,28 @@ export const TimelineView: FC = () => {
     return nextTask;
   }, [scheduledTasks, now]);
 
-  // Destino del auto-scroll: la primera tarea que falta por completar; si ya
-  // están todas, la última de la ruta.
-  const scrollTargetId = useMemo(
-    () => (scheduledTasks.find(task => !task.completed) ?? scheduledTasks[scheduledTasks.length - 1])?.id,
-    [scheduledTasks]
-  );
+  // Destino del auto-scroll: la última tarea completada, para que debajo se vea
+  // lo que sigue (la tienda del hueco o la próxima tarea por completar). Sin
+  // ninguna completada, la primera pendiente; con todas hechas, la última.
+  const scrollTargetId = useMemo(() => {
+    const firstPending = scheduledTasks.findIndex(task => !task.completed);
+    if (firstPending === -1) return scheduledTasks[scheduledTasks.length - 1]?.id;
+    const lastCompleted = scheduledTasks.slice(0, firstPending).reverse().find(task => task.completed);
+    return (lastCompleted ?? scheduledTasks[firstPending]).id;
+  }, [scheduledTasks]);
 
   // Se desplaza el contenedor (no scrollIntoView): dentro de un iframe,
-  // scrollIntoView también mueve la página padre.
+  // scrollIntoView también mueve la página padre. Alinea arriba la tarjeta de la
+  // tarea (sin el hueco de tienda que la precede) para dejar espacio a lo siguiente.
   const scrollToTarget = useCallback(() => {
     const container = timelineContainerRef.current;
-    const element = scrollTargetId ? taskRefs.current[scrollTargetId] : null;
-    if (!container || !element) return;
+    const card = scrollTargetId
+      ? taskRefs.current[scrollTargetId]?.querySelector<HTMLElement>('[data-tl-card]')
+      : null;
+    if (!container || !card) return;
     const offsetInContainer =
-      element.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
-    container.scrollTo({
-      top: Math.max(0, offsetInContainer - (container.clientHeight - element.offsetHeight) / 2),
-      behavior: 'smooth',
-    });
+      card.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+    container.scrollTo({ top: Math.max(0, offsetInContainer - SCROLL_TOP_MARGIN), behavior: 'smooth' });
   }, [scrollTargetId]);
 
   // Carga inicial, cambio de destino (al completar una tarea o cambiar el día)
