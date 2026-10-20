@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTasks, useRewards, useRewardCategories, useTaskCategories } from '../hooks/reactQuery';
 import { ProfileSwitcherButton } from './profile-switcher';
 import { AccessTab } from './admin/AccessTab';
@@ -10,14 +10,26 @@ import { TasksAdminSection } from './admin/TasksAdminSection';
 import { RewardsAdminSection } from './admin/RewardsAdminSection';
 import { CategoriesAdminSection } from './admin/CategoriesAdminSection';
 import { RoutineScheduleEditor } from './admin/RoutineScheduleEditor';
+import { DEFAULT_ADMIN_TAB, type AdminTab, type TasksView } from './admin/adminTabs';
 
 interface AdminPanelProps {
   onClose?: () => void;
+  /** Tab controlada desde la URL (/admin/:tab). Sin ella, el panel lleva su propio estado. */
+  tab?: AdminTab;
+  onTabChange?: (tab: AdminTab) => void;
+  /** Vista de la tab Tareas controlada desde la URL (/admin/tareas/:view). */
+  tasksView?: TasksView;
+  onTasksViewChange?: (view: TasksView) => void;
 }
 
-const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
-  const [activeTab, setActiveTab] = useState<'tasks' | 'rewards' | 'categories' | 'schedule' | 'config' | 'history' | 'castigos' | 'access' | 'consistency'>('tasks');
-  const [scheduleOpened, setScheduleOpened] = useState(false);
+const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, tab, onTabChange, tasksView, onTasksViewChange }) => {
+  const [localTab, setLocalTab] = useState<AdminTab>(DEFAULT_ADMIN_TAB);
+  const activeTab = tab ?? localTab;
+  const setActiveTab = (next: AdminTab) => (onTabChange ? onTabChange(next) : setLocalTab(next));
+  const [scheduleOpened, setScheduleOpened] = useState(activeTab === 'schedule');
+  useEffect(() => {
+    if (activeTab === 'schedule') setScheduleOpened(true);
+  }, [activeTab]);
 
   // ─── React Query: single source of truth ────────────────────────────
   const { data: tasks = [], isLoading: loadingTasks } = useTasks();
@@ -39,33 +51,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
 
   return (
     <div className="h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex flex-col overflow-hidden">
-      {/* Header */}
-      <div className="bg-white shadow-md px-6 py-4 flex-shrink-0">
-        <div className="max-w-7xl mx-auto flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800">⚙️ Panel de Administración</h1>
-            <p className="text-sm text-gray-600">Gestiona la rutina, sus horarios y recompensas</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <ProfileSwitcherButton />
-            {onClose && (
-              <button
-                onClick={onClose}
-                className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
-              >
-                Volver
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="bg-white border-b border-gray-200 flex-shrink-0">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="flex gap-4 overflow-x-auto whitespace-nowrap">
+      {/* Tabs: son la cabecera del panel; perfil y Volver van a la derecha */}
+      <div className="bg-white shadow-sm border-b border-gray-200 flex-shrink-0">
+        <div className="max-w-7xl mx-auto px-6 flex items-center justify-between gap-4">
+          <div className="flex gap-4 overflow-x-auto whitespace-nowrap min-w-0" role="tablist" aria-label="Panel de administración">
             <button
-              onClick={() => { setScheduleOpened(true); setActiveTab('schedule'); }}
+              onClick={() => setActiveTab('schedule')}
               className={`px-4 py-3 font-medium border-b-2 transition-colors ${
                 activeTab === 'schedule'
                   ? 'border-indigo-600 text-indigo-600'
@@ -155,6 +146,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
               🔐 Accesos
             </button>
           </div>
+          <div className="flex items-center gap-3 flex-shrink-0">
+            <ProfileSwitcherButton />
+            {onClose && (
+              <button
+                onClick={onClose}
+                className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
+              >
+                Volver
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -170,7 +172,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
               on mount (Historial, Accesos) and shouldn't do so eagerly, or
               have no filter state worth persisting. */}
           {/* TAREAS TAB */}
-          <div hidden={activeTab !== 'tasks'}><TasksAdminSection /></div>
+          <div hidden={activeTab !== 'tasks'}><TasksAdminSection view={tasksView} onViewChange={onTasksViewChange} /></div>
 
           {/* RECOMPENSAS TAB */}
           <div hidden={activeTab !== 'rewards'}><RewardsAdminSection /></div>

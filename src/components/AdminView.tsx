@@ -1,31 +1,44 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useEffect } from 'react';
 import AdminPanel from './AdminPanel';
+import {
+  ADMIN_TAB_SLUGS, DEFAULT_ADMIN_TAB, DEFAULT_TASKS_VIEW, TASKS_VIEW_SLUGS,
+  tabFromSlug, tasksViewFromSlug, type AdminTab, type TasksView,
+} from './admin/adminTabs';
 
 /**
  * AdminView — routed wrapper for the AdminPanel CRUD UI.
  *
- * Accessible at:
- *   /admin         → default (tasks tab)
- *   /admin/tasks   → tasks tab
- *   /admin/rewards → rewards tab
- *   /admin/categories → categories tab
+ * Accessible at /admin (tareas por defecto) y /admin/<horario|tareas|recompensas|
+ * categorias|configuracion|historial|constancia|castigos|accesos>, y
+ * /admin/tareas/<lista|agenda> para la vista de tareas.
  */
 export function AdminView() {
   const navigate = useNavigate();
-  const { tab } = useParams<{ tab?: string }>();
+  const { tab: slug, view, sub } = useParams<{ tab?: string; view?: string; sub?: string }>();
+  const viewSlug = [view, sub].filter(Boolean).join('/');
+  const tab = tabFromSlug(slug);
+  const tasksView = tasksViewFromSlug(viewSlug);
 
-  // Validate tab parameter (only used for future deep-linking)
+  // Slug desconocido → volver a /admin; vista solo existe en Tareas
   useEffect(() => {
-    const validTabs = ['tasks', 'rewards', 'categories', 'castigos', 'history'];
-    if (tab && !validTabs.includes(tab)) {
-      navigate('/admin', { replace: true });
+    if (slug && !tab) navigate('/admin', { replace: true });
+    else if (viewSlug && (tab !== 'tasks' || !tasksView)) {
+      navigate(`/admin/${slug}`, { replace: true });
     }
-  }, [tab, navigate]);
+  }, [slug, viewSlug, tab, tasksView, navigate]);
+
+  const handleTabChange = (next: AdminTab) => navigate(`/admin/${ADMIN_TAB_SLUGS[next]}`);
+  const handleTasksViewChange = (next: TasksView) =>
+    navigate(`/admin/${ADMIN_TAB_SLUGS.tasks}/${TASKS_VIEW_SLUGS[next]}`);
 
   return (
     <div data-section="admin-view" className="h-screen flex flex-col">
       <AdminPanel
+        tab={tab ?? DEFAULT_ADMIN_TAB}
+        onTabChange={handleTabChange}
+        tasksView={tasksView ?? DEFAULT_TASKS_VIEW}
+        onTasksViewChange={handleTasksViewChange}
         onClose={() => navigate('/')}
       />
     </div>
