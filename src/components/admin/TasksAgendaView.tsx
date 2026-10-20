@@ -1,12 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import FullCalendar from '@fullcalendar/react';
 import timeGridPlugin from '@fullcalendar/timegrid';
-import interactionPlugin from '@fullcalendar/interaction';
-import type { EventDropArg } from '@fullcalendar/core';
-import type { EventResizeDoneArg } from '@fullcalendar/interaction';
+import interactionPlugin, { Draggable } from '@fullcalendar/interaction';
+import type { EventContentArg, EventDropArg } from '@fullcalendar/core';
+import type { EventReceiveArg, EventResizeDoneArg } from '@fullcalendar/interaction';
 import type { Task } from '../../models/interfaces';
 import { useRewardCategories } from '../../hooks/reactQuery';
 import { useRoutine } from '../../hooks/queries/useRoutine';
+import { IconDisplay } from '../IconDisplay';
+import './TasksAgendaView.css';
 
 interface TasksAgendaViewProps {
   tasks: Task[];
@@ -17,6 +19,8 @@ interface TasksAgendaViewProps {
 // Fecha ancla: la agenda es un día genérico, solo importan las horas.
 const ANCHOR_DATE = '2000-01-03';
 const DEFAULT_TASK_MINUTES = 20;
+/** Con el dedo: mantener pulsado este tiempo antes de mover/estirar (FullCalendar usa 1000 ms por defecto). */
+const TOUCH_HOLD_MS = 250;
 const TIME_FORMAT_12H = { hour: 'numeric', minute: '2-digit', hour12: true, meridiem: 'short' } as const;
 
 const SHOP_COLOR = '#059669';
@@ -32,7 +36,24 @@ const formatTime = (date: Date) =>
 /** Agenda de un día: arrastra una tarea para cambiar su hora, o estira el borde para cambiar su duración. */
 export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaViewProps) {
   const scheduled = useMemo(() => tasks.filter(task => task.startTime), [tasks]);
-  const unscheduledCount = tasks.length - scheduled.length;
+  const unscheduled = useMemo(() => tasks.filter(task => !task.startTime), [tasks]);
+
+  // Las tareas sin hora son burbujas arrastrables: al soltarlas en el calendario
+  // reciben su hora de inicio (la duración por defecto la pone `eventReceive`).
+  const bubblesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const container = bubblesRef.current;
+    if (!container) return;
+    const draggable = new Draggable(container, {
+      itemSelector: '[data-task-id]',
+      eventData: el => ({
+        id: el.dataset.taskId,
+        title: el.dataset.taskTitle,
+        duration: { minutes: DEFAULT_TASK_MINUTES },
+      }),
+    });
+    return () => draggable.destroy();
+  }, []);
 
   // Momentos de tienda del Horario: la categoría de los premios es la misma
   // (time_slot) que se elige en cada "Momento de tienda" de /admin/horario.
@@ -49,7 +70,9 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
       const end = task.endTime ? toIso(task.endTime) : undefined;
       return {
         id: task.id,
-        title: `${task.emoji} ${task.name}`,
+        title: task.name,
+        // `emoji` puede ser un emoji o la ruta de un SVG (/icons/…): lo resuelve IconDisplay.
+        extendedProps: { icon: task.emoji },
         start: toIso(task.startTime!),
         end,
         // Sin hora final FullCalendar usa su duración por defecto; la dejamos explícita.
@@ -89,13 +112,66 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
     }
   };
 
+  const renderEvent = (arg: EventContentArg) => {
+    const icon = arg.event.extendedProps.icon as string | undefined;
+    return (
+      <div className="fc-event-main-frame">
+        {arg.timeText && <div className="fc-event-time">{arg.timeText}</div>}
+        <div className="fc-event-title-container">
+          <div className="fc-event-title fc-sticky flex items-center gap-1">
+            {icon && <IconDisplay icon={icon} size={16} />}
+            <span>{arg.event.title}</span>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const receive = async (info: EventReceiveArg) => {
+    const { event } = info;
+    const start = event.start;
+    // La fila real vuelve por `tasks` cuando se guarda; el evento temporal sobra.
+    event.remove();
+    if (!start) return;
+    const end = new Date(start.getTime() + DEFAULT_TASK_MINUTES * 60_000);
+    if (end.getDate() !== start.getDate()) return; // no cruzar medianoche
+    try {
+      await onTimeChange(event.id, formatTime(start), formatTime(end));
+    } catch {
+      // si falla, la tarea sigue como burbuja y se puede volver a soltar
+    }
+  };
+
   return (
-    <div className="bg-white rounded-lg border border-gray-200 p-2">
-      {unscheduledCount > 0 && (
-        <p className="text-xs text-gray-500 px-2 pb-2">
-          {unscheduledCount} tarea{unscheduledCount === 1 ? '' : 's'} sin hora no aparece{unscheduledCount === 1 ? '' : 'n'} aquí; asígnales una hora desde la lista.
-        </p>
-      )}
+    <div className="tasks-agenda bg-white rounded-lg border border-gray-200 p-2">
+      <div ref={bubblesRef} className="px-2 pb-2">
+        {unscheduled.length > 0 && (
+          <>
+            <p className="pb-1.5 text-xs text-gray-500">
+              Sin hora · arrastra una al calendario para asignarla (clic para editar)
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {unscheduled.map(task => (
+                <div
+                  key={task.id}
+                  data-task-id={task.id}
+                  data-task-title={task.name}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onSelect(task)}
+                  onKeyDown={event => event.key === 'Enter' && onSelect(task)}
+                  className="cursor-grab select-none rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-sm font-medium text-indigo-900 hover:bg-indigo-100 active:cursor-grabbing"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <IconDisplay icon={task.emoji} size={16} />
+                    {task.name}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
       {shopBlocks.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 px-2 pb-2 text-xs text-gray-500">
           <span>🏪 Tienda del Horario (se edita en Horario) · día:</span>
@@ -121,6 +197,8 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
         headerToolbar={false}
         allDaySlot={false}
         editable
+        droppable
+        eventReceive={receive}
         slotEventOverlap={false}
         eventDurationEditable
         eventStartEditable
@@ -135,6 +213,9 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
         slotLabelFormat={TIME_FORMAT_12H}
         eventTimeFormat={TIME_FORMAT_12H}
         eventResizableFromStart
+        eventLongPressDelay={TOUCH_HOLD_MS}
+        longPressDelay={TOUCH_HOLD_MS}
+        eventContent={renderEvent}
         events={events}
         eventDrop={save}
         eventResize={save}
