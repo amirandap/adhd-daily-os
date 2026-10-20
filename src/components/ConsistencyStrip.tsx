@@ -15,6 +15,8 @@ interface ConsistencyStripProps {
   hideUnscheduled?: boolean;
   /** Pone la inicial del día debajo de cada punto, para saber de qué día es cada marca. */
   showWeekdays?: boolean;
+  /** Monedas extra que paga completar hoy: dibuja el círculo de hoy en llamas con el monto adentro. */
+  todayBonus?: number;
 }
 
 const DAY_INITIALS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
@@ -40,7 +42,7 @@ const SIZES = {
  * con `hideUnscheduled`): no cuentan ni a favor ni en contra. Un día programado
  * que ya pasó sin completarse se marca en rojo.
  */
-export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled = false, showWeekdays = false }: ConsistencyStripProps) {
+export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled = false, showWeekdays = false, todayBonus = 0 }: ConsistencyStripProps) {
   const hechos = days.filter(d => d.scheduled && d.completed).length;
   const tocaban = days.filter(d => d.scheduled).length;
   const s = SIZES[size];
@@ -48,13 +50,14 @@ export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled 
   // Fecha local YYYY-MM-DD: un día sin completar solo cuenta como fallado si ya pasó.
   const hoy = new Date().toLocaleDateString('en-CA');
 
-  const resumen = taskName
+  const base = taskName
     ? `${taskName}: ${hechos} de ${tocaban} días`
     : `${hechos} de ${tocaban} días`;
+  const resumen = todayBonus > 0 ? `${base}. Si lo completas hoy ganas ${todayBonus} monedas extra` : base;
 
   return (
     <div
-      className={`flex ${showWeekdays ? 'items-start' : 'items-center'} ${s.gap}`}
+      className={`flex ${showWeekdays ? 'items-end' : 'items-center'} ${s.gap} ${todayBonus > 0 && showWeekdays ? 'pt-3' : ''}`}
       role="img"
       aria-label={resumen}
       title={resumen}
@@ -83,11 +86,30 @@ export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled 
           ? ''
           : day.completed ? '✓' : fallado ? '✕' : showWeekdays ? '' : inicial;
 
-        const dot = (
+        // Hoy es más grande (su ring y su estado son lo primero que se busca); con
+        // bono pendiente, además va en llamas con el monto adentro.
+        const grande = showWeekdays && esHoy && size === 'lg';
+        const enLlamas = grande && !day.completed && todayBonus > 0;
+        const dotSize = grande ? 'w-10 h-10' : s.dot;
+        const dotText = grande ? 'text-base' : s.text;
+
+        const dot = enLlamas ? (
+          <span className="relative isolate flex items-center justify-center">
+            <span aria-hidden="true" className="absolute -top-3.5 left-1/2 -z-10 -translate-x-1/2 text-2xl leading-none animate-pulse">🔥</span>
+            <span aria-hidden="true" className="absolute -left-2 top-0 -z-10 -rotate-[35deg] text-lg leading-none">🔥</span>
+            <span aria-hidden="true" className="absolute -right-2 top-0 -z-10 rotate-[35deg] text-lg leading-none">🔥</span>
+            <span
+              aria-hidden="true"
+              className={`${dotSize} ${dotText} flex items-center justify-center rounded-full border-2 border-orange-600 bg-gradient-to-b from-amber-300 to-orange-500 font-black tabular-nums text-white shadow-[0_0_14px_rgba(251,146,60,0.85)]`}
+            >
+              +{todayBonus}
+            </span>
+          </span>
+        ) : (
           <span
             aria-hidden="true"
             className={
-              `${s.dot} ${s.text} rounded-full font-bold flex items-center justify-center transition-colors ` +
+              `${dotSize} ${dotText} rounded-full font-bold flex items-center justify-center transition-colors ` +
               (day.completed
                 ? 'bg-emerald-500 text-white'
                 : fallado

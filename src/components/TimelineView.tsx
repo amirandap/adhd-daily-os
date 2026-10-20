@@ -20,6 +20,7 @@ import { Logger } from '../utils/logger';
 import { fixMojibake } from '../utils/textEncoding';
 import { ShopGapCard } from './mvp/ShopGapCard';
 import { computeGapsBefore } from '../utils/timelineGaps';
+import { buildTimelineTasks } from '../utils/timelineTasks';
 import { formatTime12h } from '../utils/timeHelpers';
 
 // Ancho del carril (max-w-md) y centro del círculo w-40: el conector une el
@@ -190,20 +191,16 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
           <span className="sr-only"> — {statusLabel}</span>
         </p>
 
-        {/* Constancia: la fila grande de la tarjeta; el 🔥 con el extra que paga hoy ese ritmo */}
+        {/* Constancia: la fila grande de la tarjeta; hoy va en llamas si completarla paga un extra */}
         {consistency && scheduledDays > 0 && (
-          <div className="flex items-center justify-between gap-2">
-            <ConsistencyStrip days={consistency.days} taskName={name} size="lg" hideUnscheduled showWeekdays />
-            {extraCoins > 0 && (
-              <span
-                aria-label={`Bono por constancia: ${extraCoins} monedas extra`}
-                className="tl-fire flex flex-shrink-0 flex-col items-center leading-none"
-              >
-                <span aria-hidden="true" className="text-3xl">🔥</span>
-                <span className="mt-0.5 text-base font-black tabular-nums text-orange-600">+{extraCoins}</span>
-              </span>
-            )}
-          </div>
+          <ConsistencyStrip
+            days={consistency.days}
+            taskName={name}
+            size="lg"
+            hideUnscheduled
+            showWeekdays
+            todayBonus={extraCoins}
+          />
         )}
 
         {/* Botón con el premio: no desaparece al completar */}
@@ -270,24 +267,13 @@ export const TimelineView: FC = () => {
 
   const totalCoins = userStats?.availableCoins ?? 0;
 
-  // Tareas con estado de completado
-  const tasksWithCompletionStatus = taskState.tasksWithCompleted;
-
   const now = useNow();
 
-  // "Ver Ruta" es una línea de tiempo — solo tiene sentido mostrar tareas con
-  // horario definido, ordenadas por hora. Una tarea sin startTime/endTime es
-  // "siempre visible" en la vista de tarjetas (ver taskActivation.ts), pero
-  // no tiene un lugar natural en una ruta cronológica, así que se excluye aquí.
-  const scheduledTasks = useMemo(() => {
-    return tasksWithCompletionStatus
-      .filter(task => task.startTime || task.endTime)
-      .sort((a, b) => {
-        const timeA = a.startTime || a.endTime || '00:00';
-        const timeB = b.startTime || b.endTime || '00:00';
-        return timeA.localeCompare(timeB);
-      });
-  }, [tasksWithCompletionStatus]);
+  // Ruta cronológica: todas las tareas con horario que tocan hoy (ver buildTimelineTasks).
+  const scheduledTasks = useMemo(
+    () => buildTimelineTasks(taskState.tasks, taskState.todayProgress, task => TaskActivationService.isTaskActiveToday(task)),
+    [taskState.tasks, taskState.todayProgress]
+  );
 
   const gapsBefore = useMemo(() => computeGapsBefore(scheduledTasks), [scheduledTasks]);
 
