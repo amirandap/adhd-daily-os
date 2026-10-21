@@ -8,15 +8,23 @@ interface ConsistencyStripProps {
    * 'md' (default) muestra la inicial del día — para el panel de papá.
    * 'sm' son puntos sin texto, para las tarjetas de la grilla de Chichi,
    * donde el ancho es de ~90px y las letras no entrarían.
+   * 'lg' agranda los puntos (con la inicial del día debajo) para la tarjeta del timeline.
    */
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
+  /** Omite los días en que la tarea no tocaba (en vez de dibujarlos tenues). */
+  hideUnscheduled?: boolean;
+  /** Pone la inicial del día debajo de cada punto, para saber de qué día es cada marca. */
+  showWeekdays?: boolean;
+  /** Monedas extra que paga completar hoy: dibuja el círculo de hoy en llamas con el monto adentro. */
+  todayBonus?: number;
 }
 
 const DAY_INITIALS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
 const SIZES = {
-  sm: { dot: 'w-2 h-2', gap: 'gap-0.5', text: 'text-[0px]' },
-  md: { dot: 'w-5 h-5', gap: 'gap-1', text: 'text-[9px]' },
+  sm: { dot: 'w-2 h-2', gap: 'gap-0.5', text: 'text-[0px]', label: 'text-[0px]' },
+  md: { dot: 'w-5 h-5', gap: 'gap-1', text: 'text-[9px]', label: 'text-[9px]' },
+  lg: { dot: 'w-7 h-7', gap: 'gap-1', text: 'text-sm', label: 'text-[11px]' },
 } as const;
 
 /**
@@ -30,22 +38,26 @@ const SIZES = {
  *  · Externaliza el tiempo en algo visible en lugar de pedirle a la niña que
  *    lo sostenga en la cabeza.
  *
- * Los días en que la tarea no estaba programada se dibujan tenues: no cuentan
- * ni a favor ni en contra.
+ * Los días en que la tarea no estaba programada se dibujan tenues (o se omiten
+ * con `hideUnscheduled`): no cuentan ni a favor ni en contra. Un día programado
+ * que ya pasó sin completarse se marca en rojo.
  */
-export function ConsistencyStrip({ days, taskName, size = 'md' }: ConsistencyStripProps) {
+export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled = false, showWeekdays = false, todayBonus = 0 }: ConsistencyStripProps) {
   const hechos = days.filter(d => d.scheduled && d.completed).length;
   const tocaban = days.filter(d => d.scheduled).length;
   const s = SIZES[size];
   const compacta = size === 'sm';
+  // Fecha local YYYY-MM-DD: un día sin completar solo cuenta como fallado si ya pasó.
+  const hoy = new Date().toLocaleDateString('en-CA');
 
-  const resumen = taskName
+  const base = taskName
     ? `${taskName}: ${hechos} de ${tocaban} días`
     : `${hechos} de ${tocaban} días`;
+  const resumen = todayBonus > 0 ? `${base}. Si lo completas hoy ganas ${todayBonus} monedas extra` : base;
 
   return (
     <div
-      className={`flex items-center ${s.gap}`}
+      className={`flex ${showWeekdays ? 'items-end' : 'items-center'} ${s.gap} ${todayBonus > 0 && showWeekdays ? 'pt-3' : ''}`}
       role="img"
       aria-label={resumen}
       title={resumen}
@@ -54,6 +66,7 @@ export function ConsistencyStrip({ days, taskName, size = 'md' }: ConsistencyStr
         const inicial = DAY_INITIALS[new Date(`${day.date}T12:00:00`).getDay()];
 
         if (!day.scheduled) {
+          if (hideUnscheduled) return null;
           return (
             <span
               key={day.date}
@@ -65,18 +78,61 @@ export function ConsistencyStrip({ days, taskName, size = 'md' }: ConsistencyStr
           );
         }
 
-        return (
+        const fallado = !day.completed && day.date < hoy;
+        const esHoy = day.date === hoy;
+        // Con inicial debajo, el punto lleva solo el estado; sin ella, la inicial
+        // de los pendientes es lo único que dice de qué día se trata.
+        const glyph = compacta
+          ? ''
+          : day.completed ? '✓' : fallado ? '✕' : showWeekdays ? '' : inicial;
+
+        // Hoy es más grande (su ring y su estado son lo primero que se busca); con
+        // bono pendiente, además va en llamas con el monto adentro.
+        const grande = showWeekdays && esHoy && size === 'lg';
+        const enLlamas = grande && !day.completed && todayBonus > 0;
+        const dotSize = grande ? 'w-10 h-10' : s.dot;
+        const dotText = grande ? 'text-base' : s.text;
+
+        const dot = enLlamas ? (
+          <span className="relative isolate flex items-center justify-center">
+            <span aria-hidden="true" className="absolute -top-3.5 left-1/2 -z-10 -translate-x-1/2 text-2xl leading-none animate-pulse">🔥</span>
+            <span aria-hidden="true" className="absolute -left-2 top-0 -z-10 -rotate-[35deg] text-lg leading-none">🔥</span>
+            <span aria-hidden="true" className="absolute -right-2 top-0 -z-10 rotate-[35deg] text-lg leading-none">🔥</span>
+            <span
+              aria-hidden="true"
+              className={`${dotSize} ${dotText} flex items-center justify-center rounded-full border-2 border-orange-600 bg-gradient-to-b from-amber-300 to-orange-500 font-black tabular-nums text-white shadow-[0_0_14px_rgba(251,146,60,0.85)]`}
+            >
+              +{todayBonus}
+            </span>
+          </span>
+        ) : (
           <span
-            key={day.date}
             aria-hidden="true"
             className={
-              `${s.dot} ${s.text} rounded-full font-bold flex items-center justify-center transition-colors ` +
+              `${dotSize} ${dotText} rounded-full font-bold flex items-center justify-center transition-colors ` +
               (day.completed
                 ? 'bg-emerald-500 text-white'
-                : 'bg-gray-100 text-gray-400 border border-gray-200')
+                : fallado
+                  ? 'bg-red-100 text-red-600 border border-red-400'
+                  : 'bg-gray-100 text-gray-400 border border-gray-200') +
+              (showWeekdays && esHoy ? ' ring-2 ring-indigo-400 ring-offset-1' : '')
             }
           >
-            {compacta ? '' : (day.completed ? '✓' : inicial)}
+            {glyph}
+          </span>
+        );
+
+        if (!showWeekdays || compacta) return <span key={day.date} className="contents">{dot}</span>;
+
+        return (
+          <span key={day.date} className="flex flex-col items-center gap-0.5">
+            {dot}
+            <span
+              aria-hidden="true"
+              className={`${s.label} leading-none ${esHoy ? 'font-black text-indigo-600' : 'font-semibold text-gray-500'}`}
+            >
+              {inicial}
+            </span>
           </span>
         );
       })}

@@ -147,3 +147,132 @@
   outline-offset: 4px;
   border-radius: 16px;
 }
+
+/* Balance de monedas: chip flotante (ver TimelineView) */
+.tl-balance {
+  background: #fef3c7;
+  color: #78350f;
+}
+
+/* ───────────────────────────────────────────────────────────────
+ * Modo embed (?embed=1): el timeline vive dentro de un iframe de
+ * Home Assistant. Tema "glass" alineado con los tiles del dashboard:
+ * fondo transparente, superficies translúcidas, texto claro.
+ * ─────────────────────────────────────────────────────────────── */
+html.tl-embed-page,
+html.tl-embed-page body,
+html.tl-embed-page #root {
+  background: transparent;
+}
+
+.timeline-embed {
+  --tl-glass: rgba(255, 255, 255, 0.08);
+  --tl-glass-strong: rgba(255, 255, 255, 0.14);
+  --tl-border: rgba(255, 255, 255, 0.14);
+  --tl-text: #fff;
+  --tl-text-muted: rgba(255, 255, 255, 0.7);
+  background: transparent;
+}
+
+/* Scroll sin barra visible (pantalla de pared) */
+.timeline-embed .smooth-scroll {
+  scrollbar-width: none;
+}
+.timeline-embed .smooth-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.timeline-embed .tl-balance {
+  background: var(--tl-glass-strong);
+  color: var(--tl-text);
+  border: 1px solid var(--tl-border);
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.timeline-embed .tl-label,
+.timeline-embed section[aria-label='Tienda de premios'] {
+  background: var(--tl-glass);
+  border: 1px solid var(--tl-border);
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+.timeline-embed .tl-label-locked {
+  background: rgba(255, 255, 255, 0.04);
+}
+.timeline-embed .tl-label-done {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.timeline-embed .tl-title,
+.timeline-embed section[aria-label='Tienda de premios'] h2 {
+  color: var(--tl-text);
+}
+.timeline-embed .tl-title-done {
+  color: rgba(255, 255, 255, 0.5);
+}
+.timeline-embed .tl-meta,
+.timeline-embed .tl-status-locked,
+.timeline-embed section[aria-label='Tienda de premios'] header span {
+  color: var(--tl-text-muted);
+}
+.timeline-embed .tl-meta-now,
+.timeline-embed .tl-status-now {
+  color: #fdba74;
+}
+/* Burbujas de hora: vidrio en vez de blanco con sombra */
+.timeline-embed .tl-time-badge {
+  background: var(--tl-glass-strong);
+  border: 1px solid var(--tl-border);
+  box-shadow: none;
+}
+.timeline-embed .tl-time-badge:not(.tl-meta-now) {
+  color: var(--tl-text);
+}
+.timeline-embed .tl-button-locked {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--tl-text-muted);
+}
+.timeline-embed .tl-button-earned {
+  background: rgba(52, 211, 153, 0.2);
+  color: #6ee7b7;
+}
+
+/* El check y el tachado ya dicen "listo" */
+.timeline-embed .tl-status-done {
+  display: none;
+}
+
+/* Premios de la tienda sobre vidrio */
+.timeline-embed section[aria-label='Tienda de premios'] li > button {
+  background: var(--tl-glass-strong);
+  border-color: var(--tl-border);
+}
+.timeline-embed section[aria-label='Tienda de premios'] li > button span:not(:last-child) {
+  color: var(--tl-text);
+}
+
+/* Personajes: borde de vidrio, completados apagados */
+.timeline-embed .tl-circle {
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.timeline-embed .tl-circle-done {
+  background-image: none;
+  background-color: var(--tl-glass-strong);
+}
+
+/* Camino punteado sobre fondo oscuro (el zigzag no cambia) */
+.timeline-embed .tl-connector {
+  stroke: rgba(255, 255, 255, 0.3);
+}
+.timeline-embed .tl-connector-done {
+  stroke: #a78bfa;
+}
+
+.timeline-embed .tl-empty,
+.timeline-embed .tl-empty p {
+  color: var(--tl-text-muted);
+}

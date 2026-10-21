@@ -1,0 +1,93 @@
+/* Agenda de tareas (FullCalendar) pensada para el mouse y para el dedo.
+ *
+ * Por defecto FullCalendar tiene dos geometrías para el agarradero de duración:
+ *  · evento normal: una franja invisible de 8px sobre el borde;
+ *  · evento SELECCIONADO (pasa con cualquier clic, que además abre el editor):
+ *    un punto de 8px en el centro, y en el resto del borde el cursor vuelve a
+ *    ser la manito, sin flecha de resize.
+ * Con el dedo eso es casi imposible de acertar y con el mouse parece que el
+ * resize "dejó de funcionar" tras el primer clic. Aquí la franja es siempre la
+ * misma (32px, ancho completo del evento) esté o no seleccionado, y hay una
+ * barrita siempre visible que indica dónde se agarra.
+ */
+.tasks-agenda {
+  --fc-event-resizer-thickness: 32px;
+  --fc-event-resizer-dot-total-width: 28px;
+  --fc-event-resizer-dot-border-width: 3px;
+}
+
+/* Franja de ancho completo en ambos estados, siempre presente (en táctil no hay hover) */
+.tasks-agenda .fc-v-event .fc-event-resizer,
+.tasks-agenda .fc-v-event.fc-event-selected .fc-event-resizer {
+  display: block;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: var(--fc-event-resizer-thickness);
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.tasks-agenda .fc-v-event .fc-event-resizer-start,
+.tasks-agenda .fc-v-event.fc-event-selected .fc-event-resizer-start {
+  top: calc(var(--fc-event-resizer-thickness) / -2);
+}
+.tasks-agenda .fc-v-event .fc-event-resizer-end,
+.tasks-agenda .fc-v-event.fc-event-selected .fc-event-resizer-end {
+  bottom: calc(var(--fc-event-resizer-thickness) / -2);
+}
+
+/* Cursor de doble flecha (↕). FullCalendar usa n-resize / s-resize, que en macOS
+ * son flechas de UN solo sentido y no se leen como "estirar". */
+.tasks-agenda .fc-v-event .fc-event-resizer,
+.tasks-agenda .fc-v-event .fc-event-resizer-start,
+.tasks-agenda .fc-v-event .fc-event-resizer-end {
+  cursor: ns-resize;
+}
+
+/* Barrita visible dentro del evento, junto al borde que se estira. Va en la
+ * esquina derecha: el texto (hora y título) está alineado a la izquierda. */
+.tasks-agenda .fc-v-event .fc-event-resizer::after {
+  content: '';
+  position: absolute;
+  right: 10px;
+  width: 28px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+}
+.tasks-agenda .fc-v-event .fc-event-resizer-end::after {
+  top: 6px;
+}
+.tasks-agenda .fc-v-event .fc-event-resizer-start::after {
+  bottom: 6px;
+}
+
+/* El navegador no debe interpretar el gesto como scroll/zoom al estirar */
+.tasks-agenda .fc-event,
+.tasks-agenda .fc-event-resizer {
+  touch-action: none;
+}
+
+/* Cursor coherente en cada momento del gesto:
+ *  · sobre el cuerpo del evento: mano abierta (se puede arrastrar; el clic abre el editor);
+ *  · sobre el borde: doble flecha;
+ *  · mientras se estira o se arrastra: el cursor se queda fijo aunque el puntero
+ *    salga del evento (si no, vuelve a la flecha normal a mitad del gesto). */
+.tasks-agenda .fc-v-event {
+  cursor: grab;
+}
+/* Resalta la franja al pasar el mouse: confirma que ahí se estira */
+.tasks-agenda .fc-v-event .fc-event-resizer:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+body.agenda-resizing,
+body.agenda-resizing * {
+  cursor: ns-resize !important;
+}
+body.agenda-dragging,
+body.agenda-dragging * {
+  cursor: grabbing !important;
+}

@@ -66,6 +66,18 @@ const readEnforceTaskDeadline = async (childId: number): Promise<boolean> => {
   return !!(rows as any[])[0]?.enforce_task_deadline;
 };
 
+const RESCROLL_DEFAULT_SECONDS = 60;
+const RESCROLL_MIN_SECONDS = 10;
+const RESCROLL_MAX_SECONDS = 3600;
+
+const readTimelineRescrollSeconds = async (childId: number): Promise<number> => {
+  const [rows] = await pool.execute(
+    `SELECT timeline_rescroll_seconds FROM task_settings WHERE child_id = ?`,
+    [childId]
+  );
+  return (rows as any[])[0]?.timeline_rescroll_seconds ?? RESCROLL_DEFAULT_SECONDS;
+};
+
 const clampLimit = (raw: unknown, fallback: number, max: number): number =>
   Math.min(parseInt(String(raw ?? fallback), 10) || fallback, max);
 
@@ -79,6 +91,11 @@ router.get('/task-deadline', asyncHandler(async (req: Request, res: Response) =>
 }));
 
 // GET /api/settings/pricing - Config + historial de tareas y rewards en una sola respuesta
+// Público como task-deadline: el timeline (vista de la niña / iframe de HA) lo lee sin ser padre
+router.get('/timeline-rescroll', asyncHandler(async (req: Request, res: Response) => {
+  res.json({ timelineRescrollSeconds: await readTimelineRescrollSeconds(req.childId!) });
+}));
+
 router.get('/pricing', requireParentOrg, asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;
   const limit = clampLimit(req.query.historyLimit, 50, 500);
@@ -121,23 +138,25 @@ router.post('/pricing/run', requireParentOrg, asyncHandler(async (_req: Request,
 // GET /api/settings - Todo lo configurable del hogar en un objeto plano
 router.get('/', requireParentOrg, asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;
-  const [whatsappEnabled, haNetworkMode, enforceTaskDeadline, pricing] = await Promise.all([
+  const [whatsappEnabled, haNetworkMode, enforceTaskDeadline, timelineRescrollSeconds, pricing] = await Promise.all([
     getWhatsappEnabledForOrg(req.organizationId!),
     HomeAssistantService.getNetworkMode(),
     readEnforceTaskDeadline(childId),
+    readTimelineRescrollSeconds(childId),
     readPricingConfig(childId),
   ]);
 
-  res.json({ whatsappEnabled, haNetworkMode, enforceTaskDeadline, pricing });
+  res.json({ whatsappEnabled, haNetworkMode, enforceTaskDeadline, timelineRescrollSeconds, pricing });
 }));
 
 // PATCH /api/settings - Solo escribe las claves presentes en el body
 router.patch('/', requireParentOrg, asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;
-  const { whatsappEnabled, haNetworkMode, enforceTaskDeadline, pricing } = req.body as {
+  const { whatsappEnabled, haNetworkMode, enforceTaskDeadline, timelineRescrollSeconds, pricing } = req.body as {
     whatsappEnabled?: boolean;
     haNetworkMode?: HaNetworkMode;
     enforceTaskDeadline?: boolean;
+    timelineRescrollSeconds?: number;
     pricing?: Record<string, unknown>;
   };
 
@@ -151,6 +170,15 @@ router.patch('/', requireParentOrg, asyncHandler(async (req: Request, res: Respo
   }
   if (enforceTaskDeadline !== undefined && typeof enforceTaskDeadline !== 'boolean') {
     res.status(400).json({ error: 'enforceTaskDeadline debe ser boolean' });
+    return;
+  }
+  if (timelineRescrollSeconds !== undefined
+      && (!Number.isInteger(timelineRescrollSeconds)
+          || timelineRescrollSeconds < RESCROLL_MIN_SECONDS
+          || timelineRescrollSeconds > RESCROLL_MAX_SECONDS)) {
+    res.status(400).json({
+      error: `timelineRescrollSeconds debe ser un entero entre ${RESCROLL_MIN_SECONDS} y ${RESCROLL_MAX_SECONDS}`,
+    });
     return;
   }
 
@@ -169,7 +197,8 @@ router.patch('/', requireParentOrg, asyncHandler(async (req: Request, res: Respo
   }
 
   if (whatsappEnabled === undefined && haNetworkMode === undefined
-      && enforceTaskDeadline === undefined && pricingUpdate === null) {
+      && enforceTaskDeadline === undefined && timelineRescrollSeconds === undefined
+      && pricingUpdate === null) {
     res.status(400).json({ error: 'No valid fields to update' });
     return;
   }
@@ -187,6 +216,13 @@ router.patch('/', requireParentOrg, asyncHandler(async (req: Request, res: Respo
       [childId, enforceTaskDeadline]
     );
   }
+  if (timelineRescrollSeconds !== undefined) {
+    await pool.execute(
+      `INSERT INTO task_settings (child_id, timeline_rescroll_seconds) VALUES (?, ?)
+       ON DUPLICATE KEY UPDATE timeline_rescroll_seconds = VALUES(timeline_rescroll_seconds)`,
+      [childId, timelineRescrollSeconds]
+    );
+  }
   if (pricingUpdate) {
     await pool.execute(
       `UPDATE dynamic_pricing_config SET ${pricingUpdate.sets.join(', ')} WHERE child_id = ?`,
@@ -197,10 +233,11 @@ router.patch('/', requireParentOrg, asyncHandler(async (req: Request, res: Respo
     );
   }
 
-  const [nextWhatsapp, nextHaMode, nextDeadline, nextPricing] = await Promise.all([
+  const [nextWhatsapp, nextHaMode, nextDeadline, nextRescroll, nextPricing] = await Promise.all([
     getWhatsappEnabledForOrg(req.organizationId!),
     HomeAssistantService.getNetworkMode(),
     readEnforceTaskDeadline(childId),
+    readTimelineRescrollSeconds(childId),
     readPricingConfig(childId),
   ]);
 
@@ -208,6 +245,7 @@ router.patch('/', requireParentOrg, asyncHandler(async (req: Request, res: Respo
     whatsappEnabled: nextWhatsapp,
     haNetworkMode: nextHaMode,
     enforceTaskDeadline: nextDeadline,
+    timelineRescrollSeconds: nextRescroll,
     pricing: nextPricing,
   });
 }));

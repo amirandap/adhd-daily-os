@@ -7,6 +7,7 @@
 export { useTasks, useTaskFromCache } from './useTasks';
 export { useTaskDeadlineEnforcement, useSetTaskDeadlineEnforcement } from './useTaskDeadlineEnforcement';
 export { useTaskConsistency, useConsistencyDays } from './useConsistency';
+export { useTimelineRescroll, useSetTimelineRescroll } from './useTimelineRescroll';
 
 // Progress
 export { 

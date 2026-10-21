@@ -3,12 +3,11 @@
   "configurations": [
     {
       "name": "dev",
-      "runtimeExecutable": "npm",
+      "runtimeExecutable": "bash",
       "runtimeArgs": [
-        "run",
-        "dev"
+        "scripts/dev-prod.sh"
       ],
-      "port": 5173
+      "port": 4010
     }
   ]
 }

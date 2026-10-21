@@ -1,10 +1,12 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
-import { LayoutGrid } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
 import { IconDisplay } from './IconDisplay';
+import { ConsistencyStrip } from './ConsistencyStrip';
+import { useTaskConsistency } from '../hooks/queries/useConsistency';
+import { useTimelineRescroll, DEFAULT_TIMELINE_RESCROLL_SECONDS } from '../hooks/queries/useTimelineRescroll';
 import { PurchaseToast } from './PurchaseToast';
 import { getTaskCompletionPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
 import { useTaskContext } from '../state/tasks';
@@ -18,12 +20,16 @@ import { Logger } from '../utils/logger';
 import { fixMojibake } from '../utils/textEncoding';
 import { ShopGapCard } from './mvp/ShopGapCard';
 import { computeGapsBefore } from '../utils/timelineGaps';
+import { buildTimelineTasks } from '../utils/timelineTasks';
+import { formatTime12h } from '../utils/timeHelpers';
 
 // Ancho del carril (max-w-md) y centro del círculo w-40: el conector une el
 // centro del círculo de una tarea con el de la siguiente en zigzag.
 const LANE_WIDTH = 448;
 const CIRCLE_CENTER = 80;
 const CONNECTOR_HEIGHT = 72;
+// Margen sobre la tarea objetivo al hacer auto-scroll
+const SCROLL_TOP_MARGIN = 16;
 
 const PathConnector: FC<{ fromLeft: boolean; done: boolean }> = ({ fromLeft, done }) => {
   const [x1, x2] = fromLeft
@@ -41,6 +47,7 @@ const PathConnector: FC<{ fromLeft: boolean; done: boolean }> = ({ fromLeft, don
       <path
         d={`M ${x1} 0 C ${x1} ${h * 0.55}, ${x2} ${h * 0.45}, ${x2} ${h}`}
         fill="none"
+        className={done ? 'tl-connector tl-connector-done' : 'tl-connector'}
         stroke={done ? '#a78bfa' : '#d1d5db'}
         strokeWidth="4"
         strokeDasharray="10 10"
@@ -52,14 +59,7 @@ const PathConnector: FC<{ fromLeft: boolean; done: boolean }> = ({ fromLeft, don
 };
 
 /** "06:00:00" → "06:00" */
-const hhmm = (time?: string | null) => (time ? time.slice(0, 5) : '');
-
-const formatWindow = (task: Task) =>
-  task.startTime && task.endTime
-    ? `${hhmm(task.startTime)} – ${hhmm(task.endTime)}`
-    : task.startTime
-      ? `Desde las ${hhmm(task.startTime)}`
-      : `Hasta las ${hhmm(task.endTime)}`;
+const hhmm = formatTime12h;
 
 // Entrada corta y sin rebote: aparece, no "salta".
 const ENTER_EASE = [0.23, 1, 0.32, 1] as const;
@@ -108,45 +108,77 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
         ? 'Próxima actividad'
         : 'Disponible';
   const name = fixMojibake(task.name);
-  const hasWindow = !!(task.startTime || task.endTime);
+  const coins = task.coins || 0;
+
+  // Constancia de los últimos 7 días: la misma tira que ve papá, y el extra que paga hoy ese ritmo.
+  const { data: consistencyEntries } = useTaskConsistency();
+  const consistency = consistencyEntries?.find(entry => entry.taskId === task.id);
+  const extraCoins = isCompleted ? 0 : (consistency?.bonusCoins ?? 0);
+  const scheduledDays = consistency?.days.filter(day => day.scheduled).length ?? 0;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index, 6) * 0.04, duration: 0.3, ease: ENTER_EASE }}
+      data-tl-card
       className={`mx-auto flex w-full max-w-md items-center gap-4 ${
         position === 'right' ? 'flex-row-reverse' : 'flex-row'
       }`}
     >
-      {/* Personaje: botón táctil de 128px (el centro coincide con el conector) */}
-      <motion.button
-        type="button"
-        disabled={!isInteractive}
-        whileTap={isInteractive ? { scale: 0.96 } : undefined}
-        transition={{ duration: 0.15, ease: ENTER_EASE }}
-        onClick={isInteractive ? onClick : undefined}
-        aria-label={`${name}. ${statusLabel}`}
-        className={`
-          relative h-32 w-32 flex-shrink-0 rounded-full border-4 border-white
-          flex items-center justify-center shadow-xl no-select timeline-interactive
-          bg-gradient-to-br ${isCompleted ? 'from-gray-200 to-gray-300' : colors.bg}
-          ${isNextTask && !isCompleted ? 'ring-4 ring-amber-300 task-available-pulse' : ''}
-          ${isInteractive ? 'cursor-pointer' : 'cursor-default'}
-          ${isLocked && !isNextTask ? 'grayscale opacity-70' : ''}
-        `}
-      >
-        <IconDisplay icon={task.emoji || colors.emoji} size={64} />
-        {isCompleted && (
-          <span className="absolute -right-1 -top-1 flex h-10 w-10 items-center justify-center rounded-full border-4 border-white bg-green-500 text-xl font-black text-white shadow-lg">
-            ✓
+      {/* Columna del personaje: hora de inicio arriba, círculo de 128px (su centro coincide con el conector) y hora de fin abajo */}
+      <div className="flex w-32 flex-shrink-0 flex-col items-center gap-2">
+        {task.startTime && (
+          <span
+            aria-label={`Empieza a las ${hhmm(task.startTime)}`}
+            className={`tl-time-badge flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm font-extrabold tabular-nums shadow-md ring-1 ring-black/5 ${
+              isNextTask && !isCompleted ? 'tl-meta-now text-orange-600' : 'text-indigo-700'
+            }`}
+          >
+            {isLocked && <span aria-hidden="true">🔒</span>}
+            {hhmm(task.startTime)}
           </span>
         )}
-      </motion.button>
+        <motion.button
+          type="button"
+          disabled={!isInteractive}
+          whileTap={isInteractive ? { scale: 0.96 } : undefined}
+          transition={{ duration: 0.15, ease: ENTER_EASE }}
+          onClick={isInteractive ? onClick : undefined}
+          aria-label={`${name}. ${statusLabel}`}
+          className={`
+            relative h-32 w-32 flex-shrink-0 rounded-full border-4 border-white
+            flex items-center justify-center shadow-xl no-select timeline-interactive tl-circle
+            ${isCompleted ? 'tl-circle-done' : ''}
+            bg-gradient-to-br ${isCompleted ? 'from-gray-200 to-gray-300' : colors.bg}
+            ${isNextTask && !isCompleted ? 'ring-4 ring-amber-300 task-available-pulse' : ''}
+            ${isInteractive ? 'cursor-pointer' : 'cursor-default'}
+            ${isLocked && !isNextTask ? 'grayscale opacity-70' : ''}
+          `}
+        >
+          <IconDisplay icon={task.emoji || colors.emoji} size={64} />
+          {isCompleted && (
+            <span className="absolute -right-1 -top-1 flex h-10 w-10 items-center justify-center rounded-full border-4 border-white bg-green-500 text-xl font-black text-white shadow-lg">
+              ✓
+            </span>
+          )}
+        </motion.button>
+        {task.endTime && (
+          <span
+            aria-label={`Termina a las ${hhmm(task.endTime)}`}
+            className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"
+          >
+            <span aria-hidden="true">🏁</span>
+            {hhmm(task.endTime)}
+          </span>
+        )}
+      </div>
 
       {/* Etiqueta: nombre, horario, estado y acción en una sola tarjeta */}
       <div
-        className={`flex min-w-0 flex-1 flex-col gap-2 rounded-3xl border-2 p-4 shadow-md ${
+        className={`tl-label flex min-w-0 flex-1 flex-col gap-2 rounded-3xl border-2 p-4 shadow-md ${
+          isCompleted ? 'tl-label-done' : isLocked ? 'tl-label-locked' : ''
+        } ${
           isCompleted
             ? 'border-gray-300 bg-gray-100'
             : isLocked
@@ -154,39 +186,50 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
               : 'border-white bg-white'
         }`}
       >
-        <p className={`text-lg font-extrabold leading-snug ${isCompleted ? 'text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
+        <p className={`tl-title text-lg font-extrabold leading-snug ${isCompleted ? 'tl-title-done text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
           {name}
           <span className="sr-only"> — {statusLabel}</span>
         </p>
 
-        {hasWindow && (
-          <p className={`text-sm font-semibold tabular-nums ${isNextTask && !isCompleted ? 'text-orange-700' : 'text-gray-600'}`}>
-            {formatWindow(task)}
-          </p>
+        {/* Constancia: la fila grande de la tarjeta; hoy va en llamas si completarla paga un extra */}
+        {consistency && scheduledDays > 0 && (
+          <ConsistencyStrip
+            days={consistency.days}
+            taskName={name}
+            size="lg"
+            hideUnscheduled
+            showWeekdays
+            todayBonus={extraCoins}
+          />
         )}
 
-        <div className="flex items-center justify-between gap-2">
-          <span aria-label={`${task.coins || 0} de 3 estrellas`} className="flex gap-0.5 text-base">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <span key={i} aria-hidden="true" className={i < (task.coins || 0) ? 'opacity-100' : 'opacity-25'}>⭐</span>
-            ))}
-          </span>
-          {isCompleted && <span className="text-sm font-bold text-green-700">Listo</span>}
-          {isLocked && <span className="text-sm font-bold text-gray-600">🔒 {task.startTime ? `A las ${hhmm(task.startTime)}` : 'Bloqueada'}</span>}
-          {isNextTask && !isCompleted && isAvailable && <span className="text-sm font-bold text-orange-700">Ahora</span>}
-        </div>
-
-        {isInteractive && (
+        {/* Botón con el premio: no desaparece al completar */}
+        {isInteractive ? (
           <motion.button
             type="button"
-            aria-label={`Empezar ${name}`}
+            aria-label={`Completar ${name} y ganar ${coins} monedas`}
             whileTap={{ scale: 0.97 }}
             transition={{ duration: 0.15, ease: ENTER_EASE }}
             onClick={onClick}
-            className="start-button-gradient no-select timeline-interactive min-h-14 w-full cursor-pointer rounded-2xl text-lg font-black text-white shadow-md"
+            className="start-button-gradient no-select timeline-interactive flex min-h-12 w-full cursor-pointer items-center justify-center gap-1 rounded-2xl text-lg font-black tabular-nums text-white shadow-md"
           >
-            ¡Empezar!
+            +{coins} <span aria-hidden="true">🪙</span>
           </motion.button>
+        ) : (
+          <button
+            type="button"
+            disabled
+            aria-label={
+              isCompleted
+                ? `Ganaste ${coins} monedas`
+                : `Ganas ${coins} monedas${task.startTime ? ` a partir de las ${hhmm(task.startTime)}` : ''}`
+            }
+            className={`no-select flex min-h-12 w-full cursor-default items-center justify-center gap-1 rounded-2xl text-lg font-black tabular-nums ${
+              isCompleted ? 'tl-button-earned bg-emerald-100 text-emerald-700' : 'tl-button-locked bg-gray-200 text-gray-500'
+            }`}
+          >
+            +{coins} <span aria-hidden="true">🪙</span>
+          </button>
         )}
       </div>
     </motion.div>
@@ -194,8 +237,10 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
 };
 
 export const TimelineView: FC = () => {
-  const navigate = useNavigate();
-  
+  // ?embed=1: el timeline va dentro de un iframe de Home Assistant (tema glass, fondo transparente)
+  const [searchParams] = useSearchParams();
+  const isEmbed = searchParams.get('embed') === '1';
+
   const { 
     state: taskState, 
     completeTask: completeTaskAction,
@@ -213,26 +258,22 @@ export const TimelineView: FC = () => {
   const taskRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
   const timelineContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const totalCoins = userStats?.availableCoins ?? 0;
+  // Fondo transparente en html/body/#root para que se vea el degradado de HA
+  useEffect(() => {
+    if (!isEmbed) return;
+    document.documentElement.classList.add('tl-embed-page');
+    return () => document.documentElement.classList.remove('tl-embed-page');
+  }, [isEmbed]);
 
-  // Tareas con estado de completado
-  const tasksWithCompletionStatus = taskState.tasksWithCompleted;
+  const totalCoins = userStats?.availableCoins ?? 0;
 
   const now = useNow();
 
-  // "Ver Ruta" es una línea de tiempo — solo tiene sentido mostrar tareas con
-  // horario definido, ordenadas por hora. Una tarea sin startTime/endTime es
-  // "siempre visible" en la vista de tarjetas (ver taskActivation.ts), pero
-  // no tiene un lugar natural en una ruta cronológica, así que se excluye aquí.
-  const scheduledTasks = useMemo(() => {
-    return tasksWithCompletionStatus
-      .filter(task => task.startTime || task.endTime)
-      .sort((a, b) => {
-        const timeA = a.startTime || a.endTime || '00:00';
-        const timeB = b.startTime || b.endTime || '00:00';
-        return timeA.localeCompare(timeB);
-      });
-  }, [tasksWithCompletionStatus]);
+  // Ruta cronológica: todas las tareas con horario que tocan hoy (ver buildTimelineTasks).
+  const scheduledTasks = useMemo(
+    () => buildTimelineTasks(taskState.tasks, taskState.todayProgress, task => TaskActivationService.isTaskActiveToday(task)),
+    [taskState.tasks, taskState.todayProgress]
+  );
 
   const gapsBefore = useMemo(() => computeGapsBefore(scheduledTasks), [scheduledTasks]);
 
@@ -269,54 +310,61 @@ export const TimelineView: FC = () => {
     return nextTask;
   }, [scheduledTasks, now]);
 
-  // Auto-scroll a la próxima tarea disponible
-  const scrollToNextTask = useCallback(() => {
-    const nextTask = findNextAvailableTask;
-    if (nextTask && taskRefs.current[nextTask.id]) {
-      const element = taskRefs.current[nextTask.id];
-      if (element) {
-        // Scroll suave al centro de la pantalla
-        element.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center',
-          inline: 'nearest'
-        });
-      }
-    }
-  }, [findNextAvailableTask]);
+  // Destino del auto-scroll: la última tarea completada, para que debajo se vea
+  // lo que sigue (la tienda del hueco o la próxima tarea por completar). Sin
+  // ninguna completada, la primera pendiente; con todas hechas, la última.
+  const scrollTargetId = useMemo(() => {
+    const firstPending = scheduledTasks.findIndex(task => !task.completed);
+    if (firstPending === -1) return scheduledTasks[scheduledTasks.length - 1]?.id;
+    const lastCompleted = scheduledTasks.slice(0, firstPending).reverse().find(task => task.completed);
+    return (lastCompleted ?? scheduledTasks[firstPending]).id;
+  }, [scheduledTasks]);
 
-  // Auto-scroll al montar el componente (primera carga)
+  // Se desplaza el contenedor (no scrollIntoView): dentro de un iframe,
+  // scrollIntoView también mueve la página padre. Alinea arriba la tarjeta de la
+  // tarea (sin el hueco de tienda que la precede) para dejar espacio a lo siguiente.
+  const scrollToTarget = useCallback(() => {
+    const container = timelineContainerRef.current;
+    const card = scrollTargetId
+      ? taskRefs.current[scrollTargetId]?.querySelector<HTMLElement>('[data-tl-card]')
+      : null;
+    if (!container || !card) return;
+    const offsetInContainer =
+      card.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+    container.scrollTo({ top: Math.max(0, offsetInContainer - SCROLL_TOP_MARGIN), behavior: 'smooth' });
+  }, [scrollTargetId]);
+
+  // Carga inicial, cambio de destino (al completar una tarea o cambiar el día)
+  // y cierre de modales. Depender de `loading` evita intentar el scroll antes
+  // de que exista la lista renderizada.
   useEffect(() => {
-    const timer = setTimeout(() => {
-      scrollToNextTask();
-    }, 500); // Delay para que el componente se renderice completamente
-    
+    if (taskState.loading || showCelebration || showFeedbackModal) return;
+    const timer = setTimeout(scrollToTarget, 300);
     return () => clearTimeout(timer);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [taskState.loading, showCelebration, showFeedbackModal, scrollToTarget]);
 
-  // Auto-actualizar el timeline cada minuto para reflejar cambios de tiempo
+  // Pantalla de pared: tras `timelineRescrollSeconds` sin interacción (config del
+  // admin, 60 s por defecto) vuelve al destino. Cualquier toque, rueda o tecla
+  // reinicia la cuenta, así que no le quita el scroll a quien está mirando.
+  const { data: rescrollConfig } = useTimelineRescroll();
+  const rescrollMs = (rescrollConfig?.timelineRescrollSeconds ?? DEFAULT_TIMELINE_RESCROLL_SECONDS) * 1000;
   useEffect(() => {
-    const interval = setInterval(() => {
-      // Forzar re-cálculo de la próxima tarea
-      scrollToNextTask();
-    }, 60000); // Cada minuto
-
-    return () => clearInterval(interval);
-  }, [scrollToNextTask]);
-
-  // Auto-scroll después de completar una tarea
-  useEffect(() => {
-    if (!showCelebration && !showFeedbackModal) {
-      // Si no hay modales visibles, hacer scroll a la siguiente
-      const timer = setTimeout(() => {
-        scrollToNextTask();
-      }, 300);
-      
-      return () => clearTimeout(timer);
+    let timer = setTimeout(onIdle, rescrollMs);
+    function onIdle() {
+      scrollToTarget();
+      timer = setTimeout(onIdle, rescrollMs);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taskState.todayProgress, showCelebration, showFeedbackModal]);
+    const onActivity = () => {
+      clearTimeout(timer);
+      timer = setTimeout(onIdle, rescrollMs);
+    };
+    const events = ['pointerdown', 'pointermove', 'wheel', 'touchstart', 'keydown'] as const;
+    events.forEach(e => window.addEventListener(e, onActivity, { passive: true }));
+    return () => {
+      clearTimeout(timer);
+      events.forEach(e => window.removeEventListener(e, onActivity));
+    };
+  }, [scrollToTarget, rescrollMs]);
 
   const handleTaskClick = (taskId: string) => {
     const task = getTaskById(taskId);
@@ -350,11 +398,6 @@ export const TimelineView: FC = () => {
       const phrase = getTaskCompletionPhrase();
       setCelebrationPhrase(phrase);
       setShowCelebration(true);
-      
-      // Auto-scroll a la siguiente tarea después de la celebración
-      setTimeout(() => {
-        scrollToNextTask();
-      }, 2000); // Esperar que termine la celebración
     } catch (error) {
       Logger.error('❌ Error completing task:', error);
     }
@@ -367,8 +410,8 @@ export const TimelineView: FC = () => {
 
   if (taskState.loading) {
     return (
-      <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center">
-        <div className="text-center" role="status" aria-live="polite">
+      <div className={`timeline-root ${isEmbed ? 'timeline-embed' : ''} h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center`}>
+        <div className="tl-empty text-center" role="status" aria-live="polite">
           <div className="text-6xl mb-4" aria-hidden="true">⏳</div>
           <div className="text-xl text-gray-600">Cargando rutinas...</div>
         </div>
@@ -378,33 +421,7 @@ export const TimelineView: FC = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden">
-      {/* Header: monedas y volver a tarjetas */}
-      <header className="mb-2 flex-shrink-0 rounded-b-3xl bg-white p-4 shadow-lg">
-        <div className="mx-auto flex max-w-md items-center justify-between gap-3">
-          <div
-            className="flex items-center gap-2 rounded-full bg-amber-100 px-5 py-2 text-amber-900"
-            role="status"
-            aria-label={`${totalCoins} monedas`}
-          >
-            <span aria-hidden="true" className="text-2xl">🪙</span>
-            <span className="text-2xl font-extrabold tabular-nums">{totalCoins}</span>
-          </div>
-
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.96 }}
-            transition={{ duration: 0.15, ease: ENTER_EASE }}
-            onClick={() => navigate('/')}
-            className="flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-purple-600 px-5 text-base font-bold text-white shadow-md"
-            aria-label="Ver como tarjetas"
-          >
-            <LayoutGrid size={22} aria-hidden="true" />
-            Tarjetas
-          </motion.button>
-        </div>
-      </header>
-
+    <div className={`timeline-root ${isEmbed ? 'timeline-embed' : ''} h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden`}>
       {/* Timeline de tareas */}
       <div 
         ref={timelineContainerRef}
@@ -414,9 +431,20 @@ export const TimelineView: FC = () => {
           WebkitOverflowScrolling: 'touch'
         }}
       >
+        {/* Balance: chip pegado arriba a la derecha, flota sobre el scroll sin ocupar una fila */}
+        <div className="pointer-events-none sticky top-0 z-10 mx-auto flex h-0 max-w-3xl justify-end px-3">
+          <div
+            className="tl-balance pointer-events-auto mt-3 flex items-center gap-1.5 rounded-full px-3.5 py-1.5 shadow-md"
+            role="status"
+            aria-label={`${totalCoins} monedas`}
+          >
+            <span aria-hidden="true" className="text-xl">🪙</span>
+            <span className="text-xl font-extrabold tabular-nums">{totalCoins}</span>
+          </div>
+        </div>
         <div className="mx-auto max-w-3xl px-4 pb-12 pt-4">
           {scheduledTasks.length === 0 && (
-            <div className="text-center py-16 px-6">
+            <div className="tl-empty text-center py-16 px-6">
               <div className="text-6xl mb-4">🗺️</div>
               <p className="text-xl font-bold text-gray-600 mb-1">Sin ruta todavía</p>
               <p className="text-gray-400">

@@ -114,6 +114,8 @@ function App() {
             {/* Admin CRUD — gestión de tareas, premios y extras */}
             <Route path="/admin" element={<ProtectedRoute requiredRole="parent"><AdminView /></ProtectedRoute>} />
             <Route path="/admin/:tab" element={<ProtectedRoute requiredRole="parent"><AdminView /></ProtectedRoute>} />
+            <Route path="/admin/:tab/:view" element={<ProtectedRoute requiredRole="parent"><AdminView /></ProtectedRoute>} />
+            <Route path="/admin/:tab/:view/:sub" element={<ProtectedRoute requiredRole="parent"><AdminView /></ProtectedRoute>} />
             
             {/* Módulo Supermercado — requiere sesión (organizationId se resuelve desde
                 el session cookie de better-auth; sin login no hay forma de scopear

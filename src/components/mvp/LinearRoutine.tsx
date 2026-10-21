@@ -1,4 +1,5 @@
 import type { Task } from '../../models';
+import { formatClock12h } from '../../utils/timeHelpers';
 import type { RoutineBlock } from '../../types/routine';
 import type { ResolvedRoutineBlock } from '../../services/routineSchedule';
 
@@ -32,9 +33,7 @@ export function LinearRoutine({
   const isCurrent = active?.status === 'current';
   const isShop = active?.block.kind === 'shop';
   const shopAllowed = !!active && isCurrent && canOpenShop(active.block.id);
-  const time = (date: Date) => new Intl.DateTimeFormat('es', {
-    hour: '2-digit', minute: '2-digit', timeZone,
-  }).format(date);
+  const time = (date: Date) => formatClock12h(date, timeZone);
   const canAct = !busy && isCurrent && (isShop ? shopAllowed : !!task && task.active !== false);
 
   return (
