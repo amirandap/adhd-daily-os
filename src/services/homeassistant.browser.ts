@@ -29,6 +29,15 @@ export interface HAAction {
 
 const STORAGE_KEY = 'ha_browser_config';
 
+/**
+ * Timeout de la llamada bloqueante a un script: Home Assistant no responde
+ * hasta que el script termina, y los scripts de premios tienen delays (~10 s).
+ */
+export const HA_BROWSER_SCRIPT_TIMEOUT_MS = 30000;
+
+const SCRIPT_TURN_ON_SERVICE = 'script.turn_on';
+const SCRIPT_ENTITY_PATTERN = /^script\.([a-z0-9_]+)$/;
+
 // ─── Config helpers ────────────────────────────────────────────────────────
 
 export function getHAConfig(): HABrowserConfig {
@@ -207,10 +216,23 @@ async function callService(
   const [domain, serviceName] = service.split('.');
   if (!domain || !serviceName) throw new Error(`Servicio inválido: ${service}`);
 
-  const res = await haFetch(`/api/services/${domain}/${serviceName}`, {
-    method: 'POST',
-    body: JSON.stringify({ entity_id: entityId, ...data }),
-  });
+  // `script.turn_on` responde 200 apenas el script ARRANCA. Llamado como
+  // servicio propio bloquea hasta que termina y devuelve no-2xx si un paso
+  // falla, así un script roto no se da por activado (igual que el backend).
+  const scriptObjectId = service === SCRIPT_TURN_ON_SERVICE
+    ? SCRIPT_ENTITY_PATTERN.exec(entityId)?.[1]
+    : undefined;
+
+  const res = scriptObjectId
+    ? await haFetch(`/api/services/script/${scriptObjectId}`, {
+        method: 'POST',
+        body: JSON.stringify(data?.variables ?? data ?? {}),
+        signal: AbortSignal.timeout(HA_BROWSER_SCRIPT_TIMEOUT_MS),
+      })
+    : await haFetch(`/api/services/${domain}/${serviceName}`, {
+        method: 'POST',
+        body: JSON.stringify({ entity_id: entityId, ...data }),
+      });
 
   if (!res.ok) throw new Error(`Error ${res.status} al llamar ${service}`);
   console.warn(`[HA Browser] Servicio ${service} ejecutado en ${entityId}`);
