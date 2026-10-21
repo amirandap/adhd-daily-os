@@ -334,29 +334,37 @@ export const TimelineView: FC = () => {
   }, [scheduledTasks, now]);
 
   // Destino del auto-scroll: la próxima actividad por completar (la primera
-  // pendiente). Con todas hechas, la última.
-  const scrollTargetId = useMemo(
-    () => (scheduledTasks.find(task => !task.completed) ?? scheduledTasks[scheduledTasks.length - 1])?.id,
-    [scheduledTasks]
-  );
+  // pendiente; con todas hechas, la última) junto con la entrada que la precede
+  // (lo último hecho o la tienda). Se devuelve como texto para que el scroll no
+  // se repita cada vez que `entries` se recalcula con el reloj.
+  const scrollAnchors = useMemo(() => {
+    const target = scheduledTasks.find(task => !task.completed) ?? scheduledTasks[scheduledTasks.length - 1];
+    if (!target) return '';
+    const targetIndex = entries.findIndex(entry => entry.kind === 'task' && entry.task.id === target.id);
+    const before = targetIndex > 0 ? entries[targetIndex - 1] : undefined;
+    const beforeId = before ? (before.kind === 'task' ? before.task.id : before.shop.id) : '';
+    return `${beforeId}|${target.id}`;
+  }, [scheduledTasks, entries]);
 
   // Se desplaza el contenedor (no scrollIntoView): dentro de un iframe,
-  // scrollIntoView también mueve la página padre. Centra verticalmente la tarjeta
-  // de la próxima tarea: queda espacio arriba (lo último hecho) y abajo (lo que sigue).
+  // scrollIntoView también mueve la página padre. Centra verticalmente el par
+  // [anterior, próxima]: se ven exactamente esas dos tarjetas con aire arriba y abajo.
   const scrollToTarget = useCallback(() => {
     const container = timelineContainerRef.current;
-    const card = scrollTargetId
-      ? taskRefs.current[scrollTargetId]?.querySelector<HTMLElement>('[data-tl-card]')
-      : null;
-    if (!container || !card) return;
-    const cardRect = card.getBoundingClientRect();
-    const cardCenterInContainer =
-      cardRect.top + cardRect.height / 2 - container.getBoundingClientRect().top + container.scrollTop;
+    if (!container || !scrollAnchors) return;
+    const cardOf = (id: string) => (id ? taskRefs.current[id]?.querySelector<HTMLElement>('[data-tl-card]') : null);
+    const [beforeId, targetId] = scrollAnchors.split('|');
+    const target = cardOf(targetId);
+    if (!target) return;
+    const first = cardOf(beforeId) ?? target;
+    const top = first.getBoundingClientRect().top;
+    const bottom = target.getBoundingClientRect().bottom;
+    const centerInContainer = (top + bottom) / 2 - container.getBoundingClientRect().top + container.scrollTop;
     container.scrollTo({
-      top: Math.max(0, cardCenterInContainer - container.clientHeight / 2),
+      top: Math.max(0, centerInContainer - container.clientHeight / 2),
       behavior: 'smooth',
     });
-  }, [scrollTargetId]);
+  }, [scrollAnchors]);
 
   // Carga inicial, cambio de destino (al completar una tarea o cambiar el día)
   // y cierre de modales. Depender de `loading` evita intentar el scroll antes
@@ -490,7 +498,11 @@ export const TimelineView: FC = () => {
 
             if (entry.kind === 'shop') {
               return (
-                <div key={entry.shop.id} className="relative timeline-task-card">
+                <div
+                  key={entry.shop.id}
+                  ref={(el) => { taskRefs.current[entry.shop.id] = el; }}
+                  className="relative timeline-task-card"
+                >
                   <TimelineShopCard
                     from={entry.shop.from}
                     to={entry.shop.to}
