@@ -18,18 +18,19 @@ import type { FC } from 'react';
 import './TimelineView.css';
 import { Logger } from '../utils/logger';
 import { fixMojibake } from '../utils/textEncoding';
-import { ShopGapCard } from './mvp/ShopGapCard';
-import { computeGapsBefore } from '../utils/timelineGaps';
+import { TimelineShopCard } from './mvp/TimelineShopCard';
+import { buildTimelineEntries, type TimelineEntry } from '../utils/timelineEntries';
+import { useRoutine } from '../hooks/queries/useRoutine';
 import { buildTimelineTasks } from '../utils/timelineTasks';
 import { formatTime12h } from '../utils/timeHelpers';
 
-// Ancho del carril (max-w-md) y centro del círculo w-40: el conector une el
+// Ancho del carril (max-w-[25rem]) y centro del círculo w-40: el conector une el
 // centro del círculo de una tarea con el de la siguiente en zigzag.
-const LANE_WIDTH = 448;
+const LANE_WIDTH = 400;
 const CIRCLE_CENTER = 80;
 const CONNECTOR_HEIGHT = 72;
-// Margen sobre la tarea objetivo al hacer auto-scroll
-const SCROLL_TOP_MARGIN = 16;
+// Alto (px) del timeline: aprox. el de la columna de cámaras del dashboard de Home Assistant
+const TIMELINE_DEFAULT_HEIGHT = 580;
 
 const PathConnector: FC<{ fromLeft: boolean; done: boolean }> = ({ fromLeft, done }) => {
   const [x1, x2] = fromLeft
@@ -40,7 +41,7 @@ const PathConnector: FC<{ fromLeft: boolean; done: boolean }> = ({ fromLeft, don
     <svg
       viewBox={`0 0 ${LANE_WIDTH} ${h}`}
       preserveAspectRatio="none"
-      className="mx-auto block w-full max-w-md"
+      className="mx-auto block w-full max-w-[25rem]"
       style={{ height: h }}
       aria-hidden="true"
     >
@@ -122,7 +123,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index, 6) * 0.04, duration: 0.3, ease: ENTER_EASE }}
       data-tl-card
-      className={`mx-auto flex w-full max-w-md items-center gap-4 ${
+      className={`mx-auto flex w-full max-w-[25rem] items-center gap-4 ${
         position === 'right' ? 'flex-row-reverse' : 'flex-row'
       }`}
     >
@@ -199,6 +200,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
             size="lg"
             hideUnscheduled
             showWeekdays
+            maxDays={5}
             todayBonus={extraCoins}
           />
         )}
@@ -224,11 +226,20 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
                 ? `Ganaste ${coins} monedas`
                 : `Ganas ${coins} monedas${task.startTime ? ` a partir de las ${hhmm(task.startTime)}` : ''}`
             }
-            className={`no-select flex min-h-12 w-full cursor-default items-center justify-center gap-1 rounded-2xl text-lg font-black tabular-nums ${
+            className={`no-select flex min-h-12 w-full cursor-default items-center justify-center gap-2 rounded-2xl text-base font-black tabular-nums ${
               isCompleted ? 'tl-button-earned bg-emerald-100 text-emerald-700' : 'tl-button-locked bg-gray-200 text-gray-500'
             }`}
           >
-            +{coins} <span aria-hidden="true">🪙</span>
+            {isCompleted ? (
+              <>
+                <span aria-hidden="true">✅</span> ¡Completada! +{coins} <span aria-hidden="true">🪙</span>
+              </>
+            ) : (
+              <>
+                <span aria-hidden="true">⏳</span>
+                {task.startTime ? `Desde ${hhmm(task.startTime)}` : 'Todavía no'} · +{coins} <span aria-hidden="true">🪙</span>
+              </>
+            )}
           </button>
         )}
       </div>
@@ -240,6 +251,9 @@ export const TimelineView: FC = () => {
   // ?embed=1: el timeline va dentro de un iframe de Home Assistant (tema glass, fondo transparente)
   const [searchParams] = useSearchParams();
   const isEmbed = searchParams.get('embed') === '1';
+  // Embed y vista normal comparten alto (?height=px, por defecto TIMELINE_DEFAULT_HEIGHT) y hacen scroll dentro; solo cambia el fondo
+  const timelineHeight = Number(searchParams.get('height')) || TIMELINE_DEFAULT_HEIGHT;
+  const rootStyle = { height: timelineHeight, maxHeight: '100dvh' };
 
   const { 
     state: taskState, 
@@ -275,7 +289,16 @@ export const TimelineView: FC = () => {
     [taskState.tasks, taskState.todayProgress]
   );
 
-  const gapsBefore = useMemo(() => computeGapsBefore(scheduledTasks), [scheduledTasks]);
+  // Momentos de tienda del Horario (los de hoy se intercalan en la ruta); sin ninguno, una tienda por hueco libre.
+  // Mientras carga el Horario no se dibuja ninguna tienda: si no, las de hueco aparecían y desaparecían, moviendo el scroll.
+  const { data: routine, isLoading: routineLoading } = useRoutine();
+  const shopBlocks = useMemo(() => (routine?.schedule?.blocks ?? []).filter(block => block.kind === 'shop'), [routine]);
+  const entries = useMemo<TimelineEntry[]>(
+    () => routineLoading
+      ? scheduledTasks.map(task => ({ kind: 'task', task }))
+      : buildTimelineEntries(scheduledTasks, shopBlocks, ((now.getDay() + 6) % 7) + 1),
+    [scheduledTasks, shopBlocks, routineLoading, now],
+  );
 
   // Encontrar la próxima actividad según la hora del día
   const findNextAvailableTask = useMemo(() => {
@@ -310,38 +333,39 @@ export const TimelineView: FC = () => {
     return nextTask;
   }, [scheduledTasks, now]);
 
-  // Destino del auto-scroll: la última tarea completada, para que debajo se vea
-  // lo que sigue (la tienda del hueco o la próxima tarea por completar). Sin
-  // ninguna completada, la primera pendiente; con todas hechas, la última.
-  const scrollTargetId = useMemo(() => {
-    const firstPending = scheduledTasks.findIndex(task => !task.completed);
-    if (firstPending === -1) return scheduledTasks[scheduledTasks.length - 1]?.id;
-    const lastCompleted = scheduledTasks.slice(0, firstPending).reverse().find(task => task.completed);
-    return (lastCompleted ?? scheduledTasks[firstPending]).id;
-  }, [scheduledTasks]);
+  // Destino del auto-scroll: la próxima actividad por completar (la primera
+  // pendiente). Con todas hechas, la última.
+  const scrollTargetId = useMemo(
+    () => (scheduledTasks.find(task => !task.completed) ?? scheduledTasks[scheduledTasks.length - 1])?.id,
+    [scheduledTasks]
+  );
 
   // Se desplaza el contenedor (no scrollIntoView): dentro de un iframe,
-  // scrollIntoView también mueve la página padre. Alinea arriba la tarjeta de la
-  // tarea (sin el hueco de tienda que la precede) para dejar espacio a lo siguiente.
+  // scrollIntoView también mueve la página padre. Centra verticalmente la tarjeta
+  // de la próxima tarea: queda espacio arriba (lo último hecho) y abajo (lo que sigue).
   const scrollToTarget = useCallback(() => {
     const container = timelineContainerRef.current;
     const card = scrollTargetId
       ? taskRefs.current[scrollTargetId]?.querySelector<HTMLElement>('[data-tl-card]')
       : null;
     if (!container || !card) return;
-    const offsetInContainer =
-      card.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
-    container.scrollTo({ top: Math.max(0, offsetInContainer - SCROLL_TOP_MARGIN), behavior: 'smooth' });
+    const cardRect = card.getBoundingClientRect();
+    const cardCenterInContainer =
+      cardRect.top + cardRect.height / 2 - container.getBoundingClientRect().top + container.scrollTop;
+    container.scrollTo({
+      top: Math.max(0, cardCenterInContainer - container.clientHeight / 2),
+      behavior: 'smooth',
+    });
   }, [scrollTargetId]);
 
   // Carga inicial, cambio de destino (al completar una tarea o cambiar el día)
   // y cierre de modales. Depender de `loading` evita intentar el scroll antes
   // de que exista la lista renderizada.
   useEffect(() => {
-    if (taskState.loading || showCelebration || showFeedbackModal) return;
+    if (taskState.loading || routineLoading || showCelebration || showFeedbackModal) return;
     const timer = setTimeout(scrollToTarget, 300);
     return () => clearTimeout(timer);
-  }, [taskState.loading, showCelebration, showFeedbackModal, scrollToTarget]);
+  }, [taskState.loading, routineLoading, showCelebration, showFeedbackModal, scrollToTarget]);
 
   // Pantalla de pared: tras `timelineRescrollSeconds` sin interacción (config del
   // admin, 60 s por defecto) vuelve al destino. Cualquier toque, rueda o tecla
@@ -421,18 +445,18 @@ export const TimelineView: FC = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className={`timeline-root ${isEmbed ? 'timeline-embed' : ''} h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden`}>
+    <div style={rootStyle} className={`timeline-root ${isEmbed ? 'timeline-embed' : ''} bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden`}>
       {/* Timeline de tareas */}
       <div 
         ref={timelineContainerRef}
-        className="flex-1 overflow-y-auto smooth-scroll"
+        className="flex-1 overflow-y-auto overflow-x-hidden smooth-scroll"
         style={{ 
           overscrollBehavior: 'contain',
           WebkitOverflowScrolling: 'touch'
         }}
       >
-        {/* Balance: chip pegado arriba a la derecha, flota sobre el scroll sin ocupar una fila */}
-        <div className="pointer-events-none sticky top-0 z-10 mx-auto flex h-0 max-w-3xl justify-end px-3">
+        {/* Balance: chip pegado arriba a la derecha del carril (mismo ancho que las tarjetas: max-w-[25rem] + px-4), flota sobre el scroll sin ocupar una fila */}
+        <div className="pointer-events-none sticky top-0 z-10 mx-auto flex h-0 max-w-[27rem] justify-end px-4">
           <div
             className="tl-balance pointer-events-auto mt-3 flex items-center gap-1.5 rounded-full px-3.5 py-1.5 shadow-md"
             role="status"
@@ -453,42 +477,49 @@ export const TimelineView: FC = () => {
               </p>
             </div>
           )}
-          {scheduledTasks.map((task, index) => {
+          {entries.map((entry, index) => {
             const position = index % 2 === 0 ? 'left' : 'right';
-            const isAvailable = TaskActivationService.canCompleteTask(task);
-            const isCompleted = task.completed;
-            const isNextTask = findNextAvailableTask?.id === task.id;
-            const showCurve = index < scheduledTasks.length - 1;
+            const showCurve = index < entries.length - 1;
+            // El conector sale del círculo de esta entrada hacia el de la siguiente
+            const connector = showCurve && (
+              <PathConnector
+                fromLeft={position === 'left'}
+                done={entry.kind === 'task' ? entry.task.completed : false}
+              />
+            );
 
-            const gap = gapsBefore[index];
+            if (entry.kind === 'shop') {
+              return (
+                <div key={entry.shop.id} className="relative timeline-task-card">
+                  <TimelineShopCard
+                    from={entry.shop.from}
+                    to={entry.shop.to}
+                    categoryIds={entry.shop.categoryIds}
+                    position={position}
+                    index={index}
+                  />
+                  {connector}
+                </div>
+              );
+            }
 
+            const { task } = entry;
             return (
-              <div 
-                key={task.id} 
+              <div
+                key={task.id}
                 ref={(el) => { taskRefs.current[task.id] = el; }}
                 className="relative timeline-task-card"
               >
-                {/* Hueco de tiempo libre: tienda de premios */}
-                {gap && (
-                  <div className="mb-4">
-                    <ShopGapCard from={gap.from} to={gap.to} />
-                    <div aria-hidden="true" className="mx-auto h-6 w-0 border-l-4 border-dashed border-gray-300" />
-                  </div>
-                )}
-
-                {/* Tarjeta de tarea */}
                 <TimelineTaskCard
                   task={task}
-                  isAvailable={isAvailable}
-                  isCompleted={isCompleted}
-                  isNextTask={isNextTask}
+                  isAvailable={TaskActivationService.canCompleteTask(task)}
+                  isCompleted={task.completed}
+                  isNextTask={findNextAvailableTask?.id === task.id}
                   onClick={() => handleTaskClick(task.id)}
                   position={position}
                   index={index}
                 />
-
-                {/* Conector punteado: del centro de este círculo al del siguiente */}
-                {showCurve && <PathConnector fromLeft={position === 'left'} done={isCompleted} />}
+                {connector}
               </div>
             );
           })}

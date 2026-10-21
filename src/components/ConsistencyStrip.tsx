@@ -17,6 +17,8 @@ interface ConsistencyStripProps {
   showWeekdays?: boolean;
   /** Monedas extra que paga completar hoy: dibuja el círculo de hoy en llamas con el monto adentro. */
   todayBonus?: number;
+  /** Muestra solo los últimos N días visibles, para que la fila nunca sea más ancha que su contenedor. */
+  maxDays?: number;
 }
 
 const DAY_INITIALS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
@@ -42,9 +44,11 @@ const SIZES = {
  * con `hideUnscheduled`): no cuentan ni a favor ni en contra. Un día programado
  * que ya pasó sin completarse se marca en rojo.
  */
-export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled = false, showWeekdays = false, todayBonus = 0 }: ConsistencyStripProps) {
-  const hechos = days.filter(d => d.scheduled && d.completed).length;
-  const tocaban = days.filter(d => d.scheduled).length;
+export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled = false, showWeekdays = false, todayBonus = 0, maxDays }: ConsistencyStripProps) {
+  const visibles = hideUnscheduled ? days.filter(d => d.scheduled) : days;
+  const shown = maxDays ? visibles.slice(-maxDays) : visibles;
+  const hechos = shown.filter(d => d.scheduled && d.completed).length;
+  const tocaban = shown.filter(d => d.scheduled).length;
   const s = SIZES[size];
   const compacta = size === 'sm';
   // Fecha local YYYY-MM-DD: un día sin completar solo cuenta como fallado si ya pasó.
@@ -57,12 +61,12 @@ export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled 
 
   return (
     <div
-      className={`flex ${showWeekdays ? 'items-end' : 'items-center'} ${s.gap} ${todayBonus > 0 && showWeekdays ? 'pt-3' : ''}`}
+      className={`flex min-w-0 max-w-full ${showWeekdays ? 'items-end' : 'items-center'} ${s.gap} ${todayBonus > 0 && showWeekdays ? 'pt-3' : ''}`}
       role="img"
       aria-label={resumen}
       title={resumen}
     >
-      {days.map(day => {
+      {shown.map(day => {
         const inicial = DAY_INITIALS[new Date(`${day.date}T12:00:00`).getDay()];
 
         if (!day.scheduled) {
@@ -90,7 +94,11 @@ export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled 
         // bono pendiente, además va en llamas con el monto adentro.
         const grande = showWeekdays && esHoy && size === 'lg';
         const enLlamas = grande && !day.completed && todayBonus > 0;
-        const dotSize = grande ? 'w-10 h-10' : s.dot;
+        // Con inicial debajo las columnas se reparten el ancho disponible (nunca desbordan).
+        const fluid = showWeekdays && !compacta;
+        const dotSize = fluid
+          ? (grande ? 'w-full max-w-10 aspect-square' : 'w-full max-w-7 aspect-square')
+          : grande ? 'w-10 h-10' : s.dot;
         const dotText = grande ? 'text-base' : s.text;
 
         const dot = enLlamas ? (
@@ -125,7 +133,7 @@ export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled 
         if (!showWeekdays || compacta) return <span key={day.date} className="contents">{dot}</span>;
 
         return (
-          <span key={day.date} className="flex flex-col items-center gap-0.5">
+          <span key={day.date} className="flex min-w-0 flex-1 flex-col items-center gap-0.5">
             {dot}
             <span
               aria-hidden="true"
