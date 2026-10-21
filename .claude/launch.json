@@ -2,27 +2,12 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "frontend",
-      "runtimeExecutable": "npm",
+      "name": "dev",
+      "runtimeExecutable": "bash",
       "runtimeArgs": [
-        "run",
-        "dev:frontend"
+        "scripts/dev-prod.sh"
       ],
-      "port": 4010,
-      "env": {
-        "BACKEND_URL": "http://localhost:5400"
-      }
-    },
-    {
-      "name": "backend",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "--prefix",
-        "backend",
-        "run",
-        "dev"
-      ],
-      "port": 3001
+      "port": 4010
     }
   ]
 }

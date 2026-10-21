@@ -11,7 +11,8 @@ economía de monedas. Producción: `https://app.example.com`.
 
 ## Comandos
 - `npm install` — frontend + backend (`postinstall` corre `cd backend && npm install`)
-- `npm run dev` — frontend `:5173` + backend `:3001` (concurrently)
+- **Levantar el dev server ("levanta el dev server"): `npm run dev:prod`** (= `bash scripts/dev-prod.sh`) o `preview_start {name: "dev"}`. Hace todo: copia `backend/.env` si falta, escribe `VITE_API_KEY`, abre el túnel SSH a MySQL, y levanta backend `:3001` + frontend `:4010`. Verificar: `curl localhost:3001/health`. ⚠️ Conecta a la **base de PRODUCCIÓN** (escribe datos reales de Chichi) y los crons de las 00:00 (precios/ruleta) correrían también aquí: pararlo antes de medianoche (America/Santo_Domingo).
+- **No usar `npm run dev` ni `npm run dev:frontend` a secas:** el `dev-port-guard` (`~/.local/dev-port-guard`) envuelve `npm`, reasigna puertos (backend 3001 → 5400) y rompe el proxy de Vite; además sin túnel el backend no llega a MySQL. `dev:prod` usa el `npm` real. Un service worker viejo en `localhost:4010` ("Sin conexión") se limpia solo: ahora el SW solo se registra en producción.
 - `npm test` / `npm run test:backend` / `npm run test:all` — Vitest
 - `npm run lint` · `npm run type-check` — ESLint / `tsc -b --noEmit`
 - `npm run build` — `tsc -b && vite build`
