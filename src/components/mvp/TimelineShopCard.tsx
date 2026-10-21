@@ -29,7 +29,11 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { data: rewards = [], isLoading } = useRewards();
-  const preview = useMemo(() => pickPreviewRewards(rewards, categoryIds, SHOP_SCROLL_COUNT), [rewards, categoryIds]);
+  // Si ningún premio tiene todavía una de esas categorías, se ofrecen todos: una tienda agendada nunca queda vacía.
+  const preview = useMemo(() => {
+    const filtered = pickPreviewRewards(rewards, categoryIds, SHOP_SCROLL_COUNT);
+    return filtered.length > 0 ? filtered : pickPreviewRewards(rewards, undefined, SHOP_SCROLL_COUNT);
+  }, [rewards, categoryIds]);
 
   const openShop = () => navigate('/tienda/premios', { state: { returnTo: pathname } });
 

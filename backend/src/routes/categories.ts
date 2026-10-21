@@ -54,7 +54,7 @@ export async function fetchCategories(
   let categories: CategoryDTO[] = records.map(r => {
     const cat = mapFields<any>(r);
     return {
-      id: cat.categoryId,
+      id: cat.id ?? cat.categoryId,
       name: cat.name,
       emoji: cat.emoji,
       type: cat.type,
