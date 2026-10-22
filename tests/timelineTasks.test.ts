@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildTimelineTasks } from '../src/utils/timelineTasks';
+import { buildTimelineTasks, buildIncentiveBlockTasks, isIncentiveInBlock } from '../src/utils/timelineTasks';
 import type { Task } from '../src/models/interfaces';
 
 const task = (id: string, startTime?: string, endTime?: string): Task =>
@@ -45,5 +45,30 @@ describe('buildTimelineTasks', () => {
     ).map(t => t.id);
 
     expect(ids).toEqual(['temprano', 'solo-fin', 'tarde']);
+  });
+});
+
+describe('tareas de incentivo con categoría', () => {
+  const incentive = (id: string, timeSlotId?: string, startTime?: string): Task =>
+    ({ id, name: id, taskTypeId: 'incentivos', timeSlotId, startTime } as Task);
+
+  it('una tarea de incentivo con categoría no es un paso de la ruta', () => {
+    const tasks = [task('rutina', '07:00'), incentive('conexus', 'antes-de-dormir', '15:30'), incentive('suelta', undefined, '16:00')];
+
+    expect(buildTimelineTasks(tasks, {}, always).map(t => t.id)).toEqual(['rutina', 'suelta']);
+  });
+
+  it('isIncentiveInBlock exige tipo incentivo y categoría', () => {
+    expect(isIncentiveInBlock({ taskTypeId: 'incentivos', timeSlotId: 'x' })).toBe(true);
+    expect(isIncentiveInBlock({ taskTypeId: 'incentivos', timeSlotId: null })).toBe(false);
+    expect(isIncentiveInBlock({ taskTypeId: 'rutinas', timeSlotId: 'x' })).toBe(false);
+  });
+
+  it('buildIncentiveBlockTasks devuelve solo las de bloque, con su estado de hoy', () => {
+    const tasks = [task('rutina', '07:00'), incentive('conexus', 'antes-de-dormir'), incentive('mesa', 'antes-de-dormir')];
+
+    const result = buildIncentiveBlockTasks(tasks, { mesa: { completed: true } }, always);
+
+    expect(result.map(t => [t.id, t.completed])).toEqual([['conexus', false], ['mesa', true]]);
   });
 });

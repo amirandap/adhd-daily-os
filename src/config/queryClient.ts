@@ -88,6 +88,7 @@ export const queryKeys = {
   rewards: ['rewards'] as const,
   reward: (id: string) => ['rewards', id] as const,
   rewardCategories: ['categories', 'time_slot'] as const,
+  incentiveCategories: ['categories', 'time_slot', 'tasks'] as const,
   
   // User Stats
   userStats: ['user-stats'] as const,

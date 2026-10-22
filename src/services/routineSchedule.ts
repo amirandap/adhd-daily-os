@@ -85,6 +85,9 @@ const normalizeTitle = (value: string) => value.normalize('NFD').replace(/[\u030
 const eventMatchesLink = (event: ChichiCalendarEvent, link: NonNullable<RoutineBlock['calendarLink']>) =>
   event.originalEventId === link.uid || normalizeTitle(event.name) === normalizeTitle(link.title);
 
+/** Los bloques de incentivos se muestran en la ruta del timeline, pero no son pasos de la rutina lineal. */
+const routineSteps = (schedule: RoutineSchedule): RoutineBlock[] => schedule.blocks.filter(block => block.kind !== 'incentive');
+
 function resolveTimes(block: RoutineBlock, date: string, timeZone: string, events: ChichiCalendarEvent[]) {
   const fallback = {
     start: routineTime(date, block.startTime, timeZone),
@@ -120,7 +123,7 @@ export function cancelledRoutineBlocks(
   if (!calendarReady) return [];
   const date = routineDate(now, schedule.timeZone);
   const weekday = new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
-  return schedule.blocks.filter(block => block.daysOfWeek.includes(weekday)
+  return routineSteps(schedule).filter(block => block.daysOfWeek.includes(weekday)
     && block.kind === 'task' && block.calendarLink?.onMissing === 'skip'
     && resolveTimes(block, date, schedule.timeZone, events).calendarMissing);
 }
@@ -133,7 +136,7 @@ export function resolveRoutine(
   const weekday = new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
   const cancelled = new Set(cancelledRoutineBlocks(schedule, events, now, calendarReady).map(block => block.id));
   let foundPending = false;
-  return schedule.blocks.filter(block => block.daysOfWeek.includes(weekday) && !cancelled.has(block.id)).map(block => {
+  return routineSteps(schedule).filter(block => block.daysOfWeek.includes(weekday) && !cancelled.has(block.id)).map(block => {
     const times = resolveTimes(block, date, schedule.timeZone, events);
     let status: ResolvedRoutineBlock['status'];
     if (block.kind === 'task' ? completedTaskIds.includes(block.taskId!) : completedBlockIds.includes(block.id)) {
@@ -162,7 +165,7 @@ export function buildRoutineIcs(schedule: RoutineSchedule, events: ChichiCalenda
   for (let offset = 0; offset < 28; offset++) {
     const date = nextDate(today, offset);
     const weekday = new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
-    for (const block of schedule.blocks.filter(item => item.daysOfWeek.includes(weekday))) {
+    for (const block of routineSteps(schedule).filter(item => item.daysOfWeek.includes(weekday))) {
       const { start, end, calendarMissing } = resolveTimes(block, date, schedule.timeZone, events);
       const description = [
         block.kind === 'shop' ? 'Espacio de tienda. Abre la rutina para ver las categorías permitidas.' : 'Actividad de mi rutina.',

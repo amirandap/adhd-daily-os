@@ -3,7 +3,10 @@ import { Plus, Trash2, ChevronDown, ChevronRight } from 'lucide-react';
 import CreateCategoryModal from '../CreateCategoryModal';
 import { IconDisplay } from '../IconDisplay';
 import { ApiService } from '../../core/services/api.service';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../../config/queryClient';
 import { useRewards, useRewardCategories } from '../../hooks/reactQuery';
+import { IncentiveCategoriesSection } from './IncentiveCategoriesSection';
 
 interface NewCategory {
   id: string;
@@ -17,6 +20,8 @@ interface NewCategory {
 export function CategoriesAdminSection() {
   const { data: rewards = [] } = useRewards();
   const { data: categories = [] } = useRewardCategories();
+  const queryClient = useQueryClient();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
   const [showCreateCategoryModal, setShowCreateCategoryModal] = useState(false);
@@ -34,6 +39,21 @@ export function CategoriesAdminSection() {
 
   const getCategoryRewards = (categoryId: string) => {
     return rewards.filter(r => r.timeSlotId === categoryId);
+  };
+
+  const handleDeleteCategory = async (categoryId: string, name: string) => {
+    if (getCategoryRewards(categoryId).length > 0) {
+      setDeleteError(`"${name}" todavía tiene recompensas: muévelas a otra categoría antes de eliminarla.`);
+      return;
+    }
+    if (!window.confirm(`¿Eliminar la categoría "${name}"?`)) return;
+    setDeleteError(null);
+    try {
+      await ApiService.Categories.delete(categoryId);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.rewardCategories });
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'No se pudo eliminar la categoría.');
+    }
   };
 
   const handleCreateCategory = async (category: NewCategory) => {
@@ -54,6 +74,8 @@ export function CategoriesAdminSection() {
           Nueva Categoría
         </button>
       </div>
+
+      {deleteError && <p role="alert" className="text-sm text-red-600">{deleteError}</p>}
 
       {categories.map((category) => {
         const categoryRewards = getCategoryRewards(category.id);
@@ -94,7 +116,7 @@ export function CategoriesAdminSection() {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        // TODO: Delete category
+                        void handleDeleteCategory(category.id, category.name);
                       }}
                       className="p-2 text-red-600 hover:bg-red-50 rounded transition-colors"
                       title="Eliminar categoría"
@@ -148,6 +170,10 @@ export function CategoriesAdminSection() {
           </button>
         </div>
       )}
+
+      <div className="pt-6">
+        <IncentiveCategoriesSection />
+      </div>
 
       <CreateCategoryModal
         isOpen={showCreateCategoryModal}

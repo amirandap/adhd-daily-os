@@ -13,6 +13,8 @@ export interface EditFormState {
   type?: string;
   cost?: number;
   categoryId?: string;
+  /** Categoría de incentivo de la tarea (null = sin categoría). */
+  incentiveSlotId?: string | null;
   dailyRedeemLimit?: number | null;
   weeklyRedeemLimit?: number | null;
   globalRedeemLimit?: number | null;

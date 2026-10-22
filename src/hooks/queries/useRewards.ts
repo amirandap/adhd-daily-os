@@ -32,6 +32,17 @@ export function useRewardCategories() {
 }
 
 /**
+ * Hook para obtener las categorías de incentivo (las que agrupan tareas de incentivo en un bloque del Horario)
+ */
+export function useIncentiveCategories() {
+  return useQuery({
+    queryKey: queryKeys.incentiveCategories,
+    queryFn: () => ApiService.IncentiveCategories.getAll(),
+    staleTime: 1000 * 60 * 10,
+  });
+}
+
+/**
  * Hook auxiliar para obtener una recompensa desde el cache
  */
 export function useRewardFromCache(rewardId: string) {

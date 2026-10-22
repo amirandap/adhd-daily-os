@@ -70,14 +70,16 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
     setEditForm({
       name: task.name,
       description: task.description,
-      skill: task.skillId,
+      // Hay tareas sin habilidad (null): el servidor no acepta null, así que se omite
+      skill: task.skillId ?? undefined,
       coins: task.coins,
       emoji: task.emoji,
       // La API devuelve HH:MM:SS pero la validación del guardado exige HH:MM.
       startTime: task.startTime?.slice(0, 5) || '',
       endTime: task.endTime?.slice(0, 5) || '',
       bonusTime: task.bonusTime || 0,
-      categoryId: task.taskTypeId || 'rutinas'
+      categoryId: task.taskTypeId || 'rutinas',
+      incentiveSlotId: task.timeSlotId ?? null
     });
   };
 
@@ -88,7 +90,12 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
 
   const saveTask = async (taskId: string) => {
     try {
-      await updateTaskMutation.mutateAsync({ taskId, updates: editForm });
+      const { incentiveSlotId, ...fields } = editForm;
+      await updateTaskMutation.mutateAsync({
+        taskId,
+        // La categoría de incentivo solo aplica a tareas de incentivo; las demás la dejan vacía.
+        updates: { ...fields, timeSlotId: editForm.categoryId === 'incentivos' ? incentiveSlotId ?? null : null },
+      });
       setEditingId(null);
       setEditForm({});
     } catch (error) {

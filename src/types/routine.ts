@@ -13,7 +13,8 @@ export interface RoutineCalendarLink {
 
 export interface RoutineBlock {
   id: string;
-  kind: 'task' | 'shop';
+  /** 'shop' ofrece premios, 'incentive' ofrece tareas de incentivo; ambos por categorías. */
+  kind: 'task' | 'shop' | 'incentive';
   title: string;
   taskId?: string;
   categoryIds?: string[];

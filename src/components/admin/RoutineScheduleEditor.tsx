@@ -4,7 +4,7 @@ import { ICSCalendarProvider } from '../../context/ICSCalendarProvider';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../core/services/api.service';
 import { useICSCalendar } from '../../hooks/useICSCalendar';
-import { useRewardCategories, useTasks } from '../../hooks/reactQuery';
+import { useRewardCategories, useIncentiveCategories, useTasks } from '../../hooks/reactQuery';
 import { useRoutine, useSaveRoutine } from '../../hooks/queries/useRoutine';
 import { downloadRoutineIcs } from '../../services/routineSchedule';
 import type { RoutineBlock, RoutineSchedule } from '../../types/routine';
@@ -32,7 +32,7 @@ function errorMessage(error: unknown): string {
   return message;
 }
 
-function validate(schedule: RoutineSchedule, taskIds: Set<string>, categoryIds: Set<string>): string[] {
+function validate(schedule: RoutineSchedule, taskIds: Set<string>, categoryIds: Set<string>, incentiveCategoryIds: Set<string>): string[] {
   const errors: string[] = [];
   if (!schedule.name.trim()) errors.push('Escribe un nombre para la rutina.');
   try {
@@ -60,6 +60,10 @@ function validate(schedule: RoutineSchedule, taskIds: Set<string>, categoryIds: 
       if (block.calendarLink && (!block.calendarLink.uid || !Number.isInteger(block.calendarLink.offsetMinutes) || Math.abs(block.calendarLink.offsetMinutes) > 1440)) {
         errors.push(`${label}: el enlace al calendario requiere un evento y un desfase entero de hasta 1.440 minutos.`);
       }
+    } else if (block.kind === 'incentive') {
+      if (!block.categoryIds?.length || block.categoryIds.some(id => !incentiveCategoryIds.has(id))) {
+        errors.push(`${label}: elige al menos una categoría de incentivos existente.`);
+      }
     } else if (!block.categoryIds?.length || block.categoryIds.some(id => !categoryIds.has(id))) {
       errors.push(`${label}: elige al menos una categoría de tienda existente.`);
     }
@@ -72,6 +76,7 @@ function RoutineScheduleForm() {
   const saveRoutine = useSaveRoutine();
   const { data: tasks = [], isLoading: loadingTasks, isError: tasksFailed } = useTasks();
   const { data: categories = [], isLoading: loadingCategories, isError: categoriesFailed } = useRewardCategories();
+  const { data: incentiveCategories = [] } = useIncentiveCategories();
   const { state: calendar, isConfigured, refreshEvents } = useICSCalendar();
   const [draft, setDraft] = useState<RoutineSchedule>(emptySchedule);
   const [dirty, setDirty] = useState(false);
@@ -98,7 +103,7 @@ function RoutineScheduleForm() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  const errors = useMemo(() => validate(draft, new Set(tasks.map(task => task.id)), new Set(categories.map(category => category.id))), [draft, tasks, categories]);
+  const errors = useMemo(() => validate(draft, new Set(tasks.map(task => task.id)), new Set(categories.map(category => category.id)), new Set(incentiveCategories.map(category => category.id))), [draft, tasks, categories, incentiveCategories]);
   const remoteChanged = dirty && savedSchedule && savedSchedule.revision !== draft.revision;
   const relatedEvents = useMemo(() => {
     let today: string;
@@ -138,7 +143,7 @@ function RoutineScheduleForm() {
     const availableTask = tasks.find(task => task.active !== false && task.taskTypeId !== 'incentivos' && !usedTasks.has(task.id));
     updateSchedule({ ...draft, blocks: [...draft.blocks, {
       id: blockId(), kind,
-      title: kind === 'task' ? availableTask?.name || 'Nueva tarea' : 'Un momento de tienda',
+      title: kind === 'task' ? availableTask?.name || 'Nueva tarea' : kind === 'incentive' ? 'Un bloque de incentivos' : 'Un momento de tienda',
       ...(kind === 'task' ? { taskId: availableTask?.id } : { categoryIds: [] }),
       daysOfWeek: [1, 2, 3, 4, 5, 6, 7], startTime: '08:00', endTime: '23:59',
     }] });
@@ -277,7 +282,7 @@ function RoutineScheduleForm() {
             <li key={block.id} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
               <fieldset disabled={busy}>
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-800">{index + 1}</span><span className="text-sm font-semibold text-slate-800">{block.kind === 'task' ? 'Tarea' : 'Momento de tienda'}</span></div>
+                  <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-800">{index + 1}</span><span className="text-sm font-semibold text-slate-800">{block.kind === 'task' ? 'Tarea' : block.kind === 'incentive' ? 'Bloque de incentivos' : 'Momento de tienda'}</span></div>
                   <div className="flex gap-1">
                     <button type="button" className={BUTTON} disabled={index === 0} onClick={() => moveBlock(index, -1)} aria-label={`Subir paso ${index + 1}`}>↑</button>
                     <button type="button" className={BUTTON} disabled={index === draft.blocks.length - 1} onClick={() => moveBlock(index, 1)} aria-label={`Bajar paso ${index + 1}`}>↓</button>
@@ -298,16 +303,20 @@ function RoutineScheduleForm() {
                       {tasks.map(task => <option key={task.id} value={task.id} disabled={draft.blocks.some(other => other.id !== block.id && other.taskId === task.id && other.daysOfWeek.some(day => block.daysOfWeek.includes(day)))}>{task.emoji} {task.name}{task.active === false ? ' (inactiva)' : ''}</option>)}
                     </select>
                   </label>}
-                  {block.kind === 'shop' && <fieldset className="sm:col-span-2"><legend className="mb-2 text-sm font-medium text-slate-700">Categorías que se abren en este momento</legend>
+                  {block.kind !== 'task' && (() => {
+                    const isIncentive = block.kind === 'incentive';
+                    const options = isIncentive ? incentiveCategories : categories;
+                    return <fieldset className="sm:col-span-2"><legend className="mb-2 text-sm font-medium text-slate-700">{isIncentive ? 'Categorías de incentivo que se ofrecen en este bloque' : 'Categorías que se abren en este momento'}</legend>
                     <div className="flex flex-wrap gap-2">
-                      {categories.map(category => <label key={category.id} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm ${block.categoryIds?.includes(category.id) ? 'border-emerald-400 bg-emerald-50 text-emerald-900' : 'border-slate-200 text-slate-700'}`}>
+                      {options.map(category => <label key={category.id} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm ${block.categoryIds?.includes(category.id) ? 'border-emerald-400 bg-emerald-50 text-emerald-900' : 'border-slate-200 text-slate-700'}`}>
                         <input type="checkbox" checked={block.categoryIds?.includes(category.id) || false} onChange={event => updateBlock(block.id, { categoryIds: event.target.checked ? [...(block.categoryIds || []), category.id] : block.categoryIds?.filter(id => id !== category.id) })} />{category.emoji} {category.name}
                       </label>)}
                     </div>
-                    {!categories.length && <p className="text-sm text-amber-800">Crea primero una categoría de tienda en Categorías.</p>}
-                    {block.categoryIds?.some(id => !categories.some(category => category.id === id)) && <p className="mt-2 text-sm text-red-700">Este paso tiene categorías eliminadas. Vuelve a seleccionarlas.</p>}
-                    <p className="mt-2 text-xs text-slate-500">Se abren los premios asociados a estas categorías; sus requisitos, saldo y límites siguen vigentes.</p>
-                  </fieldset>}
+                    {!options.length && <p className="text-sm text-amber-800">{isIncentive ? 'Crea primero una categoría de incentivos en Categorías.' : 'Crea primero una categoría de tienda en Categorías.'}</p>}
+                    {block.categoryIds?.some(id => !options.some(category => category.id === id)) && <p className="mt-2 text-sm text-red-700">Este paso tiene categorías eliminadas. Vuelve a seleccionarlas.</p>}
+                    <p className="mt-2 text-xs text-slate-500">{isIncentive ? 'Chichi ve las tareas de incentivo de estas categorías y las completa ahí mismo para ganar monedas.' : 'Se abren los premios asociados a estas categorías; sus requisitos, saldo y límites siguen vigentes.'}</p>
+                  </fieldset>;
+                  })()}
                   <fieldset className="sm:col-span-2"><legend className="mb-2 text-sm font-medium text-slate-700">Días de la semana</legend><div className="flex flex-wrap gap-2">
                     {DAYS.map((day, dayIndex) => <label key={day} className={`cursor-pointer rounded-lg border px-2 py-2 text-sm ${block.daysOfWeek.includes(dayIndex + 1) ? 'border-indigo-400 bg-indigo-50 text-indigo-900' : 'border-slate-200 text-slate-600'}`}><input className="mr-1.5" type="checkbox" checked={block.daysOfWeek.includes(dayIndex + 1)} onChange={event => updateBlock(block.id, { daysOfWeek: event.target.checked ? [...block.daysOfWeek, dayIndex + 1].sort((a, b) => a - b) : block.daysOfWeek.filter(value => value !== dayIndex + 1) })} />{day}</label>)}
                   </div></fieldset>
@@ -338,6 +347,7 @@ function RoutineScheduleForm() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className={BUTTON} disabled={busy || loadingTasks || tasksFailed} onClick={() => addBlock('task')}>+ Añadir tarea</button>
           <button type="button" className={BUTTON} disabled={busy || loadingCategories || categoriesFailed} onClick={() => addBlock('shop')}>+ Añadir momento de tienda</button>
+          <button type="button" className={BUTTON} disabled={busy} onClick={() => addBlock('incentive')}>+ Añadir bloque de incentivos</button>
         </div>
       </section>
 

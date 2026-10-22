@@ -112,7 +112,7 @@ router.get('/type/:type', asyncHandler(async (req: Request, res: Response) => {
 // GET /api/categories/:id - Get category by ID
 router.get('/:id', asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
-  const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'category_id', id);
+  const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'id', id);
 
   if (records.length === 0) {
     apiError(res, 404, ERROR_CODES.CATEGORY_NOT_FOUND, 'Esa categoría no existe.');
@@ -121,7 +121,7 @@ router.get('/:id', asyncHandler(async (req: Request, res: Response) => {
 
   const r = records[0];
   const category = {
-    id: r.fields.category_id,
+    id: r.id,
     name: r.fields.name,
     emoji: r.fields.emoji,
     type: r.fields.type,
@@ -154,17 +154,18 @@ router.post('/', requireChild, asyncHandler(async (req: Request, res: Response) 
   }
 
   const newRecord = await createRecord<Category>(TABLES.CATEGORIES, {
-    category_id: id,
+    id,
     name,
     emoji,
     type,
     applicable_to: applicableTo,
     order_index: orderIndex || 0,
-    metadata: metadata ? JSON.stringify(metadata) : undefined
+    // mysql2 rechaza `undefined`: sin metadata va NULL
+    metadata: metadata ? JSON.stringify(metadata) : null
   });
 
   const category = {
-    id: newRecord.fields.category_id,
+    id: newRecord.id,
     name: newRecord.fields.name,
     emoji: newRecord.fields.emoji,
     type: newRecord.fields.type,
@@ -183,7 +184,7 @@ router.patch('/:id', requireChild, asyncHandler(async (req: Request, res: Respon
   const { id } = req.params;
 
   // Buscar el record existente
-  const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'category_id', id);
+  const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'id', id);
 
   if (records.length === 0) {
     apiError(res, 404, ERROR_CODES.CATEGORY_NOT_FOUND, 'Esa categoría no existe.');
@@ -214,7 +215,7 @@ router.patch('/:id', requireChild, asyncHandler(async (req: Request, res: Respon
   const updatedRecord = await updateRecord<Category>(TABLES.CATEGORIES, recordId, updates);
 
   const category = {
-    id: updatedRecord.fields.category_id,
+    id: updatedRecord.id,
     name: updatedRecord.fields.name,
     emoji: updatedRecord.fields.emoji,
     type: updatedRecord.fields.type,
@@ -231,7 +232,7 @@ router.delete('/:id', requireChild, asyncHandler(async (req: Request, res: Respo
   const { id } = req.params;
 
   // Buscar el record existente
-  const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'category_id', id);
+  const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'id', id);
 
   if (records.length === 0) {
     apiError(res, 404, ERROR_CODES.CATEGORY_NOT_FOUND, 'Esa categoría no existe.');

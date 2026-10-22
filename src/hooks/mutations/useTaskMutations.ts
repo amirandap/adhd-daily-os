@@ -340,6 +340,7 @@ export function useUpdateTaskCategory() {
       if (updates.startTime !== undefined) readShape.startTime = updates.startTime;
       if (updates.endTime !== undefined) readShape.endTime = updates.endTime;
       if (updates.daysOfWeek !== undefined) readShape.daysOfWeek = updates.daysOfWeek;
+      if (updates.timeSlotId !== undefined) readShape.timeSlotId = updates.timeSlotId;
 
       queryClient.setQueryData<Task[]>(queryKeys.tasks, (old) => {
         if (!old) return old;

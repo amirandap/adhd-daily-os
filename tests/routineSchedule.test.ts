@@ -103,3 +103,17 @@ describe('iCalendar export', () => {
     expect(new ICAL.Event(events[0]).startDate.toJSDate().toISOString()).toBe('2026-10-17T12:00:00.000Z');
   });
 });
+
+describe('bloques de incentivos', () => {
+  const incentive: RoutineBlock = { id: 'inc', kind: 'incentive', title: 'Antes de dormir', categoryIds: ['antes-de-dormir'], daysOfWeek: [1,2,3,4,5,6,7], startTime: '20:00', endTime: '20:45' };
+  const plan: RoutineSchedule = { ...schedule, blocks: [task, incentive, shop] };
+  const NOW = new Date('2026-10-17T12:30:00Z');
+
+  it('no son pasos de la rutina lineal', () => {
+    expect(resolveRoutine(plan, [], NOW, [], []).map(step => step.block.id)).toEqual(['brush', 'shop']);
+  });
+
+  it('no se exportan al calendario', () => {
+    expect(buildRoutineIcs(plan, [], NOW)).not.toContain('Antes de dormir');
+  });
+});

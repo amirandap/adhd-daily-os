@@ -5,10 +5,10 @@ import interactionPlugin, { Draggable } from '@fullcalendar/interaction';
 import type { EventContentArg, EventDropArg } from '@fullcalendar/core';
 import type { EventReceiveArg, EventResizeDoneArg } from '@fullcalendar/interaction';
 import type { Task } from '../../models/interfaces';
-import { useRewardCategories } from '../../hooks/reactQuery';
+import { useRewardCategories, useIncentiveCategories } from '../../hooks/reactQuery';
 import { useRoutine, useSaveRoutine } from '../../hooks/queries/useRoutine';
 import type { RoutineBlock, RoutineSchedule } from '../../types/routine';
-import { ShopBlockDialog } from './ShopBlockDialog';
+import { ScheduleBlockDialog } from './ScheduleBlockDialog';
 import { IconDisplay } from '../IconDisplay';
 import './TasksAgendaView.css';
 
@@ -26,10 +26,19 @@ const DEFAULT_TASK_MINUTES = 20;
 const TOUCH_HOLD_MS = 250;
 const TIME_FORMAT_12H = { hour: 'numeric', minute: '2-digit', hour12: true, meridiem: 'short' } as const;
 
-const SHOP_COLOR = '#059669';
-const SHOP_PREFIX = 'shop:';
-const NEW_SHOP_ID = `${SHOP_PREFIX}new`;
-const DEFAULT_SHOP_MINUTES = 30;
+/** Bloques del Horario que se agendan junto a las tareas: tienda (premios) e incentivos (tareas). */
+type BlockKind = 'shop' | 'incentive';
+const BLOCK_STYLE: Record<BlockKind, { prefix: string; color: string; icon: string; title: string }> = {
+  shop: { prefix: 'shop:', color: '#059669', icon: '🏪', title: 'Tienda' },
+  incentive: { prefix: 'incentive:', color: '#d97706', icon: '⭐', title: 'Incentivos' },
+};
+const BLOCK_KINDS = Object.keys(BLOCK_STYLE) as BlockKind[];
+const DEFAULT_BLOCK_MINUTES = 30;
+const newBlockId = (kind: BlockKind) => `${BLOCK_STYLE[kind].prefix}new`;
+/** Tipo de bloque al que pertenece un evento del calendario (null = es una tarea). */
+const blockKindOfEvent = (eventId: string): BlockKind | null =>
+  BLOCK_KINDS.find(kind => eventId.startsWith(BLOCK_STYLE[kind].prefix)) ?? null;
+const blockIdOfEvent = (eventId: string, kind: BlockKind) => eventId.slice(BLOCK_STYLE[kind].prefix.length);
 const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const DAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -60,7 +69,16 @@ const emptySchedule = (): RoutineSchedule => ({
   blocks: [],
 });
 
-interface ShopDialogState {
+/**
+ * Un bloque nuevo entra antes del primer bloque que empieza más tarde: el orden del arreglo es el
+ * orden de la rutina lineal, y al final de la lista una tienda quedaría detrás de todo lo demás.
+ */
+function insertChronologically(blocks: RoutineBlock[], block: RoutineBlock): RoutineBlock[] {
+  const index = blocks.findIndex(item => item.startTime > block.startTime);
+  return index === -1 ? [...blocks, block] : [...blocks.slice(0, index), block, ...blocks.slice(index)];
+}
+
+interface BlockDialogState {
   block: RoutineBlock;
   isNew: boolean;
 }
@@ -141,13 +159,14 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
   const { data: routine } = useRoutine();
   const saveRoutine = useSaveRoutine();
   const { data: categories = [] } = useRewardCategories();
-  const [shopDialog, setShopDialog] = useState<ShopDialogState | null>(null);
+  const { data: incentiveCategories = [] } = useIncentiveCategories();
+  const [shopDialog, setShopDialog] = useState<BlockDialogState | null>(null);
   const [shopError, setShopError] = useState<string | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
   // La tienda del Horario es por día: con "Todos" se muestra la de hoy.
   const shopDay = selectedDay ?? todayIsoDay();
   const shopBlocks = useMemo(
-    () => (routine?.schedule?.blocks ?? []).filter(block => block.kind === 'shop'),
+    () => (routine?.schedule?.blocks ?? []).filter(block => block.kind === 'shop' || block.kind === 'incentive'),
     [routine],
   );
 
@@ -172,26 +191,28 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
     const shopEvents = shopBlocks
       .filter(block => block.daysOfWeek.includes(shopDay))
       .map(block => {
+        const kind: BlockKind = block.kind === 'incentive' ? 'incentive' : 'shop';
+        const style = BLOCK_STYLE[kind];
         const names = (block.categoryIds ?? [])
-          .map(id => categories.find(category => category.id === id))
+          .map(id => (kind === 'incentive' ? incentiveCategories : categories).find(category => category.id === id))
           .filter((category): category is NonNullable<typeof category> => !!category)
           .map(category => `${category.emoji} ${category.name}`);
         return {
-          id: `${SHOP_PREFIX}${block.id}`,
+          id: `${style.prefix}${block.id}`,
           title: `${block.title}${names.length ? ` · ${names.join(', ')}` : ''}`,
           extendedProps: {
-            icon: '🏪',
+            icon: style.icon,
             days: block.daysOfWeek,
             minutes: (new Date(toIso(block.endTime)).getTime() - new Date(toIso(block.startTime)).getTime()) / 60_000,
           },
           start: toIso(block.startTime),
           end: toIso(block.endTime),
-          backgroundColor: SHOP_COLOR,
-          borderColor: SHOP_COLOR,
+          backgroundColor: style.color,
+          borderColor: style.color,
         };
       });
     return [...taskEvents, ...shopEvents];
-  }, [scheduled, shopBlocks, categories, shopDay]);
+  }, [scheduled, shopBlocks, categories, incentiveCategories, shopDay]);
 
   /** Guarda los bloques del Horario completos (el servidor valida la revisión). */
   const saveBlocks = (blocks: RoutineBlock[]) =>
@@ -204,8 +225,9 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
     const end = event.end ?? new Date(start.getTime() + DEFAULT_TASK_MINUTES * 60_000);
     if (end.getDate() !== start.getDate()) return info.revert(); // no cruzar medianoche
     try {
-      if (event.id.startsWith(SHOP_PREFIX)) {
-        const id = event.id.slice(SHOP_PREFIX.length);
+      const kind = blockKindOfEvent(event.id);
+      if (kind) {
+        const id = blockIdOfEvent(event.id, kind);
         setMoveError(null);
         await saveBlocks((routine?.schedule?.blocks ?? []).map(block =>
           block.id === id ? { ...block, startTime: formatTime(start), endTime: formatTime(end) } : block));
@@ -214,8 +236,8 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
       }
     } catch (error) {
       info.revert();
-      if (event.id.startsWith(SHOP_PREFIX)) {
-        setMoveError(error instanceof Error ? error.message : 'No se pudo mover la tienda.');
+      if (blockKindOfEvent(event.id)) {
+        setMoveError(error instanceof Error ? error.message : 'No se pudo mover el bloque.');
       }
     }
   };
@@ -225,8 +247,9 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
     if (!next) return;
     setMoveError(null);
     try {
-      if (eventId.startsWith(SHOP_PREFIX)) {
-        const id = eventId.slice(SHOP_PREFIX.length);
+      const kind = blockKindOfEvent(eventId);
+      if (kind) {
+        const id = blockIdOfEvent(eventId, kind);
         await saveBlocks((routine?.schedule?.blocks ?? []).map(block => (block.id === id ? { ...block, daysOfWeek: next } : block)));
       } else {
         await onDaysChange(eventId, next);
@@ -241,10 +264,10 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
     const exists = blocks.some(item => item.id === block.id);
     setShopError(null);
     try {
-      await saveBlocks(exists ? blocks.map(item => (item.id === block.id ? block : item)) : [...blocks, block]);
+      await saveBlocks(exists ? blocks.map(item => (item.id === block.id ? block : item)) : insertChronologically(blocks, block));
       setShopDialog(null);
     } catch (error) {
-      setShopError(error instanceof Error ? error.message : 'No se pudo guardar la tienda.');
+      setShopError(error instanceof Error ? error.message : 'No se pudo guardar el bloque.');
     }
   };
 
@@ -255,7 +278,7 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
       await saveBlocks((routine?.schedule?.blocks ?? []).filter(block => block.id !== shopDialog.block.id));
       setShopDialog(null);
     } catch (error) {
-      setShopError(error instanceof Error ? error.message : 'No se pudo eliminar la tienda.');
+      setShopError(error instanceof Error ? error.message : 'No se pudo eliminar el bloque.');
     }
   };
 
@@ -291,21 +314,22 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
     // La fila real vuelve por `tasks` cuando se guarda; el evento temporal sobra.
     event.remove();
     if (!start) return;
-    if (event.id === NEW_SHOP_ID) {
-      // Una tienda nueva se completa en el diálogo (categorías y días) antes de guardarse.
-      const shopEnd = new Date(start.getTime() + DEFAULT_SHOP_MINUTES * 60_000);
-      if (shopEnd.getDate() !== start.getDate()) return;
+    const newKind = BLOCK_KINDS.find(kind => event.id === newBlockId(kind));
+    if (newKind) {
+      // Un bloque nuevo se completa en el diálogo (categorías y días) antes de guardarse.
+      const blockEnd = new Date(start.getTime() + DEFAULT_BLOCK_MINUTES * 60_000);
+      if (blockEnd.getDate() !== start.getDate()) return;
       setShopError(null);
       setShopDialog({
         isNew: true,
         block: {
           id: `block-${Date.now()}`,
-          kind: 'shop',
-          title: 'Tienda',
+          kind: newKind,
+          title: BLOCK_STYLE[newKind].title,
           categoryIds: [],
           daysOfWeek: [shopDay],
           startTime: formatTime(start),
-          endTime: formatTime(shopEnd),
+          endTime: formatTime(blockEnd),
         },
       });
       return;
@@ -326,17 +350,24 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
           Arrastra una burbuja al calendario para agendarla (clic para editar)
         </p>
         <div className="flex flex-wrap gap-1.5">
-          <div
-            data-task-id={NEW_SHOP_ID}
-            data-task-title="Tienda"
-            role="presentation"
-            className="cursor-grab select-none rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-900 hover:bg-emerald-100 active:cursor-grabbing"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true">🏪</span>
-              Tienda
-            </span>
-          </div>
+          {BLOCK_KINDS.map(kind => (
+            <div
+              key={kind}
+              data-task-id={newBlockId(kind)}
+              data-task-title={BLOCK_STYLE[kind].title}
+              role="presentation"
+              className={`cursor-grab select-none rounded-full border px-3 py-1 text-sm font-medium active:cursor-grabbing ${
+                kind === 'shop'
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                  : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true">{BLOCK_STYLE[kind].icon}</span>
+                {BLOCK_STYLE[kind].title}
+              </span>
+            </div>
+          ))}
           {unscheduled.map(task => (
             <div
               key={task.id}
@@ -384,7 +415,7 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
           </button>
         ))}
         <span>
-          · 🏪 Tiendas del Horario{selectedDay === null ? ' · de hoy' : ''}
+          · 🏪⭐ Tiendas e incentivos del Horario{selectedDay === null ? ' · de hoy' : ''}
         </span>
       </div>
       {moveError && (
@@ -434,8 +465,9 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
         eventClick={info => {
           // Tocar una bolita de día cambia el día; no abre el editor.
           if ((info.jsEvent.target as HTMLElement).closest('[data-day-chip]')) return;
-          if (info.event.id.startsWith(SHOP_PREFIX)) {
-            const block = shopBlocks.find(item => `${SHOP_PREFIX}${item.id}` === info.event.id);
+          const clickedKind = blockKindOfEvent(info.event.id);
+          if (clickedKind) {
+            const block = shopBlocks.find(item => item.id === blockIdOfEvent(info.event.id, clickedKind));
             if (block) {
               setShopError(null);
               setShopDialog({ block, isNew: false });
@@ -447,10 +479,10 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
         }}
       />
       {shopDialog && (
-        <ShopBlockDialog
+        <ScheduleBlockDialog
           block={shopDialog.block}
           isNew={shopDialog.isNew}
-          categories={categories}
+          categories={shopDialog.block.kind === 'incentive' ? incentiveCategories : categories}
           saving={saveRoutine.isPending}
           error={shopError}
           onSave={saveShop}

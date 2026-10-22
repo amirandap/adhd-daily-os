@@ -14,7 +14,7 @@ const calendarLink = z.object({
 
 const block = z.object({
   id: identifier,
-  kind: z.enum(['task', 'shop']),
+  kind: z.enum(['task', 'shop', 'incentive']),
   title: z.string().trim().min(1).max(200),
   taskId: referenceId.optional(),
   categoryIds: z.array(referenceId).max(100).optional(),
@@ -30,10 +30,12 @@ const block = z.object({
     if (!value.taskId) invalid('Selecciona una tarea.', ['taskId']);
     if (value.categoryIds !== undefined) invalid('Una tarea no tiene categorías de tienda.', ['categoryIds']);
   } else {
-    if (!value.categoryIds?.length) invalid('Selecciona al menos una categoría de tienda.', ['categoryIds']);
+    // 'shop' ofrece premios y 'incentive' tareas de incentivo; ambos eligen categorías y usan horario fijo.
+    const what = value.kind === 'shop' ? 'tienda' : 'incentivos';
+    if (!value.categoryIds?.length) invalid(`Selecciona al menos una categoría de ${what}.`, ['categoryIds']);
     if (new Set(value.categoryIds).size !== value.categoryIds?.length) invalid('No repitas las categorías.', ['categoryIds']);
-    if (value.taskId !== undefined) invalid('Una tienda no tiene tarea.', ['taskId']);
-    if (value.calendarLink !== undefined) invalid('La tienda usa un horario fijo.', ['calendarLink']);
+    if (value.taskId !== undefined) invalid(`Un bloque de ${what} no tiene tarea.`, ['taskId']);
+    if (value.calendarLink !== undefined) invalid(`El bloque de ${what} usa un horario fijo.`, ['calendarLink']);
   }
 });
 
@@ -173,6 +175,8 @@ export function getRoutineShopAccess(
   const local = localParts(now, schedule.timeZone);
   const weekday = new Date(`${local.date}T12:00:00Z`).getUTCDay() || 7;
   for (const entry of schedule.blocks) {
+    // Los bloques de incentivos no forman parte de la rutina lineal ni de la puerta de la tienda.
+    if (entry.kind === 'incentive') continue;
     if (!entry.daysOfWeek.includes(weekday) || entry.endTime <= local.time) continue;
     if (entry.kind === 'task' && entry.calendarLink) continue;
     if (entry.kind === 'task' && completedTaskIds.includes(entry.taskId!)) continue;
@@ -237,7 +241,7 @@ export const isRoutineModeRequest = (value: string | undefined): boolean => valu
 /** ¿Tiene el horario algún bloque programado hoy (en la zona del horario)? */
 export function hasRoutineBlocksToday(schedule: RoutineSchedule, now: Date = new Date()): boolean {
   const { weekday } = routineLocalDay(now, schedule.timeZone);
-  return schedule.blocks.some(entry => entry.daysOfWeek.includes(weekday));
+  return schedule.blocks.some(entry => entry.kind !== 'incentive' && entry.daysOfWeek.includes(weekday));
 }
 
 /**
@@ -279,13 +283,21 @@ export async function saveRoutineSchedule(childId: number, organizationId: strin
       ) as any[];
       if (tasks.length !== taskIds.length) throw new RoutineError(400, 'ROUTINE_INVALID_TASK', 'Una tarea del horario no pertenece a este perfil o ya no existe.');
     }
-    const categoryIds = [...new Set(schedule.blocks.flatMap(entry => entry.categoryIds ?? []))];
-    if (categoryIds.length) {
+    // Cada tipo de bloque solo puede usar categorías pensadas para lo suyo:
+    // tienda → premios (rewards/both), incentivos → tareas (tasks/both).
+    // Las columnas aplicables son constantes del código (nunca entrada del usuario): van literales en el SQL.
+    const categoryChecks = [
+      { kind: 'shop', applicable: `'rewards','both'`, message: 'Selecciona categorías de tienda existentes.' },
+      { kind: 'incentive', applicable: `'tasks','both'`, message: 'Selecciona categorías de incentivos existentes.' },
+    ] as const;
+    for (const check of categoryChecks) {
+      const categoryIds = [...new Set(schedule.blocks.filter(entry => entry.kind === check.kind).flatMap(entry => entry.categoryIds ?? []))];
+      if (!categoryIds.length) continue;
       const [categories] = await connection.execute(
-        `SELECT id FROM categories WHERE type='time_slot' AND applicable_to IN ('rewards','both')
+        `SELECT id FROM categories WHERE type='time_slot' AND applicable_to IN (${check.applicable})
            AND id IN (${categoryIds.map(() => '?').join(',')})`, categoryIds,
       ) as any[];
-      if (categories.length !== categoryIds.length) throw new RoutineError(400, 'ROUTINE_INVALID_CATEGORY', 'Selecciona categorías de tienda existentes.');
+      if (categories.length !== categoryIds.length) throw new RoutineError(400, 'ROUTINE_INVALID_CATEGORY', check.message);
     }
     await connection.execute(
       `INSERT INTO routine_schedules (child_id, enabled, name, time_zone, revision, blocks)

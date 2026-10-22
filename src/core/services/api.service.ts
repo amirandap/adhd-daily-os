@@ -616,7 +616,7 @@ export const RewardCategoryRepository = {
    * Obtiene todas las categorías de recompensas
    */
   getAll: async (): Promise<RewardCategory[]> => {
-    const categories = await ApiClient.get<TimeSlotCategoryDTO[]>('/api/categories?type=time_slot');
+    const categories = await ApiClient.get<TimeSlotCategoryDTO[]>('/api/categories?type=time_slot&applicable_to=rewards');
     return categories.map(toRewardCategory);
   },
 
@@ -637,6 +637,30 @@ export const RewardCategoryRepository = {
       },
     });
     return toRewardCategory(created);
+  },
+};
+
+/** Categorías de incentivo: las mismas time_slot pero aplicables a tareas (no a premios). */
+export const IncentiveCategoryRepository = {
+  getAll: async (): Promise<RewardCategory[]> => {
+    const categories = await ApiClient.get<TimeSlotCategoryDTO[]>('/api/categories?type=time_slot&applicable_to=tasks');
+    return categories.map(toRewardCategory);
+  },
+
+  create: async (category: Partial<RewardCategory>): Promise<RewardCategory> => {
+    const created = await ApiClient.post<TimeSlotCategoryDTO, Record<string, unknown>>('/api/categories', {
+      id: category.id,
+      name: category.name,
+      emoji: category.emoji,
+      type: 'time_slot',
+      applicableTo: 'tasks',
+      orderIndex: category.orderIndex ?? 0,
+    });
+    return toRewardCategory(created);
+  },
+
+  delete: async (id: string): Promise<void> => {
+    return ApiClient.delete<void>(`/api/categories/${id}`);
   },
 };
 
@@ -970,6 +994,7 @@ export const ApiService = {
   // ExtraTasks: ExtraTaskRepository, // DEPRECATED: Ya no existe (2025-01-13)
   Rewards: RewardRepository,
   RewardCategories: RewardCategoryRepository,
+  IncentiveCategories: IncentiveCategoryRepository,
   Categories: CategoryRepository,
   Stats: StatsRepository,
   Timeline: TimelineRepository,

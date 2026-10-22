@@ -19,9 +19,10 @@ import './TimelineView.css';
 import { Logger } from '../utils/logger';
 import { fixMojibake } from '../utils/textEncoding';
 import { TimelineShopCard } from './mvp/TimelineShopCard';
+import { TimelineIncentiveCard } from './mvp/TimelineIncentiveCard';
 import { buildTimelineEntries, type TimelineEntry } from '../utils/timelineEntries';
 import { useRoutine } from '../hooks/queries/useRoutine';
-import { buildTimelineTasks } from '../utils/timelineTasks';
+import { buildTimelineTasks, buildIncentiveBlockTasks } from '../utils/timelineTasks';
 import { formatTime12h } from '../utils/timeHelpers';
 
 // Ancho del carril (max-w-[25rem]) y centro del círculo w-40: el conector une el
@@ -289,15 +290,30 @@ export const TimelineView: FC = () => {
     [taskState.tasks, taskState.todayProgress]
   );
 
-  // Momentos de tienda del Horario (los de hoy se intercalan en la ruta); sin ninguno, una tienda por hueco libre.
-  // Mientras carga el Horario no se dibuja ninguna tienda: si no, las de hueco aparecían y desaparecían, moviendo el scroll.
+  // Tareas de incentivo con categoría: no son pasos de la ruta, las ofrecen los bloques de incentivos.
+  const incentiveTasks = useMemo(
+    () => buildIncentiveBlockTasks(taskState.tasks, taskState.todayProgress, task => TaskActivationService.isTaskActiveToday(task)),
+    [taskState.tasks, taskState.todayProgress]
+  );
+
+  // Tiendas y bloques de incentivos del Horario (los de hoy se intercalan en la ruta); sin ninguna tienda, una por hueco libre.
+  // Mientras carga el Horario no se dibuja ninguno: si no, las tiendas de hueco aparecían y desaparecían, moviendo el scroll.
   const { data: routine, isLoading: routineLoading } = useRoutine();
-  const shopBlocks = useMemo(() => (routine?.schedule?.blocks ?? []).filter(block => block.kind === 'shop'), [routine]);
+  const slotBlocks = useMemo(
+    () => (routine?.schedule?.blocks ?? []).filter(block => block.kind === 'shop' || block.kind === 'incentive'),
+    [routine],
+  );
+  const tasksOfIncentive = useCallback(
+    (categoryIds?: string[]) => incentiveTasks.filter(task => !categoryIds?.length || categoryIds.includes(task.timeSlotId ?? '')),
+    [incentiveTasks],
+  );
   const entries = useMemo<TimelineEntry[]>(
     () => routineLoading
       ? scheduledTasks.map(task => ({ kind: 'task', task }))
-      : buildTimelineEntries(scheduledTasks, shopBlocks, ((now.getDay() + 6) % 7) + 1),
-    [scheduledTasks, shopBlocks, routineLoading, now],
+      : buildTimelineEntries(scheduledTasks, slotBlocks, ((now.getDay() + 6) % 7) + 1)
+          // Un bloque de incentivos sin tareas hoy no deja un hueco vacío en la ruta.
+          .filter(entry => entry.kind !== 'incentive' || tasksOfIncentive(entry.incentive.categoryIds).length > 0),
+    [scheduledTasks, slotBlocks, routineLoading, now, tasksOfIncentive],
   );
 
   // Encontrar la próxima actividad según la hora del día
@@ -342,7 +358,7 @@ export const TimelineView: FC = () => {
     if (!target) return '';
     const targetIndex = entries.findIndex(entry => entry.kind === 'task' && entry.task.id === target.id);
     const before = targetIndex > 0 ? entries[targetIndex - 1] : undefined;
-    const beforeId = before ? (before.kind === 'task' ? before.task.id : before.shop.id) : '';
+    const beforeId = before ? (before.kind === 'task' ? before.task.id : before.kind === 'shop' ? before.shop.id : before.incentive.id) : '';
     return `${beforeId}|${target.id}`;
   }, [scheduledTasks, entries]);
 
@@ -398,7 +414,8 @@ export const TimelineView: FC = () => {
     };
   }, [scrollToTarget, rescrollMs]);
 
-  const handleTaskClick = (taskId: string) => {
+  // `ignoreTaskWindow`: las tareas de un bloque de incentivos se rigen por la hora del bloque, no por la suya.
+  const handleTaskClick = (taskId: string, ignoreTaskWindow = false) => {
     const task = getTaskById(taskId);
     if (!task) return;
 
@@ -409,7 +426,7 @@ export const TimelineView: FC = () => {
 
     const isCompleted = taskState.todayProgress[taskId]?.completed || false;
     
-    if (!isCompleted && TaskActivationService.canCompleteTask(task)) {
+    if (!isCompleted && TaskActivationService.canCompleteTask(task, ignoreTaskWindow)) {
       setPendingTaskId(taskId);
       setShowFeedbackModal(true);
     }
@@ -495,6 +512,29 @@ export const TimelineView: FC = () => {
                 done={entry.kind === 'task' ? entry.task.completed : false}
               />
             );
+
+            if (entry.kind === 'incentive') {
+              const { incentive } = entry;
+              const hhmmNow = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+              return (
+                <div
+                  key={incentive.id}
+                  ref={(el) => { taskRefs.current[incentive.id] = el; }}
+                  className="relative timeline-task-card"
+                >
+                  <TimelineIncentiveCard
+                    from={incentive.from}
+                    to={incentive.to}
+                    tasks={tasksOfIncentive(incentive.categoryIds)}
+                    isOpen={hhmmNow >= incentive.from && hhmmNow <= incentive.to}
+                    position={position}
+                    index={index}
+                    onSelectTask={taskId => handleTaskClick(taskId, true)}
+                  />
+                  {connector}
+                </div>
+              );
+            }
 
             if (entry.kind === 'shop') {
               return (

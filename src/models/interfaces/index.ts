@@ -51,6 +51,8 @@ export interface Task {
   order?: number;
   displayOrder?: number;
   daysOfWeek?: string;
+  /** Categoría de incentivo (categorías time_slot para tareas); solo aplica a tareas de incentivo. */
+  timeSlotId?: string | null;
   active?: boolean;
   // Dynamic pricing (ver docs/DYNAMIC_PRICING.md)
   baseCoins?: number;
@@ -275,6 +277,8 @@ export interface TaskPatchDTO {
   bonusTime?: number;
   /** Días ISO en que ocurre la tarea: '1,3,4' (1=lunes … 7=domingo). */
   daysOfWeek?: string;
+  /** Categoría de incentivo; null la quita. */
+  timeSlotId?: string | null;
 }
 
 // DTO para redimir recompensa

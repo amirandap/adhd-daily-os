@@ -61,6 +61,8 @@ export interface Task {
   displayOrder?: number; // Orden manual del usuario (reemplaza order)
   order?: number; // Deprecated: usar displayOrder
   daysOfWeek?: string;
+  /** Categoría de incentivo (categories.type='time_slot', applicable_to tasks/both). */
+  timeSlotId?: string | null;
   active?: boolean;
   // Dynamic pricing (ver docs/DYNAMIC_PRICING.md)
   baseCoins?: number;

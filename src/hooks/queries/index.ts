@@ -21,6 +21,7 @@ export {
 export {
   useRewards,
   useRewardCategories,
+  useIncentiveCategories,
   useRewardFromCache, 
   useRewardsByCategory 
 } from './useRewards';

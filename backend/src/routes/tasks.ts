@@ -185,9 +185,10 @@ router.post('/', validateBody(schemas.taskData), asyncHandler(async (req: Reques
 router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.taskData), asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;
   const { id } = req.params;
-  const { name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime } = req.body;
+  const { name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime, timeSlotId } = req.body;
 
-  if (!name || !description || !skill || typeof coins !== 'number' || !emoji) {
+  // `skill` es opcional: hay tareas sin habilidad (skill_id NULL) y no deben quedar bloqueadas al editarlas
+  if (!name || !description || typeof coins !== 'number' || !emoji) {
     res.status(400).json({ error: 'Missing required fields' });
     return;
   }
@@ -205,13 +206,16 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.taskDat
   const dbUpdate = toSnakeCase({
     name,
     description,
-    skillId: skill,
+    // Sin habilidad en el formulario se conserva la que ya tenga la tarea
+    ...(skill ? { skillId: skill } : {}),
     taskTypeId: categoryId || 'rutinas',
     coins,
     emoji,
     startTime: startTime || null,
     endTime: endTime || null,
     bonusTime: bonusTime || null,
+    // Solo se toca si el cliente lo envía: un formulario viejo no borra la categoría de incentivo
+    ...(timeSlotId !== undefined ? { timeSlotId } : {}),
     updatedAt: now
   });
 
@@ -260,7 +264,7 @@ router.patch('/reorder', asyncHandler(async (req: Request, res: Response) => {
 router.patch('/:id', validateParams(schemas.idParam), validateBody(schemas.taskPatch), asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;
   const { id } = req.params;
-  const { name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime, daysOfWeek } = req.body;
+  const { name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime, daysOfWeek, timeSlotId } = req.body;
 
   const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id, true, childId);
   if (existing.length === 0) {
@@ -279,6 +283,7 @@ router.patch('/:id', validateParams(schemas.idParam), validateBody(schemas.taskP
   if (endTime !== undefined) patch.endTime = endTime || null;
   if (bonusTime !== undefined) patch.bonusTime = bonusTime || null;
   if (daysOfWeek !== undefined) patch.daysOfWeek = daysOfWeek;
+  if (timeSlotId !== undefined) patch.timeSlotId = timeSlotId;
 
   await updateRecord(TABLES.TASKS, existing[0].id, toSnakeCase(patch), false, childId);
 

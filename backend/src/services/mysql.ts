@@ -140,13 +140,13 @@ export interface Reward extends FieldSet {
 }
 
 export interface Category extends FieldSet {
-  category_id: string;
+  id: string;
   name: string;
   emoji: string;
   type: 'skill' | 'task_type' | 'reward_type' | 'time_slot';
   applicable_to: 'tasks' | 'rewards' | 'both';
   order_index: number;
-  metadata?: string;
+  metadata?: string | null;
   created_at: string;
   updated_at: string;
 }

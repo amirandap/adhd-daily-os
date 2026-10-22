@@ -3,6 +3,7 @@ import { ChevronRight, Pencil, Save, X } from 'lucide-react';
 import { IconDisplay } from '../IconDisplay';
 import type { Task, Category } from '../../models/interfaces';
 import type { EditFormState } from './types';
+import { useIncentiveCategories } from '../../hooks/reactQuery';
 
 interface TaskEditFormProps {
   task: Task;
@@ -35,6 +36,7 @@ const INPUT_CLASS =
 
 /** Pantalla de edición de una tarea: breadcrumbs, vista previa en vivo y barra de acciones fija. */
 export function TaskEditForm({ task, categories, form, isSaving, onChange, onSave, onCancel }: TaskEditFormProps) {
+  const { data: incentiveCategories = [] } = useIncentiveCategories();
   const coinsAreValid = typeof form.coins === 'number' && Number.isInteger(form.coins)
     && form.coins >= MIN_COINS && form.coins <= MAX_COINS;
   const timesAreValid = !form.startTime || !form.endTime || form.endTime > form.startTime;
@@ -126,6 +128,22 @@ export function TaskEditForm({ task, categories, form, isSaving, onChange, onSav
               ))}
             </select>
           </div>
+          {form.categoryId === 'incentivos' && (
+            <div>
+              <label htmlFor="task-edit-slot" className="mb-1 block text-sm font-medium text-gray-700">Categoría de incentivo</label>
+              <select
+                id="task-edit-slot"
+                value={form.incentiveSlotId ?? ''}
+                onChange={(e) => onChange({ ...form, incentiveSlotId: e.target.value || null })}
+                className={INPUT_CLASS}
+              >
+                <option value="">Sin categoría (tarea suelta)</option>
+                {incentiveCategories.map(cat => (
+                  <option key={cat.id} value={cat.id}>{cat.emoji} {cat.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <div>
             <label htmlFor="task-edit-skill" className="mb-1 block text-sm font-medium text-gray-700">Habilidad</label>
             <select
