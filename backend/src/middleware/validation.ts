@@ -80,8 +80,9 @@ export const schemas = {
     coins: z.number().int().min(0).max(1000),
     emoji: z.string().max(10).optional(),
     categoryId: z.string().optional(),
-    startTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
-    endTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+    // '' = sin hora (el formulario la envía así para las tareas sin horario; la ruta la guarda como NULL)
+    startTime: z.string().regex(/^(\d{2}:\d{2})?$/).optional(),
+    endTime: z.string().regex(/^(\d{2}:\d{2})?$/).optional(),
     bonusTime: z.number().int().min(0).optional(),
     timeSlotId: z.string().min(1).max(50).nullable().optional()
   }),

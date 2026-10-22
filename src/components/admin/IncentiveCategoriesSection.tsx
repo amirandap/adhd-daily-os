@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import { Link } from 'react-router-dom';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Maximize2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   DndContext,
@@ -91,6 +91,7 @@ export function IncentiveCategoriesSection() {
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({});
 
   const sensors = useSensors(
@@ -105,6 +106,8 @@ export function IncentiveCategoriesSection() {
   const blocksOf = (categoryId: string) =>
     (routine?.schedule?.blocks ?? []).filter(block => block.kind === 'incentive' && block.categoryIds?.includes(categoryId));
   const activeTask = incentiveTasks.find(task => task.id === activeTaskId) ?? null;
+  const viewing = categories.find(category => category.id === viewingId) ?? null;
+  const viewingTasks = viewing ? tasksOf(viewing.id) : [];
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.incentiveCategories });
 
@@ -220,7 +223,7 @@ export function IncentiveCategoriesSection() {
                     <CategoryRenameForm name={category.name} emoji={category.emoji} onSave={(newName, newEmoji) => rename(category.id, newName, newEmoji)} onCancel={() => setRenamingId(null)} />
                   ) : (
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="text-3xl" aria-hidden="true">{category.emoji}</span>
+                    <button type="button" onClick={() => setViewingId(category.id)} className="text-3xl" aria-label={`Ver las tarjetas de ${category.name} en grande`} title="Ver las tarjetas en grande">{category.emoji}</button>
                     <div className="min-w-0">
                       <h3 className="truncate text-lg font-semibold text-gray-800">{category.name}</h3>
                       <p className="truncate text-xs text-gray-600">
@@ -238,6 +241,9 @@ export function IncentiveCategoriesSection() {
                     </span>
                   ) : (
                     <span className="flex shrink-0 items-center">
+                      <button type="button" onClick={() => setViewingId(category.id)} className="rounded p-2 text-gray-600 hover:bg-gray-100" aria-label={`Ver las tarjetas de ${category.name} en grande`} title="Ver las tarjetas en grande">
+                        <Maximize2 size={18} aria-hidden="true" />
+                      </button>
                       <button type="button" onClick={() => setRenamingId(category.id)} className="rounded p-2 text-gray-600 hover:bg-gray-100" aria-label={`Renombrar categoría ${category.name}`} title="Renombrar categoría">
                         <Pencil size={18} aria-hidden="true" />
                       </button>
@@ -282,6 +288,45 @@ export function IncentiveCategoriesSection() {
           ) : null}
         </DragOverlay>
       </DndContext>
+
+      {viewing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setViewingId(null)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Tarjetas de ${viewing.name}`}
+            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"
+            onClick={event => event.stopPropagation()}
+            onKeyDown={event => { if (event.key === 'Escape') setViewingId(null); }}
+          >
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-2xl font-bold text-gray-800"><span aria-hidden="true">{viewing.emoji}</span> {viewing.name}</h3>
+                <p className="text-sm text-gray-600">
+                  {viewingTasks.length} tarea{viewingTasks.length !== 1 ? 's' : ''} · {viewingTasks.reduce((sum, task) => sum + (task.coins ?? 0), 0)} 🪙 en total
+                </p>
+              </div>
+              <button type="button" autoFocus onClick={() => setViewingId(null)} className="rounded-full p-2 text-gray-600 hover:bg-gray-100" aria-label="Cerrar">
+                <X size={22} aria-hidden="true" />
+              </button>
+            </div>
+            {viewingTasks.length === 0 ? (
+              <p className="rounded-lg border-2 border-dashed border-gray-300 py-10 text-center text-gray-500">Todavía no hay tareas en esta categoría: arrástralas desde «Sin categoría».</p>
+            ) : (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
+                {viewingTasks.map(task => (
+                  <div key={task.id} className="flex flex-col items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-center shadow-sm">
+                    <IconDisplay icon={task.emoji} size={72} />
+                    <span className="text-base font-bold leading-tight text-gray-800">{task.name}</span>
+                    <span className="rounded-full bg-white px-2.5 py-1 text-sm font-extrabold tabular-nums text-amber-900">{task.coins} 🪙</span>
+                    <button type="button" onClick={() => void assign(task.id, null)} className="text-sm text-red-600 hover:underline" aria-label={`Quitar ${task.name} de ${viewing.name}`}>Quitar</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
