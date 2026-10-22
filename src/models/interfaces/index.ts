@@ -273,6 +273,8 @@ export interface TaskPatchDTO {
   startTime?: string;
   endTime?: string;
   bonusTime?: number;
+  /** Días ISO en que ocurre la tarea: '1,3,4' (1=lunes … 7=domingo). */
+  daysOfWeek?: string;
 }
 
 // DTO para redimir recompensa

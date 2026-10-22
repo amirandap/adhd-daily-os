@@ -15,6 +15,7 @@ import './TasksAgendaView.css';
 interface TasksAgendaViewProps {
   tasks: Task[];
   onTimeChange: (taskId: string, startTime: string, endTime: string) => Promise<void>;
+  onDaysChange: (taskId: string, days: number[]) => Promise<void>;
   onSelect: (task: Task) => void;
 }
 
@@ -64,24 +65,43 @@ interface ShopDialogState {
   isNew: boolean;
 }
 
-/** Los 7 días con los que aplican encendidos: así se distingue Bicicross (L X) de Fútbol (M J). */
-function DayChips({ days, tone }: { days: number[]; tone: 'event' | 'bubble' }) {
+/** Agrega o quita un día; siempre queda al menos uno (devuelve null si se intenta quitar el último). */
+const toggleDay = (days: number[], day: number): number[] | null => {
+  if (!days.includes(day)) return [...days, day].sort((a, b) => a - b);
+  return days.length > 1 ? days.filter(item => item !== day) : null;
+};
+
+/**
+ * Los 7 días con los que aplican encendidos: así se distingue Bicicross (L X) de Fútbol (M J).
+ * Con `onToggle` cada bolita es un botón que enciende/apaga ese día. Se acomodan en varias
+ * filas cuando el evento es angosto.
+ */
+function DayChips({ days, tone, onToggle }: { days: number[]; tone: 'event' | 'bubble'; onToggle?: (day: number) => void }) {
   return (
-    <span className="inline-flex gap-0.5" role="img" aria-label={`Días: ${describeDays(days)}`}>
+    <span className="flex max-w-full flex-wrap gap-0.5" role={onToggle ? 'group' : 'img'} aria-label={`Días: ${describeDays(days)}`}>
       {DAY_LABELS.map((label, index) => {
-        const on = days.includes(index + 1);
+        const day = index + 1;
+        const on = days.includes(day);
         const colors =
           tone === 'event'
-            ? on ? 'bg-white text-blue-700' : 'bg-white/15 text-white/50'
-            : on ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-400';
+            ? on ? 'bg-white text-blue-700' : 'bg-white/20 text-white/70'
+            : on ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-500';
+        const shape = `flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold leading-none ${colors}`;
+        if (!onToggle) {
+          return <span key={label + index} aria-hidden="true" className={shape}>{label}</span>;
+        }
         return (
-          <span
+          <button
             key={label + index}
-            aria-hidden="true"
-            className={`flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold leading-none ${colors}`}
+            type="button"
+            data-day-chip
+            aria-pressed={on}
+            aria-label={DAY_NAMES[index]}
+            onClick={event => { event.stopPropagation(); onToggle(day); }}
+            className={`${shape} cursor-pointer hover:ring-2 hover:ring-white/60`}
           >
             {label}
-          </span>
+          </button>
         );
       })}
     </span>
@@ -89,7 +109,7 @@ function DayChips({ days, tone }: { days: number[]; tone: 'event' | 'bubble' }) 
 }
 
 /** Agenda de un día: arrastra una tarea para cambiar su hora, o estira el borde para cambiar su duración. */
-export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaViewProps) {
+export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }: TasksAgendaViewProps) {
   // null = todos los días; si no, solo las tareas que ocurren ese día (lunes=1 … domingo=7).
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const visibleTasks = useMemo(
@@ -159,7 +179,11 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
         return {
           id: `${SHOP_PREFIX}${block.id}`,
           title: `${block.title}${names.length ? ` · ${names.join(', ')}` : ''}`,
-          extendedProps: { icon: '🏪' },
+          extendedProps: {
+            icon: '🏪',
+            days: block.daysOfWeek,
+            minutes: (new Date(toIso(block.endTime)).getTime() - new Date(toIso(block.startTime)).getTime()) / 60_000,
+          },
           start: toIso(block.startTime),
           end: toIso(block.endTime),
           backgroundColor: SHOP_COLOR,
@@ -196,6 +220,22 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
     }
   };
 
+  const toggleItemDay = async (eventId: string, days: number[], day: number) => {
+    const next = toggleDay(days, day);
+    if (!next) return;
+    setMoveError(null);
+    try {
+      if (eventId.startsWith(SHOP_PREFIX)) {
+        const id = eventId.slice(SHOP_PREFIX.length);
+        await saveBlocks((routine?.schedule?.blocks ?? []).map(block => (block.id === id ? { ...block, daysOfWeek: next } : block)));
+      } else {
+        await onDaysChange(eventId, next);
+      }
+    } catch (error) {
+      setMoveError(error instanceof Error ? error.message : 'No se pudieron cambiar los días.');
+    }
+  };
+
   const saveShop = async (block: RoutineBlock) => {
     const blocks = routine?.schedule?.blocks ?? [];
     const exists = blocks.some(item => item.id === block.id);
@@ -222,17 +262,17 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
   const renderEvent = (arg: EventContentArg) => {
     const { icon, days, minutes } = arg.event.extendedProps as { icon?: string; days?: number[]; minutes?: number };
     return (
-      <div className="fc-event-main-frame">
-        {arg.timeText && <div className="fc-event-time">{arg.timeText}</div>}
+      <div className="fc-event-main-frame agenda-event-frame">
+        {arg.timeText && <div className="fc-event-time agenda-event-time">{arg.timeText}</div>}
         <div className="fc-event-title-container">
-          <div className="fc-event-title fc-sticky flex items-center gap-1">
-            {icon && <IconDisplay icon={icon} size={16} />}
+          <div className="fc-event-title fc-sticky flex flex-col items-start gap-1">
+            {icon && <IconDisplay icon={icon} size={20} />}
             <span>{arg.event.title}</span>
           </div>
         </div>
         {days && (minutes ?? 0) >= MIN_MINUTES_FOR_DAY_CHIPS && (
-          <div className="mt-1">
-            <DayChips days={days} tone="event" />
+          <div className="mt-auto pt-1">
+            <DayChips days={days} tone="event" onToggle={day => void toggleItemDay(arg.event.id, days, day)} />
           </div>
         )}
       </div>
@@ -311,7 +351,7 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
               <span className="inline-flex items-center gap-1.5">
                 <IconDisplay icon={task.emoji} size={16} />
                 {task.name}
-                <DayChips days={parseDays(task.daysOfWeek)} tone="bubble" />
+                <DayChips days={parseDays(task.daysOfWeek)} tone="bubble" onToggle={day => void toggleItemDay(task.id, parseDays(task.daysOfWeek), day)} />
               </span>
             </div>
           ))}
@@ -377,6 +417,8 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
         eventResizableFromStart
         eventLongPressDelay={TOUCH_HOLD_MS}
         longPressDelay={TOUCH_HOLD_MS}
+        eventOrder="start,-duration,title"
+        eventOrderStrict
         eventContent={renderEvent}
         eventDidMount={info => {
           const days = info.event.extendedProps.days as number[] | undefined;
@@ -390,6 +432,8 @@ export function TasksAgendaView({ tasks, onTimeChange, onSelect }: TasksAgendaVi
         eventDrop={save}
         eventResize={save}
         eventClick={info => {
+          // Tocar una bolita de día cambia el día; no abre el editor.
+          if ((info.jsEvent.target as HTMLElement).closest('[data-day-chip]')) return;
           if (info.event.id.startsWith(SHOP_PREFIX)) {
             const block = shopBlocks.find(item => `${SHOP_PREFIX}${item.id}` === info.event.id);
             if (block) {

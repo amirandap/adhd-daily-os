@@ -91,3 +91,21 @@ body.agenda-dragging,
 body.agenda-dragging * {
   cursor: grabbing !important;
 }
+
+/* Contenido del evento: la hora, el ícono y las bolitas de días no se pisan con
+ * las barritas de estirar (arriba y abajo a la derecha): se deja aire arriba y abajo. */
+.tasks-agenda .agenda-event-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 12px 4px 14px;
+}
+.tasks-agenda .agenda-event-time {
+  margin-bottom: 6px;
+}
+/* El nombre no se encoge a cero cuando faltan píxeles: las bolitas de días son lo que se recorta. */
+.tasks-agenda .agenda-event-frame .fc-event-title-container {
+  flex: 0 0 auto;
+  min-height: auto;
+  overflow-wrap: anywhere;
+}

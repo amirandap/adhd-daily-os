@@ -260,7 +260,7 @@ router.patch('/reorder', asyncHandler(async (req: Request, res: Response) => {
 router.patch('/:id', validateParams(schemas.idParam), validateBody(schemas.taskPatch), asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;
   const { id } = req.params;
-  const { name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime } = req.body;
+  const { name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime, daysOfWeek } = req.body;
 
   const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id, true, childId);
   if (existing.length === 0) {
@@ -278,6 +278,7 @@ router.patch('/:id', validateParams(schemas.idParam), validateBody(schemas.taskP
   if (startTime !== undefined) patch.startTime = startTime || null;
   if (endTime !== undefined) patch.endTime = endTime || null;
   if (bonusTime !== undefined) patch.bonusTime = bonusTime || null;
+  if (daysOfWeek !== undefined) patch.daysOfWeek = daysOfWeek;
 
   await updateRecord(TABLES.TASKS, existing[0].id, toSnakeCase(patch), false, childId);
 

@@ -95,7 +95,9 @@ export const schemas = {
     categoryId: z.string().optional(),
     startTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
     endTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
-    bonusTime: z.number().int().min(0).optional()
+    bonusTime: z.number().int().min(0).optional(),
+    // Días ISO en que ocurre la tarea: '1,3,4' (1=lunes … 7=domingo)
+    daysOfWeek: z.string().regex(/^[1-7](,[1-7]){0,6}$/).optional()
   }).refine(data => Object.keys(data).length > 0, {
     message: 'At least one field is required'
   }),

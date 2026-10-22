@@ -100,6 +100,10 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
     await patchTaskMutation.mutateAsync({ taskId, updates: { startTime, endTime } });
   };
 
+  const changeTaskDays = async (taskId: string, days: number[]) => {
+    await patchTaskMutation.mutateAsync({ taskId, updates: { daysOfWeek: [...days].sort((a, b) => a - b).join(',') } });
+  };
+
   const deleteTask = async (taskId: string) => {
     if (!confirm('¿Eliminar esta tarea permanentemente?')) return;
 
@@ -269,6 +273,7 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
         <TasksAgendaView
           tasks={searchedTasks}
           onTimeChange={changeTaskTime}
+          onDaysChange={changeTaskDays}
           onSelect={startEditTask}
         />
       )}
