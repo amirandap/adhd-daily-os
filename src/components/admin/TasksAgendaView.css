@@ -99,13 +99,32 @@ body.agenda-dragging * {
   flex-direction: column;
   min-height: 100%;
   padding: 12px 4px 14px;
+  container-type: inline-size;
 }
 .tasks-agenda .agenda-event-time {
-  margin-bottom: 6px;
+  margin-bottom: 2px;
 }
 /* El nombre no se encoge a cero cuando faltan píxeles: las bolitas de días son lo que se recorta. */
 .tasks-agenda .agenda-event-frame .fc-event-title-container {
   flex: 0 0 auto;
   min-height: auto;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+/* Evento angosto: el ícono pasa arriba del nombre (si no, el nombre queda en una columna
+ * de pocas letras) y las bolitas se achican para que quepan más por fila. */
+@container (max-width: 96px) {
+  .tasks-agenda .agenda-event-frame .fc-event-title {
+    flex-direction: column;
+  }
+  .tasks-agenda .agenda-event-frame [data-day-chip] {
+    width: 16px;
+    height: 16px;
+    font-size: 9px;
+  }
+}
+/* Lo que no cabe se recorta dentro del evento, no se derrama sobre el calendario */
+.tasks-agenda .fc-v-event .fc-event-main {
+  overflow: hidden;
+  height: 100%;
 }

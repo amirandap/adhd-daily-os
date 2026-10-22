@@ -265,9 +265,9 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
       <div className="fc-event-main-frame agenda-event-frame">
         {arg.timeText && <div className="fc-event-time agenda-event-time">{arg.timeText}</div>}
         <div className="fc-event-title-container">
-          <div className="fc-event-title fc-sticky flex flex-col items-start gap-1">
-            {icon && <IconDisplay icon={icon} size={20} />}
-            <span>{arg.event.title}</span>
+          <div className="fc-event-title fc-sticky flex items-start gap-1">
+            {icon && <span className="shrink-0"><IconDisplay icon={icon} size={20} /></span>}
+            <span className="min-w-0">{arg.event.title}</span>
           </div>
         </div>
         {days && (minutes ?? 0) >= MIN_MINUTES_FOR_DAY_CHIPS && (
