@@ -135,7 +135,12 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
     [tasks, selectedDay],
   );
   const scheduled = useMemo(() => visibleTasks.filter(task => task.startTime), [visibleTasks]);
-  const unscheduled = useMemo(() => visibleTasks.filter(task => !task.startTime), [visibleTasks]);
+  // Las tareas de incentivo no son burbujas: se organizan en Categorías → Categorías de Incentivos y se
+  // ofrecen en un bloque «Incentivos». Si tienen hora siguen viéndose como evento.
+  const unscheduled = useMemo(
+    () => visibleTasks.filter(task => !task.startTime && task.taskTypeId !== 'incentivos'),
+    [visibleTasks],
+  );
 
   // Las tareas sin hora son burbujas arrastrables: al soltarlas en el calendario
   // reciben su hora de inicio (la duración por defecto la pone `eventReceive`).

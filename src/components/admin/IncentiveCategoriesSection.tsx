@@ -1,10 +1,15 @@
 import { useState } from 'react';
 import { Plus, Trash2, ChevronDown, ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { IconDisplay } from '../IconDisplay';
 import { ApiService } from '../../core/services/api.service';
 import { queryKeys } from '../../config/queryClient';
-import { useIncentiveCategories, useTasks } from '../../hooks/reactQuery';
+import { useIncentiveCategories, useTasks, useUpdateTaskCategory } from '../../hooks/reactQuery';
+import { useRoutine } from '../../hooks/queries/useRoutine';
+import { formatTime12h } from '../../utils/timeHelpers';
+
+const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 const slugify = (value: string) =>
   value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50);
@@ -17,6 +22,13 @@ export function IncentiveCategoriesSection() {
   const queryClient = useQueryClient();
   const { data: categories = [] } = useIncentiveCategories();
   const { data: tasks = [] } = useTasks();
+  const { data: routine } = useRoutine();
+  const patchTask = useUpdateTaskCategory();
+  const [taskError, setTaskError] = useState<string | null>(null);
+  const incentiveTasks = tasks.filter(task => task.taskTypeId === 'incentivos');
+  const unassigned = incentiveTasks.filter(task => !task.timeSlotId);
+  const blocksOf = (categoryId: string) =>
+    (routine?.schedule?.blocks ?? []).filter(block => block.kind === 'incentive' && block.categoryIds?.includes(categoryId));
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('⭐');
@@ -24,6 +36,15 @@ export function IncentiveCategoriesSection() {
   const [busy, setBusy] = useState(false);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.incentiveCategories });
+  /** Conecta una tarea con una categoría (null la deja sin categoría). */
+  const assign = async (taskId: string, categoryId: string | null) => {
+    setTaskError(null);
+    try {
+      await patchTask.mutateAsync({ taskId, updates: { timeSlotId: categoryId } });
+    } catch (err) {
+      setTaskError(err instanceof Error ? err.message : 'No se pudo cambiar la categoría de la tarea.');
+    }
+  };
   const tasksOf = (categoryId: string) => tasks.filter(task => task.timeSlotId === categoryId);
 
   const toggle = (id: string) =>
@@ -67,7 +88,7 @@ export function IncentiveCategoriesSection() {
       <h2 className="text-xl font-semibold text-gray-800">⭐ Categorías de Incentivos</h2>
       <p className="text-sm text-gray-600">
         Agrupan tareas de incentivo (por ejemplo, las de antes de dormir) para ofrecerlas juntas en un bloque «Incentivos» del Horario.
-        La categoría de cada tarea se elige al editarla.
+        Conecta aquí cada tarea con su categoría y agenda el bloque en la agenda (burbuja ⭐ Incentivos).
       </p>
 
       <form
@@ -87,7 +108,7 @@ export function IncentiveCategoriesSection() {
         </button>
       </form>
 
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {(error || taskError) && <p role="alert" className="text-sm text-red-600">{error ?? taskError}</p>}
 
       {categories.map(category => {
         const items = tasksOf(category.id);
@@ -110,22 +131,88 @@ export function IncentiveCategoriesSection() {
               </div>
             </div>
             {isOpen && (
-              <div className="space-y-2 border-t border-gray-200 bg-gray-50 p-4">
-                {items.length === 0 && <p className="text-sm text-gray-500">Sin tareas todavía: asígnalas desde «Editar» en la tarea.</p>}
-                {items.map(task => (
-                  <div key={task.id} className="flex items-center justify-between rounded border border-gray-200 bg-white p-3">
-                    <span className="flex items-center gap-3">
-                      <IconDisplay icon={task.emoji} size={28} />
-                      <span className="font-medium text-gray-800">{task.name}</span>
-                    </span>
-                    <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-900">{task.coins} 🪙</span>
-                  </div>
-                ))}
+              <div className="space-y-3 border-t border-gray-200 bg-gray-50 p-4">
+                <div>
+                  <p className="mb-1 text-sm font-medium text-gray-700">Se ofrece en estos bloques del Horario</p>
+                  {blocksOf(category.id).length === 0 ? (
+                    <p className="text-sm text-amber-800">
+                      Todavía no hay un bloque que ofrezca esta categoría.{' '}
+                      <Link to="/admin/tareas/agenda" className="font-medium underline">Agéndalo en la agenda</Link> con la burbuja ⭐ Incentivos.
+                    </p>
+                  ) : (
+                    <ul className="flex flex-wrap gap-2">
+                      {blocksOf(category.id).map(block => (
+                        <li key={block.id} className="rounded-full bg-amber-100 px-3 py-1 text-sm text-amber-900">
+                          ⭐ {block.title} · {formatTime12h(block.startTime)}–{formatTime12h(block.endTime)} · {block.daysOfWeek.length === 7 ? 'todos los días' : block.daysOfWeek.map(day => DAY_LABELS[day - 1]).join(' ')}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  {items.length === 0 && <p className="text-sm text-gray-500">Sin tareas todavía: agrégalas abajo.</p>}
+                  {items.map(task => (
+                    <div key={task.id} className="flex items-center justify-between gap-2 rounded border border-gray-200 bg-white p-3">
+                      <span className="flex min-w-0 items-center gap-3">
+                        <IconDisplay icon={task.emoji} size={28} />
+                        <span className="truncate font-medium text-gray-800">{task.name}</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-900">{task.coins} 🪙</span>
+                        <button type="button" onClick={() => void assign(task.id, null)} className="rounded px-2 py-1 text-sm text-red-600 hover:bg-red-50" aria-label={`Quitar ${task.name} de ${category.name}`}>Quitar</button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <label className="block text-sm font-medium text-gray-700">
+                  Agregar una tarea de incentivo
+                  <select
+                    value=""
+                    onChange={event => { if (event.target.value) void assign(event.target.value, category.id); }}
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="">Elige una tarea…</option>
+                    {incentiveTasks.filter(task => task.timeSlotId !== category.id).map(task => (
+                      <option key={task.id} value={task.id}>
+                        {task.name}{task.timeSlotId ? ` (ahora en ${categories.find(item => item.id === task.timeSlotId)?.name ?? task.timeSlotId})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
             )}
           </div>
         );
       })}
+
+      {categories.length > 0 && unassigned.length > 0 && (
+        <details className="rounded-lg border-2 border-dashed border-gray-300 bg-white p-4">
+          <summary className="cursor-pointer text-sm font-medium text-gray-700">
+            Tareas de incentivo sin categoría ({unassigned.length}): se ven como tareas sueltas
+          </summary>
+          <ul className="mt-3 space-y-2">
+            {unassigned.map(task => (
+              <li key={task.id} className="flex items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2">
+                  <IconDisplay icon={task.emoji} size={24} />
+                  <span className="truncate text-sm text-gray-800">{task.name}</span>
+                </span>
+                <select
+                  value=""
+                  aria-label={`Categoría de ${task.name}`}
+                  onChange={event => { if (event.target.value) void assign(task.id, event.target.value); }}
+                  className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm"
+                >
+                  <option value="">Asignar a…</option>
+                  {categories.map(category => <option key={category.id} value={category.id}>{category.emoji} {category.name}</option>)}
+                </select>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {categories.length === 0 && (
         <p className="rounded-lg border-2 border-dashed border-gray-300 bg-white py-8 text-center text-gray-500">Todavía no hay categorías de incentivo.</p>
