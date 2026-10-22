@@ -10,6 +10,7 @@ import { useRoutine, useSaveRoutine } from '../../hooks/queries/useRoutine';
 import type { RoutineBlock, RoutineSchedule } from '../../types/routine';
 import { ScheduleBlockDialog } from './ScheduleBlockDialog';
 import { IconDisplay } from '../IconDisplay';
+import { planAgendaLayout, type BusyRange } from '../../utils/agendaSegments';
 import './TasksAgendaView.css';
 
 interface TasksAgendaViewProps {
@@ -57,6 +58,18 @@ const describeDays = (days: number[]) =>
   days.length === 7 ? 'todos los días' : days.map(day => DAY_NAMES[day - 1]).join(', ');
 
 const hhmm = (value: string) => value.slice(0, 5);
+const toMinutes = (time: string) => Number(hhmm(time).slice(0, 2)) * 60 + Number(hhmm(time).slice(3, 5));
+const minutesToSlot = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}:00`;
+const clock12 = (minutes: number) => {
+  const hours = Math.floor(minutes / 60);
+  return `${hours % 12 || 12}:${String(minutes % 60).padStart(2, '0')} ${hours < 12 ? 'AM' : 'PM'}`;
+};
+const lengthLabel = (minutes: number) => {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours ? `${hours} h` : '', rest ? `${rest} min` : ''].filter(Boolean).join(' ');
+};
 const toIso = (time: string) => `${ANCHOR_DATE}T${hhmm(time)}:00`;
 const formatTime = (date: Date) =>
   `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
@@ -218,6 +231,26 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
       });
     return [...taskEvents, ...shopEvents];
   }, [scheduled, shopBlocks, categories, incentiveCategories, shopDay]);
+
+  // Las horas sin nada (las del colegio, la madrugada…) se colapsan en una barra; se expanden a demanda.
+  const [expandedGaps, setExpandedGaps] = useState<ReadonlySet<string>>(new Set());
+  const toggleGap = (key: string, open: boolean) =>
+    setExpandedGaps(current => {
+      const next = new Set(current);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  const busyRanges = useMemo<BusyRange[]>(() => [
+    ...scheduled.map(task => {
+      const start = toMinutes(task.startTime!);
+      return { start, end: task.endTime ? toMinutes(task.endTime) : start + DEFAULT_TASK_MINUTES };
+    }),
+    ...shopBlocks
+      .filter(block => block.daysOfWeek.includes(shopDay))
+      .map(block => ({ start: toMinutes(block.startTime), end: toMinutes(block.endTime) })),
+  ], [scheduled, shopBlocks, shopDay]);
+  const layout = useMemo(() => planAgendaLayout(busyRanges, { expanded: expandedGaps }), [busyRanges, expandedGaps]);
 
   /** Guarda los bloques del Horario completos (el servidor valida la revisión). */
   const saveBlocks = (blocks: RoutineBlock[]) =>
@@ -428,7 +461,30 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
           No se guardó el cambio de la tienda: {moveError} Ábrela (clic) y revisa sus categorías.
         </p>
       )}
+      {layout.expandedGaps.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-2 pb-2 text-xs text-gray-500">
+          <span>Horas vacías expandidas:</span>
+          {layout.expandedGaps.map(gap => (
+            <button key={gap.key} type="button" onClick={() => toggleGap(gap.key, false)} className="rounded-full bg-gray-100 px-3 py-1 font-medium text-gray-700 hover:bg-gray-200">
+              Ocultar {clock12(gap.from)}–{clock12(gap.to)}
+            </button>
+          ))}
+        </div>
+      )}
+      {layout.pieces.map(piece => piece.type === 'gap' ? (
+        <button
+          key={piece.key}
+          type="button"
+          onClick={() => toggleGap(piece.key, true)}
+          aria-label={`Expandir las horas vacías de ${clock12(piece.from)} a ${clock12(piece.to)}`}
+          className="my-1 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-600 hover:bg-gray-100"
+        >
+          <span aria-hidden="true">▾</span>
+          Sin actividades de {clock12(piece.from)} a {clock12(piece.to)} ({lengthLabel(piece.to - piece.from)}) · Expandir
+        </button>
+      ) : (
       <FullCalendar
+        key={`${piece.from}-${piece.to}`}
         plugins={[timeGridPlugin, interactionPlugin]}
         initialView="timeGridDay"
         initialDate={ANCHOR_DATE}
@@ -442,9 +498,8 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
         eventStartEditable
         snapDuration="00:05:00"
         slotDuration="00:15:00"
-        slotMinTime="05:00:00"
-        slotMaxTime="23:00:00"
-        scrollTime="06:00:00"
+        slotMinTime={minutesToSlot(piece.from)}
+        slotMaxTime={minutesToSlot(piece.to)}
         height="auto"
         locale="en"
         dayHeaders={false}
@@ -483,6 +538,7 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
           if (task) onSelect(task);
         }}
       />
+      ))}
       {shopDialog && (
         <ScheduleBlockDialog
           block={shopDialog.block}
