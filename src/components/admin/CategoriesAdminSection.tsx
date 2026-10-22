@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Trash2, ChevronDown, ChevronRight } from 'lucide-react';
+import { Pencil, Plus, Trash2, ChevronDown, ChevronRight } from 'lucide-react';
 import CreateCategoryModal from '../CreateCategoryModal';
 import { IconDisplay } from '../IconDisplay';
 import { ApiService } from '../../core/services/api.service';
@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../config/queryClient';
 import { useRewards, useRewardCategories } from '../../hooks/reactQuery';
 import { IncentiveCategoriesSection } from './IncentiveCategoriesSection';
+import { CategoryRenameForm } from './CategoryRenameForm';
 import { useRoutine } from '../../hooks/queries/useRoutine';
 
 interface NewCategory {
@@ -25,6 +26,7 @@ export function CategoriesAdminSection() {
   const { data: routine } = useRoutine();
   // Confirmación y errores dentro de la propia tarjeta (el confirm() del navegador se puede bloquear y el error arriba de la lista no se ve)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
   const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({});
 
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
@@ -43,6 +45,12 @@ export function CategoriesAdminSection() {
 
   const getCategoryRewards = (categoryId: string) => {
     return rewards.filter(r => r.timeSlotId === categoryId);
+  };
+
+  const renameCategory = async (categoryId: string, name: string, emoji: string) => {
+    await ApiService.Categories.update(categoryId, { name, emoji });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.rewardCategories });
+    setRenamingId(null);
   };
 
   const requestDelete = (categoryId: string, name: string) => {
@@ -113,6 +121,9 @@ export function CategoriesAdminSection() {
               }}
             >
               <div className="flex items-center justify-between">
+                {renamingId === category.id ? (
+                  <CategoryRenameForm name={category.name} emoji={category.emoji} onSave={(name, emoji) => renameCategory(category.id, name, emoji)} onCancel={() => setRenamingId(null)} />
+                ) : (
                 <div className="flex items-center gap-4">
                   <div className="text-3xl" aria-hidden="true">{category.emoji}</div>
                   <div>
@@ -122,7 +133,19 @@ export function CategoriesAdminSection() {
                     </p>
                   </div>
                 </div>
+                )}
                 <div className="flex items-center gap-3">
+                  {renamingId !== category.id && (
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); setRenamingId(category.id); }}
+                      className="p-2 text-gray-600 hover:bg-gray-100 rounded transition-colors"
+                      title="Renombrar categoría"
+                      aria-label={`Renombrar categoría ${category.name}`}
+                    >
+                      <Pencil size={18} aria-hidden="true" />
+                    </button>
+                  )}
                   {category.id !== 'premios' && (pendingDeleteId === category.id ? (
                     <span className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                       <button type="button" onClick={() => void confirmDelete(category.id)} className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">

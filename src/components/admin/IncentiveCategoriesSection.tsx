@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   DndContext,
@@ -17,6 +17,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { IconDisplay } from '../IconDisplay';
+import { CategoryRenameForm } from './CategoryRenameForm';
 import { ApiService } from '../../core/services/api.service';
 import { queryKeys } from '../../config/queryClient';
 import { useIncentiveCategories, useTasks, useUpdateTaskCategory } from '../../hooks/reactQuery';
@@ -89,6 +90,7 @@ export function IncentiveCategoriesSection() {
   const [busy, setBusy] = useState(false);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
   const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({});
 
   const sensors = useSensors(
@@ -141,6 +143,12 @@ export function IncentiveCategoriesSection() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const rename = async (id: string, newName: string, newEmoji: string) => {
+    await ApiService.Categories.update(id, { name: newName, emoji: newEmoji });
+    await refresh();
+    setRenamingId(null);
   };
 
   const requestDelete = (id: string, label: string) => {
@@ -208,6 +216,9 @@ export function IncentiveCategoriesSection() {
             return (
               <div key={category.id} className="overflow-hidden rounded-lg border-2 border-gray-200 bg-white">
                 <div className="flex items-center justify-between gap-2 p-3">
+                  {renamingId === category.id ? (
+                    <CategoryRenameForm name={category.name} emoji={category.emoji} onSave={(newName, newEmoji) => rename(category.id, newName, newEmoji)} onCancel={() => setRenamingId(null)} />
+                  ) : (
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="text-3xl" aria-hidden="true">{category.emoji}</span>
                     <div className="min-w-0">
@@ -219,15 +230,21 @@ export function IncentiveCategoriesSection() {
                       </p>
                     </div>
                   </div>
-                  {pendingDeleteId === category.id ? (
+                  )}
+                  {renamingId === category.id ? null : pendingDeleteId === category.id ? (
                     <span className="flex shrink-0 items-center gap-2">
                       <button type="button" onClick={() => void confirmDelete(category.id)} className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">Eliminar</button>
                       <button type="button" onClick={() => setPendingDeleteId(null)} className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Cancelar</button>
                     </span>
                   ) : (
-                    <button type="button" onClick={() => requestDelete(category.id, category.name)} className="shrink-0 rounded p-2 text-red-600 hover:bg-red-50" aria-label={`Eliminar categoría ${category.name}`} title="Eliminar categoría">
-                      <Trash2 size={18} aria-hidden="true" />
-                    </button>
+                    <span className="flex shrink-0 items-center">
+                      <button type="button" onClick={() => setRenamingId(category.id)} className="rounded p-2 text-gray-600 hover:bg-gray-100" aria-label={`Renombrar categoría ${category.name}`} title="Renombrar categoría">
+                        <Pencil size={18} aria-hidden="true" />
+                      </button>
+                      <button type="button" onClick={() => requestDelete(category.id, category.name)} className="rounded p-2 text-red-600 hover:bg-red-50" aria-label={`Eliminar categoría ${category.name}`} title="Eliminar categoría">
+                        <Trash2 size={18} aria-hidden="true" />
+                      </button>
+                    </span>
                   )}
                 </div>
                 {deleteErrors[category.id] && (
