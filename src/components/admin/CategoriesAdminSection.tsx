@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../config/queryClient';
 import { useRewards, useRewardCategories } from '../../hooks/reactQuery';
 import { IncentiveCategoriesSection } from './IncentiveCategoriesSection';
+import { useRoutine } from '../../hooks/queries/useRoutine';
 
 interface NewCategory {
   id: string;
@@ -21,7 +22,10 @@ export function CategoriesAdminSection() {
   const { data: rewards = [] } = useRewards();
   const { data: categories = [] } = useRewardCategories();
   const queryClient = useQueryClient();
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const { data: routine } = useRoutine();
+  // Confirmación y errores dentro de la propia tarjeta (el confirm() del navegador se puede bloquear y el error arriba de la lista no se ve)
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({});
 
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
   const [showCreateCategoryModal, setShowCreateCategoryModal] = useState(false);
@@ -41,18 +45,28 @@ export function CategoriesAdminSection() {
     return rewards.filter(r => r.timeSlotId === categoryId);
   };
 
-  const handleDeleteCategory = async (categoryId: string, name: string) => {
-    if (getCategoryRewards(categoryId).length > 0) {
-      setDeleteError(`"${name}" todavía tiene recompensas: muévelas a otra categoría antes de eliminarla.`);
+  const requestDelete = (categoryId: string, name: string) => {
+    const count = getCategoryRewards(categoryId).length;
+    if (count > 0) {
+      setDeleteErrors(current => ({ ...current, [categoryId]: `"${name}" todavía tiene ${count} recompensa${count !== 1 ? 's' : ''}: muévelas a otra categoría antes de eliminarla.` }));
       return;
     }
-    if (!window.confirm(`¿Eliminar la categoría "${name}"?`)) return;
-    setDeleteError(null);
+    const usedBy = (routine?.schedule?.blocks ?? []).filter(block => block.kind === 'shop' && block.categoryIds?.includes(categoryId));
+    if (usedBy.length > 0) {
+      setDeleteErrors(current => ({ ...current, [categoryId]: `"${name}" la usa ${usedBy.length === 1 ? 'el momento de tienda' : 'los momentos de tienda'} ${usedBy.map(block => `«${block.title}»`).join(', ')} del Horario: cámbialo antes de eliminarla.` }));
+      return;
+    }
+    setDeleteErrors(current => ({ ...current, [categoryId]: '' }));
+    setPendingDeleteId(categoryId);
+  };
+
+  const confirmDelete = async (categoryId: string) => {
+    setPendingDeleteId(null);
     try {
       await ApiService.Categories.delete(categoryId);
       await queryClient.invalidateQueries({ queryKey: queryKeys.rewardCategories });
     } catch (error) {
-      setDeleteError(error instanceof Error ? error.message : 'No se pudo eliminar la categoría.');
+      setDeleteErrors(current => ({ ...current, [categoryId]: error instanceof Error ? error.message : 'No se pudo eliminar la categoría.' }));
     }
   };
 
@@ -74,8 +88,6 @@ export function CategoriesAdminSection() {
           Nueva Categoría
         </button>
       </div>
-
-      {deleteError && <p role="alert" className="text-sm text-red-600">{deleteError}</p>}
 
       {categories.map((category) => {
         const categoryRewards = getCategoryRewards(category.id);
@@ -111,12 +123,21 @@ export function CategoriesAdminSection() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  {category.id !== 'premios' && (
+                  {category.id !== 'premios' && (pendingDeleteId === category.id ? (
+                    <span className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                      <button type="button" onClick={() => void confirmDelete(category.id)} className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">
+                        Eliminar
+                      </button>
+                      <button type="button" onClick={() => setPendingDeleteId(null)} className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+                        Cancelar
+                      </button>
+                    </span>
+                  ) : (
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        void handleDeleteCategory(category.id, category.name);
+                        requestDelete(category.id, category.name);
                       }}
                       className="p-2 text-red-600 hover:bg-red-50 rounded transition-colors"
                       title="Eliminar categoría"
@@ -124,11 +145,15 @@ export function CategoriesAdminSection() {
                     >
                       <Trash2 size={18} aria-hidden="true" />
                     </button>
-                  )}
+                  ))}
                   {isExpanded ? <ChevronDown size={20} aria-hidden="true" /> : <ChevronRight size={20} aria-hidden="true" />}
                 </div>
               </div>
             </div>
+
+            {deleteErrors[category.id] && (
+              <p role="alert" className="border-t border-red-100 bg-red-50 px-4 py-2 text-sm text-red-700">{deleteErrors[category.id]}</p>
+            )}
 
             {isExpanded && categoryRewards.length > 0 && (
               <div className="border-t border-gray-200 bg-gray-50 p-4">

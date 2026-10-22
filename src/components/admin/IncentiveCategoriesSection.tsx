@@ -33,6 +33,8 @@ export function IncentiveCategoriesSection() {
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('⭐');
   const [error, setError] = useState<string | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.incentiveCategories });
@@ -71,15 +73,28 @@ export function IncentiveCategoriesSection() {
     }
   };
 
-  const remove = async (id: string, label: string) => {
-    if (tasksOf(id).length > 0) { setError(`"${label}" todavía tiene tareas: muévelas a otra categoría antes de eliminarla.`); return; }
-    if (!window.confirm(`¿Eliminar la categoría "${label}"?`)) return;
-    setError(null);
+  const requestDelete = (id: string, label: string) => {
+    const count = tasksOf(id).length;
+    if (count > 0) {
+      setDeleteErrors(current => ({ ...current, [id]: `"${label}" todavía tiene ${count} tarea${count !== 1 ? 's' : ''}: quítalas o muévelas antes de eliminarla.` }));
+      return;
+    }
+    const blocks = blocksOf(id);
+    if (blocks.length > 0) {
+      setDeleteErrors(current => ({ ...current, [id]: `"${label}" la usa ${blocks.length === 1 ? 'el bloque' : 'los bloques'} ${blocks.map(block => `«${block.title}»`).join(', ')} del Horario: cámbialo o elimínalo antes de eliminarla.` }));
+      return;
+    }
+    setDeleteErrors(current => ({ ...current, [id]: '' }));
+    setPendingDeleteId(id);
+  };
+
+  const confirmDelete = async (id: string) => {
+    setPendingDeleteId(null);
     try {
       await ApiService.IncentiveCategories.delete(id);
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo eliminar la categoría.');
+      setDeleteErrors(current => ({ ...current, [id]: err instanceof Error ? err.message : 'No se pudo eliminar la categoría.' }));
     }
   };
 
@@ -124,12 +139,22 @@ export function IncentiveCategoriesSection() {
                 </span>
               </button>
               <div className="flex items-center gap-3">
-                <button type="button" onClick={() => void remove(category.id, category.name)} className="rounded p-2 text-red-600 hover:bg-red-50" aria-label={`Eliminar categoría ${category.name}`} title="Eliminar categoría">
-                  <Trash2 size={18} aria-hidden="true" />
-                </button>
+                {pendingDeleteId === category.id ? (
+                  <span className="flex items-center gap-2">
+                    <button type="button" onClick={() => void confirmDelete(category.id)} className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">Eliminar</button>
+                    <button type="button" onClick={() => setPendingDeleteId(null)} className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Cancelar</button>
+                  </span>
+                ) : (
+                  <button type="button" onClick={() => requestDelete(category.id, category.name)} className="rounded p-2 text-red-600 hover:bg-red-50" aria-label={`Eliminar categoría ${category.name}`} title="Eliminar categoría">
+                    <Trash2 size={18} aria-hidden="true" />
+                  </button>
+                )}
                 {isOpen ? <ChevronDown size={20} aria-hidden="true" /> : <ChevronRight size={20} aria-hidden="true" />}
               </div>
             </div>
+            {deleteErrors[category.id] && (
+              <p role="alert" className="border-t border-red-100 bg-red-50 px-4 py-2 text-sm text-red-700">{deleteErrors[category.id]}</p>
+            )}
             {isOpen && (
               <div className="space-y-3 border-t border-gray-200 bg-gray-50 p-4">
                 <div>
