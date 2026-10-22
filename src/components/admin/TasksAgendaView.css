@@ -70,3 +70,24 @@
 .tasks-agenda .fc-event-resizer {
   touch-action: none;
 }
+
+/* Cursor coherente en cada momento del gesto:
+ *  · sobre el cuerpo del evento: mano abierta (se puede arrastrar; el clic abre el editor);
+ *  · sobre el borde: doble flecha;
+ *  · mientras se estira o se arrastra: el cursor se queda fijo aunque el puntero
+ *    salga del evento (si no, vuelve a la flecha normal a mitad del gesto). */
+.tasks-agenda .fc-v-event {
+  cursor: grab;
+}
+/* Resalta la franja al pasar el mouse: confirma que ahí se estira */
+.tasks-agenda .fc-v-event .fc-event-resizer:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+body.agenda-resizing,
+body.agenda-resizing * {
+  cursor: ns-resize !important;
+}
+body.agenda-dragging,
+body.agenda-dragging * {
+  cursor: grabbing !important;
+}

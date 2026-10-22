@@ -7,6 +7,7 @@
     "dev": "concurrently \"npm run dev:frontend\" \"npm run dev:backend\" --names \"FRONT,BACK\" --prefix-colors \"cyan,magenta\"",
     "dev:frontend": "vite",
     "dev:backend": "cd backend && npm run dev",
+    "dev:prod": "bash scripts/dev-prod.sh",
     "build": "tsc -b && vite build",
     "build:check": "tsc -b --noEmit",
     "lint": "eslint .",
