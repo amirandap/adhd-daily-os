@@ -50,7 +50,7 @@ function detail(error: ApiError, key: string): number | null {
   return null;
 }
 
-function describeRedeemError(error: unknown): string {
+export function describeRedeemError(error: unknown): string {
   const fallback = error instanceof Error ? error.message : String(error);
   if (!(error instanceof ApiError)) return fallback;
 

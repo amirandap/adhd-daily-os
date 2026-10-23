@@ -20,7 +20,7 @@ import { Logger } from '../utils/logger';
 import { fixMojibake } from '../utils/textEncoding';
 import { TimelineShopCard } from './mvp/TimelineShopCard';
 import { TimelineIncentiveCard } from './mvp/TimelineIncentiveCard';
-import { buildTimelineEntries, type TimelineEntry, type TimelineSlot } from '../utils/timelineEntries';
+import { addFreeTimeEntries, buildTimelineEntries, type TimelineEntry, type TimelineSlot } from '../utils/timelineEntries';
 import { useRoutine } from '../hooks/queries/useRoutine';
 import { buildTimelineTasks, buildIncentiveBlockTasks } from '../utils/timelineTasks';
 import { formatTime12h } from '../utils/timeHelpers';
@@ -284,22 +284,23 @@ export const TimelineView: FC = () => {
     [incentiveTasks],
   );
   const hhmmNow = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  // Tiempo libre = ninguna tarea pendiente se puede completar ahora: ahí reaparecen los incentivos abiertos y la tienda
+  const hasOpenTask = scheduledTasks.some(task => !task.completed && TaskActivationService.canCompleteTask(task));
   const entries = useMemo<TimelineEntry[]>(
     () => routineLoading
       ? scheduledTasks.map(task => ({ kind: 'task', task }))
-      : buildTimelineEntries(scheduledTasks, slotBlocks, ((now.getDay() + 6) % 7) + 1)
+      : addFreeTimeEntries(
+          buildTimelineEntries(scheduledTasks, slotBlocks, ((now.getDay() + 6) % 7) + 1),
+          hhmmNow,
+          hasOpenTask,
+        )
           // Un bloque de incentivos sin tareas hoy no deja un hueco vacío en la ruta.
           .filter(entry => entry.kind !== 'incentive' || tasksOfIncentive(entry.incentive.categoryIds).length > 0),
-    [scheduledTasks, slotBlocks, routineLoading, now, tasksOfIncentive],
+    [scheduledTasks, slotBlocks, routineLoading, now, tasksOfIncentive, hhmmNow, hasOpenTask],
   );
 
-  // Un bloque de incentivos está abierto dentro de su hora; con apertura anticipada también antes de ella,
-  // cuando todas las tareas de la ruta que lo preceden ya están completadas.
-  const isIncentiveOpen = (incentive: TimelineSlot, index: number) => {
-    if (hhmmNow >= incentive.from && hhmmNow <= incentive.to) return true;
-    if (!incentive.earlyUnlock || hhmmNow > incentive.to) return false;
-    return entries.slice(0, index).every(entry => entry.kind !== 'task' || entry.task.completed);
-  };
+  // Un bloque de incentivos está abierto dentro de su hora
+  const isIncentiveOpen = (incentive: TimelineSlot) => hhmmNow >= incentive.from && hhmmNow <= incentive.to;
 
   // Encontrar la próxima actividad según la hora del día
   const findNextAvailableTask = useMemo(() => {
@@ -510,7 +511,7 @@ export const TimelineView: FC = () => {
                     from={incentive.from}
                     to={incentive.to}
                     tasks={tasksOfIncentive(incentive.categoryIds)}
-                    isOpen={isIncentiveOpen(incentive, index)}
+                    isOpen={isIncentiveOpen(incentive)}
                     position={position}
                     index={index}
                     onSelectTask={taskId => handleTaskClick(taskId, true)}
@@ -531,6 +532,7 @@ export const TimelineView: FC = () => {
                     from={entry.shop.from}
                     to={entry.shop.to}
                     categoryIds={entry.shop.categoryIds}
+                    generic={!!entry.shop.free && entry.shop.from === entry.shop.to}
                     position={position}
                     index={index}
                   />

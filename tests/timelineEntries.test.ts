@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTimelineEntries } from '../src/utils/timelineEntries';
+import { buildTimelineEntries, addFreeTimeEntries } from '../src/utils/timelineEntries';
 import type { TimelineTask } from '../src/utils/timelineTasks';
 import type { RoutineBlock } from '../src/types/routine';
 
@@ -54,9 +54,33 @@ describe('buildTimelineEntries', () => {
   it('solo dibuja los bloques de incentivos de hoy', () => {
     expect(labels(buildTimelineEntries(tasks, [incentive('i', '09:00', '09:30', [2])], 1))).toEqual(['a', 'shop:gap-b', 'b']);
   });
+});
 
-  it('conserva la apertura anticipada del bloque de incentivos', () => {
-    const entry = buildTimelineEntries(tasks, [{ ...incentive('i', '09:00', '09:30'), earlyUnlock: true }], 1).find(item => item.kind === 'incentive');
-    expect(entry).toMatchObject({ kind: 'incentive', incentive: { id: 'i', earlyUnlock: true } });
+describe('addFreeTimeEntries', () => {
+  const done = (id: string, startTime: string, endTime: string, completed: boolean): TimelineTask =>
+    ({ id, startTime, endTime, completed } as unknown as TimelineTask);
+  const entriesOf = (tasks: TimelineTask[], blocks: RoutineBlock[]) => buildTimelineEntries(tasks, blocks, 1);
+
+  it('sin tareas abiertas repite el bloque de incentivos abierto y la tienda antes de lo próximo pendiente', () => {
+    const entries = entriesOf([done('a', '18:00', '18:30', true), done('z', '21:00', '21:30', false)], [incentive('i', '18:30', '20:15'), shop('s', '14:00', '15:00')]);
+
+    const result = addFreeTimeEntries(entries, '19:40', false);
+
+    expect(labels(result)).toEqual(['shop:s', 'a', 'incentive:i', 'incentive:free-i', 'shop:free-shop', 'z']);
+  });
+
+  it('con una tarea abierta no cambia nada', () => {
+    const entries = entriesOf([done('a', '18:00', '18:30', false)], [incentive('i', '18:30', '20:15')]);
+
+    expect(addFreeTimeEntries(entries, '19:40', true)).toBe(entries);
+  });
+
+  it('usa la tienda abierta en vez de la general y no repite lo que está cerrado', () => {
+    const entries = entriesOf([done('a', '08:00', '08:30', true)], [shop('s', '14:00', '16:00'), incentive('i', '18:30', '20:15')]);
+
+    const result = addFreeTimeEntries(entries, '15:00', false);
+
+    expect(labels(result)).toEqual(['a', 'shop:s', 'incentive:i', 'shop:free-s']);
   });
 });
+

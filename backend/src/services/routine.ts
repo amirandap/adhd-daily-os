@@ -22,13 +22,10 @@ const block = z.object({
   startTime: time,
   endTime: time,
   calendarLink: calendarLink.optional(),
-  /** Solo 'incentive': se abre antes de su hora si ya se completaron las tareas anteriores de la ruta. */
-  earlyUnlock: z.boolean().optional(),
 }).strict().superRefine((value, ctx) => {
   const invalid = (message: string, path: string[]) => ctx.addIssue({ code: 'custom', message, path });
   if (value.endTime <= value.startTime) invalid('La hora final debe ser posterior, dentro del mismo día.', ['endTime']);
   if (new Set(value.daysOfWeek).size !== value.daysOfWeek.length) invalid('No repitas los días.', ['daysOfWeek']);
-  if (value.earlyUnlock !== undefined && value.kind !== 'incentive') invalid('La apertura anticipada solo aplica a los bloques de incentivos.', ['earlyUnlock']);
   if (value.kind === 'task') {
     if (!value.taskId) invalid('Selecciona una tarea.', ['taskId']);
     if (value.categoryIds !== undefined) invalid('Una tarea no tiene categorías de tienda.', ['categoryIds']);

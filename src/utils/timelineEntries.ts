@@ -11,8 +11,8 @@ export interface TimelineSlot {
   to: string;
   /** Categorías que ofrece (premios o tareas de incentivo); sin valor: todas. */
   categoryIds?: string[];
-  /** Bloque de incentivos que se abre antes de su hora cuando las tareas anteriores ya están hechas. */
-  earlyUnlock?: boolean;
+  /** Copia de «tiempo libre»: se repite un bloque abierto (o la tienda) justo donde está la persona. */
+  free?: boolean;
 }
 
 export type TimelineEntry =
@@ -30,7 +30,6 @@ const toSlot = (block: RoutineBlock): TimelineSlot => ({
   from: block.startTime.slice(0, 5),
   to: block.endTime.slice(0, 5),
   categoryIds: block.categoryIds,
-  earlyUnlock: block.earlyUnlock,
 });
 
 /**
@@ -67,4 +66,34 @@ export function buildTimelineEntries(
   }
   for (; next < slots.length; next++) entries.push(slots[next]);
   return entries;
+}
+
+const inWindow = (slot: TimelineSlot, nowHHMM: string) => nowHHMM >= slot.from && nowHHMM <= slot.to;
+
+/**
+ * Tiempo libre: cuando no queda ninguna tarea abierta ahora, los bloques de incentivos y las tiendas que
+ * están abiertos en este momento se repiten justo antes de lo próximo pendiente (si no, quedarían arriba,
+ * donde empezaron, lejos de donde está la persona). Si no hay ninguna tienda abierta se ofrece una general,
+ * para que el tiempo libre se pueda usar para comprar.
+ */
+export function addFreeTimeEntries(entries: TimelineEntry[], nowHHMM: string, hasOpenTask: boolean): TimelineEntry[] {
+  if (hasOpenTask) return entries;
+
+  const copies: TimelineEntry[] = [];
+  for (const entry of entries) {
+    if (entry.kind === 'incentive' && inWindow(entry.incentive, nowHHMM)) {
+      copies.push({ kind: 'incentive', incentive: { ...entry.incentive, id: `free-${entry.incentive.id}`, free: true } });
+    }
+  }
+  const openShops = entries.filter((entry): entry is Extract<TimelineEntry, { kind: 'shop' }> =>
+    entry.kind === 'shop' && inWindow(entry.shop, nowHHMM));
+  if (openShops.length > 0) {
+    for (const entry of openShops) copies.push({ kind: 'shop', shop: { ...entry.shop, id: `free-${entry.shop.id}`, free: true } });
+  } else {
+    copies.push({ kind: 'shop', shop: { id: 'free-shop', from: nowHHMM, to: nowHHMM, free: true } });
+  }
+
+  const nextPending = entries.findIndex(entry => entry.kind === 'task' && !entry.task.completed);
+  const at = nextPending === -1 ? entries.length : nextPending;
+  return [...entries.slice(0, at), ...copies, ...entries.slice(at)];
 }

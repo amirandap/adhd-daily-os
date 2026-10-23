@@ -16,6 +16,8 @@ interface TimelineShopCardProps {
   /** Hora de inicio y fin del momento de tienda (HH:MM). */
   from: string;
   to: string;
+  /** Tienda de «tiempo libre» sin horario: en vez de horas muestra «Tiempo libre». */
+  generic?: boolean;
   /** Lado de la ruta, igual que las tarjetas de tarea. */
   position: 'left' | 'right';
   index: number;
@@ -26,9 +28,9 @@ interface TimelineShopCardProps {
  * burbuja, círculo con el ícono de tienda y una tarjeta con los premios en un
  * carrusel horizontal. Tocar el círculo o un premio abre la tienda.
  */
-export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from, to, position, index }) => {
+export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from, to, generic = false, position, index }) => {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { search } = useLocation();
   const { data: rewards = [], isLoading } = useRewards();
   // Si ningún premio tiene todavía una de esas categorías, se ofrecen todos: una tienda agendada nunca queda vacía.
   const preview = useMemo(() => {
@@ -36,7 +38,12 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
     return filtered.length > 0 ? filtered : pickPreviewRewards(rewards, undefined, SHOP_SCROLL_COUNT);
   }, [rewards, categoryIds]);
 
-  const openShop = () => navigate('/tienda/premios', { state: { returnTo: pathname } });
+  // La tienda se abre con el mismo formato (y los mismos ?embed y ?height) y, si el bloque lo limita, solo con sus categorías
+  const openShop = () => {
+    const params = new URLSearchParams(search);
+    if (categoryIds?.length) params.set('cat', categoryIds.join(','));
+    navigate(`/timeline/tienda?${params.toString()}`);
+  };
 
   if (!isLoading && preview.length === 0) return null;
 
@@ -51,10 +58,10 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
     >
       <div className="flex w-24 flex-shrink-0 flex-col items-center gap-1.5">
         <span
-          aria-label={`Empieza a las ${formatTime12h(from)}`}
+          aria-label={generic ? 'Tiempo libre' : `Empieza a las ${formatTime12h(from)}`}
           className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"
         >
-          {formatTime12h(from)}
+          {generic ? 'Tiempo libre' : formatTime12h(from)}
         </span>
         <motion.button
           type="button"
@@ -66,12 +73,14 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
         >
           <span aria-hidden="true" className="text-4xl leading-none">🏪</span>
         </motion.button>
+        {!generic && (
         <span
           aria-label={`Termina a las ${formatTime12h(to)}`}
           className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"
         >
           <span aria-hidden="true">🏁</span>{formatTime12h(to)}
         </span>
+        )}
       </div>
 
       <div className="tl-label flex min-h-[8.5rem] min-w-0 flex-1 flex-col justify-center rounded-3xl border-2 border-white bg-white p-2 shadow-md">
