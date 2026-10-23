@@ -20,7 +20,7 @@ import { Logger } from '../utils/logger';
 import { fixMojibake } from '../utils/textEncoding';
 import { TimelineShopCard } from './mvp/TimelineShopCard';
 import { TimelineIncentiveCard } from './mvp/TimelineIncentiveCard';
-import { buildTimelineEntries, type TimelineEntry } from '../utils/timelineEntries';
+import { buildTimelineEntries, type TimelineEntry, type TimelineSlot } from '../utils/timelineEntries';
 import { useRoutine } from '../hooks/queries/useRoutine';
 import { buildTimelineTasks, buildIncentiveBlockTasks } from '../utils/timelineTasks';
 import { formatTime12h } from '../utils/timeHelpers';
@@ -283,6 +283,7 @@ export const TimelineView: FC = () => {
     (categoryIds?: string[]) => incentiveTasks.filter(task => !categoryIds?.length || categoryIds.includes(task.timeSlotId ?? '')),
     [incentiveTasks],
   );
+  const hhmmNow = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const entries = useMemo<TimelineEntry[]>(
     () => routineLoading
       ? scheduledTasks.map(task => ({ kind: 'task', task }))
@@ -291,6 +292,14 @@ export const TimelineView: FC = () => {
           .filter(entry => entry.kind !== 'incentive' || tasksOfIncentive(entry.incentive.categoryIds).length > 0),
     [scheduledTasks, slotBlocks, routineLoading, now, tasksOfIncentive],
   );
+
+  // Un bloque de incentivos está abierto dentro de su hora; con apertura anticipada también antes de ella,
+  // cuando todas las tareas de la ruta que lo preceden ya están completadas.
+  const isIncentiveOpen = (incentive: TimelineSlot, index: number) => {
+    if (hhmmNow >= incentive.from && hhmmNow <= incentive.to) return true;
+    if (!incentive.earlyUnlock || hhmmNow > incentive.to) return false;
+    return entries.slice(0, index).every(entry => entry.kind !== 'task' || entry.task.completed);
+  };
 
   // Encontrar la próxima actividad según la hora del día
   const findNextAvailableTask = useMemo(() => {
@@ -491,7 +500,6 @@ export const TimelineView: FC = () => {
 
             if (entry.kind === 'incentive') {
               const { incentive } = entry;
-              const hhmmNow = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
               return (
                 <div
                   key={incentive.id}
@@ -502,7 +510,7 @@ export const TimelineView: FC = () => {
                     from={incentive.from}
                     to={incentive.to}
                     tasks={tasksOfIncentive(incentive.categoryIds)}
-                    isOpen={hhmmNow >= incentive.from && hhmmNow <= incentive.to}
+                    isOpen={isIncentiveOpen(incentive, index)}
                     position={position}
                     index={index}
                     onSelectTask={taskId => handleTaskClick(taskId, true)}

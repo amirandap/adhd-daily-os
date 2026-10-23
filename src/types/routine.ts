@@ -24,6 +24,8 @@ export interface RoutineBlock {
   startTime: string;
   endTime: string;
   calendarLink?: RoutineCalendarLink;
+  /** Solo 'incentive': se abre antes de su hora si ya se completaron las tareas anteriores de la ruta. */
+  earlyUnlock?: boolean;
 }
 
 export interface RoutineSchedule {

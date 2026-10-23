@@ -11,6 +11,8 @@ export interface TimelineSlot {
   to: string;
   /** Categorías que ofrece (premios o tareas de incentivo); sin valor: todas. */
   categoryIds?: string[];
+  /** Bloque de incentivos que se abre antes de su hora cuando las tareas anteriores ya están hechas. */
+  earlyUnlock?: boolean;
 }
 
 export type TimelineEntry =
@@ -28,6 +30,7 @@ const toSlot = (block: RoutineBlock): TimelineSlot => ({
   from: block.startTime.slice(0, 5),
   to: block.endTime.slice(0, 5),
   categoryIds: block.categoryIds,
+  earlyUnlock: block.earlyUnlock,
 });
 
 /**

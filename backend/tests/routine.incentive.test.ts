@@ -35,4 +35,12 @@ describe('bloques de incentivos en el Horario', () => {
 
     expect(hasRoutineBlocksToday(schedule, NOW)).toBe(false);
   });
+
+  it('acepta apertura anticipada solo en bloques de incentivos', () => {
+    const ok = routineScheduleSchema.safeParse({ ...base, blocks: [{ ...incentive, earlyUnlock: true }] });
+    const inShop = routineScheduleSchema.safeParse({ ...base, blocks: [{ ...shop, earlyUnlock: true }] });
+
+    expect(ok.success).toBe(true);
+    expect(inShop.success).toBe(false);
+  });
 });

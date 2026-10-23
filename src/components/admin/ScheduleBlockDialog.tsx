@@ -37,6 +37,7 @@ export function ScheduleBlockDialog({ block, isNew, categories, saving, error, o
   const [days, setDays] = useState(block.daysOfWeek);
   const [startTime, setStartTime] = useState(block.startTime);
   const [endTime, setEndTime] = useState(block.endTime);
+  const [earlyUnlock, setEarlyUnlock] = useState(block.earlyUnlock ?? false);
 
   const problem = !title.trim() ? 'Escribe un nombre.'
     : !categoryIds.length ? copy.none
@@ -53,6 +54,8 @@ export function ScheduleBlockDialog({ block, isNew, categories, saving, error, o
       daysOfWeek: [...days].sort((a, b) => a - b),
       startTime,
       endTime,
+      // Solo los bloques de incentivos la usan; en tiendas se omite para que el servidor no la rechace
+      ...(block.kind === 'incentive' ? { earlyUnlock } : {}),
     });
   };
 
@@ -116,6 +119,16 @@ export function ScheduleBlockDialog({ block, isNew, categories, saving, error, o
             <input type="time" value={endTime} onChange={event => setEndTime(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </label>
         </div>
+
+        {block.kind === 'incentive' && (
+          <label className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            <input type="checkbox" checked={earlyUnlock} onChange={event => setEarlyUnlock(event.target.checked)} className="mt-0.5" />
+            <span>
+              <span className="font-medium">Abrir antes si ya terminó las tareas pendientes</span>
+              <span className="block text-xs text-amber-800">Si completa todas las tareas de la ruta que empiezan antes de este bloque, puede hacer sus incentivos sin esperar a la hora.</span>
+            </span>
+          </label>
+        )}
 
         {(problem || error) && <p role="alert" className="text-sm text-red-600">{error ?? problem}</p>}
 

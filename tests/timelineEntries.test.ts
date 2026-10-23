@@ -54,4 +54,9 @@ describe('buildTimelineEntries', () => {
   it('solo dibuja los bloques de incentivos de hoy', () => {
     expect(labels(buildTimelineEntries(tasks, [incentive('i', '09:00', '09:30', [2])], 1))).toEqual(['a', 'shop:gap-b', 'b']);
   });
+
+  it('conserva la apertura anticipada del bloque de incentivos', () => {
+    const entry = buildTimelineEntries(tasks, [{ ...incentive('i', '09:00', '09:30'), earlyUnlock: true }], 1).find(item => item.kind === 'incentive');
+    expect(entry).toMatchObject({ kind: 'incentive', incentive: { id: 'i', earlyUnlock: true } });
+  });
 });
