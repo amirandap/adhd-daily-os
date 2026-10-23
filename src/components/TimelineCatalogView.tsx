@@ -155,6 +155,19 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
     return [...shown].sort((a, b) => rank(a) - rank(b) || a.tile.cost - b.tile.cost);
   }, [items, activeCategories]);
 
+  // Si se ven varias categorías (Todas / Ahora con varias), se agrupan bajo su encabezado; con una sola no hace falta
+  const groups = useMemo(() => {
+    const order = new Map(orderedCategories.map((category, index) => [category.id, index]));
+    const byCategory = new Map<string, CatalogItem[]>();
+    for (const item of tiles) byCategory.set(item.categoryId, [...(byCategory.get(item.categoryId) ?? []), item]);
+    return [...byCategory.entries()]
+      .sort(([a], [b]) => (order.get(a) ?? Number.MAX_SAFE_INTEGER) - (order.get(b) ?? Number.MAX_SAFE_INTEGER))
+      .map(([id, groupItems]) => {
+        const category = orderedCategories.find(item => item.id === id);
+        return { id, label: category ? `${category.emoji} ${category.name}` : '🎁 Otros', items: groupItems };
+      });
+  }, [tiles, orderedCategories]);
+
   const setScope = (cat: string | null) => {
     const params = new URLSearchParams(searchParams);
     if (cat === null) params.delete('cat');
@@ -251,50 +264,62 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
         {!loading && tiles.length === 0 && <p className="tl-empty py-10 text-center text-gray-500">{copy.empty}</p>}
 
         {/* Cuadrícula de ancho fijo (el carril del timeline, 25rem) y fichas de alto fijo; si no caben todas, se hace scroll */}
-        <ul className="mx-auto grid w-full max-w-[25rem] auto-rows-[7.25rem] grid-cols-[repeat(auto-fill,minmax(5.75rem,1fr))] content-start gap-2">
-          {tiles.map((item, index) => {
-            const canSelect = item.canSelect && busyId === null;
-            const confirming = confirmId === item.id;
-            const rowMessage = message?.itemId === item.id ? message : null;
-            return (
-              <motion.li
-                key={item.id}
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: Math.min(index, 10) * 0.02, duration: 0.25, ease: ENTER_EASE }}
-                className="relative"
-              >
-                <RewardTile
-                  reward={item.tile}
-                  balance={coins}
-                  tone={copy.tone}
-                  state={item.state}
-                  size="grid"
-                  categoryEmoji={item.categoryEmoji}
-                  onSelect={canSelect ? () => setConfirmId(item.id) : undefined}
-                />
-                {(confirming || rowMessage) && (
-                  <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-gray-900/85 p-2 text-center backdrop-blur-sm">
-                    {confirming ? (
-                      <>
-                        <p className="text-xs font-bold leading-tight text-white">{item.confirmText}</p>
-                        <div className="flex w-full gap-1.5">
-                          <button type="button" onClick={() => confirm(item)} className="start-button-gradient min-h-9 flex-1 rounded-xl text-sm font-black text-white shadow-md">Sí</button>
-                          <button type="button" onClick={() => setConfirmId(null)} className="min-h-9 flex-1 rounded-xl bg-gray-200 text-sm font-bold text-gray-700">No</button>
-                        </div>
-                      </>
-                    ) : rowMessage ? (
-                      <p role="status" className={`text-xs font-bold leading-tight ${rowMessage.tone === 'error' ? 'text-red-300' : 'text-emerald-300'}`}>
-                        {rowMessage.tone === 'ok' && <DoneBadge size={28} className="mb-1" />}
-                        <span className="block">{rowMessage.text}</span>
-                      </p>
-                    ) : null}
-                  </div>
-                )}
-              </motion.li>
-            );
-          })}
-        </ul>
+        {groups.map((group, groupIndex) => {
+          const offset = groups.slice(0, groupIndex).reduce((sum, previous) => sum + previous.items.length, 0);
+          return (
+            <section key={group.id} aria-label={group.label} className="mb-2">
+              {groups.length > 1 && (
+                <h2 className="tl-meta mx-auto mb-1.5 mt-1 w-full max-w-[25rem] text-xs font-bold uppercase tracking-wide text-gray-500">{group.label}</h2>
+              )}
+              <ul className="mx-auto grid w-full max-w-[25rem] auto-rows-[7.25rem] grid-cols-[repeat(auto-fill,minmax(5.75rem,1fr))] content-start gap-2">
+                {group.items.map((item, itemIndex) => {
+                  const index = offset + itemIndex;
+                  const canSelect = item.canSelect && busyId === null;
+                  const confirming = confirmId === item.id;
+                  const rowMessage = message?.itemId === item.id ? message : null;
+                  return (
+                  <motion.li
+                    key={item.id}
+                    initial={{ opacity: 0, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: Math.min(index, 10) * 0.02, duration: 0.25, ease: ENTER_EASE }}
+                    className="relative"
+                  >
+                    <RewardTile
+                      reward={item.tile}
+                      balance={coins}
+                      tone={copy.tone}
+                      state={item.state}
+                      size="grid"
+                      categoryEmoji={item.categoryEmoji}
+                      onSelect={canSelect ? () => setConfirmId(item.id) : undefined}
+                    />
+                    {(confirming || rowMessage) && (
+                      <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-gray-900/85 p-2 text-center backdrop-blur-sm">
+                        {confirming ? (
+                          <>
+                            <p className="text-xs font-bold leading-tight text-white">{item.confirmText}</p>
+                            <div className="flex w-full gap-1.5">
+                              <button type="button" onClick={() => confirm(item)} className="start-button-gradient min-h-9 flex-1 rounded-xl text-sm font-black text-white shadow-md">Sí</button>
+                              <button type="button" onClick={() => setConfirmId(null)} className="min-h-9 flex-1 rounded-xl bg-gray-200 text-sm font-bold text-gray-700">No</button>
+                            </div>
+                          </>
+                        ) : rowMessage ? (
+                          <p role="status" className={`text-xs font-bold leading-tight ${rowMessage.tone === 'error' ? 'text-red-300' : 'text-emerald-300'}`}>
+                            {rowMessage.tone === 'ok' && <DoneBadge size={28} className="mb-1" />}
+                            <span className="block">{rowMessage.text}</span>
+                          </p>
+                        ) : null}
+                      </div>
+                    )}
+                  </motion.li>
+
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
       </div>
 
       <PurchaseToast isVisible={toastReward !== null} reward={toastReward} onComplete={() => setToastReward(null)} />
