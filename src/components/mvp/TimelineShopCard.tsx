@@ -6,6 +6,7 @@ import { IconDisplay } from '../IconDisplay';
 import { useRewards } from '../../hooks/queries/useRewards';
 import { pickPreviewRewards, SHOP_PREVIEW_COUNT, SHOP_SCROLL_COUNT } from '../../utils/timelineGaps';
 import { formatTime12h } from '../../utils/timeHelpers';
+import { CoinToken } from '../CoinToken';
 
 const ENTER_EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -48,10 +49,10 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
       data-tl-card
       className={`mx-auto flex w-full max-w-[25rem] items-center gap-4 ${position === 'right' ? 'flex-row-reverse' : 'flex-row'}`}
     >
-      <div className="flex w-32 flex-shrink-0 flex-col items-center gap-2">
+      <div className="flex w-24 flex-shrink-0 flex-col items-center gap-1.5">
         <span
           aria-label={`Empieza a las ${formatTime12h(from)}`}
-          className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"
+          className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"
         >
           {formatTime12h(from)}
         </span>
@@ -61,19 +62,19 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
           transition={{ duration: 0.15, ease: ENTER_EASE }}
           onClick={openShop}
           aria-label="Abrir la tienda de premios"
-          className="tl-circle tl-circle-shop no-select timeline-interactive flex h-32 w-32 flex-shrink-0 cursor-pointer items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-amber-200 to-amber-100 shadow-xl"
+          className="tl-circle tl-circle-shop no-select timeline-interactive flex h-20 w-20 flex-shrink-0 cursor-pointer items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-amber-200 to-amber-100 shadow-xl"
         >
-          <span aria-hidden="true" className="text-6xl leading-none">🏪</span>
+          <span aria-hidden="true" className="text-4xl leading-none">🏪</span>
         </motion.button>
         <span
           aria-label={`Termina a las ${formatTime12h(to)}`}
-          className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"
+          className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"
         >
           <span aria-hidden="true">🏁</span>{formatTime12h(to)}
         </span>
       </div>
 
-      <div className="tl-label min-w-0 flex-1 rounded-3xl border-2 border-white bg-white p-2 shadow-md">
+      <div className="tl-label flex min-h-[8.5rem] min-w-0 flex-1 flex-col justify-center rounded-3xl border-2 border-white bg-white p-2 shadow-md">
         <ul className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1" aria-label="Premios (desliza para ver más)">
           {isLoading
             ? Array.from({ length: SHOP_PREVIEW_COUNT }).map((_, i) => (
@@ -91,8 +92,8 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
                   >
                     <IconDisplay icon={reward.emoji} size={32} entityType="reward" />
                     <span className="tl-title line-clamp-2 text-xs font-bold leading-tight text-gray-800">{reward.name}</span>
-                    <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-extrabold tabular-nums text-amber-900">
-                      {reward.cost} 🪙
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-extrabold tabular-nums text-amber-900">
+                      {reward.cost} <CoinToken size={14} />
                     </span>
                   </motion.button>
                 </li>

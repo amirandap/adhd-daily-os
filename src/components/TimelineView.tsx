@@ -24,12 +24,14 @@ import { buildTimelineEntries, type TimelineEntry } from '../utils/timelineEntri
 import { useRoutine } from '../hooks/queries/useRoutine';
 import { buildTimelineTasks, buildIncentiveBlockTasks } from '../utils/timelineTasks';
 import { formatTime12h } from '../utils/timeHelpers';
+import { CoinToken, DoneBadge } from './CoinToken';
 
-// Ancho del carril (max-w-[25rem]) y centro del círculo w-40: el conector une el
-// centro del círculo de una tarea con el de la siguiente en zigzag.
+// Ancho del carril (max-w-[25rem]) y centro del círculo (la columna del personaje mide w-24 = 96px):
+// el conector une el centro del círculo de una tarea con el de la siguiente en zigzag.
+// Es bajo y ancho (ángulo abierto) para que la ruta ocupe poco alto.
 const LANE_WIDTH = 400;
-const CIRCLE_CENTER = 80;
-const CONNECTOR_HEIGHT = 72;
+const CIRCLE_CENTER = 48;
+const CONNECTOR_HEIGHT = 32;
 // Alto (px) del timeline: aprox. el de la columna de cámaras del dashboard de Home Assistant
 const TIMELINE_DEFAULT_HEIGHT = 580;
 
@@ -128,12 +130,12 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
         position === 'right' ? 'flex-row-reverse' : 'flex-row'
       }`}
     >
-      {/* Columna del personaje: hora de inicio arriba, círculo de 128px (su centro coincide con el conector) y hora de fin abajo */}
-      <div className="flex w-32 flex-shrink-0 flex-col items-center gap-2">
+      {/* Columna del personaje: hora de inicio arriba, círculo de 80px (su centro coincide con el conector) y hora de fin abajo */}
+      <div className="flex w-24 flex-shrink-0 flex-col items-center gap-1.5">
         {task.startTime && (
           <span
             aria-label={`Empieza a las ${hhmm(task.startTime)}`}
-            className={`tl-time-badge flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm font-extrabold tabular-nums shadow-md ring-1 ring-black/5 ${
+            className={`tl-time-badge flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold tabular-nums shadow-md ring-1 ring-black/5 ${
               isNextTask && !isCompleted ? 'tl-meta-now text-orange-600' : 'text-indigo-700'
             }`}
           >
@@ -149,7 +151,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
           onClick={isInteractive ? onClick : undefined}
           aria-label={`${name}. ${statusLabel}`}
           className={`
-            relative h-32 w-32 flex-shrink-0 rounded-full border-4 border-white
+            relative h-20 w-20 flex-shrink-0 rounded-full border-4 border-white
             flex items-center justify-center shadow-xl no-select timeline-interactive tl-circle
             ${isCompleted ? 'tl-circle-done' : ''}
             bg-gradient-to-br ${isCompleted ? 'from-gray-200 to-gray-300' : colors.bg}
@@ -158,17 +160,15 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
             ${isLocked && !isNextTask ? 'grayscale opacity-70' : ''}
           `}
         >
-          <IconDisplay icon={task.emoji || colors.emoji} size={64} />
+          <IconDisplay icon={task.emoji || colors.emoji} size={44} />
           {isCompleted && (
-            <span className="absolute -right-1 -top-1 flex h-10 w-10 items-center justify-center rounded-full border-4 border-white bg-green-500 text-xl font-black text-white shadow-lg">
-              ✓
-            </span>
+            <DoneBadge size={26} className="absolute -right-2 -top-2 ring-2 ring-white" />
           )}
         </motion.button>
         {task.endTime && (
           <span
             aria-label={`Termina a las ${hhmm(task.endTime)}`}
-            className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"
+            className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"
           >
             <span aria-hidden="true">🏁</span>
             {hhmm(task.endTime)}
@@ -178,7 +178,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
 
       {/* Etiqueta: nombre, horario, estado y acción en una sola tarjeta */}
       <div
-        className={`tl-label flex min-w-0 flex-1 flex-col gap-2 rounded-3xl border-2 p-4 shadow-md ${
+        className={`tl-label flex min-h-[8.5rem] min-w-0 flex-1 flex-col justify-center gap-2 rounded-3xl border-2 p-3 shadow-md ${
           isCompleted ? 'tl-label-done' : isLocked ? 'tl-label-locked' : ''
         } ${
           isCompleted
@@ -214,9 +214,9 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
             whileTap={{ scale: 0.97 }}
             transition={{ duration: 0.15, ease: ENTER_EASE }}
             onClick={onClick}
-            className="start-button-gradient no-select timeline-interactive flex min-h-12 w-full cursor-pointer items-center justify-center gap-1 rounded-2xl text-lg font-black tabular-nums text-white shadow-md"
+            className="start-button-gradient no-select timeline-interactive flex min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-1 text-base font-black tabular-nums text-white shadow-md"
           >
-            +{coins} <span aria-hidden="true">🪙</span>
+            +<CoinToken value={coins} size={28} />
           </motion.button>
         ) : (
           <button
@@ -227,18 +227,19 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
                 ? `Ganaste ${coins} monedas`
                 : `Ganas ${coins} monedas${task.startTime ? ` a partir de las ${hhmm(task.startTime)}` : ''}`
             }
-            className={`no-select flex min-h-12 w-full cursor-default items-center justify-center gap-2 rounded-2xl text-base font-black tabular-nums ${
+            className={`no-select flex min-h-9 w-full cursor-default items-center justify-center gap-2 rounded-xl py-1 text-sm font-black tabular-nums ${
               isCompleted ? 'tl-button-earned bg-emerald-100 text-emerald-700' : 'tl-button-locked bg-gray-200 text-gray-500'
             }`}
           >
             {isCompleted ? (
               <>
-                <span aria-hidden="true">✅</span> ¡Completada! +{coins} <span aria-hidden="true">🪙</span>
+                <DoneBadge size={24} />
+                <CoinToken value={coins} size={26} />
               </>
             ) : (
               <>
                 <span aria-hidden="true">⏳</span>
-                {task.startTime ? `Desde ${hhmm(task.startTime)}` : 'Todavía no'} · +{coins} <span aria-hidden="true">🪙</span>
+                {task.startTime ? hhmm(task.startTime) : 'Todavía no'} <CoinToken value={coins} size={26} />
               </>
             )}
           </button>
@@ -487,7 +488,7 @@ export const TimelineView: FC = () => {
             role="status"
             aria-label={`${totalCoins} monedas`}
           >
-            <span aria-hidden="true" className="text-xl">🪙</span>
+            <CoinToken size={26} />
             <span className="text-xl font-extrabold tabular-nums">{totalCoins}</span>
           </div>
         </div>
