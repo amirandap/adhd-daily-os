@@ -243,6 +243,12 @@ html.tl-embed-page #root {
 }
 
 
+/* Premios de la tarjeta de tienda de la ruta sobre vidrio */
+.timeline-embed .tl-reward {
+  background: var(--tl-glass-strong);
+  border-color: var(--tl-border);
+}
+
 /* Personajes: borde de vidrio, completados apagados */
 .timeline-embed .tl-circle {
   border-color: rgba(255, 255, 255, 0.35);

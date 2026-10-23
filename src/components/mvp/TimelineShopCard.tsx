@@ -2,12 +2,11 @@ import { useMemo } from 'react';
 import type { FC } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { RewardTile } from './RewardTile';
-import { useRewardContext } from '../../context';
-import { REWARD_TILE_HEIGHT } from '../../utils/rewardAvailability';
+import { IconDisplay } from '../IconDisplay';
 import { useRewards } from '../../hooks/queries/useRewards';
 import { pickPreviewRewards, SHOP_PREVIEW_COUNT, SHOP_SCROLL_COUNT } from '../../utils/timelineGaps';
 import { formatTime12h } from '../../utils/timeHelpers';
+import { CoinToken } from '../CoinToken';
 
 const ENTER_EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -33,7 +32,6 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
   const navigate = useNavigate();
   const { search } = useLocation();
   const { data: rewards = [], isLoading } = useRewards();
-  const coins = useRewardContext().userStats?.availableCoins ?? 0;
   // Si ningún premio tiene todavía una de esas categorías, se ofrecen todos: una tienda agendada nunca queda vacía.
   const preview = useMemo(() => {
     const filtered = pickPreviewRewards(rewards, categoryIds, SHOP_SCROLL_COUNT);
@@ -89,11 +87,24 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
         <ul className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1" aria-label="Premios (desliza para ver más)">
           {isLoading
             ? Array.from({ length: SHOP_PREVIEW_COUNT }).map((_, i) => (
-                <li key={i} className={`${REWARD_TILE_HEIGHT} w-24 shrink-0 animate-pulse rounded-2xl bg-gray-100`} aria-hidden="true" />
+                <li key={i} className="h-24 w-24 shrink-0 animate-pulse rounded-2xl bg-gray-100" aria-hidden="true" />
               ))
             : preview.map(reward => (
-                <li key={reward.id} className={`${REWARD_TILE_HEIGHT} w-24 shrink-0 snap-start`}>
-                  <RewardTile reward={reward} coins={coins} onSelect={openShop} />
+                <li key={reward.id} className="w-24 shrink-0 snap-start">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    transition={{ duration: 0.15, ease: ENTER_EASE }}
+                    onClick={openShop}
+                    className="tl-reward flex h-full min-h-24 w-full cursor-pointer flex-col items-center justify-between gap-1 rounded-2xl border border-purple-100 bg-purple-50 p-1.5 text-center"
+                    aria-label={`${reward.name}, ${reward.cost} monedas`}
+                  >
+                    <IconDisplay icon={reward.emoji} size={32} entityType="reward" />
+                    <span className="tl-title line-clamp-2 text-xs font-bold leading-tight text-gray-800">{reward.name}</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-extrabold tabular-nums text-amber-900">
+                      {reward.cost} <CoinToken size={14} />
+                    </span>
+                  </motion.button>
                 </li>
               ))}
         </ul>
