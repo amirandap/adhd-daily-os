@@ -143,26 +143,35 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
             {hhmm(task.startTime)}
           </span>
         )}
+        {/* El círculo es la acción: la ficha con las monedas que paga (tocarla completa la tarea), el ✅ al terminar, o la ficha apagada con ⏳ mientras está bloqueada */}
         <motion.button
           type="button"
           disabled={!isInteractive}
-          whileTap={isInteractive ? { scale: 0.96 } : undefined}
+          whileTap={isInteractive ? { scale: 0.94 } : undefined}
           transition={{ duration: 0.15, ease: ENTER_EASE }}
           onClick={isInteractive ? onClick : undefined}
-          aria-label={`${name}. ${statusLabel}`}
+          aria-label={
+            isCompleted
+              ? `${name}. Completada, ganaste ${coins} monedas`
+              : isInteractive
+                ? `Completar ${name} y ganar ${coins} monedas`
+                : `${name}. ${statusLabel}, ganas ${coins} monedas${task.startTime ? ` a partir de las ${hhmm(task.startTime)}` : ''}`
+          }
           className={`
             relative h-20 w-20 flex-shrink-0 rounded-full border-4 border-white
             flex items-center justify-center shadow-xl no-select timeline-interactive tl-circle
-            ${isCompleted ? 'tl-circle-done' : ''}
-            bg-gradient-to-br ${isCompleted ? 'from-gray-200 to-gray-300' : colors.bg}
+            ${isCompleted ? 'tl-circle-done bg-green-100' : 'bg-white/90'}
             ${isNextTask && !isCompleted ? 'ring-4 ring-amber-300 task-available-pulse' : ''}
             ${isInteractive ? 'cursor-pointer' : 'cursor-default'}
-            ${isLocked && !isNextTask ? 'grayscale opacity-70' : ''}
           `}
         >
-          <IconDisplay icon={task.emoji || colors.emoji} size={44} />
-          {isCompleted && (
-            <DoneBadge size={26} className="absolute -right-2 -top-2 ring-2 ring-white" />
+          {isCompleted ? (
+            <DoneBadge size={52} />
+          ) : (
+            <>
+              <CoinToken value={coins} size={52} className={isLocked ? 'opacity-45' : ''} />
+              {isLocked && <span aria-hidden="true" className="absolute -right-1 -top-1 text-xl leading-none">⏳</span>}
+            </>
           )}
         </motion.button>
         {task.endTime && (
@@ -188,10 +197,15 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
               : 'border-white bg-white'
         }`}
       >
-        <p className={`tl-title text-lg font-extrabold leading-snug ${isCompleted ? 'tl-title-done text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
-          {name}
-          <span className="sr-only"> — {statusLabel}</span>
-        </p>
+        <div className="flex items-center gap-2.5">
+          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br shadow-md ${isCompleted ? 'from-gray-200 to-gray-300' : colors.bg} ${isLocked ? 'grayscale opacity-70' : ''}`}>
+            <IconDisplay icon={task.emoji || colors.emoji} size={28} />
+          </span>
+          <p className={`tl-title min-w-0 text-lg font-extrabold leading-snug ${isCompleted ? 'tl-title-done text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
+            {name}
+            <span className="sr-only"> — {statusLabel}</span>
+          </p>
+        </div>
 
         {/* Constancia: la fila grande de la tarjeta; hoy va en llamas si completarla paga un extra */}
         {consistency && scheduledDays > 0 && (
@@ -204,45 +218,6 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
             maxDays={5}
             todayBonus={extraCoins}
           />
-        )}
-
-        {/* Botón con el premio: no desaparece al completar */}
-        {isInteractive ? (
-          <motion.button
-            type="button"
-            aria-label={`Completar ${name} y ganar ${coins} monedas`}
-            whileTap={{ scale: 0.97 }}
-            transition={{ duration: 0.15, ease: ENTER_EASE }}
-            onClick={onClick}
-            className="start-button-gradient no-select timeline-interactive flex min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-1 text-base font-black tabular-nums text-white shadow-md"
-          >
-            +<CoinToken value={coins} size={28} />
-          </motion.button>
-        ) : (
-          <button
-            type="button"
-            disabled
-            aria-label={
-              isCompleted
-                ? `Ganaste ${coins} monedas`
-                : `Ganas ${coins} monedas${task.startTime ? ` a partir de las ${hhmm(task.startTime)}` : ''}`
-            }
-            className={`no-select flex min-h-9 w-full cursor-default items-center justify-center gap-2 rounded-xl py-1 text-sm font-black tabular-nums ${
-              isCompleted ? 'tl-button-earned bg-emerald-100 text-emerald-700' : 'tl-button-locked bg-gray-200 text-gray-500'
-            }`}
-          >
-            {isCompleted ? (
-              <>
-                <DoneBadge size={24} />
-                <CoinToken value={coins} size={26} />
-              </>
-            ) : (
-              <>
-                <span aria-hidden="true">⏳</span>
-                {task.startTime ? hhmm(task.startTime) : 'Todavía no'} <CoinToken value={coins} size={26} />
-              </>
-            )}
-          </button>
         )}
       </div>
     </motion.div>
