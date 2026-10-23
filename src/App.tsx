@@ -17,7 +17,8 @@ import './App.css';
 const mvpViewChunk = import('./components/MVPView').then(m => ({ default: m.MVPView }));
 const MVPView = lazy(() => mvpViewChunk);
 const TimelineView = lazy(() => import('./components/TimelineView').then(m => ({ default: m.TimelineView })));
-const TimelineShopView = lazy(() => import('./components/TimelineShopView').then(m => ({ default: m.TimelineShopView })));
+const TimelineShopView = lazy(() => import('./components/TimelineCatalogView').then(m => ({ default: m.TimelineShopView })));
+const TimelineIncentivesView = lazy(() => import('./components/TimelineCatalogView').then(m => ({ default: m.TimelineIncentivesView })));
 const CalendarTimelineView = lazy(() => import('./components/CalendarTimelineView').then(m => ({ default: m.CalendarTimelineView })));
 const PapaView = lazy(() => import('./components/PapaView'));
 const AdminView = lazy(() => import('./components/AdminView').then(m => ({ default: m.AdminView })));
@@ -104,6 +105,8 @@ function App() {
             <Route path="/timeline" element={<ProtectedRoute><TimelineView /></ProtectedRoute>} />
             {/* Tienda con el formato del timeline (misma altura, tema y ?embed=1) */}
             <Route path="/timeline/tienda" element={<ProtectedRoute><TimelineShopView /></ProtectedRoute>} />
+            {/* Visor de incentivos: la misma vista y la misma ficha, con otros colores y valores */}
+            <Route path="/timeline/incentivos" element={<ProtectedRoute><TimelineIncentivesView /></ProtectedRoute>} />
 
             {/* Nuevo timeline con calendario ICS */}
             <Route path="/calendario" element={<ProtectedRoute><ICSCalendarProvider><CalendarTimelineView /></ICSCalendarProvider></ProtectedRoute>} />

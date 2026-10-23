@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
 import { IconDisplay } from './IconDisplay';
@@ -227,6 +227,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
 export const TimelineView: FC = () => {
   // ?embed=1: el timeline va dentro de un iframe de Home Assistant (tema glass, fondo transparente)
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const isEmbed = searchParams.get('embed') === '1';
   // Embed y vista normal comparten alto (?height=px, por defecto TIMELINE_DEFAULT_HEIGHT) y hacen scroll dentro; solo cambia el fondo
   const timelineHeight = Number(searchParams.get('height')) || TIMELINE_DEFAULT_HEIGHT;
@@ -298,6 +299,15 @@ export const TimelineView: FC = () => {
           .filter(entry => entry.kind !== 'incentive' || tasksOfIncentive(entry.incentive.categoryIds).length > 0),
     [scheduledTasks, slotBlocks, routineLoading, now, tasksOfIncentive, hhmmNow, hasOpenTask],
   );
+
+  // El visor de incentivos recibe las categorías del bloque y su horario (solo dentro de él se completan), y conserva ?embed y ?height
+  const openIncentives = (incentive: TimelineSlot) => {
+    const params = new URLSearchParams(searchParams);
+    if (incentive.categoryIds?.length) params.set('cat', incentive.categoryIds.join(','));
+    params.set('from', incentive.from);
+    params.set('to', incentive.to);
+    navigate(`/timeline/incentivos?${params.toString()}`);
+  };
 
   // Un bloque de incentivos está abierto dentro de su hora
   const isIncentiveOpen = (incentive: TimelineSlot) => hhmmNow >= incentive.from && hhmmNow <= incentive.to;
@@ -400,8 +410,7 @@ export const TimelineView: FC = () => {
     };
   }, [scrollToTarget, rescrollMs]);
 
-  // `ignoreTaskWindow`: las tareas de un bloque de incentivos se rigen por la hora del bloque, no por la suya.
-  const handleTaskClick = (taskId: string, ignoreTaskWindow = false) => {
+  const handleTaskClick = (taskId: string) => {
     const task = getTaskById(taskId);
     if (!task) return;
 
@@ -412,7 +421,7 @@ export const TimelineView: FC = () => {
 
     const isCompleted = taskState.todayProgress[taskId]?.completed || false;
     
-    if (!isCompleted && TaskActivationService.canCompleteTask(task, ignoreTaskWindow)) {
+    if (!isCompleted && TaskActivationService.canCompleteTask(task)) {
       setPendingTaskId(taskId);
       setShowFeedbackModal(true);
     }
@@ -514,7 +523,7 @@ export const TimelineView: FC = () => {
                     isOpen={isIncentiveOpen(incentive)}
                     position={position}
                     index={index}
-                    onSelectTask={taskId => handleTaskClick(taskId, true)}
+                    onOpen={() => openIncentives(incentive)}
                   />
                   {connector}
                 </div>

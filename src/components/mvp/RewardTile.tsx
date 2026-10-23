@@ -25,10 +25,29 @@ const SIZES: Record<RewardTileSize, {
   grid: { box: 'h-full w-full rounded-2xl px-1.5 pb-1.5 pt-4', iconSize: 30, iconBox: '', text: 'text-[11px]', priceIcon: 14, priceText: 'text-xs', lockText: 'text-base', sparkText: 'text-base', badges: 'top-1 right-1.5' },
 };
 
+/** Lo mínimo que la ficha necesita de un premio; las tareas de incentivo se adaptan a esta forma (`cost` = monedas que gana). */
+export type TileItem = Pick<Reward, 'id' | 'name' | 'emoji' | 'cost' | 'rewardTypeId' | 'prerequisiteStatus'>;
+
+/**
+ * Tono de la ficha: `shop` son premios (colores por tipo, el valor es el precio) e `incentive` son tareas de
+ * incentivo (ámbar, el valor es lo que ganas: «+5»). Misma ficha, otros colores y otros valores.
+ */
+export type RewardTileTone = 'shop' | 'incentive';
+export type RewardTileState = 'available' | 'locked' | 'done';
+
+const INCENTIVE_COLORS: Record<RewardTileState, { bg: string; border: string; glow: string }> = {
+  available: { bg: 'from-amber-400 to-orange-500', border: 'border-orange-700', glow: 'shadow-[0_0_12px_3px_rgba(251,146,60,0.55)]' },
+  locked: { bg: 'from-amber-400 to-orange-500', border: 'border-orange-700', glow: '' },
+  done: { bg: 'from-emerald-400 to-emerald-600', border: 'border-emerald-700', glow: 'shadow-[0_0_12px_3px_rgba(34,197,94,0.45)]' },
+};
+
 interface RewardTileProps {
-  reward: Reward;
+  reward: TileItem;
   /** Saldo actual: decide si la ficha está disponible (con ✨) o no (con 🔒). */
-  balance: number;
+  balance?: number;
+  tone?: RewardTileTone;
+  /** Fuerza el estado (las tareas de incentivo no dependen del saldo); si falta se calcula con el saldo. */
+  state?: RewardTileState;
   size?: RewardTileSize;
   onSelect?: () => void;
   showIcon?: boolean;
@@ -40,12 +59,17 @@ interface RewardTileProps {
 }
 
 export const RewardTile: FC<RewardTileProps> = ({
-  reward, balance, size = 'compact', onSelect, showIcon = true, showText = true, showPrice = true, categoryEmoji, className = '',
+  reward, balance = 0, tone = 'shop', state, size = 'compact', onSelect, showIcon = true, showText = true, showPrice = true, categoryEmoji, className = '',
 }) => {
   const token = SIZES[size];
-  const { affordable, blocked, missing, missingNames, isFree } = rewardAvailability(reward, balance);
-  const needsTasks = blocked !== null;
-  const colors = getRewardColors(reward.rewardTypeId);
+  const availability = rewardAvailability(reward as Reward, balance);
+  const { blocked, missing, missingNames } = availability;
+  const incentive = tone === 'incentive';
+  const tileState: RewardTileState = state ?? (availability.affordable ? 'available' : 'locked');
+  const affordable = tileState !== 'locked';
+  const isFree = !incentive && availability.isFree;
+  const needsTasks = !incentive && blocked !== null;
+  const colors = incentive ? INCENTIVE_COLORS[tileState] : getRewardColors(reward.rewardTypeId);
 
   return (
     <motion.button
@@ -64,14 +88,18 @@ export const RewardTile: FC<RewardTileProps> = ({
         affordable ? colors.glow : 'opacity-60 shadow-md',
         className,
       ].join(' ')}
-      aria-label={`${reward.name}, ${isFree ? 'gratis' : `${reward.cost} fichas`}${missing > 0 ? `, faltan ${missing}` : ''}${needsTasks ? `, bloqueado: completa ${missingNames}` : ''}`}
+      aria-label={incentive
+        ? `${reward.name}, ${tileState === 'done' ? 'hecha' : `gana ${reward.cost} fichas${tileState === 'locked' ? ', todavía no disponible' : ''}`}`
+        : `${reward.name}, ${isFree ? 'gratis' : `${reward.cost} fichas`}${missing > 0 ? `, faltan ${missing}` : ''}${needsTasks ? `, bloqueado: completa ${missingNames}` : ''}`}
       title={needsTasks ? `Completa: ${missingNames}` : undefined}
     >
       {categoryEmoji && size === 'grid' && (
         <span aria-hidden="true" className="absolute left-1.5 top-1 text-sm leading-none">{categoryEmoji}</span>
       )}
 
-      {affordable ? (
+      {tileState === 'done' ? (
+        <div aria-hidden="true" className={`absolute ${token.badges} ${token.sparkText} z-10 leading-none`}>✅</div>
+      ) : affordable ? (
         <motion.div
           aria-hidden="true"
           className={`absolute ${token.badges} ${token.sparkText} z-10 leading-none`}
@@ -92,7 +120,7 @@ export const RewardTile: FC<RewardTileProps> = ({
       )}
 
       {showIcon && (
-        <div className="flex flex-1 items-center justify-center">
+        <div className={`flex flex-1 items-center justify-center ${tileState === 'done' ? 'opacity-70' : ''}`}>
           <div className={token.iconBox}>
             <IconDisplay icon={reward.emoji} category={reward.rewardTypeId} size={token.iconSize} entityType="reward" />
           </div>
@@ -100,7 +128,7 @@ export const RewardTile: FC<RewardTileProps> = ({
       )}
 
       {showText && (
-        <div className={`${token.text} mb-0.5 line-clamp-2 text-center font-black uppercase leading-tight text-white drop-shadow-md`}>
+        <div className={`${token.text} mb-0.5 line-clamp-2 max-w-full break-words text-center font-black uppercase leading-tight text-white drop-shadow-md`}>
           {reward.name}
         </div>
       )}
@@ -114,7 +142,7 @@ export const RewardTile: FC<RewardTileProps> = ({
         ) : (
           <div className="flex items-center justify-center gap-1 rounded-xl border-2 border-yellow-600 bg-yellow-400/90 px-2 py-0.5">
             <CoinToken size={token.priceIcon} />
-            <span className={`${token.priceText} font-black tabular-nums text-yellow-900`}>{reward.cost}</span>
+            <span className={`${token.priceText} font-black tabular-nums text-yellow-900`}>{incentive ? `+${reward.cost}` : reward.cost}</span>
           </div>
         )
       )}
