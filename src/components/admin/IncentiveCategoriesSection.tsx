@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import { Link } from 'react-router-dom';
-import { Maximize2, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Maximize2, Minimize2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   DndContext,
@@ -17,6 +17,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { IconDisplay } from '../IconDisplay';
+import { CoinToken } from '../CoinToken';
 import { CategoryRenameForm } from './CategoryRenameForm';
 import { ApiService } from '../../core/services/api.service';
 import { queryKeys } from '../../config/queryClient';
@@ -33,9 +34,40 @@ const slugify = (value: string) =>
   value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50);
 
 /** Tarjeta o ícono de una tarea de incentivo que se arrastra a una categoría (o de vuelta a «sin categoría»). */
-const DraggableTask: FC<{ task: Task; variant: 'card' | 'icon' }> = ({ task, variant }) => {
+const DraggableTask: FC<{ task: Task; variant: 'card' | 'icon' | 'large'; onRemove?: () => void }> = ({ task, variant, onRemove }) => {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id });
   const dragProps = { ref: setNodeRef, ...attributes, ...listeners, style: { touchAction: 'none' } as const };
+
+  if (variant === 'large') {
+    // Tarjeta grande dentro de una categoría abierta: se arrastra entera; «Quitar» la devuelve a Sin categoría
+    return (
+      <div
+        {...dragProps}
+        role="group"
+        aria-label={`${task.name}, ${task.coins} monedas`}
+        className={`flex cursor-grab flex-col items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-center shadow-sm active:cursor-grabbing ${isDragging ? 'opacity-30' : ''}`}
+      >
+        <IconDisplay icon={task.emoji} size={64} />
+        <span className="text-base font-bold leading-tight text-gray-800">{task.name}</span>
+        <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-sm font-extrabold tabular-nums text-amber-900">
+          {task.coins} <CoinToken size={16} />
+        </span>
+        {onRemove && (
+          <button
+            type="button"
+            onMouseDown={event => event.stopPropagation()}
+            onTouchStart={event => event.stopPropagation()}
+            onKeyDown={event => event.stopPropagation()}
+            onClick={onRemove}
+            className="text-sm text-red-600 hover:underline"
+            aria-label={`Quitar ${task.name} de la categoría`}
+          >
+            Quitar
+          </button>
+        )}
+      </div>
+    );
+  }
 
   if (variant === 'icon') {
     return (
@@ -91,7 +123,14 @@ export function IncentiveCategoriesSection() {
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [viewingId, setViewingId] = useState<string | null>(null);
+  // Categorías abiertas: muestran sus tarjetas en grande dentro de la misma tarjeta
+  const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
+  const toggleOpen = (id: string) =>
+    setOpenIds(current => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({});
 
   const sensors = useSensors(
@@ -106,8 +145,6 @@ export function IncentiveCategoriesSection() {
   const blocksOf = (categoryId: string) =>
     (routine?.schedule?.blocks ?? []).filter(block => block.kind === 'incentive' && block.categoryIds?.includes(categoryId));
   const activeTask = incentiveTasks.find(task => task.id === activeTaskId) ?? null;
-  const viewing = categories.find(category => category.id === viewingId) ?? null;
-  const viewingTasks = viewing ? tasksOf(viewing.id) : [];
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.incentiveCategories });
 
@@ -216,14 +253,15 @@ export function IncentiveCategoriesSection() {
           {categories.map(category => {
             const items = tasksOf(category.id);
             const blocks = blocksOf(category.id);
+            const isOpen = openIds.has(category.id);
             return (
-              <div key={category.id} className="overflow-hidden rounded-lg border-2 border-gray-200 bg-white">
+              <div key={category.id} className={`overflow-hidden rounded-lg border-2 border-gray-200 bg-white ${isOpen ? 'sm:col-span-2' : ''}`}>
                 <div className="flex items-center justify-between gap-2 p-3">
                   {renamingId === category.id ? (
                     <CategoryRenameForm name={category.name} emoji={category.emoji} onSave={(newName, newEmoji) => rename(category.id, newName, newEmoji)} onCancel={() => setRenamingId(null)} />
                   ) : (
                   <div className="flex min-w-0 items-center gap-3">
-                    <button type="button" onClick={() => setViewingId(category.id)} className="text-3xl" aria-label={`Ver las tarjetas de ${category.name} en grande`} title="Ver las tarjetas en grande">{category.emoji}</button>
+                    <button type="button" onClick={() => toggleOpen(category.id)} className="text-3xl" aria-expanded={isOpen} aria-label={isOpen ? `Cerrar las tarjetas de ${category.name}` : `Ver las tarjetas de ${category.name} en grande`} title={isOpen ? 'Cerrar las tarjetas' : 'Ver las tarjetas en grande'}>{category.emoji}</button>
                     <div className="min-w-0">
                       <h3 className="truncate text-lg font-semibold text-gray-800">{category.name}</h3>
                       <p className="truncate text-xs text-gray-600">
@@ -241,8 +279,8 @@ export function IncentiveCategoriesSection() {
                     </span>
                   ) : (
                     <span className="flex shrink-0 items-center">
-                      <button type="button" onClick={() => setViewingId(category.id)} className="rounded p-2 text-gray-600 hover:bg-gray-100" aria-label={`Ver las tarjetas de ${category.name} en grande`} title="Ver las tarjetas en grande">
-                        <Maximize2 size={18} aria-hidden="true" />
+                      <button type="button" onClick={() => toggleOpen(category.id)} className="rounded p-2 text-gray-600 hover:bg-gray-100" aria-expanded={isOpen} aria-label={isOpen ? `Cerrar las tarjetas de ${category.name}` : `Ver las tarjetas de ${category.name} en grande`} title={isOpen ? 'Cerrar las tarjetas' : 'Ver las tarjetas en grande'}>
+                        {isOpen ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />}
                       </button>
                       <button type="button" onClick={() => setRenamingId(category.id)} className="rounded p-2 text-gray-600 hover:bg-gray-100" aria-label={`Renombrar categoría ${category.name}`} title="Renombrar categoría">
                         <Pencil size={18} aria-hidden="true" />
@@ -256,9 +294,22 @@ export function IncentiveCategoriesSection() {
                 {deleteErrors[category.id] && (
                   <p role="alert" className="border-t border-red-100 bg-red-50 px-4 py-2 text-sm text-red-700">{deleteErrors[category.id]}</p>
                 )}
-                <DropZone id={categoryDropId(category.id)} label={`Tareas de ${category.name}`} className="flex min-h-16 flex-wrap content-start items-center gap-2 border-t border-gray-100 bg-gray-50 p-3">
-                  {items.map(task => <DraggableTask key={task.id} task={task} variant="icon" />)}
-                  {items.length === 0 && <span className="text-sm text-gray-400">Arrastra tareas aquí</span>}
+                <DropZone
+                  id={categoryDropId(category.id)}
+                  label={`Tareas de ${category.name}`}
+                  className={isOpen
+                    ? 'grid min-h-16 grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3 border-t border-gray-100 bg-gray-50 p-3'
+                    : 'flex min-h-16 flex-wrap content-start items-center gap-2 border-t border-gray-100 bg-gray-50 p-3'}
+                >
+                  {items.map(task => isOpen
+                    ? <DraggableTask key={task.id} task={task} variant="large" onRemove={() => void assign(task.id, null)} />
+                    : <DraggableTask key={task.id} task={task} variant="icon" />)}
+                  {items.length === 0 && <span className="col-span-full text-sm text-gray-400">Arrastra tareas aquí</span>}
+                  {isOpen && items.length > 0 && (
+                    <p className="col-span-full text-right text-sm text-gray-500">
+                      {items.length} tarea{items.length !== 1 ? 's' : ''} · {items.reduce((sum, task) => sum + (task.coins ?? 0), 0)} monedas en total
+                    </p>
+                  )}
                 </DropZone>
               </div>
             );
@@ -288,45 +339,6 @@ export function IncentiveCategoriesSection() {
           ) : null}
         </DragOverlay>
       </DndContext>
-
-      {viewing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setViewingId(null)}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Tarjetas de ${viewing.name}`}
-            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"
-            onClick={event => event.stopPropagation()}
-            onKeyDown={event => { if (event.key === 'Escape') setViewingId(null); }}
-          >
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-2xl font-bold text-gray-800"><span aria-hidden="true">{viewing.emoji}</span> {viewing.name}</h3>
-                <p className="text-sm text-gray-600">
-                  {viewingTasks.length} tarea{viewingTasks.length !== 1 ? 's' : ''} · {viewingTasks.reduce((sum, task) => sum + (task.coins ?? 0), 0)} 🪙 en total
-                </p>
-              </div>
-              <button type="button" autoFocus onClick={() => setViewingId(null)} className="rounded-full p-2 text-gray-600 hover:bg-gray-100" aria-label="Cerrar">
-                <X size={22} aria-hidden="true" />
-              </button>
-            </div>
-            {viewingTasks.length === 0 ? (
-              <p className="rounded-lg border-2 border-dashed border-gray-300 py-10 text-center text-gray-500">Todavía no hay tareas en esta categoría: arrástralas desde «Sin categoría».</p>
-            ) : (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
-                {viewingTasks.map(task => (
-                  <div key={task.id} className="flex flex-col items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-center shadow-sm">
-                    <IconDisplay icon={task.emoji} size={72} />
-                    <span className="text-base font-bold leading-tight text-gray-800">{task.name}</span>
-                    <span className="rounded-full bg-white px-2.5 py-1 text-sm font-extrabold tabular-nums text-amber-900">{task.coins} 🪙</span>
-                    <button type="button" onClick={() => void assign(task.id, null)} className="text-sm text-red-600 hover:underline" aria-label={`Quitar ${task.name} de ${viewing.name}`}>Quitar</button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </section>
   );
 }
