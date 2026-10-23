@@ -242,11 +242,6 @@ html.tl-embed-page #root {
   display: none;
 }
 
-/* Premios de la tienda sobre vidrio */
-.timeline-embed .tl-reward {
-  background: var(--tl-glass-strong);
-  border-color: var(--tl-border);
-}
 
 /* Personajes: borde de vidrio, completados apagados */
 .timeline-embed .tl-circle {
