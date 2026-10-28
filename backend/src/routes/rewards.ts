@@ -433,6 +433,15 @@ router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async
     const childId = req.childId!;
     const { id: rewardId } = req.params;
 
+    // Deja rastro de cada canje rechazado (ventana horaria, límites, cooldown, saldo…):
+    // sin esto un 4xx no aparece en ningún log y no hay forma de saber por qué falló.
+    res.on('finish', () => {
+      if (res.statusCode < 400 || res.statusCode >= 500) return;
+      console.warn(
+        `🚫 Canje rechazado: premio=${rewardId} child=${childId} status=${res.statusCode} code=${res.locals.apiErrorCode ?? 'desconocido'}`
+      );
+    });
+
     // 1. Get reward info
     const rewardRecords = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', rewardId, true, childId);
     if (rewardRecords.length === 0) {
@@ -735,6 +744,7 @@ router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async
     });
   } catch (error) {
     if (error instanceof RoutineError) {
+      res.locals.apiErrorCode = error.code;
       return res.status(error.status).json({ code: error.code, error: error.code.toLowerCase(), message: error.message });
     }
     internalError(res, 'Error redeeming reward', error);

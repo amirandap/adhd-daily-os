@@ -84,6 +84,7 @@ export function apiError(
     ...(details ?? {}),
     ...(details ? { details } : {}),
   };
+  res.locals.apiErrorCode = code;
   return res.status(status).json(body);
 }
 
