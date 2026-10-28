@@ -242,7 +242,8 @@ html.tl-embed-page #root {
   display: none;
 }
 
-/* Premios de la tienda sobre vidrio */
+
+/* Premios de la tarjeta de tienda de la ruta sobre vidrio */
 .timeline-embed .tl-reward {
   background: var(--tl-glass-strong);
   border-color: var(--tl-border);

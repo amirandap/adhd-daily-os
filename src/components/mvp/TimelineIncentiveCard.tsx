@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { IconDisplay } from '../IconDisplay';
 import { formatTime12h } from '../../utils/timeHelpers';
 import type { TimelineTask } from '../../utils/timelineTasks';
+import { CoinToken } from '../CoinToken';
 
 const ENTER_EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -17,15 +18,16 @@ interface TimelineIncentiveCardProps {
   /** Lado de la ruta, igual que las tarjetas de tarea. */
   position: 'left' | 'right';
   index: number;
-  onSelectTask: (taskId: string) => void;
+  /** Abre el visor de incentivos (mismo formato que la tienda) para elegir y completar. */
+  onOpen: () => void;
 }
 
 /**
  * Bloque de incentivos en la ruta, con el mismo formato que una actividad: horas en burbuja, círculo
- * con ⭐ y una tarjeta con las tareas de incentivo en un carrusel horizontal. Tocar una tarea la
- * completa (mismo flujo que una tarea de la ruta) y gana sus monedas.
+ * con ⭐ y una tarjeta con las tareas de incentivo en un carrusel horizontal. Tocar el círculo o una
+ * tarea abre el visor de incentivos, donde se elige y se completa (igual que la tarjeta de tienda abre la tienda).
  */
-export const TimelineIncentiveCard: FC<TimelineIncentiveCardProps> = ({ from, to, tasks, isOpen, position, index, onSelectTask }) => {
+export const TimelineIncentiveCard: FC<TimelineIncentiveCardProps> = ({ from, to, tasks, isOpen, position, index, onOpen }) => {
   if (tasks.length === 0) return null;
   const pending = tasks.filter(task => !task.completed).length;
 
@@ -38,50 +40,52 @@ export const TimelineIncentiveCard: FC<TimelineIncentiveCardProps> = ({ from, to
       data-tl-card
       className={`mx-auto flex w-full max-w-[25rem] items-center gap-4 ${position === 'right' ? 'flex-row-reverse' : 'flex-row'}`}
     >
-      <div className="flex w-32 flex-shrink-0 flex-col items-center gap-2">
+      <div className="flex w-24 flex-shrink-0 flex-col items-center gap-1.5">
         <span
           aria-label={`Empieza a las ${formatTime12h(from)}`}
-          className={`tl-time-badge flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm font-extrabold tabular-nums shadow-md ring-1 ring-black/5 ${isOpen ? 'tl-meta-now text-orange-600' : 'text-indigo-700'}`}
+          className={`tl-time-badge flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold tabular-nums shadow-md ring-1 ring-black/5 ${isOpen ? 'tl-meta-now text-orange-600' : 'text-indigo-700'}`}
         >
           {formatTime12h(from)}
         </span>
-        <div
-          aria-hidden="true"
-          className="tl-circle tl-circle-shop no-select flex h-32 w-32 flex-shrink-0 items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-yellow-200 to-orange-100 shadow-xl"
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.97 }}
+          transition={{ duration: 0.15, ease: ENTER_EASE }}
+          onClick={onOpen}
+          aria-label="Abrir los incentivos"
+          className="tl-circle tl-circle-shop no-select timeline-interactive flex h-20 w-20 flex-shrink-0 cursor-pointer items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-yellow-200 to-orange-100 shadow-xl"
         >
-          <span className="text-6xl leading-none">⭐</span>
-        </div>
+          <span aria-hidden="true" className="text-4xl leading-none">⭐</span>
+        </motion.button>
         <span
           aria-label={`Termina a las ${formatTime12h(to)}`}
-          className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"
+          className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"
         >
           <span aria-hidden="true">🏁</span>{formatTime12h(to)}
         </span>
       </div>
 
-      <div className="tl-label min-w-0 flex-1 rounded-3xl border-2 border-white bg-white p-2 shadow-md">
+      <div className="tl-label flex min-h-[8.5rem] min-w-0 flex-1 flex-col justify-center rounded-3xl border-2 border-white bg-white p-2 shadow-md">
         <ul className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1" aria-label={`Tareas de incentivo (${pending} por hacer)`}>
           {tasks.map(task => {
-            const canTap = isOpen && !task.completed;
             return (
               <li key={task.id} className="w-24 shrink-0 snap-start">
                 <motion.button
                   type="button"
-                  disabled={!canTap}
-                  whileTap={canTap ? { scale: 0.97 } : undefined}
+                  whileTap={{ scale: 0.97 }}
                   transition={{ duration: 0.15, ease: ENTER_EASE }}
-                  onClick={() => onSelectTask(task.id)}
+                  onClick={onOpen}
                   aria-label={
-                    task.completed ? `${task.name}, completada` : canTap ? `Completar ${task.name} y ganar ${task.coins} monedas` : `${task.name}, disponible desde las ${formatTime12h(from)}`
+                    task.completed ? `${task.name}, completada` : isOpen ? `${task.name}, gana ${task.coins} monedas` : `${task.name}, disponible desde las ${formatTime12h(from)}`
                   }
                   className={`tl-reward flex h-full min-h-24 w-full flex-col items-center justify-between gap-1 rounded-2xl border p-1.5 text-center ${
                     task.completed ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50'
-                  } ${canTap ? 'cursor-pointer' : 'cursor-default opacity-70'}`}
+                  } cursor-pointer ${isOpen || task.completed ? '' : 'opacity-70'}`}
                 >
                   <IconDisplay icon={task.emoji} size={32} />
                   <span className={`tl-title line-clamp-2 text-xs font-bold leading-tight ${task.completed ? 'text-gray-500 line-through' : 'text-gray-800'}`}>{task.name}</span>
-                  <span className={`rounded-full px-1.5 py-0.5 text-xs font-extrabold tabular-nums ${task.completed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>
-                    {task.completed ? '✅ Hecha' : `+${task.coins} 🪙`}
+                  <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-extrabold tabular-nums ${task.completed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>
+                    {task.completed ? '✅' : <>+{task.coins} <CoinToken size={14} /></>}
                   </span>
                 </motion.button>
               </li>

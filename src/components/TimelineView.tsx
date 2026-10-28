@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { Celebration } from './Celebration';
 import { IconDisplay } from './IconDisplay';
@@ -20,16 +20,18 @@ import { Logger } from '../utils/logger';
 import { fixMojibake } from '../utils/textEncoding';
 import { TimelineShopCard } from './mvp/TimelineShopCard';
 import { TimelineIncentiveCard } from './mvp/TimelineIncentiveCard';
-import { buildTimelineEntries, type TimelineEntry } from '../utils/timelineEntries';
+import { addFreeTimeEntries, buildTimelineEntries, type TimelineEntry, type TimelineSlot } from '../utils/timelineEntries';
 import { useRoutine } from '../hooks/queries/useRoutine';
 import { buildTimelineTasks, buildIncentiveBlockTasks } from '../utils/timelineTasks';
 import { formatTime12h } from '../utils/timeHelpers';
+import { CoinToken, DoneBadge } from './CoinToken';
 
-// Ancho del carril (max-w-[25rem]) y centro del círculo w-40: el conector une el
-// centro del círculo de una tarea con el de la siguiente en zigzag.
+// Ancho del carril (max-w-[25rem]) y centro del círculo (la columna del personaje mide w-24 = 96px):
+// el conector une el centro del círculo de una tarea con el de la siguiente en zigzag.
+// Es bajo y ancho (ángulo abierto) para que la ruta ocupe poco alto.
 const LANE_WIDTH = 400;
-const CIRCLE_CENTER = 80;
-const CONNECTOR_HEIGHT = 72;
+const CIRCLE_CENTER = 48;
+const CONNECTOR_HEIGHT = 32;
 // Alto (px) del timeline: aprox. el de la columna de cámaras del dashboard de Home Assistant
 const TIMELINE_DEFAULT_HEIGHT = 580;
 
@@ -128,12 +130,12 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
         position === 'right' ? 'flex-row-reverse' : 'flex-row'
       }`}
     >
-      {/* Columna del personaje: hora de inicio arriba, círculo de 128px (su centro coincide con el conector) y hora de fin abajo */}
-      <div className="flex w-32 flex-shrink-0 flex-col items-center gap-2">
+      {/* Columna del personaje: hora de inicio arriba, círculo de 80px (su centro coincide con el conector) y hora de fin abajo */}
+      <div className="flex w-24 flex-shrink-0 flex-col items-center gap-1.5">
         {task.startTime && (
           <span
             aria-label={`Empieza a las ${hhmm(task.startTime)}`}
-            className={`tl-time-badge flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm font-extrabold tabular-nums shadow-md ring-1 ring-black/5 ${
+            className={`tl-time-badge flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold tabular-nums shadow-md ring-1 ring-black/5 ${
               isNextTask && !isCompleted ? 'tl-meta-now text-orange-600' : 'text-indigo-700'
             }`}
           >
@@ -141,34 +143,41 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
             {hhmm(task.startTime)}
           </span>
         )}
+        {/* El círculo es la acción: la ficha con las monedas que paga (tocarla completa la tarea), el ✅ al terminar, o la ficha apagada con ⏳ mientras está bloqueada */}
         <motion.button
           type="button"
           disabled={!isInteractive}
-          whileTap={isInteractive ? { scale: 0.96 } : undefined}
+          whileTap={isInteractive ? { scale: 0.94 } : undefined}
           transition={{ duration: 0.15, ease: ENTER_EASE }}
           onClick={isInteractive ? onClick : undefined}
-          aria-label={`${name}. ${statusLabel}`}
+          aria-label={
+            isCompleted
+              ? `${name}. Completada, ganaste ${coins} monedas`
+              : isInteractive
+                ? `Completar ${name} y ganar ${coins} monedas`
+                : `${name}. ${statusLabel}, ganas ${coins} monedas${task.startTime ? ` a partir de las ${hhmm(task.startTime)}` : ''}`
+          }
           className={`
-            relative h-32 w-32 flex-shrink-0 rounded-full border-4 border-white
+            relative h-20 w-20 flex-shrink-0 rounded-full border-4 border-white
             flex items-center justify-center shadow-xl no-select timeline-interactive tl-circle
-            ${isCompleted ? 'tl-circle-done' : ''}
-            bg-gradient-to-br ${isCompleted ? 'from-gray-200 to-gray-300' : colors.bg}
+            ${isCompleted ? 'tl-circle-done bg-green-100' : 'bg-white/90'}
             ${isNextTask && !isCompleted ? 'ring-4 ring-amber-300 task-available-pulse' : ''}
             ${isInteractive ? 'cursor-pointer' : 'cursor-default'}
-            ${isLocked && !isNextTask ? 'grayscale opacity-70' : ''}
           `}
         >
-          <IconDisplay icon={task.emoji || colors.emoji} size={64} />
-          {isCompleted && (
-            <span className="absolute -right-1 -top-1 flex h-10 w-10 items-center justify-center rounded-full border-4 border-white bg-green-500 text-xl font-black text-white shadow-lg">
-              ✓
-            </span>
+          {isCompleted ? (
+            <DoneBadge size={52} />
+          ) : (
+            <>
+              <CoinToken value={coins} size={52} className={isLocked ? 'opacity-45' : ''} />
+              {isLocked && <span aria-hidden="true" className="absolute -right-1 -top-1 text-xl leading-none">⏳</span>}
+            </>
           )}
         </motion.button>
         {task.endTime && (
           <span
             aria-label={`Termina a las ${hhmm(task.endTime)}`}
-            className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"
+            className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"
           >
             <span aria-hidden="true">🏁</span>
             {hhmm(task.endTime)}
@@ -178,7 +187,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
 
       {/* Etiqueta: nombre, horario, estado y acción en una sola tarjeta */}
       <div
-        className={`tl-label flex min-w-0 flex-1 flex-col gap-2 rounded-3xl border-2 p-4 shadow-md ${
+        className={`tl-label flex min-h-[8.5rem] min-w-0 flex-1 flex-col justify-center gap-2 rounded-3xl border-2 p-3 shadow-md ${
           isCompleted ? 'tl-label-done' : isLocked ? 'tl-label-locked' : ''
         } ${
           isCompleted
@@ -188,10 +197,15 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
               : 'border-white bg-white'
         }`}
       >
-        <p className={`tl-title text-lg font-extrabold leading-snug ${isCompleted ? 'tl-title-done text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
-          {name}
-          <span className="sr-only"> — {statusLabel}</span>
-        </p>
+        <div className="flex items-center gap-2.5">
+          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br shadow-md ${isCompleted ? 'from-gray-200 to-gray-300' : colors.bg} ${isLocked ? 'grayscale opacity-70' : ''}`}>
+            <IconDisplay icon={task.emoji || colors.emoji} size={28} />
+          </span>
+          <p className={`tl-title min-w-0 text-lg font-extrabold leading-snug ${isCompleted ? 'tl-title-done text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
+            {name}
+            <span className="sr-only"> — {statusLabel}</span>
+          </p>
+        </div>
 
         {/* Constancia: la fila grande de la tarjeta; hoy va en llamas si completarla paga un extra */}
         {consistency && scheduledDays > 0 && (
@@ -205,44 +219,6 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
             todayBonus={extraCoins}
           />
         )}
-
-        {/* Botón con el premio: no desaparece al completar */}
-        {isInteractive ? (
-          <motion.button
-            type="button"
-            aria-label={`Completar ${name} y ganar ${coins} monedas`}
-            whileTap={{ scale: 0.97 }}
-            transition={{ duration: 0.15, ease: ENTER_EASE }}
-            onClick={onClick}
-            className="start-button-gradient no-select timeline-interactive flex min-h-12 w-full cursor-pointer items-center justify-center gap-1 rounded-2xl text-lg font-black tabular-nums text-white shadow-md"
-          >
-            +{coins} <span aria-hidden="true">🪙</span>
-          </motion.button>
-        ) : (
-          <button
-            type="button"
-            disabled
-            aria-label={
-              isCompleted
-                ? `Ganaste ${coins} monedas`
-                : `Ganas ${coins} monedas${task.startTime ? ` a partir de las ${hhmm(task.startTime)}` : ''}`
-            }
-            className={`no-select flex min-h-12 w-full cursor-default items-center justify-center gap-2 rounded-2xl text-base font-black tabular-nums ${
-              isCompleted ? 'tl-button-earned bg-emerald-100 text-emerald-700' : 'tl-button-locked bg-gray-200 text-gray-500'
-            }`}
-          >
-            {isCompleted ? (
-              <>
-                <span aria-hidden="true">✅</span> ¡Completada! +{coins} <span aria-hidden="true">🪙</span>
-              </>
-            ) : (
-              <>
-                <span aria-hidden="true">⏳</span>
-                {task.startTime ? `Desde ${hhmm(task.startTime)}` : 'Todavía no'} · +{coins} <span aria-hidden="true">🪙</span>
-              </>
-            )}
-          </button>
-        )}
       </div>
     </motion.div>
   );
@@ -251,6 +227,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
 export const TimelineView: FC = () => {
   // ?embed=1: el timeline va dentro de un iframe de Home Assistant (tema glass, fondo transparente)
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const isEmbed = searchParams.get('embed') === '1';
   // Embed y vista normal comparten alto (?height=px, por defecto TIMELINE_DEFAULT_HEIGHT) y hacen scroll dentro; solo cambia el fondo
   const timelineHeight = Number(searchParams.get('height')) || TIMELINE_DEFAULT_HEIGHT;
@@ -307,14 +284,33 @@ export const TimelineView: FC = () => {
     (categoryIds?: string[]) => incentiveTasks.filter(task => !categoryIds?.length || categoryIds.includes(task.timeSlotId ?? '')),
     [incentiveTasks],
   );
+  const hhmmNow = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  // Tiempo libre = ninguna tarea pendiente se puede completar ahora: ahí reaparecen los incentivos abiertos y la tienda
+  const hasOpenTask = scheduledTasks.some(task => !task.completed && TaskActivationService.canCompleteTask(task));
   const entries = useMemo<TimelineEntry[]>(
     () => routineLoading
       ? scheduledTasks.map(task => ({ kind: 'task', task }))
-      : buildTimelineEntries(scheduledTasks, slotBlocks, ((now.getDay() + 6) % 7) + 1)
+      : addFreeTimeEntries(
+          buildTimelineEntries(scheduledTasks, slotBlocks, ((now.getDay() + 6) % 7) + 1),
+          hhmmNow,
+          hasOpenTask,
+        )
           // Un bloque de incentivos sin tareas hoy no deja un hueco vacío en la ruta.
           .filter(entry => entry.kind !== 'incentive' || tasksOfIncentive(entry.incentive.categoryIds).length > 0),
-    [scheduledTasks, slotBlocks, routineLoading, now, tasksOfIncentive],
+    [scheduledTasks, slotBlocks, routineLoading, now, tasksOfIncentive, hhmmNow, hasOpenTask],
   );
+
+  // El visor de incentivos recibe las categorías del bloque y su horario (solo dentro de él se completan), y conserva ?embed y ?height
+  const openIncentives = (incentive: TimelineSlot) => {
+    const params = new URLSearchParams(searchParams);
+    if (incentive.categoryIds?.length) params.set('cat', incentive.categoryIds.join(','));
+    params.set('from', incentive.from);
+    params.set('to', incentive.to);
+    navigate(`/timeline/incentivos?${params.toString()}`);
+  };
+
+  // Un bloque de incentivos está abierto dentro de su hora
+  const isIncentiveOpen = (incentive: TimelineSlot) => hhmmNow >= incentive.from && hhmmNow <= incentive.to;
 
   // Encontrar la próxima actividad según la hora del día
   const findNextAvailableTask = useMemo(() => {
@@ -414,8 +410,7 @@ export const TimelineView: FC = () => {
     };
   }, [scrollToTarget, rescrollMs]);
 
-  // `ignoreTaskWindow`: las tareas de un bloque de incentivos se rigen por la hora del bloque, no por la suya.
-  const handleTaskClick = (taskId: string, ignoreTaskWindow = false) => {
+  const handleTaskClick = (taskId: string) => {
     const task = getTaskById(taskId);
     if (!task) return;
 
@@ -426,7 +421,7 @@ export const TimelineView: FC = () => {
 
     const isCompleted = taskState.todayProgress[taskId]?.completed || false;
     
-    if (!isCompleted && TaskActivationService.canCompleteTask(task, ignoreTaskWindow)) {
+    if (!isCompleted && TaskActivationService.canCompleteTask(task)) {
       setPendingTaskId(taskId);
       setShowFeedbackModal(true);
     }
@@ -487,7 +482,7 @@ export const TimelineView: FC = () => {
             role="status"
             aria-label={`${totalCoins} monedas`}
           >
-            <span aria-hidden="true" className="text-xl">🪙</span>
+            <CoinToken size={26} />
             <span className="text-xl font-extrabold tabular-nums">{totalCoins}</span>
           </div>
         </div>
@@ -515,7 +510,6 @@ export const TimelineView: FC = () => {
 
             if (entry.kind === 'incentive') {
               const { incentive } = entry;
-              const hhmmNow = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
               return (
                 <div
                   key={incentive.id}
@@ -526,10 +520,10 @@ export const TimelineView: FC = () => {
                     from={incentive.from}
                     to={incentive.to}
                     tasks={tasksOfIncentive(incentive.categoryIds)}
-                    isOpen={hhmmNow >= incentive.from && hhmmNow <= incentive.to}
+                    isOpen={isIncentiveOpen(incentive)}
                     position={position}
                     index={index}
-                    onSelectTask={taskId => handleTaskClick(taskId, true)}
+                    onOpen={() => openIncentives(incentive)}
                   />
                   {connector}
                 </div>
@@ -547,6 +541,7 @@ export const TimelineView: FC = () => {
                     from={entry.shop.from}
                     to={entry.shop.to}
                     categoryIds={entry.shop.categoryIds}
+                    generic={!!entry.shop.free && entry.shop.from === entry.shop.to}
                     position={position}
                     index={index}
                   />
