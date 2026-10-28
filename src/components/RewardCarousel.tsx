@@ -18,6 +18,7 @@
  *  className     – extra classes on the wrapper
  *  dataSection   – data-section attribute for debugging
  */
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { EmblaCarousel } from './EmblaCarousel';
 import { IconDisplay } from './IconDisplay';
@@ -45,6 +46,25 @@ export interface RewardCarouselProps {
   dataSection?: string;
 }
 
+/** Ícono de la tienda grande: crece con el alto de pantalla (40px en celular horizontal, 72px en tablet). */
+const FULL_ICON_MIN = 40;
+const FULL_ICON_MAX = 72;
+const FULL_ICON_VIEWPORT_RATIO = 0.09;
+
+function useFullIconSize(enabled: boolean): number {
+  const [size, setSize] = useState(FULL_ICON_MAX);
+  useEffect(() => {
+    if (!enabled) return;
+    const update = () => setSize(Math.round(
+      Math.min(FULL_ICON_MAX, Math.max(FULL_ICON_MIN, window.innerHeight * FULL_ICON_VIEWPORT_RATIO))
+    ));
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [enabled]);
+  return size;
+}
+
 /* ── component ───────────────────────────────────────────────────────────── */
 export function RewardCarousel({
   rewards,
@@ -59,6 +79,8 @@ export function RewardCarousel({
   className = '',
   dataSection,
 }: RewardCarouselProps) {
+  const fullIconSize = useFullIconSize(size === 'full');
+
   /* Filter by category if provided */
   const filtered = categoryIds?.length
     ? rewards.filter(r => r.timeSlotId && categoryIds.includes(r.timeSlotId))
@@ -72,14 +94,14 @@ export function RewardCarousel({
 
   /* Card size tokens */
   const card = size === 'full'
-    ? { w: 'flex-shrink-0', h: 'h-auto', iconSize: 72, rounded: 'rounded-3xl', padding: 'p-3 sm:p-4', text: 'text-base sm:text-lg', priceIcon: 'text-2xl', priceText: 'text-2xl' }
+    ? { w: 'min-w-0', h: 'h-full min-h-0 overflow-hidden', iconSize: fullIconSize, rounded: 'rounded-2xl sm:rounded-3xl', padding: 'p-2 sm:p-3 lg:p-4', text: 'text-sm sm:text-base lg:text-lg', priceIcon: 'text-xl sm:text-2xl', priceText: 'text-xl sm:text-2xl' }
     : { w: 'flex-shrink-0 w-16 sm:w-[4.5rem]', h: 'h-20 sm:h-[5.5rem]', iconSize: 24, rounded: 'rounded-2xl', padding: 'p-1.5 sm:p-2', text: 'text-[10px] sm:text-xs', priceIcon: 'text-xs', priceText: 'text-xs sm:text-sm' };
 
   const slideWidth = size === 'full'
-    ? 'clamp(140px, 18vw, 220px)'
+    ? 'clamp(128px, 18vw, 220px)'
     : undefined;
 
-  const gap = size === 'full' ? 'gap-4 sm:gap-6' : 'gap-2 sm:gap-3';
+  const gap = size === 'full' ? 'gap-3 sm:gap-5 lg:gap-6' : 'gap-2 sm:gap-3';
 
   return (
     <EmblaCarousel
@@ -88,6 +110,7 @@ export function RewardCarousel({
       arrowStyle="overlay"
       gap={gap}
       slideWidth={slideWidth}
+      fillHeight={size === 'full'}
       className={size === 'full' ? `h-full ${className}` : className}
       dataSection={dataSection ?? 'reward-carousel'}
     >
@@ -142,8 +165,8 @@ export function RewardCarousel({
 
             {/* Icon */}
             {showIcon && (
-              <div className="flex-1 flex items-center justify-center">
-                <div className={size === 'full' ? 'text-6xl sm:text-7xl mb-2' : 'text-xl sm:text-2xl'}>
+              <div className="flex-1 min-h-0 overflow-hidden flex items-center justify-center">
+                <div className={size === 'full' ? 'text-6xl sm:text-7xl mb-1 sm:mb-2' : 'text-xl sm:text-2xl'}>
                   <IconDisplay
                     icon={reward.emoji}
                     category={reward.rewardTypeId}
@@ -190,7 +213,7 @@ export function RewardCarousel({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.2, ease: 'easeOut' }}
-                className="w-full mt-1 rounded-xl bg-amber-100 text-amber-900
+                className="w-full mt-1 rounded-xl bg-amber-100 text-amber-900 [@media(max-height:500px)]:hidden
                            border-2 border-amber-300 px-2 py-1 text-center
                            text-xs sm:text-sm font-bold leading-tight tabular-nums"
               >

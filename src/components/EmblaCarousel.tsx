@@ -21,6 +21,8 @@ interface EmblaCarouselProps {
   gap?: string;
   /** Custom grid auto-cols (CSS value, e.g. "minmax(140px, 220px)") */
   slideWidth?: string;
+  /** Con 2 filas: reparte el alto disponible entre ambas en vez de dejar que cada ficha decida su alto */
+  fillHeight?: boolean;
   /** data-section attribute for the wrapper */
   dataSection?: string;
 }
@@ -35,6 +37,7 @@ export function EmblaCarousel({
   arrowStyle = 'overlay',
   gap = 'gap-3',
   slideWidth,
+  fillHeight = false,
   dataSection,
 }: EmblaCarouselProps) {
   const defaultOptions: EmblaOptionsType = {
@@ -82,13 +85,14 @@ export function EmblaCarousel({
   const autoColsStyle = slideWidth
     ? { gridAutoColumns: slideWidth }
     : undefined;
+  const fillRows = fillHeight && rows === 2;
 
   return (
     <div data-section={dataSection} className={`relative ${className}`}>
       {/* Viewport */}
       <div
         ref={emblaRef}
-        className="overflow-hidden"
+        className={`overflow-hidden ${fillRows ? 'h-full' : ''}`}
         // Difumina el borde derecho cuando hay más premios, para que no parezca un corte
         style={canScrollNext ? {
           maskImage: 'linear-gradient(to right, black 88%, transparent)',
@@ -96,9 +100,10 @@ export function EmblaCarousel({
         } : undefined}
       >
         <div
-          className={`grid ${gridRowsClass} ${gap}`}
+          className={`grid ${gridRowsClass} ${gap} ${fillRows ? 'h-full' : ''}`}
           style={{
             ...autoColsStyle,
+            ...(fillRows ? { gridTemplateRows: 'repeat(2, minmax(0, 1fr))' } : {}),
             // For single row, use flex instead of grid
             ...(rows === 1 ? { display: 'flex' } : {}),
           }}
