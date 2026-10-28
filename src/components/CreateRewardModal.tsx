@@ -143,7 +143,7 @@ const CreateRewardModal: React.FC<CreateRewardModalProps> = ({ isOpen, onClose, 
               </div>
               <p className="text-xs text-gray-500 mb-1">Emoji o ruta de ícono custom</p>
               <div className="flex flex-wrap gap-1">
-                {['/icons/youtube.svg','📺','/icons/movie-theater.svg','/icons/movie-at-home.svg','/icons/bicicross.svg','/icons/futbol.svg','⚽','🎮','📱','🍦','🏊','🎬','🧱','📚','🎨','👑'].map(ic => (
+                {['/icons/youtube.svg','/icons/playstation.png','📺','/icons/movie-theater.svg','/icons/movie-at-home.svg','/icons/bicicross.svg','/icons/futbol.svg','⚽','🎮','📱','🍦','🏊','🎬','🧱','📚','🎨','👑'].map(ic => (
                   <button
                     key={ic}
                     type="button"
