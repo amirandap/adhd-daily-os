@@ -14,6 +14,7 @@ import { useIncentiveCategories, useRewardCategories } from '../hooks/reactQuery
 import { useRoutine } from '../hooks/queries/useRoutine';
 import { useNow } from '../hooks/useNow';
 import { describeRedeemError } from '../hooks/mvp/usePurchaseFlow';
+import { ApiError } from '../core/services/api.service';
 import { SoundService, TaskActivationService } from '../services';
 import { getTaskCompletionPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
 import { rewardAvailability } from '../utils/rewardAvailability';
@@ -79,6 +80,7 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
   const [message, setMessage] = useState<RowMessage | null>(null);
   const [toastReward, setToastReward] = useState<{ name: string; emoji: string } | null>(null);
   const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
+  const [blockedReward, setBlockedReward] = useState<{ rewardId: string; tasks: Array<{ taskId: string; taskName: string }> } | null>(null);
   const [celebration, setCelebration] = useState<MotivationalPhrase | null>(null);
 
   useEffect(() => {
@@ -187,6 +189,7 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
   const redeem = async (item: CatalogItem) => {
     setBusyId(item.id);
     setMessage(null);
+    setBlockedReward(null);
     try {
       const ok = await redeemReward(item.id);
       if (ok) {
@@ -196,6 +199,18 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
       }
     } catch (error) {
       Logger.error('Error redeeming reward:', error);
+      const details = error instanceof ApiError ? error.details : null;
+      const nested = details?.details && typeof details.details === 'object'
+        ? details.details as Record<string, unknown> : null;
+      const missing = details?.missing ?? nested?.missing;
+      if (error instanceof ApiError && error.code?.toUpperCase() === 'REWARD_PREREQUISITES_NOT_MET' && Array.isArray(missing)) {
+        const tasks = missing.filter((entry): entry is { taskId: string; taskName: string } =>
+          !!entry && typeof entry === 'object' && typeof entry.taskId === 'string' && typeof entry.taskName === 'string');
+        if (tasks.length) {
+          setBlockedReward({ rewardId: item.id, tasks });
+          return;
+        }
+      }
       setMessage({ itemId: item.id, tone: 'error', text: describeRedeemError(error) });
     } finally {
       setBusyId(null);
@@ -215,6 +230,7 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
     setBusyId(taskId);
     try {
       await completeTask(taskId, feedback);
+      setBlockedReward(current => current ? { ...current, tasks: current.tasks.filter(task => task.taskId !== taskId) } : null);
       SoundService.playTaskComplete();
       setCelebration(getTaskCompletionPhrase());
     } catch (error) {
@@ -277,6 +293,7 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
                   const canSelect = item.canSelect && busyId === null;
                   const confirming = confirmId === item.id;
                   const rowMessage = message?.itemId === item.id ? message : null;
+                  const missingTasks = blockedReward?.rewardId === item.id ? blockedReward.tasks : [];
                   return (
                   <motion.li
                     key={item.id}
@@ -294,7 +311,7 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
                       categoryEmoji={item.categoryEmoji}
                       onSelect={canSelect ? () => setConfirmId(item.id) : undefined}
                     />
-                    {(confirming || rowMessage) && (
+                    {(confirming || rowMessage || missingTasks.length > 0) && (
                       <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-gray-900/85 p-2 text-center backdrop-blur-sm">
                         {confirming ? (
                           <>
@@ -304,6 +321,17 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
                               <button type="button" onClick={() => setConfirmId(null)} className="min-h-9 flex-1 rounded-xl bg-gray-200 text-sm font-bold text-gray-700">No</button>
                             </div>
                           </>
+                        ) : missingTasks.length > 0 ? (
+                          <div className="flex max-h-full w-full flex-col gap-1 overflow-y-auto">
+                            {missingTasks.map(task => (
+                              <button key={task.taskId} type="button" disabled={busyId !== null}
+                                onClick={() => setPendingTaskId(task.taskId)}
+                                className="min-h-8 rounded-lg bg-amber-300 px-1 text-[11px] font-bold leading-tight text-gray-900">
+                                ✓ {task.taskName}
+                              </button>
+                            ))}
+                            <button type="button" onClick={() => setBlockedReward(null)} className="text-[10px] font-semibold text-white underline">Cerrar</button>
+                          </div>
                         ) : rowMessage ? (
                           <p role="status" className={`text-xs font-bold leading-tight ${rowMessage.tone === 'error' ? 'text-red-300' : 'text-emerald-300'}`}>
                             {rowMessage.tone === 'ok' && <DoneBadge size={28} className="mb-1" />}
