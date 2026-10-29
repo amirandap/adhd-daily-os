@@ -21,7 +21,7 @@ const SIZES: Record<RewardTileSize, {
   box: string; iconSize: number; iconBox: string; text: string; priceIcon: number; priceText: string; lockText: string; sparkText: string; badges: string;
 }> = {
   compact: { box: 'flex-shrink-0 w-16 sm:w-[4.5rem] h-20 sm:h-[5.5rem] rounded-2xl p-1.5 sm:p-2', iconSize: 24, iconBox: 'text-xl sm:text-2xl', text: 'text-[10px] sm:text-xs', priceIcon: 14, priceText: 'text-xs sm:text-sm', lockText: 'text-sm sm:text-lg', sparkText: 'text-sm sm:text-lg', badges: '-top-1 -right-1' },
-  full: { box: 'min-w-0 h-full min-h-0 overflow-hidden rounded-2xl sm:rounded-3xl p-2 sm:p-3 lg:p-4', iconSize: 72, iconBox: 'text-6xl sm:text-7xl mb-1 sm:mb-2', text: 'text-sm sm:text-base lg:text-lg', priceIcon: 28, priceText: 'text-xl sm:text-2xl', lockText: 'text-4xl', sparkText: 'text-3xl', badges: '-top-1 -right-1' },
+  full: { box: 'min-w-0 h-[13rem] overflow-hidden rounded-3xl p-3', iconSize: 56, iconBox: 'text-5xl mb-1', text: 'text-base', priceIcon: 24, priceText: 'text-xl', lockText: 'text-4xl', sparkText: 'text-3xl', badges: '-top-1 -right-1' },
   grid: { box: 'h-full w-full rounded-2xl px-1.5 pb-1.5 pt-4', iconSize: 30, iconBox: '', text: 'text-[11px]', priceIcon: 14, priceText: 'text-xs', lockText: 'text-base', sparkText: 'text-base', badges: 'top-1 right-1.5' },
 };
 
@@ -49,8 +49,6 @@ interface RewardTileProps {
   /** Fuerza el estado (las tareas de incentivo no dependen del saldo); si falta se calcula con el saldo. */
   state?: RewardTileState;
   size?: RewardTileSize;
-  /** Reemplaza el tamaño del ícono del tamaño elegido (la tienda grande lo escala con el alto de pantalla). */
-  iconSize?: number;
   onSelect?: () => void;
   showIcon?: boolean;
   showText?: boolean;
@@ -61,7 +59,7 @@ interface RewardTileProps {
 }
 
 export const RewardTile: FC<RewardTileProps> = ({
-  reward, balance = 0, tone = 'shop', state, size = 'compact', iconSize, onSelect, showIcon = true, showText = true, showPrice = true, categoryEmoji, className = '',
+  reward, balance = 0, tone = 'shop', state, size = 'compact', onSelect, showIcon = true, showText = true, showPrice = true, categoryEmoji, className = '',
 }) => {
   const token = SIZES[size];
   const availability = rewardAvailability(reward as Reward, balance);
@@ -124,7 +122,7 @@ export const RewardTile: FC<RewardTileProps> = ({
       {showIcon && (
         <div className={`flex min-h-0 flex-1 items-center justify-center overflow-hidden ${tileState === 'done' ? 'opacity-70' : ''}`}>
           <div className={token.iconBox}>
-            <IconDisplay icon={reward.emoji} category={reward.rewardTypeId} size={iconSize ?? token.iconSize} entityType="reward" />
+            <IconDisplay icon={reward.emoji} category={reward.rewardTypeId} size={token.iconSize} entityType="reward" />
           </div>
         </div>
       )}

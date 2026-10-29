@@ -310,7 +310,7 @@ export function ShopModalKid({
           {error && <p role="alert" className="mx-4 mb-3 rounded-xl bg-red-100 p-3 text-center text-red-900">{error}</p>}
 
           {/* CARRUSEL CON FLECHAS — 2 filas, powered by Embla */}
-          <div data-section="shop-carousel" className="flex-1 min-h-0 px-2 sm:px-4">
+          <div data-section="shop-carousel" className="flex-1 min-h-0 overflow-y-auto px-2 sm:px-4">
             {filteredRewards.length === 0 ? (
               <div className="flex items-center justify-center h-full">
                 <div className="text-center">

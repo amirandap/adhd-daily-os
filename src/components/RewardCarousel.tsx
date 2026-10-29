@@ -18,7 +18,6 @@
  *  className     – extra classes on the wrapper
  *  dataSection   – data-section attribute for debugging
  */
-import { useEffect, useState } from 'react';
 import { EmblaCarousel } from './EmblaCarousel';
 import { RewardTile } from './mvp/RewardTile';
 import type { Reward } from '../models/interfaces';
@@ -44,24 +43,8 @@ export interface RewardCarouselProps {
   dataSection?: string;
 }
 
-/** Ícono de la tienda grande: crece con el alto de pantalla (40px en celular horizontal, 72px en tablet). */
-const FULL_ICON_MIN = 40;
-const FULL_ICON_MAX = 72;
-const FULL_ICON_VIEWPORT_RATIO = 0.09;
-
-function useFullIconSize(enabled: boolean): number {
-  const [size, setSize] = useState(FULL_ICON_MAX);
-  useEffect(() => {
-    if (!enabled) return;
-    const update = () => setSize(Math.round(
-      Math.min(FULL_ICON_MAX, Math.max(FULL_ICON_MIN, window.innerHeight * FULL_ICON_VIEWPORT_RATIO))
-    ));
-    update();
-    window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
-  }, [enabled]);
-  return size;
-}
+/** Ancho fijo de la ficha de la tienda grande; el alto lo fija `RewardTile` (`full`). */
+const FULL_TILE_WIDTH = '9.5rem';
 
 /* ── component ───────────────────────────────────────────────────────────── */
 export function RewardCarousel({
@@ -77,8 +60,6 @@ export function RewardCarousel({
   className = '',
   dataSection,
 }: RewardCarouselProps) {
-  const fullIconSize = useFullIconSize(size === 'full');
-
   /* Filter by category if provided */
   const filtered = categoryIds?.length
     ? rewards.filter(r => r.timeSlotId && categoryIds.includes(r.timeSlotId))
@@ -90,11 +71,10 @@ export function RewardCarousel({
     ...filtered.filter(r => balance < r.cost || r.prerequisiteStatus?.eligible === false),
   ];
 
-  const slideWidth = size === 'full'
-    ? 'clamp(128px, 18vw, 220px)'
-    : undefined;
+  /* Tienda grande: fichas de medida fija (no se estiran al tamaño de la pantalla). */
+  const slideWidth = size === 'full' ? FULL_TILE_WIDTH : undefined;
 
-  const gap = size === 'full' ? 'gap-3 sm:gap-5 lg:gap-6' : 'gap-2 sm:gap-3';
+  const gap = size === 'full' ? 'gap-4' : 'gap-2 sm:gap-3';
 
   return (
     <EmblaCarousel
@@ -103,8 +83,7 @@ export function RewardCarousel({
       arrowStyle="overlay"
       gap={gap}
       slideWidth={slideWidth}
-      fillHeight={size === 'full'}
-      className={size === 'full' ? `h-full ${className}` : className}
+      className={className}
       dataSection={dataSection ?? 'reward-carousel'}
     >
       {sorted.map(reward => (
@@ -113,7 +92,6 @@ export function RewardCarousel({
           reward={reward}
           balance={balance}
           size={size}
-          iconSize={size === 'full' ? fullIconSize : undefined}
           onSelect={() => onRewardClick(reward)}
           showIcon={showIcon}
           showText={showText}
