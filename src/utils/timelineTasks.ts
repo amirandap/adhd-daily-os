@@ -39,3 +39,16 @@ export function buildTimelineTasks(
     .map(task => ({ ...task, completed: !!todayProgress[task.id]?.completed }))
     .sort((a, b) => (a.startTime || a.endTime || '00:00').localeCompare(b.startTime || b.endTime || '00:00'));
 }
+
+/** La ventana de la tarea ya cerró: hay hora de fin y `hhmmNow` (HH:MM) ya la alcanzó. */
+export const isWindowClosed = (task: Pick<Task, 'endTime'>, hhmmNow: string): boolean =>
+  !!task.endTime && hhmmNow >= task.endTime.slice(0, 5);
+
+/**
+ * Tarea a la que apunta el auto-scroll: la primera pendiente cuya ventana sigue abierta.
+ * Una pendiente con la ventana ya cerrada se brinca (no se mueve ni se quita de la ruta).
+ * Si no queda ninguna, la última de la ruta.
+ */
+export function pickScrollTarget(tasks: TimelineTask[], hhmmNow: string): TimelineTask | undefined {
+  return tasks.find(task => !task.completed && !isWindowClosed(task, hhmmNow)) ?? tasks[tasks.length - 1];
+}

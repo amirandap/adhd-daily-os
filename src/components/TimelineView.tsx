@@ -22,7 +22,7 @@ import { TimelineShopCard } from './mvp/TimelineShopCard';
 import { TimelineIncentiveCard } from './mvp/TimelineIncentiveCard';
 import { addFreeTimeEntries, buildTimelineEntries, type TimelineEntry, type TimelineSlot } from '../utils/timelineEntries';
 import { useRoutine } from '../hooks/queries/useRoutine';
-import { buildTimelineTasks, buildIncentiveBlockTasks } from '../utils/timelineTasks';
+import { buildTimelineTasks, buildIncentiveBlockTasks, pickScrollTarget } from '../utils/timelineTasks';
 import { formatTime12h } from '../utils/timeHelpers';
 import { CoinToken, DoneBadge } from './CoinToken';
 
@@ -347,16 +347,16 @@ export const TimelineView: FC = () => {
 
   // Destino del auto-scroll: la próxima actividad por completar (la primera
   // pendiente; con todas hechas, la última) junto con la entrada que la precede
-  // (lo último hecho o la tienda). Se devuelve como texto para que el scroll no
+  // (lo último hecho o la tienda). Una pendiente con la ventana ya cerrada se brinca. Se devuelve como texto para que el scroll no
   // se repita cada vez que `entries` se recalcula con el reloj.
   const scrollAnchors = useMemo(() => {
-    const target = scheduledTasks.find(task => !task.completed) ?? scheduledTasks[scheduledTasks.length - 1];
+    const target = pickScrollTarget(scheduledTasks, hhmmNow);
     if (!target) return '';
     const targetIndex = entries.findIndex(entry => entry.kind === 'task' && entry.task.id === target.id);
     const before = targetIndex > 0 ? entries[targetIndex - 1] : undefined;
     const beforeId = before ? (before.kind === 'task' ? before.task.id : before.kind === 'shop' ? before.shop.id : before.incentive.id) : '';
     return `${beforeId}|${target.id}`;
-  }, [scheduledTasks, entries]);
+  }, [scheduledTasks, entries, hhmmNow]);
 
   // Se desplaza el contenedor (no scrollIntoView): dentro de un iframe,
   // scrollIntoView también mueve la página padre. Centra verticalmente el par

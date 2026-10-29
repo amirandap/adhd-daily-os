@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { buildTimelineTasks, buildIncentiveBlockTasks, isIncentiveInBlock } from '../src/utils/timelineTasks';
+import { buildTimelineTasks, buildIncentiveBlockTasks, isIncentiveInBlock, pickScrollTarget } from '../src/utils/timelineTasks';
 import type { Task } from '../src/models/interfaces';
+import type { TimelineTask } from '../src/utils/timelineTasks';
 
 const task = (id: string, startTime?: string, endTime?: string): Task =>
   ({ id, name: id, startTime, endTime } as Task);
@@ -70,5 +71,27 @@ describe('tareas de incentivo con categoría', () => {
     const result = buildIncentiveBlockTasks(tasks, { mesa: { completed: true } }, always);
 
     expect(result.map(t => [t.id, t.completed])).toEqual([['conexus', false], ['mesa', true]]);
+  });
+});
+
+describe('pickScrollTarget', () => {
+  const t = (id: string, endTime?: string, completed = false) =>
+    ({ id, name: id, endTime, completed } as unknown as TimelineTask);
+
+  it('brinca la pendiente cuya ventana ya cerró y apunta a la siguiente abierta', () => {
+    const tasks = [t('a', '08:00', true), t('b', '09:00'), t('c', '12:00')];
+    expect(pickScrollTarget(tasks, '10:00')?.id).toBe('c');
+  });
+
+  it('si la ventana sigue abierta, apunta a esa pendiente', () => {
+    expect(pickScrollTarget([t('b', '09:00'), t('c', '12:00')], '08:30')?.id).toBe('b');
+  });
+
+  it('con todas cerradas o hechas, apunta a la última de la ruta', () => {
+    expect(pickScrollTarget([t('b', '09:00'), t('c', '12:00', true)], '13:00')?.id).toBe('c');
+  });
+
+  it('una tarea sin hora de fin nunca se brinca', () => {
+    expect(pickScrollTarget([t('x')], '23:00')?.id).toBe('x');
   });
 });
