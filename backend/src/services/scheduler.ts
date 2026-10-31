@@ -382,10 +382,15 @@ export function startSupermercadoScheduler(): void {
   }, { timezone: 'America/Santo_Domingo' });
 
   // ── Every 5 minutes: chase PENDING_ORDER and RECEIVING ──
+  // Guard anti-solapamiento: si la BD está lenta/bloqueada, no apilar corridas
+  // que abran más conexiones nuevas.
+  let reminderCheckRunning = false;
   cron.schedule('*/5 * * * *', () => {
-    runReminderCheck().catch(err =>
-      console.error('[Scheduler] Every-5-min job error:', err)
-    );
+    if (reminderCheckRunning) return;
+    reminderCheckRunning = true;
+    runReminderCheck()
+      .catch(err => console.error('[Scheduler] Every-5-min job error:', err))
+      .finally(() => { reminderCheckRunning = false; });
   });
 
   console.warn('[Scheduler] Supermercado reminders started (DB-driven config).');
