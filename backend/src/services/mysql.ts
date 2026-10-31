@@ -22,9 +22,12 @@ export const pool = mysql.createPool({
   password: process.env.MYSQL_PASSWORD || '',
   database: process.env.MYSQL_DATABASE || 'chichirutinas_db',
   waitForConnections: true,
-  connectionLimit: 10,
-  maxIdle: 10,
-  idleTimeout: 60000,
+  // App pequeña: la BD remota (cPanel) limita conexiones nuevas por IP, así que
+  // se mantiene un pool mínimo y se reutilizan las conexiones el mayor tiempo posible.
+  connectionLimit: 2,
+  maxIdle: 2,
+  idleTimeout: 300000,
+  connectTimeout: 20000,
   queueLimit: 0,
   enableKeepAlive: true,
   keepAliveInitialDelay: 0,
