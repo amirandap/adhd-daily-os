@@ -331,9 +331,10 @@ export async function advanceRoutineBlock(childId: number, blockId: string, acti
          VALUES (?, ?, ?, ?, ?)`, [childId, state.date, state.schedule.revision, blockId, action],
     );
     await connection.commit();
-    return getRoutineState(childId);
   } catch (error) {
     await connection.rollback();
     return databaseError(error);
   } finally { connection.release(); }
+  // Fuera del try: se consulta con el pool, no se debe retener la conexión de la transacción.
+  return getRoutineState(childId);
 }
