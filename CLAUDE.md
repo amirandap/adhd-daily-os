@@ -1,7 +1,7 @@
 # ChichiRutinas — Contexto para Claude
 
 App web gamificada para que niños y niñas con TDAH o TEA maneje rutinas diarias con una
-economía de monedas. Producción: `https://app.example.com`.
+economía de monedas. Producción: `https://app.example.com` (app.example.com ya no tiene DNS).
 
 ## Stack
 - Frontend: React 19 + TypeScript + Vite + Tailwind + React Query (`src/`)

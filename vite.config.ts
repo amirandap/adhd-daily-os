@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => {
     port: 4010,
     host: '0.0.0.0',
     strictPort: false,
-    allowedHosts: ['app.example.com', 'localhost', '127.0.0.1']
+    allowedHosts: ['app.example.com', 'app.example.com', 'localhost', '127.0.0.1']
     // No Access-Control-Allow-Origin header; frontend CORS is managed by the API server
   },
   build: {
