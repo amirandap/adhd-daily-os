@@ -7,6 +7,7 @@ export interface EnvironmentConfig {
   apiUrl: string;
   apiKey: string;
   logLevel: string;
+  buildId: string;
   enableMocks: boolean;
   calendar: {
     defaultIcsUrl: string;
@@ -26,6 +27,7 @@ const configs = {
     apiUrl: '', // Use relative URLs for Vite proxy in development
     apiKey: import.meta.env.VITE_API_KEY || '',
     logLevel: 'debug',
+    buildId: 'dev',
     enableMocks: false,
     calendar: {
       defaultIcsUrl: '', // Se configurará en runtime
@@ -36,6 +38,7 @@ const configs = {
     apiUrl: import.meta.env.VITE_API_URL || 'https://app.example.com',
     apiKey: import.meta.env.VITE_API_KEY || '',
     logLevel: 'warn',
+    buildId: import.meta.env.VITE_BUILD_ID || 'unknown',
     enableMocks: false,
     calendar: {
       defaultIcsUrl: '', // Se configurará en runtime
@@ -46,6 +49,7 @@ const configs = {
     apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:3001',
     apiKey: import.meta.env.VITE_API_KEY || '',
     logLevel: 'debug',
+    buildId: 'test',
     enableMocks: true,
     calendar: {
       defaultIcsUrl: '', // No configurado en test
