@@ -1,0 +1,30 @@
+# Migraciones SQL
+
+Estas migraciones NO las aplica ningún runner automático. Ni el deploy (GitHub Actions) ni `npm run mysql:migrate`
+(`backend/scripts/mysql-commands.sh migrate` ejecuta `migrate-airtable-to-mysql.ts`, que es una migración de
+datos Airtable -> MySQL, no estas SQL). Se ejecutan a mano contra la base (cliente `mysql`, DBeaver o el MCP `db-chichirutinas`),
+en el orden de abajo, y conviene hacer backup antes (`npm run mysql:backup`).
+
+## Orden
+
+1. **Numeradas `001`–`016`**: aplicar en orden numérico. Cada archivo indica en su cabecera "Run AFTER: ...".
+   - Los números `008` (`consistency_model`, `user_avatar_url`) y `012` (`routine_schedule`, `task_time_slot`) están
+     repetidos; son independientes entre sí, el orden entre los duplicados no importa.
+   - `002_better_auth.sql` debe correr antes de `backend/scripts/seed-better-auth.mjs`.
+2. **Sin número** (feature por feature, de antes de la numeración): son en su mayoría `CREATE TABLE IF NOT EXISTS` /
+   `ADD COLUMN`, y se aplicaron en producción en su momento. No hay orden formal; en una base nueva el orden
+   razonable es: `create_supermercado_*` / `create_recetas_tables` / `create_product_variants_table` /
+   `create_browser_sessions` / `add_daily_roulette` -> `add_*` -> `refactor_products_and_variants_structure` ->
+   `cleanup_products_table_move_to_variants` / `remove_unit_column_use_pack_size_unit` -> `update_supermercado_products`
+   -> `fix_activity_log_action_enum_missing_apply`. Verificar contra el esquema real antes de correr cualquiera.
+
+## Exploratorios / plantillas (NO son migraciones, no ejecutar enteros)
+
+- `inspect_and_improve_variants.sql`: consultas de inspección y plantillas de UPDATE para limpiar variantes.
+- `populate_variant_data_examples.sql`: ejemplos de UPDATE con IDs de ejemplo; se corre sección por sección.
+- `update_supermercado_products.sql`: actualización de datos puntual (revisar antes de usar).
+
+## Pendiente
+
+Falta una tabla `schema_migrations` o un runner que registre qué se aplicó; hasta entonces, el estado real se
+verifica con `SHOW TABLES` / `DESCRIBE`.

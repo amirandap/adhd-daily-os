@@ -47,3 +47,10 @@ test-emoji*.js
 
 # CodeGraph index — local only (committing the .db corrupts it on checkout/branch switch)
 .codegraph/
+
+# Datos reales / artefactos que no van en git (ya existen en historial; ver reporte de higiene)
+data/
+backup/
+backend/build/
+chichirutinas-dbeaver-connection.xml
+exports/mysql_rewards_export.json

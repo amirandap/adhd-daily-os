@@ -6,7 +6,7 @@ La API REST de ChichiRutinas proporciona acceso completo a todas las funcionalid
 
 ### 🏗️ Arquitectura
 - **Framework**: Express.js con TypeScript
-- **Base de datos**: SQLite con better-sqlite3
+- **Base de datos**: MariaDB/MySQL con mysql2
 - **Autenticación**: Sin autenticación (diseño para uso local)
 - **Formato**: JSON para requests/responses
 - **Prefijo**: Todos los endpoints comienzan con `/api/`
