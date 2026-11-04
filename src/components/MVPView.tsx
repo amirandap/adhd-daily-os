@@ -136,8 +136,9 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
   const spinRouletteMutation = useSpinRoulette();
   const completeRouletteMutation = useCompleteRouletteTask();
 
-  // 💡 TODO: Refactorizar estos 20 estados a un solo estado tipo enum
-  // Ver: REFACTOR_MODAL_STATES_PLAN.md para el plan detallado
+  // Los estados de modales/flujos de compra ya viven en un reducer (`useMvpUiState`,
+  // arriba). Aquí quedan solo `showRouletteModal` y el estado de la rutina lineal,
+  // independientes entre sí: unificarlos en un enum cambiaría la coexistencia de modales.
 
   // URL-based modal routing: open modals when navigating to /tienda or /tienda/premios
   useEffect(() => {
