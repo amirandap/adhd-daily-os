@@ -3,12 +3,14 @@ import { X, Save, AlertCircle, CheckCircle2, FileText, ArrowLeft } from 'lucide-
 import { useNavigate } from 'react-router-dom';
 import { IncidentRepository } from '../core/services/api.service';
 import { Logger } from '../utils/logger';
+import { useConfirmDialog } from '../hooks/useConfirmDialog';
 
 import { INITIAL_FORM_DATA, LUGARES, PERSONAS, type IncidentFormData } from './incident/incidentFormData';
 import { IncidentDetailSections, type CheckboxField } from './incident/IncidentDetailSections';
 
 export const IncidentReportForm: React.FC = () => {
   const navigate = useNavigate();
+  const { confirm, dialog } = useConfirmDialog();
   const [formData, setFormData] = useState<IncidentFormData>(INITIAL_FORM_DATA);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error' | 'draft'>('idle');
@@ -174,13 +176,18 @@ export const IncidentReportForm: React.FC = () => {
     }
   };
 
-  const handleReset = () => {
-    if (window.confirm('¿Estás seguro de limpiar el formulario? Se perderán los datos no guardados.')) {
-      setFormData(INITIAL_FORM_DATA);
-      setSubmitStatus('idle');
-      setErrorMessage('');
-      localStorage.removeItem('incident_current_draft');
-    }
+  const handleReset = async () => {
+    const accepted = await confirm({
+      title: '¿Limpiar el formulario?',
+      message: 'Se perderán los datos que no hayas guardado.',
+      confirmLabel: 'Sí, limpiar formulario',
+      destructive: true,
+    });
+    if (!accepted) return;
+    setFormData(INITIAL_FORM_DATA);
+    setSubmitStatus('idle');
+    setErrorMessage('');
+    localStorage.removeItem('incident_current_draft');
   };
 
   return (
@@ -481,6 +488,7 @@ export const IncidentReportForm: React.FC = () => {
           Los campos marcados con * son obligatorios
         </div>
       </div>
+      {dialog}
     </div>
   );
 };
