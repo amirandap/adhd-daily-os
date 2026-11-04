@@ -11,6 +11,7 @@
 import cron from 'node-cron';
 import { pool } from '../services/database.js';
 
+import { logger } from '../utils/logger.js';
 const PRUNE_AFTER_DAYS = 90;
 
 async function pruneOldRouletteEntries(): Promise<void> {
@@ -21,7 +22,7 @@ async function pruneOldRouletteEntries(): Promise<void> {
     );
     const affected = (result as { affectedRows?: number }).affectedRows ?? 0;
     if (affected > 0) {
-      console.log(`[DailyRoulette] Pruned ${affected} old entries (>${PRUNE_AFTER_DAYS} days).`);
+      logger.info(`[DailyRoulette] Pruned ${affected} old entries (>${PRUNE_AFTER_DAYS} days).`);
     }
   } catch (err) {
     console.error('[DailyRoulette] Error pruning old entries:', err);

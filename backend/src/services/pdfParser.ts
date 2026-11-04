@@ -20,6 +20,7 @@ import { SirenaParser }  from './parsers/sirena.js';
 import { GenericParser } from './parsers/generic.js';
 import type { InvoiceParser, RawItem } from './parsers/types.js';
 
+import { logger } from '../utils/logger.js';
 // ─── Tipos públicos ───────────────────────────────────────────────────────────
 
 export interface ParsedInvoiceItem {
@@ -199,7 +200,7 @@ export async function parsePdfInvoice(buffer: Buffer, organizationId: string): P
 
   // 2. Elegir parser
   const parser = PARSERS.find(p => p.canParse(rawText)) ?? GenericParser;
-  console.log(`[pdfParser] usando parser: ${parser.name}`);
+  logger.info(`[pdfParser] usando parser: ${parser.name}`);
 
   // 3. Extraer metadatos e ítems
   const meta     = parser.extractMeta(rawText);
@@ -265,7 +266,7 @@ export async function parsePdfInvoice(buffer: Buffer, organizationId: string): P
         allWarnings.map(w => `  ⚠ ${w}`).join('\n')
       );
     } else {
-      console.log(`[pdfParser/${parser.name}] QC: ✓ sin avisos`);
+      logger.info(`[pdfParser/${parser.name}] QC: ✓ sin avisos`);
     }
   }
 

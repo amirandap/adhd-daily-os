@@ -5,6 +5,7 @@ import { fromNodeHeaders } from 'better-auth/node';
 import { auth } from '../services/better-auth.js';
 import { pool } from '../services/mysql.js';
 
+import { logger } from '../utils/logger.js';
 // Augment Express Request type to include childId/organizationId from JWT
 declare module 'express-serve-static-core' {
   interface Request {
@@ -326,7 +327,7 @@ export const apiKeyAuth = (req: Request, res: Response, next: NextFunction) => {
  */
 export const devBypass = (req: Request, res: Response, next: NextFunction) => {
   if (process.env.NODE_ENV === 'development' && req.headers['x-dev-bypass'] === 'true') {
-    console.log('⚠️ DEV BYPASS enabled for:', req.path);
+    logger.info('⚠️ DEV BYPASS enabled for:', req.path);
     return next();
   }
   return apiKeyAuth(req, res, next);

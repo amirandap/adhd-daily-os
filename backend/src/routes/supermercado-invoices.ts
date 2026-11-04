@@ -20,6 +20,7 @@ import path from 'path';
 import fs from 'fs/promises';
 import { v4 as uuidv4 } from 'uuid';
 import { pool } from '../services/mysql.js';
+import { logger } from '../utils/logger.js';
 import { parsePdfInvoice } from '../services/pdfParser.js';
 import { toBaseValue } from '../services/units.js';
 import { findOrCreateVariant, importInvoiceItems } from '../services/supermercado-invoices.service.js';
@@ -33,6 +34,18 @@ import {
   type InvoiceItemUpdate,
 } from '../schemas/supermercado.js';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
+
+
+/** Borra un archivo subido; ENOENT se ignora, cualquier otro error se registra sin interrumpir la petición. */
+async function unlinkQuietly(filePath: string): Promise<void> {
+  try {
+    await fs.unlink(filePath);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+      logger.error(`No se pudo borrar el archivo ${filePath}:`, err);
+    }
+  }
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -213,7 +226,7 @@ router.post('/upload', upload.single('pdf'), async (req: Request, res: Response)
     });
   } catch (err) {
     // Limpiar archivo si algo falló
-    await fs.unlink(filePath).catch(() => {});
+    await unlinkQuietly(filePath);
     const error = err as Error;
     console.error('[invoices/upload] error:', error);
     res.status(500).json({ error: error?.message ?? 'Error interno al procesar el PDF' });
@@ -480,7 +493,7 @@ router.delete('/:id', validateParams(invoiceIdParam), async (req: Request, res: 
     await pool.execute(`DELETE FROM supermercado_invoices WHERE id = ? AND organization_id = ?`, [invoiceId, organizationId]);
 
     // Borrar archivo del disco
-    await fs.unlink(path.join(UPLOAD_DIR, row.stored_filename)).catch(() => {});
+    await unlinkQuietly(path.join(UPLOAD_DIR, row.stored_filename));
 
     res.status(204).end();
   } catch (err) {

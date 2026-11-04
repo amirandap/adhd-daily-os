@@ -16,6 +16,7 @@
  * un bonus es recuperable; corromper el registro de monedas no.
  */
 
+import type { RowDataPacket } from 'mysql2';
 import { pool } from './database.js';
 import {
   CONSISTENCY_WINDOW_DAYS,
@@ -53,15 +54,15 @@ const DISABLED: ConsistencySettings = {
  */
 export async function loadConsistencySettings(childId: number): Promise<ConsistencySettings> {
   try {
-    const [rows] = await pool.execute(
+    const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT consistency_bonus_enabled, consistency_window_days
          FROM dynamic_pricing_config
         WHERE child_id = ? AND enabled = 1
         LIMIT 1`,
       [childId]
-    ) as any[];
+    );
 
-    const row = (rows as any[])[0];
+    const row = rows[0];
     if (!row) return DISABLED;
 
     const windowDays = Number(row.consistency_window_days);
@@ -91,7 +92,7 @@ async function countPriorCompletedDays(
   taskId: string,
   windowDays: number
 ): Promise<number> {
-  const [rows] = await pool.execute(
+  const [rows] = await pool.execute<RowDataPacket[]>(
     `SELECT COUNT(DISTINCT DATE(timestamp)) AS dias
        FROM activity_log
       WHERE child_id = ?
@@ -101,14 +102,14 @@ async function countPriorCompletedDays(
         AND timestamp >= (CURRENT_DATE - INTERVAL ? DAY)
         AND DATE(timestamp) < CURDATE()`,
     [childId, taskId, windowDays]
-  ) as any[];
+  );
 
-  return Number((rows as any[])[0]?.dias ?? 0);
+  return Number(rows[0]?.dias ?? 0);
 }
 
 /** ¿Ya se pagó el bonus de esta tarea hoy? Evita cobrar dos veces al recompletar. */
 async function bonusAlreadyPaidToday(childId: number, taskId: string): Promise<boolean> {
-  const [rows] = await pool.execute(
+  const [rows] = await pool.execute<RowDataPacket[]>(
     `SELECT COUNT(*) AS ya_pagado
        FROM activity_log
       WHERE child_id = ?
@@ -116,9 +117,9 @@ async function bonusAlreadyPaidToday(childId: number, taskId: string): Promise<b
         AND action = 'consistency_bonus'
         AND DATE(timestamp) = CURDATE()`,
     [childId, taskId]
-  ) as any[];
+  );
 
-  return Number((rows as any[])[0]?.ya_pagado ?? 0) > 0;
+  return Number(rows[0]?.ya_pagado ?? 0) > 0;
 }
 
 /**
@@ -181,7 +182,7 @@ export async function awardConsistencyBonus(params: {
 /** Monedas de bonus ya pagadas hoy por esta tarea. 0 si no hay o si falla. */
 export async function getTodayBonusTotal(childId: number, taskId: string): Promise<number> {
   try {
-    const [rows] = await pool.execute(
+    const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT COALESCE(SUM(coins_change), 0) AS total
          FROM activity_log
         WHERE child_id = ?
@@ -189,9 +190,9 @@ export async function getTodayBonusTotal(childId: number, taskId: string): Promi
           AND action = 'consistency_bonus'
           AND DATE(timestamp) = CURDATE()`,
       [childId, taskId]
-    ) as any[];
+    );
 
-    return Math.max(0, Number((rows as any[])[0]?.total ?? 0));
+    return Math.max(0, Number(rows[0]?.total ?? 0));
   } catch (err) {
     console.warn(`[Consistency] No pude leer el bonus de hoy de ${taskId}:`, err);
     return 0;
@@ -277,14 +278,14 @@ export async function getConsistencyOverview(
   // producción 2026-08-26) — el tipo `Task.active` del frontend no se
   // corresponde con una columna real. Filtrar por ella tiraba
   // ER_BAD_FIELD_ERROR y dejaba el panel de constancia vacío.
-  const [taskRows] = await pool.execute(
+  const [taskRows] = await pool.execute<RowDataPacket[]>(
     `SELECT id, name, emoji, days_of_week
        FROM tasks
       WHERE child_id = ?`,
     [childId]
-  ) as any[];
+  );
 
-  const [logRows] = await pool.execute(
+  const [logRows] = await pool.execute<RowDataPacket[]>(
     // DATE_FORMAT y no DATE(): mysql2 entrega un DATE como objeto Date (medianoche
     // UTC) y toISODate lo lee en hora LOCAL del servidor, así que en UTC-4 el
     // lunes se convertía en domingo y la tarea de ayer salía como día fallado.
@@ -296,10 +297,10 @@ export async function getConsistencyOverview(
         AND timestamp >= (CURRENT_DATE - INTERVAL ? DAY)
       GROUP BY task_id, DATE(timestamp)`,
     [childId, windowDays]
-  ) as any[];
+  );
 
   // task_id → set de fechas YYYY-MM-DD completadas
-  const completedByTask = (logRows as any[]).reduce<Map<string, Set<string>>>((acc, row) => {
+  const completedByTask = logRows.reduce<Map<string, Set<string>>>((acc, row) => {
     const fecha = row.dia instanceof Date ? toISODate(row.dia) : String(row.dia).slice(0, 10);
     const actual = acc.get(row.task_id) ?? new Set<string>();
     actual.add(fecha);
@@ -308,7 +309,7 @@ export async function getConsistencyOverview(
 
   const fechas = windowDates(windowDays, today);
 
-  return (taskRows as any[]).map(task => {
+  return taskRows.map(task => {
     const completadas = completedByTask.get(task.id) ?? new Set<string>();
 
     const days: ConsistencyDay[] = fechas.map(fecha => {
