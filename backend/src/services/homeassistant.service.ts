@@ -201,7 +201,7 @@ export class HomeAssistantService {
    */
   static async executeAction(action: HomeAssistantAction): Promise<boolean> {
     if (!(await this.hasConfiguredEndpoint())) {
-      console.warn('⚠️  Home Assistant no configurado (HA_URL_INTERNAL / HA_URL_EXTERNAL), saltando acción');
+      logger.warn('⚠️  Home Assistant no configurado (HA_URL_INTERNAL / HA_URL_EXTERNAL), saltando acción');
       return false;
     }
 
@@ -236,11 +236,11 @@ export class HomeAssistantService {
           return true;
         
         default:
-          console.error('❌ Tipo de acción desconocido:', action.type);
+          logger.error('❌ Tipo de acción desconocido:', action.type);
           return false;
       }
     } catch (error) {
-      console.error('❌ Error ejecutando acción de Home Assistant:', error);
+      logger.error('❌ Error ejecutando acción de Home Assistant:', error);
       return false;
     }
   }
@@ -286,7 +286,7 @@ export class HomeAssistantService {
       logger.info(`✅ Sensor ${entityId} actualizado a ${newValue}`);
       return true;
     } catch (error) {
-      console.error(`❌ Error incrementando sensor ${entityId}:`, error);
+      logger.error(`❌ Error incrementando sensor ${entityId}:`, error);
       return false;
     }
   }
@@ -338,7 +338,7 @@ export class HomeAssistantService {
       logger.info(`✅ Servicio ${service} ejecutado en ${entityId}`);
       return true;
     } catch (error) {
-      console.error(`❌ Error llamando servicio ${service} en ${entityId}:`, error);
+      logger.error(`❌ Error llamando servicio ${service} en ${entityId}:`, error);
       return false;
     }
   }
@@ -351,7 +351,7 @@ export class HomeAssistantService {
       const domain = entityId.split('.')[0];
       return await this.callService(`${domain}.toggle`, entityId);
     } catch (error) {
-      console.error(`❌ Error haciendo toggle de ${entityId}:`, error);
+      logger.error(`❌ Error haciendo toggle de ${entityId}:`, error);
       return false;
     }
   }
@@ -374,18 +374,18 @@ export class HomeAssistantService {
             if (ok) {
               logger.info(`✅ Automatización ${entityId} reactivada tras ${minutes} min`);
             } else {
-              console.warn(`⚠️  No se pudo reactivar automatización ${entityId} tras ${minutes} min`);
+              logger.warn(`⚠️  No se pudo reactivar automatización ${entityId} tras ${minutes} min`);
             }
           })
           .catch((error) => {
-            console.error(`❌ Error reactivando automatización ${entityId}:`, error);
+            logger.error(`❌ Error reactivando automatización ${entityId}:`, error);
           });
       }, durationMs);
 
       logger.info(`⏱️ Automatización ${entityId} desactivada por ${minutes} min`);
       return true;
     } catch (error) {
-      console.error(`❌ Error desactivando temporalmente automatización ${entityId}:`, error);
+      logger.error(`❌ Error desactivando temporalmente automatización ${entityId}:`, error);
       return false;
     }
   }

@@ -9,6 +9,7 @@
 import { Router, Request, Response } from 'express';
 import { pool } from '../services/mysql.js';
 
+import { logger } from '../utils/logger.js';
 const router = Router();
 
 // ─── GET /stages ─────────────────────────────────────────────
@@ -21,7 +22,7 @@ router.get('/', async (req: Request, res: Response) => {
     );
     res.json(rows);
   } catch (err) {
-    console.error('[Stages] Error fetching stages:', err);
+    logger.error('[Stages] Error fetching stages:', err);
     res.status(500).json({ error: 'Failed to fetch stages' });
   }
 });
@@ -78,7 +79,7 @@ router.put('/:name', async (req: Request, res: Response) => {
     );
     res.json((updated as any[])[0]);
   } catch (err) {
-    console.error('[Stages] Error updating stage:', err);
+    logger.error('[Stages] Error updating stage:', err);
     res.status(500).json({ error: 'Failed to update stage' });
   }
 });

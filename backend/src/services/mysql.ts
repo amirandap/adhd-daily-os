@@ -15,7 +15,7 @@ export type SqlParam = string | number | boolean | null;
 
 // Base field set type for MySQL records
 // `any` deliberado: FieldSet es la base de tipos de todas las tablas; con `unknown` cada acceso a campos exigiría narrowing.
-export type FieldSet = Record<string, any>;
+export type FieldSet = Record<string, unknown>;
 
 // =====================================================
 // CONFIGURACIÓN DE CONEXIÓN Y MULTI-TENANT
@@ -63,7 +63,7 @@ if (process.env.NODE_ENV !== 'test') {
       logger.info('✅ MySQL connection pool established with UTF-8 support');
       connection.release();
     } catch (error) {
-      console.error('❌ MySQL connection failed:', error);
+      logger.error('❌ MySQL connection failed:', error);
       throw error;
     }
   })();

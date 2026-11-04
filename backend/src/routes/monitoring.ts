@@ -9,6 +9,7 @@ import { batchQueue } from '../utils/batchQueue.js';
 import { HomeAssistantService } from '../services/homeassistant.service.js';
 import { requireParentOrg } from '../middleware/auth.js';
 
+import { logger } from '../utils/logger.js';
 const router = express.Router();
 
 /**
@@ -32,7 +33,7 @@ router.get('/stats', (req, res) => {
 
     res.json(stats);
   } catch (error) {
-    console.error('Error getting monitoring stats:', error);
+    logger.error('Error getting monitoring stats:', error);
     res.status(500).json({ error: 'Failed to get stats' });
   }
 });
@@ -49,7 +50,7 @@ router.post('/cache/clear', (req, res) => {
       message: 'Cache cleared successfully' 
     });
   } catch (error) {
-    console.error('Error clearing cache:', error);
+    logger.error('Error clearing cache:', error);
     res.status(500).json({ error: 'Failed to clear cache' });
   }
 });
@@ -66,7 +67,7 @@ router.post('/batch/flush', async (req, res) => {
       message: 'Batch queue flushed successfully' 
     });
   } catch (error) {
-    console.error('Error flushing batch queue:', error);
+    logger.error('Error flushing batch queue:', error);
     res.status(500).json({ error: 'Failed to flush batch queue' });
   }
 });
@@ -117,7 +118,7 @@ router.get('/homeassistant', async (req, res) => {
       homeAssistant: status
     });
   } catch (error) {
-    console.error('Error getting Home Assistant status:', error);
+    logger.error('Error getting Home Assistant status:', error);
     res.status(500).json({ error: 'Failed to get Home Assistant status' });
   }
 });

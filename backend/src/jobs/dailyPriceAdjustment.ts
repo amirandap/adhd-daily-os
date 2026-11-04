@@ -351,7 +351,7 @@ export async function runDailyAdjustmentForChild(
         await persistAdjustment(task, result, signal);
         if (result.changed) changed++;
       } catch (err) {
-        console.error(
+        logger.error(
           `[DynamicPricing] Error en task ${task.id} (child ${configRow.child_id}):`,
           err
         );
@@ -457,7 +457,7 @@ export async function runDailyAdjustmentForChild(
         rewardsChanged++;
         // ─────────────────────────────────────────────────────────────────
       } catch (err) {
-        console.error(
+        logger.error(
           `[DynamicPricing] Error en reward ${reward.id} (child ${configRow.child_id}):`,
           err
         );
@@ -476,7 +476,7 @@ export async function runDailyAdjustmentForChild(
       );
     }
   } catch (err) {
-    console.error(
+    logger.error(
       `[DynamicPricing] child ${configRow.child_id}: fallo purgando task_price_history:`,
       err
     );
@@ -491,7 +491,7 @@ export async function runDailyAdjustmentForChild(
       );
     }
   } catch (err) {
-    console.error(
+    logger.error(
       `[DynamicPricing] child ${configRow.child_id}: fallo purgando reward_price_history:`,
       err
     );
@@ -513,7 +513,7 @@ export async function runDailyAdjustmentForAllChildren(): Promise<void> {
         `[DynamicPricing] child ${cfg.child_id}: ${changed}/${processed} elementos ajustados (tareas + rewards)`
       );
     } catch (err) {
-      console.error(`[DynamicPricing] child ${cfg.child_id} fallo:`, err);
+      logger.error(`[DynamicPricing] child ${cfg.child_id} fallo:`, err);
     }
   }
 }
@@ -555,14 +555,14 @@ export async function startDynamicPricingScheduler(): Promise<void> {
       )
     `);
   } catch (err) {
-    console.warn('[DynamicPricing] Could not ensure reward_price_history table:', err);
+    logger.warn('[DynamicPricing] Could not ensure reward_price_history table:', err);
   }
 
   let configs: ChildConfigRow[];
   try {
     configs = await loadConfigs();
   } catch (err) {
-    console.error('[DynamicPricing] No pude cargar configs (¿migración pendiente?):', err);
+    logger.error('[DynamicPricing] No pude cargar configs (¿migración pendiente?):', err);
     return;
   }
 
@@ -573,7 +573,7 @@ export async function startDynamicPricingScheduler(): Promise<void> {
       '0 0 * * *',
       () => {
         runDailyAdjustmentForAllChildren().catch(err =>
-          console.error('[DynamicPricing] Default job error:', err)
+          logger.error('[DynamicPricing] Default job error:', err)
         );
       },
       { timezone: 'America/Santo_Domingo' }
@@ -588,7 +588,7 @@ export async function startDynamicPricingScheduler(): Promise<void> {
 
   for (const cfg of configs) {
     if (!cron.validate(cfg.cron_expression)) {
-      console.error(
+      logger.error(
         `[DynamicPricing] Cron inválido para child ${cfg.child_id}: "${cfg.cron_expression}". Saltando.`
       );
       continue;
@@ -604,7 +604,7 @@ export async function startDynamicPricingScheduler(): Promise<void> {
             );
           })
           .catch(err =>
-            console.error(`[DynamicPricing] child ${cfg.child_id} job error:`, err)
+            logger.error(`[DynamicPricing] child ${cfg.child_id} job error:`, err)
           );
       },
       { timezone: cfg.cron_timezone || 'America/Santo_Domingo' }

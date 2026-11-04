@@ -9,6 +9,7 @@ import { Router, Request, Response } from 'express';
 import { pool } from '../services/mysql.js';
 import { batchToCamelCase } from '../utils/mappers.js';
 
+import { logger } from '../utils/logger.js';
 const router = Router();
 
 // GET /api/supermercado/variants?productId=&barcode=&includeInactive=
@@ -49,7 +50,7 @@ router.get('/', async (req: Request, res: Response) => {
     );
     res.json(batchToCamelCase(rows as Record<string, unknown>[]));
   } catch (error) {
-    console.error('Error fetching variants:', error);
+    logger.error('Error fetching variants:', error);
     res.status(500).json({ error: 'Failed to fetch variants' });
   }
 });

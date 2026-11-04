@@ -15,6 +15,7 @@ import { pool } from './mysql.js';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
 
+import { logger } from '../utils/logger.js';
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface DbVariant extends RowDataPacket {
@@ -139,7 +140,7 @@ export async function findOrCreateVariant(
     );
     const variants = rows as DbVariant[];
     if (variants.length > 0) {
-      console.warn(`[findOrCreateVariant] Found existing variant by barcode: ${variants[0].id}`);
+      logger.warn(`[findOrCreateVariant] Found existing variant by barcode: ${variants[0].id}`);
       return variants[0].id;
     }
   }
@@ -158,7 +159,7 @@ export async function findOrCreateVariant(
     );
     const variants = rows as DbVariant[];
     if (variants.length > 0) {
-      console.warn(`[findOrCreateVariant] Found existing variant by pack_size: ${variants[0].id}`);
+      logger.warn(`[findOrCreateVariant] Found existing variant by pack_size: ${variants[0].id}`);
       return variants[0].id;
     }
   }
@@ -171,12 +172,12 @@ export async function findOrCreateVariant(
   const products = preferredRows as DbProduct[];
   const preferredVariantId = products[0]?.preferred_variant_id;
   if (preferredVariantId) {
-    console.warn(`[findOrCreateVariant] Using preferred variant: ${preferredVariantId}`);
+    logger.warn(`[findOrCreateVariant] Using preferred variant: ${preferredVariantId}`);
     return preferredVariantId;
   }
 
   // 4. Si no encuentra nada, crear nueva variant
-  console.warn(`[findOrCreateVariant] Creating new variant for product ${productId}`);
+  logger.warn(`[findOrCreateVariant] Creating new variant for product ${productId}`);
 
   // Obtener nombre del producto para usar como base
   const [productRows] = await pool.execute(
@@ -200,7 +201,7 @@ export async function findOrCreateVariant(
   );
 
   const newVariantId = (insertResult as ResultSetHeader).insertId;
-  console.warn(`[findOrCreateVariant] Created new variant: ${newVariantId}`);
+  logger.warn(`[findOrCreateVariant] Created new variant: ${newVariantId}`);
 
   // Si el producto no tiene preferred_variant_id, establecer esta como preferida
   if (!preferredVariantId) {
@@ -208,7 +209,7 @@ export async function findOrCreateVariant(
       `UPDATE supermercado_products SET preferred_variant_id = ? WHERE id = ? AND organization_id = ?`,
       [newVariantId, productId, organizationId]
     );
-    console.warn(`[findOrCreateVariant] Set as preferred variant for product ${productId}`);
+    logger.warn(`[findOrCreateVariant] Set as preferred variant for product ${productId}`);
   }
 
   return newVariantId;
@@ -418,7 +419,7 @@ export async function importInvoiceItems(
   } catch (err) {
     await conn.rollback();
     const error = err as Error;
-    console.error('[invoices/import] error:', error);
+    logger.error('[invoices/import] error:', error);
     return { ok: false, status: 500, error: error?.message ?? 'Error al importar factura' };
   } finally {
     conn.release();

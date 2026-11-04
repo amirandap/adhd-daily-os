@@ -30,6 +30,7 @@ import {
 } from '../services/supermercado.service.js';
 
 
+import { logger } from '../utils/logger.js';
 /** Parámetro posicional válido para un prepared statement de mysql2. */
 type SqlParam = string | number | boolean | null;
 
@@ -71,7 +72,7 @@ router.post('/cycle', async (req: Request, res: Response) => {
     const created = await createDraftCycle(organizationId);
     res.status(201).json(created);
   } catch (error) {
-    console.error('Error ensuring supermercado cycle:', error);
+    logger.error('Error ensuring supermercado cycle:', error);
     res.status(500).json({ error: 'Failed to ensure cycle' });
   }
 });
@@ -94,7 +95,7 @@ router.get('/products', async (req: Request, res: Response) => {
     );
     res.json(batchToCamelCase(rows));
   } catch (error) {
-    console.error('Error fetching supermercado products:', error);
+    logger.error('Error fetching supermercado products:', error);
     res.status(500).json({ error: 'Failed to fetch products' });
   }
 });
@@ -115,7 +116,7 @@ router.get('/cycle/:id/items', validateParams(cycleIdParam), async (req: Request
 
     res.json(await fetchCycleItems(organizationId, cycleId));
   } catch (error) {
-    console.error('Error fetching cycle items:', error);
+    logger.error('Error fetching cycle items:', error);
     res.status(500).json({ error: 'Failed to fetch cycle items' });
   }
 });
@@ -155,7 +156,7 @@ router.put(
 
       res.json(await fetchCycleItems(organizationId, cycleId));
     } catch (error) {
-      console.error('Error updating cycle items:', error);
+      logger.error('Error updating cycle items:', error);
       res.status(500).json({ error: 'Failed to update cycle items' });
     }
   }
@@ -211,7 +212,7 @@ router.post(
           [organizationId, cycleId, organizationId]
         );
         const [updated] = await pool.execute<RowDataPacket[]>(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
-        notifyStateChange('DRAFT', organizationId, cycleId).catch(err => console.error('[WaliChat] notify error:', err));
+        notifyStateChange('DRAFT', organizationId, cycleId).catch(err => logger.error('[WaliChat] notify error:', err));
         return res.json(toCamelCase(updated[0]));
       }
 
@@ -229,7 +230,7 @@ router.post(
         );
         const [updated] = await pool.execute<RowDataPacket[]>(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
         // Fire WhatsApp notification (non-blocking)
-        notifyStateChange(to, organizationId, cycleId).catch(err => console.error('[WaliChat] notify error:', err));
+        notifyStateChange(to, organizationId, cycleId).catch(err => logger.error('[WaliChat] notify error:', err));
         return res.json(toCamelCase(updated[0]));
       }
 
@@ -304,14 +305,14 @@ router.post(
       // 4. Create new DRAFT cycle
       const newCycle = await createDraftCycle(organizationId);
       // Fire WhatsApp notification for CLOSED (non-blocking)
-      notifyStateChange('CLOSED', organizationId, cycleId).catch(err => console.error('[WaliChat] notify error:', err));
+      notifyStateChange('CLOSED', organizationId, cycleId).catch(err => logger.error('[WaliChat] notify error:', err));
       // If any items were not received, notify the group (non-blocking)
       if (pendingNames.length > 0) {
-        notifyPendingItems(pendingNames, organizationId).catch(err => console.error('[WaliChat] pending notify error:', err));
+        notifyPendingItems(pendingNames, organizationId).catch(err => logger.error('[WaliChat] pending notify error:', err));
       }
       return res.json({ closedCycleId: cycleId, newCycle });
     } catch (error) {
-      console.error('Error in supermercado transition:', error);
+      logger.error('Error in supermercado transition:', error);
       res.status(500).json({ error: 'Failed to transition cycle' });
     }
   }
@@ -359,7 +360,7 @@ router.get('/cycles', async (req: Request, res: Response) => {
     );
     res.json(batchToCamelCase(rows));
   } catch (error) {
-    console.error('Error fetching supermercado cycles:', error);
+    logger.error('Error fetching supermercado cycles:', error);
     res.status(500).json({ error: 'Failed to fetch cycles' });
   }
 });
@@ -400,13 +401,13 @@ router.post(
         // Notify the WhatsApp group (non-blocking)
         const snoozedUntil = new Date(Date.now() + minutes * 60_000);
         notifySnooze(cycle.status, organizationId, cycleId, snoozedUntil)
-          .catch(err => console.error('[Snooze] notify error:', err));
+          .catch(err => logger.error('[Snooze] notify error:', err));
       }
 
       const [rows] = await pool.execute<RowDataPacket[]>(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
       res.json(toCamelCase(rows[0]));
     } catch (error) {
-      console.error('Error snoozing cycle:', error);
+      logger.error('Error snoozing cycle:', error);
       res.status(500).json({ error: 'Failed to snooze cycle' });
     }
   }
@@ -424,7 +425,7 @@ router.get('/sections', async (req: Request, res: Response) => {
     );
     res.json(batchToCamelCase(rows));
   } catch (error) {
-    console.error('Error fetching sections:', error);
+    logger.error('Error fetching sections:', error);
     res.status(500).json({ error: 'Failed to fetch sections' });
   }
 });
@@ -466,7 +467,7 @@ router.post('/products', validateBody(productCreate), async (req: Request, res: 
     const [rows] = await pool.execute<RowDataPacket[]>(PRODUCT_WITH_SECTION_SELECT, [result.insertId, organizationId]);
     res.status(201).json(toCamelCase(rows[0]));
   } catch (error) {
-    console.error('Error creating product:', error);
+    logger.error('Error creating product:', error);
     res.status(500).json({ error: 'Failed to create product' });
   }
 });
@@ -514,7 +515,7 @@ router.put(
       if (!updated) return res.status(404).json({ error: 'Product not found' });
       res.json(toCamelCase(updated));
     } catch (error) {
-      console.error('Error updating product:', error);
+      logger.error('Error updating product:', error);
       res.status(500).json({ error: 'Failed to update product' });
     }
   }
@@ -643,7 +644,7 @@ router.get('/analytics', async (req: Request, res: Response) => {
       summary: { closedCycles, avgFulfillmentRate: avgFulfillment, avgDurationHours },
     });
   } catch (error) {
-    console.error('Error fetching analytics:', error);
+    logger.error('Error fetching analytics:', error);
     res.status(500).json({ error: 'Failed to fetch analytics' });
   }
 });
@@ -680,7 +681,7 @@ router.get('/products/:id/history', validateParams(productIdParam), async (req: 
     );
     res.json(batchToCamelCase(rows));
   } catch (error) {
-    console.error('Error fetching product history:', error);
+    logger.error('Error fetching product history:', error);
     res.status(500).json({ error: 'Failed to fetch product history' });
   }
 });
@@ -702,7 +703,7 @@ router.delete('/products/:id', validateParams(productIdParam), async (req: Reque
     await pool.execute(`UPDATE supermercado_products SET active = 0 WHERE id = ? AND organization_id = ?`, [id, organizationId]);
     res.status(204).end();
   } catch (error) {
-    console.error('Error deleting product:', error);
+    logger.error('Error deleting product:', error);
     res.status(500).json({ error: 'Failed to delete product' });
   }
 });

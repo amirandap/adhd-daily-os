@@ -9,6 +9,7 @@ import { awardConsistencyBonus } from '../services/consistencyService.js';
 import { invalidateTableCache } from '../utils/cache.js';
 import { ERROR_CODES, apiError, internalError, type ErrorCode } from '../errors.js';
 
+import { logger } from '../utils/logger.js';
 const router = Router();
 
 const DEFAULT_PROGRESS_LIMIT = 200;
@@ -116,7 +117,7 @@ const completeTaskHandler = async (req: Request, res: Response) => {
         await bumpStreakOnTaskComplete(childId);
       } catch (streakErr) {
         // The ledger credit is already committed; a streak is optional.
-        console.warn('[Streak] No se pudo actualizar el streak:', streakErr);
+        logger.warn('[Streak] No se pudo actualizar el streak:', streakErr);
       }
       const bonus = await awardConsistencyBonus({ childId, taskId, taskName, daysOfWeek });
       res.json({

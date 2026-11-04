@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import { pool } from '../services/database.js';
 import { validateBody, schemas } from '../middleware/validation.js';
 
+import { logger } from '../utils/logger.js';
 const router = Router();
 
 // No insecure fallback: middleware/auth.ts already refuses to boot if this is unset.
@@ -67,7 +68,7 @@ router.get('/users', async (req: Request, res: Response) => {
     );
     res.json(rows);
   } catch (err) {
-    console.error('Error fetching users:', err);
+    logger.error('Error fetching users:', err);
     res.status(500).json({ error: 'Failed to fetch users' });
   }
 });
@@ -124,7 +125,7 @@ router.post('/login', validateBody(schemas.loginData), async (req: Request, res:
       },
     });
   } catch (err) {
-    console.error('Error during login:', err);
+    logger.error('Error during login:', err);
     res.status(500).json({ error: 'Login failed' });
   }
 });

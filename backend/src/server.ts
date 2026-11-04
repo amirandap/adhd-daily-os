@@ -90,7 +90,7 @@ app.use(cors({
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
-      console.warn('⚠️ CORS blocked origin:', origin);
+      logger.warn('⚠️ CORS blocked origin:', origin);
       callback(new Error('Not allowed by CORS'));
     }
   },
@@ -253,7 +253,7 @@ app.get('/health', (req, res) => {
 
 // Error handling middleware
 app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => { // eslint-disable-line @typescript-eslint/no-unused-vars
-  console.error('Unhandled error:', err.message);
+  logger.error('Unhandled error:', err.message);
   
   // Don't expose internal errors in production
   if (NODE_ENV === 'production') {
@@ -282,7 +282,7 @@ app.listen(PORT, () => {
   if (process.env.SUPERMERCADO_CRON_ENABLED !== 'false') {
     startSupermercadoScheduler();
   } else {
-    console.warn('[Scheduler] Supermercado cron DISABLED (SUPERMERCADO_CRON_ENABLED=false).');
+    logger.warn('[Scheduler] Supermercado cron DISABLED (SUPERMERCADO_CRON_ENABLED=false).');
   }
 
   // Start daily roulette reset/prune job
@@ -290,6 +290,6 @@ app.listen(PORT, () => {
 
   // Start dynamic pricing daily adjustment job
   startDynamicPricingScheduler().catch(err =>
-    console.error('[DynamicPricing] Failed to start scheduler:', err)
+    logger.error('[DynamicPricing] Failed to start scheduler:', err)
   );
 });

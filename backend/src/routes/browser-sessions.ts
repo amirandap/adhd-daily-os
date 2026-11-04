@@ -3,6 +3,7 @@ import { pool } from '../services/mysql.js';
 import { requireOrganization, resolveOrganizationIdFromSession } from '../middleware/auth.js';
 import { RowDataPacket, ResultSetHeader } from 'mysql2';
 
+import { logger } from '../utils/logger.js';
 interface DbBrowserSession extends RowDataPacket {
   id: number;
   fingerprint: string;
@@ -121,7 +122,7 @@ router.post('/', async (req: Request, res: Response) => {
       res.status(201).json({ status: 'created', id: result.insertId });
     }
   } catch (err) {
-    console.error('Error upserting browser session:', err);
+    logger.error('Error upserting browser session:', err);
     res.status(500).json({ error: 'Failed to save browser session' });
   }
 });
@@ -137,7 +138,7 @@ router.get('/', requireOrganization, async (req: Request, res: Response) => {
     );
     res.json(rows);
   } catch (err) {
-    console.error('Error fetching browser sessions:', err);
+    logger.error('Error fetching browser sessions:', err);
     res.status(500).json({ error: 'Failed to fetch browser sessions' });
   }
 });
@@ -164,7 +165,7 @@ router.patch('/:id/label', requireOrganization, async (req: Request, res: Respon
 
     res.json({ status: 'updated' });
   } catch (err) {
-    console.error('Error updating session label:', err);
+    logger.error('Error updating session label:', err);
     res.status(500).json({ error: 'Failed to update label' });
   }
 });

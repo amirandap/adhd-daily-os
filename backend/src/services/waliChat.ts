@@ -11,6 +11,7 @@
 
 import { pool } from './mysql.js';
 
+import { logger } from '../utils/logger.js';
 const WALI_API_URL = 'https://api.wali.chat/v1/messages';
 
 // ─────────────────────────────────────────────────────────────
@@ -34,7 +35,7 @@ export async function sendWaliMessage(payload: SendMessagePayload): Promise<bool
   const apiKey = process.env.WALI_CHAT_API_KEY ?? envAsRecord['wali_chat']?.replace(/^'|'$/g, '');
 
   if (!apiKey) {
-    console.warn('[WaliChat] No API key configured (WALI_CHAT_API_KEY / wali_chat). Skipping.');
+    logger.warn('[WaliChat] No API key configured (WALI_CHAT_API_KEY / wali_chat). Skipping.');
     return false;
   }
 
@@ -50,15 +51,15 @@ export async function sendWaliMessage(payload: SendMessagePayload): Promise<bool
 
     if (!response.ok) {
       const text = await response.text();
-      console.error(`[WaliChat] Failed to send message. Status ${response.status}: ${text}`);
+      logger.error(`[WaliChat] Failed to send message. Status ${response.status}: ${text}`);
       return false;
     }
 
     const data = await response.json() as { id?: string };
-    console.warn(`[WaliChat] Message sent. id=${data?.id} recipient=${payload.phone ?? payload.group}`);
+    logger.warn(`[WaliChat] Message sent. id=${data?.id} recipient=${payload.phone ?? payload.group}`);
     return true;
   } catch (err) {
-    console.error('[WaliChat] Network error:', err);
+    logger.error('[WaliChat] Network error:', err);
     return false;
   }
 }
@@ -148,7 +149,7 @@ export async function notifyStateChange(
     const payload = buildPayload(stage.whatsapp_group_id, message);
     await sendWaliMessage(payload);
   } catch (err) {
-    console.error('[WaliChat] Error sending state change notification:', err);
+    logger.error('[WaliChat] Error sending state change notification:', err);
   }
 }
 
@@ -181,7 +182,7 @@ export async function notifyPendingItems(
 
     await sendWaliMessage(buildPayload(stage.whatsapp_group_id, message));
   } catch (err) {
-    console.error('[WaliChat] Error sending pending items notification:', err);
+    logger.error('[WaliChat] Error sending pending items notification:', err);
   }
 }
 
@@ -230,7 +231,7 @@ export async function notifySnooze(
 
     await sendWaliMessage(buildPayload(stage.whatsapp_group_id, message));
   } catch (err) {
-    console.error('[WaliChat] Error sending snooze notification:', err);
+    logger.error('[WaliChat] Error sending snooze notification:', err);
   }
 }
 

@@ -85,7 +85,7 @@ export const extractChildId = (req: Request, _res: Response, next: NextFunction)
       // predating the July 2026 `sid` changes) impossible to diagnose — the
       // request just fell through and 401'd downstream with no trace. Log the
       // REASON only; the token itself is a secret and is never logged.
-      console.warn(
+      logger.warn(
         `⚠️ [auth] Bearer token inválido: ${(err as Error)?.message ?? err} ` +
         `(${req.method} ${req.originalUrl}) → se ignora; la ruta protegida responderá 401`
       );
@@ -201,11 +201,11 @@ const validateChildSession = async (sessionId: string): Promise<boolean> => {
     ) as any[];
     const row = rows[0];
     if (!row) {
-      console.warn(`⚠️ [auth] child_session no encontrada (sid=${sessionId}) → 401`);
+      logger.warn(`⚠️ [auth] child_session no encontrada (sid=${sessionId}) → 401`);
       return false;
     }
     if (row.revoked_at !== null) {
-      console.warn(`⚠️ [auth] child_session revocada (sid=${sessionId}, revoked_at=${row.revoked_at}) → 401`);
+      logger.warn(`⚠️ [auth] child_session revocada (sid=${sessionId}, revoked_at=${row.revoked_at}) → 401`);
       return false;
     }
     // Fire-and-forget activity bump — never block the request on it.
@@ -216,7 +216,7 @@ const validateChildSession = async (sessionId: string): Promise<boolean> => {
     // Fail-closed on a DB error — a legitimate child gets 401'd. THIS was the
     // invisible failure: a transient DB hiccup here silently logged Chichi out
     // with zero trace. Log it as an error so it's diagnosable and greppable.
-    console.error(`❌ [auth] Error de DB validando child_session (sid=${sessionId}) — fail-closed 401:`, err);
+    logger.error(`❌ [auth] Error de DB validando child_session (sid=${sessionId}) — fail-closed 401:`, err);
     return false;
   }
 };
@@ -242,7 +242,7 @@ export const requireChild = async (req: Request, res: Response, next: NextFuncti
     if (!req.childSessionId) {
       // Token predates child_sessions (no `sid`) — rejected to force a clean
       // re-login. Logged so a stale-token burst is visible instead of silent.
-      console.warn(
+      logger.warn(
         `⚠️ [auth] requireChild: JWT sin sid (token previo a jul-2026) ` +
         `childId=${req.childId} (${req.method} ${req.originalUrl}) → 401 (fuerza re-login)`
       );
@@ -265,7 +265,7 @@ export const requireChild = async (req: Request, res: Response, next: NextFuncti
   // No JWT childId — fall back to the parent's better-auth session.
   req.childId = await resolveChildIdFromSession(req);
   if (req.childId === undefined || req.childId === null) {
-    console.warn(
+    logger.warn(
       `⚠️ [auth] requireChild: sin childId de JWT y sin sesión de padre válida ` +
       `(${req.method} ${req.originalUrl}) → 401`
     );
@@ -298,7 +298,7 @@ export const apiKeyAuth = (req: Request, res: Response, next: NextFunction) => {
   }
 
   if (!expectedKey) {
-    console.error('❌ API_SECRET env var is not configured');
+    logger.error('❌ API_SECRET env var is not configured');
     return res.status(500).json({ error: 'Server misconfigured' });
   }
 
@@ -310,7 +310,7 @@ export const apiKeyAuth = (req: Request, res: Response, next: NextFunction) => {
     crypto.timingSafeEqual(apiKeyBuf, expectedKeyBuf);
 
   if (!keysMatch) {
-    console.warn('⚠️ Invalid API key attempt from:', req.ip);
+    logger.warn('⚠️ Invalid API key attempt from:', req.ip);
     return res.status(403).json({ 
       error: 'Forbidden', 
       message: 'Invalid API key' 

@@ -260,7 +260,7 @@ export async function parsePdfInvoice(buffer: Buffer, organizationId: string): P
     qcWarnings.push(...allWarnings);
 
     if (allWarnings.length > 0) {
-      console.warn(
+      logger.warn(
         `[pdfParser/${parser.name}] QC: ${qc.items_with_warnings} ítem(s) con avisos, ` +
         `${qc.invoice_issues.length} avisos de factura:\n` +
         allWarnings.map(w => `  ⚠ ${w}`).join('\n')
