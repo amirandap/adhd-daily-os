@@ -23,6 +23,7 @@ import {
   reloadDynamicPricingScheduler,
 } from '../jobs/dailyPriceAdjustment.js';
 
+import { logger } from '../utils/logger.js';
 const router = Router();
 
 const PRICING_FIELDS: Record<string, string> = {
@@ -229,7 +230,7 @@ router.patch('/', requireParentOrg, asyncHandler(async (req: Request, res: Respo
       [...pricingUpdate.vals, childId]
     );
     reloadDynamicPricingScheduler().catch(err =>
-      console.error('[DynamicPricing] reload failed:', err)
+      logger.error('[DynamicPricing] reload failed:', err)
     );
   }
 

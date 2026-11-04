@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { pool } from '../services/database.js';
 import { validateBody, schemas } from '../middleware/validation.js';
 
+import { logger } from '../utils/logger.js';
 /**
  * Parent-only management of child PIN access. Every route is scoped to
  * req.organizationId, which requireParentOrg (mounted in server.ts) resolves
@@ -35,7 +36,7 @@ router.get('/children', async (req: Request, res: Response) => {
       hasPin: !!r.has_pin,
     })));
   } catch (err) {
-    console.error('Error listing children for PIN management:', err);
+    logger.error('Error listing children for PIN management:', err);
     res.status(500).json({ error: 'Failed to list children' });
   }
 });
@@ -77,7 +78,7 @@ router.put('/children/:userId/pin', validateBody(schemas.changePin), async (req:
       revokedSessions: result.affectedRows ?? 0,
     });
   } catch (err) {
-    console.error('Error changing child PIN:', err);
+    logger.error('Error changing child PIN:', err);
     res.status(500).json({ error: 'Failed to change PIN' });
   }
 });
@@ -106,7 +107,7 @@ router.get('/sessions', async (req: Request, res: Response) => {
       lastSeenAt: r.last_seen_at,
     })));
   } catch (err) {
-    console.error('Error listing child sessions:', err);
+    logger.error('Error listing child sessions:', err);
     res.status(500).json({ error: 'Failed to list sessions' });
   }
 });
@@ -126,7 +127,7 @@ router.delete('/sessions/:id', async (req: Request, res: Response) => {
     }
     res.json({ message: 'Sesión cerrada' });
   } catch (err) {
-    console.error('Error revoking child session:', err);
+    logger.error('Error revoking child session:', err);
     res.status(500).json({ error: 'Failed to revoke session' });
   }
 });
@@ -145,7 +146,7 @@ router.delete('/sessions', async (req: Request, res: Response) => {
       revokedSessions: result.affectedRows ?? 0,
     });
   } catch (err) {
-    console.error('Error revoking all child sessions:', err);
+    logger.error('Error revoking all child sessions:', err);
     res.status(500).json({ error: 'Failed to revoke sessions' });
   }
 });

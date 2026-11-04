@@ -29,6 +29,7 @@ import {
   windowDates,
 } from '../utils/schedule.js';
 
+import { logger } from '../utils/logger.js';
 /** Debajo de este ratio, la tarea aparece marcada en el panel de papá. */
 export const NEEDS_ATTENTION_RATIO = 0.3;
 
@@ -74,7 +75,7 @@ export async function loadConsistencySettings(childId: number): Promise<Consiste
         : CONSISTENCY_WINDOW_DAYS,
     };
   } catch (err) {
-    console.warn('[Consistency] No pude leer la config, bonus desactivado:', err);
+    logger.warn('[Consistency] No pude leer la config, bonus desactivado:', err);
     return DISABLED;
   }
 }
@@ -174,7 +175,7 @@ export async function awardConsistencyBonus(params: {
       label: resultado.tier?.label ?? null,
     };
   } catch (err) {
-    console.warn(`[Consistency] No pude otorgar el bonus de ${taskId}:`, err);
+    logger.warn(`[Consistency] No pude otorgar el bonus de ${taskId}:`, err);
     return vacio;
   }
 }
@@ -194,7 +195,7 @@ export async function getTodayBonusTotal(childId: number, taskId: string): Promi
 
     return Math.max(0, Number(rows[0]?.total ?? 0));
   } catch (err) {
-    console.warn(`[Consistency] No pude leer el bonus de hoy de ${taskId}:`, err);
+    logger.warn(`[Consistency] No pude leer el bonus de hoy de ${taskId}:`, err);
     return 0;
   }
 }
@@ -228,7 +229,7 @@ export async function reverseTodayBonus(childId: number, taskId: string): Promis
     );
     return total;
   } catch (err) {
-    console.warn(`[Consistency] No pude revertir el bonus de ${taskId}:`, err);
+    logger.warn(`[Consistency] No pude revertir el bonus de ${taskId}:`, err);
     return 0;
   }
 }

@@ -21,6 +21,7 @@ import { bumpStreakOnTaskComplete } from '../utils/streak.js';
 import { strictLimiter } from '../middleware/rateLimiters.js';
 import { ERROR_CODES, apiError, internalError } from '../errors.js';
 
+import { logger } from '../utils/logger.js';
 const router = Router();
 
 const DEFAULT_MULTIPLIER = 3;
@@ -221,7 +222,7 @@ router.post('/complete', strictLimiter, validateBody(completeRouletteSchema), as
       await bumpStreakOnTaskComplete(childId);
     } catch (streakErr) {
       // Non-fatal — la tarea ya quedó registrada, el streak es un extra
-      console.warn('[Streak] No se pudo actualizar el streak:', streakErr);
+      logger.warn('[Streak] No se pudo actualizar el streak:', streakErr);
     }
 
     // Read fresh balance for response (best-effort)

@@ -46,7 +46,7 @@ export interface RewardCategory {
 // TASKS - Con nueva estructura normalizada
 // ============================================
 
-export interface Task {
+export interface Task extends Record<string, unknown> {
   id: string;
   name: string;
   description: string;
@@ -74,7 +74,7 @@ export interface Task {
 // REWARDS - Con nueva estructura normalizada
 // ============================================
 
-export interface Reward {
+export interface Reward extends Record<string, unknown> {
   id: string;
   name: string;
   rewardTypeId?: string; // FK a categories (type='reward_type')

@@ -228,7 +228,7 @@ router.post('/upload', upload.single('pdf'), async (req: Request, res: Response)
     // Limpiar archivo si algo falló
     await unlinkQuietly(filePath);
     const error = err as Error;
-    console.error('[invoices/upload] error:', error);
+    logger.error('[invoices/upload] error:', error);
     res.status(500).json({ error: error?.message ?? 'Error interno al procesar el PDF' });
   }
 });
@@ -250,7 +250,7 @@ router.get('/', async (req: Request, res: Response) => {
     );
     res.json(batchToCamelCase(rows as RowDataPacket[]));
   } catch (err) {
-    console.error('[invoices/list] error:', err);
+    logger.error('[invoices/list] error:', err);
     res.status(500).json({ error: 'Error al obtener facturas' });
   }
 });
@@ -288,7 +288,7 @@ router.get('/:id', validateParams(invoiceIdParam), async (req: Request, res: Res
       items: batchToCamelCase(itemRows as RowDataPacket[]),
     });
   } catch (err) {
-    console.error('[invoices/get] error:', err);
+    logger.error('[invoices/get] error:', err);
     res.status(500).json({ error: 'Error al obtener factura' });
   }
 });
@@ -367,7 +367,7 @@ router.put(
         current?.raw_description || matchedName || '',
         organizationId
       );
-      console.warn(`[update-item] Associated variant ${variantId} with invoice item ${itemId}`);
+      logger.warn(`[update-item] Associated variant ${variantId} with invoice item ${itemId}`);
     }
 
     await pool.execute(
@@ -411,7 +411,7 @@ router.put(
     }
     res.json(toCamelCase(updatedItems[0]));
   } catch (err) {
-    console.error('[invoices/update-item] error:', err);
+    logger.error('[invoices/update-item] error:', err);
     res.status(500).json({ error: 'Error al actualizar ítem' });
   }
 });
@@ -464,12 +464,12 @@ router.get('/:id/pdf', validateParams(invoiceIdParam), async (req: Request, res:
     res.setHeader('Content-Disposition', `inline; filename="${row.original_name}"`);
     res.sendFile(filePath, (err) => {
       if (err && !res.headersSent) {
-        console.error('[invoices/pdf] sendFile error:', err);
+        logger.error('[invoices/pdf] sendFile error:', err);
         res.status(500).json({ error: 'Error al servir el PDF' });
       }
     });
   } catch (err) {
-    console.error('[invoices/pdf] error:', err);
+    logger.error('[invoices/pdf] error:', err);
     res.status(500).json({ error: 'Error al servir el PDF' });
   }
 });
@@ -497,7 +497,7 @@ router.delete('/:id', validateParams(invoiceIdParam), async (req: Request, res: 
 
     res.status(204).end();
   } catch (err) {
-    console.error('[invoices/delete] error:', err);
+    logger.error('[invoices/delete] error:', err);
     res.status(500).json({ error: 'Error al eliminar factura' });
   }
 });

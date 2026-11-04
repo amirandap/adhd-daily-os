@@ -8,6 +8,7 @@ import { auth } from '../services/better-auth.js';
 import { requireParentOrg } from '../middleware/auth.js';
 import { uploadAvatar, avatarPublicPath, deleteAvatarFile } from '../middleware/upload.js';
 
+import { logger } from '../utils/logger.js';
 /**
  * Netflix-style profile switcher. The router is mounted with requireOrganization
  * (server.ts), so BOTH a parent (better-auth session) and a child (PIN JWT) can
@@ -76,7 +77,7 @@ router.get('/', async (req: Request, res: Response) => {
       })),
     });
   } catch (err) {
-    console.error('Error listing profiles:', err);
+    logger.error('Error listing profiles:', err);
     res.status(500).json({ error: 'Failed to list profiles' });
   }
 });
@@ -141,7 +142,7 @@ router.post('/switch/child/:userId', async (req: Request, res: Response) => {
       },
     });
   } catch (err) {
-    console.error('Error switching to child profile:', err);
+    logger.error('Error switching to child profile:', err);
     res.status(500).json({ error: 'Failed to switch profile' });
   }
 });
@@ -177,7 +178,7 @@ router.post('/child/:userId/avatar', requireParentOrg, handleAvatarUpload, async
     res.json({ avatarUrl: newUrl });
   } catch (err) {
     if (req.file) deleteAvatarFile(avatarPublicPath(req.file.filename));
-    console.error('Error uploading child avatar:', err);
+    logger.error('Error uploading child avatar:', err);
     res.status(500).json({ error: 'Failed to upload avatar' });
   }
 });
@@ -209,7 +210,7 @@ router.post('/me/avatar', requireParentOrg, handleAvatarUpload, async (req: Requ
     res.json({ image: newUrl });
   } catch (err) {
     if (req.file) deleteAvatarFile(avatarPublicPath(req.file.filename));
-    console.error('Error uploading parent avatar:', err);
+    logger.error('Error uploading parent avatar:', err);
     res.status(500).json({ error: 'Failed to upload avatar' });
   }
 });

@@ -49,7 +49,7 @@ export async function setWhatsappEnabledForOrg(organizationId: string, val: bool
     `UPDATE \`organization\` SET whatsapp_enabled = ? WHERE id = ?`,
     [val, organizationId]
   );
-  console.warn(`[Scheduler] WhatsApp notifications ${val ? 'ENABLED ✅' : 'DISABLED 🔕'} for org ${organizationId}.`);
+  logger.warn(`[Scheduler] WhatsApp notifications ${val ? 'ENABLED ✅' : 'DISABLED 🔕'} for org ${organizationId}.`);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -277,7 +277,7 @@ async function runReminderCheckForOrg(organizationId: string): Promise<void> {
     // Load stage config from DB (fresh every tick)
     const stage = await getStage(status, organizationId);
     if (!stage) {
-      console.warn(`[Scheduler] No active stage config found for status: ${status} (org ${organizationId})`);
+      logger.warn(`[Scheduler] No active stage config found for status: ${status} (org ${organizationId})`);
       return;
     }
 
@@ -335,7 +335,7 @@ async function runReminderCheckForOrg(organizationId: string): Promise<void> {
     await sendWaliMessage(buildPayload(recipient, message));
     await stampLastReminder(id);
   } catch (err) {
-    console.error(`[Scheduler] Error in reminder check (org ${organizationId}):`, err);
+    logger.error(`[Scheduler] Error in reminder check (org ${organizationId}):`, err);
   }
 }
 
@@ -348,7 +348,7 @@ export function startSupermercadoScheduler(): void {
   cron.schedule('45 8 * * *', async () => {
     // getActiveOrganizationIds already filters to orgs with whatsapp_enabled = 1
     const organizationIds = await getActiveOrganizationIds().catch(err => {
-      console.error('[Scheduler] Daily 8:45 AM job — failed to list active orgs:', err);
+      logger.error('[Scheduler] Daily 8:45 AM job — failed to list active orgs:', err);
       return [] as string[];
     });
 
@@ -377,7 +377,7 @@ export function startSupermercadoScheduler(): void {
         await sendWaliMessage(buildPayload(stage.whatsapp_group_id, message));
         await stampLastReminder(cycle.id);
       } catch (err) {
-        console.error(`[Scheduler] Daily 8:45 AM job error (org ${organizationId}):`, err);
+        logger.error(`[Scheduler] Daily 8:45 AM job error (org ${organizationId}):`, err);
       }
     }
   }, { timezone: 'America/Santo_Domingo' });
@@ -390,9 +390,9 @@ export function startSupermercadoScheduler(): void {
     if (reminderCheckRunning) return;
     reminderCheckRunning = true;
     runReminderCheck()
-      .catch(err => console.error('[Scheduler] Every-5-min job error:', err))
+      .catch(err => logger.error('[Scheduler] Every-5-min job error:', err))
       .finally(() => { reminderCheckRunning = false; });
   });
 
-  console.warn('[Scheduler] Supermercado reminders started (DB-driven config).');
+  logger.warn('[Scheduler] Supermercado reminders started (DB-driven config).');
 }

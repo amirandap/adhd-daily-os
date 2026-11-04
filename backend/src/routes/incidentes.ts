@@ -9,6 +9,7 @@ import { getNowUTC } from '../utils/dateUtils.js';
 import { validateBody, schemas } from '../middleware/validation.js';
 import { toSnakeCase } from '../utils/mappers.js';
 
+import { logger } from '../utils/logger.js';
 /**
  * Registro de Incidentes — behavioral incident log for Chichi.
  *
@@ -113,7 +114,7 @@ router.get('/', async (req: Request, res: Response) => {
     });
     res.json(records.map(convertToIncident));
   } catch (err) {
-    console.error('Error fetching incidentes:', err);
+    logger.error('Error fetching incidentes:', err);
     res.status(500).json({ error: 'Failed to fetch incidentes' });
   }
 });
@@ -142,7 +143,7 @@ router.post('/', validateBody(schemas.incidentData), async (req: Request, res: R
 
     res.status(201).json({ id: incidentId, message: 'Incidente registrado exitosamente' });
   } catch (err) {
-    console.error('Error creating incidente:', err);
+    logger.error('Error creating incidente:', err);
     res.status(500).json({ error: 'Failed to create incidente' });
   }
 });

@@ -1,5 +1,6 @@
 import { pool } from './database.js';
 
+import { logger } from '../utils/logger.js';
 // Reward requirements are reusable: any reward may require any task on
 // selected ISO weekdays (1=Monday ... 7=Sunday).
 export interface RewardPrerequisite {
@@ -63,7 +64,7 @@ export async function getRewardPrerequisiteStatus(
     // Keep pre-migration redemptions working rather than taking the whole
     // shop offline. The requirement becomes enforced as soon as 010 is applied.
     if ((error as {code?: string})?.code !== 'ER_NO_SUCH_TABLE') throw error;
-    console.warn('[Prerequisites] DB migration 010 missing; existing rewards remain operational');
+    logger.warn('[Prerequisites] DB migration 010 missing; existing rewards remain operational');
     return { rewardId, eligible: true, requirements: [], missing: [] };
   }
   const activeRules = rules.filter(r => appliesOnWeekday(r.days_of_week, weekday));

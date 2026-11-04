@@ -25,7 +25,7 @@ async function pruneOldRouletteEntries(): Promise<void> {
       logger.info(`[DailyRoulette] Pruned ${affected} old entries (>${PRUNE_AFTER_DAYS} days).`);
     }
   } catch (err) {
-    console.error('[DailyRoulette] Error pruning old entries:', err);
+    logger.error('[DailyRoulette] Error pruning old entries:', err);
   }
 }
 
@@ -33,9 +33,9 @@ export function startDailyRouletteReset(): void {
   // Run once at midnight UTC
   cron.schedule('0 0 * * *', () => {
     pruneOldRouletteEntries().catch((err) =>
-      console.error('[DailyRoulette] Reset job error:', err)
+      logger.error('[DailyRoulette] Reset job error:', err)
     );
   });
 
-  console.warn('[DailyRoulette] Daily reset job scheduled (00:00 UTC).');
+  logger.warn('[DailyRoulette] Daily reset job scheduled (00:00 UTC).');
 }

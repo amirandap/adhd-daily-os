@@ -1,5 +1,6 @@
 import type { Response } from 'express';
 
+import { logger } from './utils/logger.js';
 /**
  * Catálogo CERRADO de códigos de error de la API.
  *
@@ -90,6 +91,6 @@ export function apiError(
 
 /** 500 genérico: loguea el error real y devuelve un mensaje neutro. */
 export function internalError(res: Response, context: string, err: unknown): Response {
-  console.error(`${context}:`, err);
+  logger.error(`${context}:`, err);
   return apiError(res, 500, ERROR_CODES.INTERNAL_ERROR, 'Ocurrió un error inesperado. Inténtalo de nuevo.');
 }
