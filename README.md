@@ -6,14 +6,14 @@ Una aplicación web moderna y gamificada diseñada específicamente para ayudar 
 [![Node.js](https://img.shields.io/badge/Node.js-20.19+-blue)](https://nodejs.org/)
 [![React](https://img.shields.io/badge/React-19-blue)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)](https://www.typescriptlang.org/)
-[![SQLite](https://img.shields.io/badge/SQLite-3-green)](https://www.sqlite.org/)
+[![MariaDB](https://img.shields.io/badge/MariaDB-MySQL-green)](https://mariadb.org/)
 
 ## ✨ Características Principales
 
 - **🎮 Gamificación Completa**: Sistema de puntos, logros y recompensas con economía balanceada
 - **🎯 Enfoque ADHD-Friendly**: Interfaz clara, paso a paso, sin distracciones cognitivas
 - **🌈 Tareas Siempre Disponibles**: Sin restricciones de tiempo, todas las tareas accesibles en cualquier momento
-- **🗄️ Persistencia Robusta**: Base de datos SQLite con API REST y sincronización cliente-servidor
+- **🗄️ Persistencia Robusta**: Base de datos MariaDB/MySQL con API REST y sincronización cliente-servidor
 - **⚡ Optimizaciones React Query**: Caché automático, deduplicación de requests y sincronización eficiente con el servidor
 - **📱 Responsive Design**: Optimizado para tablets y dispositivos móviles con touch targets grandes
 - **👨‍👩‍👧 Control Parental**: Panel separado para configuración y monitoreo con acceso protegido
@@ -151,13 +151,13 @@ cd ..
 
 ### Backend
 - **Node.js 20.19+** con Express.js y TypeScript
-- **SQLite** con better-sqlite3 para persistencia local
+- **MariaDB/MySQL** (`mysql2`) para persistencia
 - **API REST** con endpoints bien definidos
 - **Prepared statements** para prevenir SQL injection
 - **Winston** para logging estructurado
 
 ### Base de Datos
-- **SQLite 3** con schema optimizado
+- **MariaDB/MySQL** con schema optimizado
 - **Migraciones** para evolución del schema
 - **Índices** para performance de queries
 - **Transacciones** para integridad de datos
@@ -254,11 +254,11 @@ chichirutinas/
 ├── backend/                 # API Backend
 │   ├── src/
 │   │   ├── server.ts        # Servidor Express
-│   │   ├── database/        # Configuración SQLite
+│   │   ├── database/        # Configuración MySQL
 │   │   ├── routes/          # Endpoints API
 │   │   ├── models/          # Lógica de datos
 │   │   └── scripts/         # Utilidades
-│   └── data/                # Base de datos SQLite
+│   └── data/                # (obsoleto) datos locales
 ├── docs/                    # Documentación completa
 │   ├── README.md           # Índice de documentación
 │   ├── arquitectura/       # Docs de arquitectura
@@ -277,9 +277,9 @@ chichirutinas/
 | **Run API Server** | Solo servidor backend | Testing API |
 | **Run Frontend Dev Server** | Solo servidor frontend | UI Development |
 | **Build Backend** | Compilar TypeScript | Antes de deploy |
-| **Init Database** | Inicializar/poblar SQLite | Setup inicial |
+| **Init Database** | Inicializar/poblar la base de datos | Setup inicial |
 | **Migrate Database Schema** | Ejecutar migraciones | Actualización schema |
-| **Rebuild Native Modules** | Reconstruir better-sqlite3 | Fix compatibilidad |
+| **Rebuild Native Modules** | Reconstruir módulos nativos | Fix compatibilidad |
 
 ## � Verificación de Setup
 
@@ -312,7 +312,7 @@ Las contribuciones son bienvenidas. Consulta la **[Guía de Desarrollo](./docs/g
 ## 📊 Estado del Proyecto
 
 - ✅ **Versión Actual**: MVP funcional con gamificación completa
-- ✅ **Arquitectura**: Cliente-servidor con SQLite
+- ✅ **Arquitectura**: Cliente-servidor con MariaDB/MySQL
 - ✅ **Características**: Tareas, recompensas, timeline, panel parental
 - ✅ **Performance**: <50ms API responses, <2s load time
 - ✅ **Testing**: Unit + Integration tests (>80% coverage)

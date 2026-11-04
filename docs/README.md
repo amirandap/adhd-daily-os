@@ -83,7 +83,7 @@ Bienvenido a la documentación completa de **ChichiRutinas**, una aplicación we
 ## 📋 Estado del Proyecto
 
 - ✅ **Versión Actual**: MVP funcional con gamificación completa
-- ✅ **Arquitectura**: Cliente-servidor con SQLite
+- ✅ **Arquitectura**: Cliente-servidor con MariaDB/MySQL
 - ✅ **Características**: Tareas, recompensas, timeline, panel parental
 - ✅ **Optimizaciones**: 3/9 completadas (33%) - Reducers eliminados, código limpio
 - 🚧 **Próximas**: Tests automatizados, autenticación multi-usuario, optimizaciones DRY
