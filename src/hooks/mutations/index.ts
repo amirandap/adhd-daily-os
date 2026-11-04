@@ -20,6 +20,7 @@ export {
   useRedeemReward, 
   useCanRedeemReward,
   useCreateReward,
+  useCreateRewardCategory,
   useUpdateReward,
   useDeleteReward,
 } from './useRewardMutations';

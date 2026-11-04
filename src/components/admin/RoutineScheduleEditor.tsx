@@ -6,6 +6,7 @@ import { ApiError } from '../../core/services/api.service';
 import { useICSCalendar } from '../../hooks/useICSCalendar';
 import { useRewardCategories, useIncentiveCategories, useTasks } from '../../hooks/reactQuery';
 import { useRoutine, useSaveRoutine } from '../../hooks/queries/useRoutine';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { downloadRoutineIcs } from '../../services/routineSchedule';
 import type { RoutineBlock, RoutineSchedule } from '../../types/routine';
 import type { ChichiCalendarEvent } from '../../types/icsCalendar';
@@ -72,6 +73,7 @@ function validate(schedule: RoutineSchedule, taskIds: Set<string>, categoryIds: 
 }
 
 function RoutineScheduleForm() {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const routine = useRoutine();
   const saveRoutine = useSaveRoutine();
   const { data: tasks = [], isLoading: loadingTasks, isError: tasksFailed } = useTasks();
@@ -192,7 +194,15 @@ function RoutineScheduleForm() {
   }
 
   async function reload() {
-    if (dirty && !window.confirm('Hay cambios sin guardar. ¿Descartarlos y cargar el horario guardado?')) return;
+    if (dirty) {
+      const ok = await confirm({
+        title: '¿Descartar los cambios?',
+        message: 'Hay cambios sin guardar. Se perderán y se cargará el horario guardado.',
+        confirmLabel: 'Sí, descartar cambios',
+        destructive: true,
+      });
+      if (!ok) return;
+    }
     setSaveError(null);
     const result = await routine.refetch();
     if (result.error) { setSaveError(errorMessage(result.error)); return; }
@@ -228,6 +238,7 @@ function RoutineScheduleForm() {
   const busy = saveRoutine.isPending;
   return (
     <div className="mx-auto max-w-4xl space-y-6">
+      {confirmDialog}
       <div className="rounded-2xl border border-indigo-100 bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

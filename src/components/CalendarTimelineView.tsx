@@ -14,6 +14,9 @@ import type { ChichiCalendarEvent } from '../types/icsCalendar';
 import type { FC } from 'react';
 import './TimelineView.css';
 import { Logger } from '../utils/logger';
+import { Celebration } from './Celebration';
+import { SoundService } from '../services';
+import { getTaskCompletionPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
 import { formatTime12h } from '../utils/timeHelpers';
 
 // Componente de curva SVG punteada
@@ -225,6 +228,7 @@ export const CalendarTimelineView: FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showConfig, setShowConfig] = useState(false);
+  const [celebrationPhrase, setCelebrationPhrase] = useState<MotivationalPhrase | null>(null);
 
   // Refs para auto-scroll
   const eventRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
@@ -305,7 +309,8 @@ export const CalendarTimelineView: FC = () => {
       e.id === eventId ? { ...e, isCompleted: true } : e
     ));
 
-    // TODO: Agregar sonido de celebración y animación
+    SoundService.playTaskComplete();
+    setCelebrationPhrase(getTaskCompletionPhrase());
     Logger.debug(`¡Actividad "${event.name}" completada! +${event.coins || 0} monedas`);
   };
 
@@ -518,6 +523,12 @@ export const CalendarTimelineView: FC = () => {
       <CalendarConfig
         isOpen={showConfig}
         onClose={() => setShowConfig(false)}
+      />
+
+      <Celebration
+        isVisible={celebrationPhrase !== null}
+        onComplete={() => setCelebrationPhrase(null)}
+        customPhrase={celebrationPhrase ?? undefined}
       />
     </div>
   );

@@ -8,6 +8,7 @@ import {
 } from '../../core/services/api.service';
 import { AvatarUploadModal } from '../profile-switcher';
 import { Logger } from '../../utils/logger';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { formatClock12h } from '../../utils/timeHelpers';
 
 const PIN_LENGTH = 4;
@@ -18,6 +19,7 @@ const PIN_LENGTH = 4;
  * god file) so this feature stays cohesive and testable on its own.
  */
 export function AccessTab() {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [children, setChildren] = useState<ManagedChild[]>([]);
   const [sessions, setSessions] = useState<ChildSession[]>([]);
   const [loading, setLoading] = useState(true);
@@ -91,7 +93,13 @@ export function AccessTab() {
   };
 
   const revokeAll = async () => {
-    if (!confirm('¿Cerrar TODAS las sesiones activas? Los niños tendrán que volver a entrar con su PIN.')) return;
+    const ok = await confirm({
+      title: '¿Cerrar todas las sesiones?',
+      message: 'Los niños tendrán que volver a entrar con su PIN.',
+      confirmLabel: 'Sí, cerrar todas las sesiones',
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await AuthManageRepository.revokeAllSessions();
       setSessions([]);
@@ -124,6 +132,7 @@ export function AccessTab() {
 
   return (
     <div className="space-y-8">
+      {confirmDialog}
       {/* ─── PIN per child ─────────────────────────────────────────── */}
       <section>
         <h3 className="text-lg font-bold text-gray-800 mb-1">🔑 PIN de acceso</h3>

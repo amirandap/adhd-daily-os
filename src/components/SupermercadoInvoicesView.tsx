@@ -26,6 +26,8 @@ import { InvoicePdfPanel } from './supermercado/InvoicePdfPanel';
 import { InvoiceItemsPanel } from './supermercado/InvoiceItemsPanel';
 import { InvoiceDeleteModal } from './supermercado/InvoiceDeleteModal';
 import { InvoiceDatalists } from './supermercado/InvoiceDatalists';
+import { Logger } from '../utils/logger';
+import { mutationErrorToast } from '../services/mutationErrorToast.service';
 
 // ─── Main component ──────────────────────────────────────────────────────────
 
@@ -49,7 +51,8 @@ export function SupermercadoInvoicesView() {
       const data = await apiFetch<Invoice[]>('/');
       setInvoices(data);
     } catch (e: unknown) {
-      console.error('Error loading invoices:', e);
+      Logger.error('Error loading invoices', e);
+      mutationErrorToast.notify('No se pudieron cargar las facturas. Revisa la conexión e inténtalo de nuevo.');
     } finally {
       setLoadingList(false);
     }

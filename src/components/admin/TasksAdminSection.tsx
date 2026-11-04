@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { Logger } from '../../utils/logger';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import CreateTaskModal from '../CreateTaskModal';
 import { useTasks, useTaskCategories } from '../../hooks/reactQuery';
 import { useCreateTask, useUpdateTask, useUpdateTaskCategory, useDeleteTask } from '../../hooks/reactQuery';
@@ -46,6 +47,7 @@ interface TasksAdminSectionProps {
 }
 
 export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps = {}) {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const { data: tasks = [] } = useTasks();
   const { data: taskCategories = [] } = useTaskCategories();
 
@@ -112,7 +114,14 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
   };
 
   const deleteTask = async (taskId: string) => {
-    if (!confirm('¿Eliminar esta tarea permanentemente?')) return;
+    const name = tasks.find(t => String(t.id) === String(taskId))?.name;
+    const ok = await confirm({
+      title: name ? `¿Eliminar "${name}"?` : '¿Eliminar esta tarea?',
+      message: 'Se elimina de las rutinas de forma permanente. No se puede deshacer.',
+      confirmLabel: 'Sí, eliminar tarea',
+      destructive: true,
+    });
+    if (!ok) return;
 
     try {
       await deleteTaskMutation.mutateAsync(taskId);
@@ -164,6 +173,7 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="flex justify-between items-center mb-4">
         <div className="inline-flex rounded-lg border border-gray-300 overflow-hidden" role="group" aria-label="Vista de tareas">
           {(['list', 'agenda', 'simple'] as const).map(mode => (

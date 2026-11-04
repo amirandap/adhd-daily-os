@@ -11,6 +11,8 @@ import type { IScannerControls } from '@zxing/browser';
 import { NotFoundException } from '@zxing/library';
 import { ArrowLeft, Camera, RefreshCw, Package, Link2, Check, X, Search } from 'lucide-react';
 import { environment } from '../core/config/environment';
+import { Logger } from '../utils/logger';
+import { mutationErrorToast } from '../services/mutationErrorToast.service';
 
 // ─── Types ───────────────────────────────────────────────────
 interface ScanResult {
@@ -76,8 +78,10 @@ export function SupermercadoScanView() {
         `/variants?barcode=${encodeURIComponent(code)}`
       );
       setMatchedProduct(variants.length > 0 ? variants[0] : 'not-found');
-    } catch {
-      setMatchedProduct('not-found');
+    } catch (error) {
+      Logger.error('Barcode lookup failed', error);
+      mutationErrorToast.notify('No se pudo buscar el código de barras. Revisa la conexión e inténtalo de nuevo.');
+      setMatchedProduct(null);
     } finally {
       setLookupLoading(false);
     }
@@ -93,8 +97,9 @@ export function SupermercadoScanView() {
     try {
       const data = await apiFetch('/products?includeInactive=true');
       setAllProducts(data);
-    } catch {
-      // ignore
+    } catch (error) {
+      Logger.error('Failed to load products for picker', error);
+      mutationErrorToast.notify('No se pudo cargar la lista de productos. Cierra y vuelve a abrir el selector.');
     } finally {
       setPickerLoading(false);
     }
@@ -120,7 +125,8 @@ export function SupermercadoScanView() {
       // Actualizar cache local
       setAllProducts(prev => prev.map(p => p.id === saved.id ? saved : p));
     } catch (e) {
-      console.error(e);
+      Logger.error('Failed to associate barcode', e);
+      mutationErrorToast.notify('No se pudo asociar el código al producto. Inténtalo de nuevo.');
     } finally {
       setAssociating(false);
     }

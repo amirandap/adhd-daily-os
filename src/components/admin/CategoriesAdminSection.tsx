@@ -5,7 +5,7 @@ import { IconDisplay } from '../IconDisplay';
 import { ApiService } from '../../core/services/api.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../config/queryClient';
-import { useRewards, useRewardCategories } from '../../hooks/reactQuery';
+import { useRewards, useRewardCategories, useCreateRewardCategory } from '../../hooks/reactQuery';
 import { IncentiveCategoriesSection } from './IncentiveCategoriesSection';
 import { CategoryRenameForm } from './CategoryRenameForm';
 import { useRoutine } from '../../hooks/queries/useRoutine';
@@ -24,6 +24,7 @@ export function CategoriesAdminSection() {
   const { data: categories = [] } = useRewardCategories();
   const queryClient = useQueryClient();
   const { data: routine } = useRoutine();
+  const createCategoryMutation = useCreateRewardCategory();
   // Confirmación y errores dentro de la propia tarjeta (el confirm() del navegador se puede bloquear y el error arriba de la lista no se ve)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -79,8 +80,7 @@ export function CategoriesAdminSection() {
   };
 
   const handleCreateCategory = async (category: NewCategory) => {
-    await ApiService.RewardCategories.create(category);
-    // TODO: Add useCreateRewardCategory mutation when needed
+    await createCategoryMutation.mutateAsync(category);
   };
 
   return (
