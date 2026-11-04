@@ -196,7 +196,7 @@ export function ActivityHistoryPanel() {
                               ? 'bg-red-100 text-red-600'
                               : 'bg-green-100 text-green-700'
                         }`}>
-                          {isReward ? '🎁 Redeem' : item.action === 'uncomplete' ? '↩️ Des-tarea' : '✅ Tarea'}
+                          {item.action === 'undo_redeem' ? '↩️ Compra deshecha' : isReward ? '🎁 Redeem' : item.action === 'uncomplete' ? '↩️ Des-tarea' : '✅ Tarea'}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-gray-800">{name}</td>

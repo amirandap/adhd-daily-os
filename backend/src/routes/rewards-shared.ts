@@ -12,6 +12,16 @@ import { logger } from '../utils/logger.js';
 export const redeemCooldownMap = new Map<string, number>();
 export const COOLDOWN_MS = 5 * 60 * 1000;
 
+/**
+ * Ventana de gracia (segundos) tras un canje durante la cual la niña puede
+ * deshacerlo ella misma (heurística H3: control y libertad). El servidor es la
+ * autoridad: el cliente solo muestra la cuenta regresiva con este valor.
+ */
+export const UNDO_WINDOW_SECONDS = 30;
+
+/** Valor de `activity_log.action` para la fila de auditoría de un canje deshecho. */
+export const UNDO_AUDIT_ACTION = 'undo_redeem';
+
 // Per-child mutex: serializes redeems of the SAME child (even across different
 // rewards) so the balance-check + debit-insert pair below behaves atomically.
 // Each entry is a promise chain — callers queue their task after whatever is

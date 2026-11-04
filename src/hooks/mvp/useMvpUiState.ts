@@ -1,6 +1,7 @@
 import { useReducer } from 'react';
 import type { Reward } from '../../models/interfaces';
 import type { MotivationalPhrase } from '../../utils/motivationalPhrases';
+import type { ActiveUndo } from '../../utils/purchaseUndo';
 
 // Local UI state consolidated via reducer
 export type UIState = {
@@ -21,7 +22,7 @@ export type UIState = {
   showConfirmationKid: boolean;
   pendingRewardKid: Reward | null;
   showToast: boolean;
-  toastData: { name: string; emoji: string } | null;
+  toastData: { name: string; emoji: string; undo?: ActiveUndo | null } | null;
 };
 
 type UIAction = {
@@ -105,7 +106,7 @@ export function useMvpUiState() {
   const setShowConfirmationKid = (v: boolean) => dispatchUI({ type: 'SET', key: 'showConfirmationKid', value: v });
   const setPendingRewardKid = (v: Reward | null) => dispatchUI({ type: 'SET', key: 'pendingRewardKid', value: v });
   const setShowToast = (v: boolean) => dispatchUI({ type: 'SET', key: 'showToast', value: v });
-  const setToastData = (v: { name: string; emoji: string } | null) => dispatchUI({ type: 'SET', key: 'toastData', value: v });
+  const setToastData = (v: { name: string; emoji: string; undo?: ActiveUndo | null } | null) => dispatchUI({ type: 'SET', key: 'toastData', value: v });
 
   return {
     // values

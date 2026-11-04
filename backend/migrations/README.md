@@ -7,9 +7,12 @@ en el orden de abajo, y conviene hacer backup antes (`npm run mysql:backup`).
 
 ## Orden
 
-1. **Numeradas `001`–`016`**: aplicar en orden numérico. Cada archivo indica en su cabecera "Run AFTER: ...".
+1. **Numeradas `001`–`017`**: aplicar en orden numérico. Cada archivo indica en su cabecera "Run AFTER: ...".
    - Los números `008` (`consistency_model`, `user_avatar_url`) y `012` (`routine_schedule`, `task_time_slot`) están
      repetidos; son independientes entre sí, el orden entre los duplicados no importa.
+   - `017_activity_log_undo_redeem.sql` agrega `'undo_redeem'` al ENUM `activity_log.action` (feature "Deshacer
+     compra"). Aplicarla ANTES de desplegar el backend con `POST /api/rewards/redemptions/:id/undo`; sin ella el
+     deshacer falla (500 en modo estricto) o guarda `action=''` (no estricto). El canje normal no depende de ella.
    - `002_better_auth.sql` debe correr antes de `backend/scripts/seed-better-auth.mjs`.
 2. **Sin número** (feature por feature, de antes de la numeración): son en su mayoría `CREATE TABLE IF NOT EXISTS` /
    `ADD COLUMN`, y se aplicaron en producción en su momento. No hay orden formal; en una base nueva el orden

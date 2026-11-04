@@ -3,10 +3,11 @@ import { SoundService } from '../../services';
 import { ApiError } from '../../core/services/api.service';
 import type { Reward } from '../../models/interfaces';
 import type { MvpUiState } from './useMvpUiState';
+import type { RedeemOutcome } from '../../context/RewardContext';
 
 interface UsePurchaseFlowParams {
   ui: MvpUiState;
-  redeemRewardAction: (rewardId: string) => Promise<boolean>;
+  redeemRewardAction: (rewardId: string) => Promise<RedeemOutcome>;
 }
 
 const COOLDOWN_MESSAGE = '⏳ Debes esperar 5 minutos antes de volver a canjear este premio.';
@@ -208,6 +209,7 @@ export function usePurchaseFlow({ ui, redeemRewardAction }: UsePurchaseFlowParam
         ui.setToastData({
           name: ui.pendingRewardKid.name,
           emoji: ui.pendingRewardKid.emoji || '🎁', // Con fallback
+          undo: updatedStats.undo,
         });
         ui.setShowToast(true);
 
