@@ -247,13 +247,13 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
       return `bg-gradient-to-br from-gray-100 to-gray-200 border-gray-400 border-4 opacity-80`; // Completado: gris/plateado con borde grueso
     }
     if (isPostWindow && !override.isOverridden) {
-      return `bg-slate-50 border-slate-300 border-2 opacity-60`; // Fuera de ventana: gris suave
+      return `bg-slate-50 border-slate-300 border-2 opacity-75`; // Fuera de ventana: gris suave
     }
     if (isOverdue) {
       return `bg-red-50 border-red-400 border-2 animate-pulse`; // Vencido: rojo pulsante
     }
     if (!isAvailable || (!isInTimeWindow && !override.isOverridden)) {
-      return `bg-gray-50 border-gray-300 opacity-50`; // No disponible: gris
+      return `bg-gray-50 border-gray-300 opacity-75`; // No disponible: gris
     }
     if (isRouletteActive) {
       // Bonus de la ruleta: borde dorado pulsante para destacar la misión del día

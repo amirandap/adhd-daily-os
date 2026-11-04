@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ApiClient, RewardRepository } from '../../core/services/api.service';
 import { formatClock12h } from '../../utils/timeHelpers';
+import { Logger } from '../../utils/logger';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 
 // ─── Activity History Panel ───────────────────────────────────────────────────
 
@@ -25,6 +27,7 @@ interface HistoryResponse {
 }
 
 export function ActivityHistoryPanel() {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [filter, setFilter] = useState<'all' | 'reward' | 'task'>('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -49,7 +52,10 @@ export function ActivityHistoryPanel() {
 
     return ApiClient.get<HistoryResponse>(`/api/timeline/activity?${params}`)
       .then(d => setData(d))
-      .catch(() => setError('No se pudo cargar el historial'))
+      .catch((err) => {
+        Logger.error('Failed to load activity history', err);
+        setError('No se pudo cargar el historial. Revisa la conexión e inténtalo de nuevo.');
+      })
       .finally(() => setLoading(false));
   }, [filter, from, to, page]);
 
@@ -58,16 +64,21 @@ export function ActivityHistoryPanel() {
   }, [fetchHistory]);
 
   const handleUnclaim = async (item: HistoryItem) => {
-    if (!window.confirm(`¿Devolver "${item.rewardName}"? Se reembolsan ${Math.abs(item.coinsChange)} monedas.`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: `¿Devolver "${item.rewardName}"?`,
+      message: `Se reembolsan ${Math.abs(item.coinsChange)} monedas a Chichi y la recompensa se marca como devuelta.`,
+      confirmLabel: 'Sí, devolver y reembolsar',
+      destructive: true,
+    });
+    if (!ok) return;
     setUnclaimError(null);
     setUnclaimingId(item.id);
     try {
       await RewardRepository.unclaim(item.id);
       await fetchHistory();
-    } catch {
-      setUnclaimError(`No se pudo devolver "${item.rewardName}".`);
+    } catch (error) {
+      Logger.error('Failed to unclaim reward', error);
+      setUnclaimError(`No se pudo devolver "${item.rewardName}". Revisa la conexión e inténtalo de nuevo.`);
     } finally {
       setUnclaimingId(null);
     }
@@ -83,6 +94,7 @@ export function ActivityHistoryPanel() {
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       {/* Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold text-gray-800">📜 Historial de Actividad</h2>

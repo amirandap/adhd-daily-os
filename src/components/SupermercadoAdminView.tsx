@@ -8,6 +8,8 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, BellOff, Bell, RefreshCw, Clock, ShoppingCart, Package, CheckCircle, AlarmClock } from 'lucide-react';
 import { environment } from '../core/config/environment';
+import { Logger } from '../utils/logger';
+import { mutationErrorToast } from '../services/mutationErrorToast.service';
 
 // ─── Types ──────────────────────────────────────────────────
 type CycleStatus = 'DRAFT' | 'PENDING_ORDER' | 'ORDERED' | 'RECEIVING' | 'CLOSED';
@@ -251,7 +253,8 @@ function CycleCard({ cycle, onSnooze, onUnsnooze: _onUnsnooze, onUpdate }: Cycle
       });
       onUpdate(updated);
     } catch (e) {
-      console.error(e);
+      Logger.error('Failed to unsnooze', e);
+      mutationErrorToast.notify('No se pudo reactivar el producto. Inténtalo de nuevo.');
     } finally {
       setUnsnoozing(false);
     }
