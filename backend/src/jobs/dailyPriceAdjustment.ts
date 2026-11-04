@@ -24,6 +24,7 @@ import {
   type PricingResult,
 } from '../services/dynamicPricing.js';
 
+import { logger } from '../utils/logger.js';
 // ─────────────────────────────────────────────────────────────
 // Types
 // ─────────────────────────────────────────────────────────────
@@ -469,7 +470,7 @@ export async function runDailyAdjustmentForChild(
   try {
     const pruned = await pruneTaskPriceHistory(configRow.child_id);
     if (pruned > 0) {
-      console.log(
+      logger.info(
         `[DynamicPricing] child ${configRow.child_id}: purgadas ${pruned} filas de task_price_history ` +
         `con más de ${TASK_PRICE_HISTORY_RETENTION_DAYS} días`
       );
@@ -484,7 +485,7 @@ export async function runDailyAdjustmentForChild(
   try {
     const pruned = await pruneRewardPriceHistory(configRow.child_id);
     if (pruned > 0) {
-      console.log(
+      logger.info(
         `[DynamicPricing] child ${configRow.child_id}: purgadas ${pruned} filas de reward_price_history ` +
         `con más de ${REWARD_PRICE_HISTORY_RETENTION_DAYS} días`
       );
@@ -508,7 +509,7 @@ export async function runDailyAdjustmentForAllChildren(): Promise<void> {
   for (const cfg of configs) {
     try {
       const { processed, changed } = await runDailyAdjustmentForChild(cfg);
-      console.log(
+      logger.info(
         `[DynamicPricing] child ${cfg.child_id}: ${changed}/${processed} elementos ajustados (tareas + rewards)`
       );
     } catch (err) {
@@ -578,7 +579,7 @@ export async function startDynamicPricingScheduler(): Promise<void> {
       { timezone: 'America/Santo_Domingo' }
     );
     scheduledTasks.set(-1, job);
-    console.log(
+    logger.info(
       `[DynamicPricing] Cron registrado (default 0 0 * * * America/Santo_Domingo). ` +
       `Pesos: w1=${DEFAULT_CONFIG.weightCompletion} w2=${DEFAULT_CONFIG.weightDifficulty}`
     );
@@ -598,7 +599,7 @@ export async function startDynamicPricingScheduler(): Promise<void> {
       () => {
         runDailyAdjustmentForChild(cfg)
           .then(({ processed, changed }) => {
-            console.log(
+            logger.info(
               `[DynamicPricing] child ${cfg.child_id}: ${changed}/${processed} elementos ajustados (tareas + rewards)`
             );
           })
@@ -610,7 +611,7 @@ export async function startDynamicPricingScheduler(): Promise<void> {
     );
 
     scheduledTasks.set(cfg.child_id, job);
-    console.log(
+    logger.info(
       `[DynamicPricing] child ${cfg.child_id}: cron "${cfg.cron_expression}" (${cfg.cron_timezone})`
     );
   }

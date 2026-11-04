@@ -5,10 +5,16 @@
  * OPTIMIZACIONES: Cache (60s) | Connection Pool | Batch Operations
  */
 import mysql from 'mysql2/promise';
+import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { cache, getCacheKey, invalidateTableCache } from '../utils/cache.js';
 import { debounceAsync } from '../utils/debounce.js';
+import { logger } from '../utils/logger.js';
+
+/** Parámetro posicional válido para un prepared statement de mysql2. */
+export type SqlParam = string | number | boolean | null;
 
 // Base field set type for MySQL records
+// `any` deliberado: FieldSet es la base de tipos de todas las tablas; con `unknown` cada acceso a campos exigiría narrowing.
 export type FieldSet = Record<string, any>;
 
 // =====================================================
@@ -54,7 +60,7 @@ if (process.env.NODE_ENV !== 'test') {
   (async () => {
     try {
       const connection = await pool.getConnection();
-      console.log('✅ MySQL connection pool established with UTF-8 support');
+      logger.info('✅ MySQL connection pool established with UTF-8 support');
       connection.release();
     } catch (error) {
       console.error('❌ MySQL connection failed:', error);
@@ -91,6 +97,10 @@ const MULTI_TENANT_TABLES = [
   TABLES.PUNISHMENTS,
   TABLES.REGISTRO_INCIDENTES
 ] as const;
+
+function isMultiTenantTable(tableName: string): boolean {
+  return (MULTI_TENANT_TABLES as readonly string[]).includes(tableName);
+}
 
 // =====================================================
 // TIPOS COMPATIBLE WITH DATABASE INTERFACE
@@ -219,7 +229,7 @@ function convertFormulaToWhere(
   tableName?: string,
   childId?: number
 ): string {
-  const isMultiTenant = !!tableName && MULTI_TENANT_TABLES.includes(tableName as any);
+  const isMultiTenant = !!tableName && isMultiTenantTable(tableName);
 
   if (!formula) {
     // Si no hay formula pero la tabla es multi-tenant, agregar child_id
@@ -261,7 +271,7 @@ function convertFormulaToWhere(
 /**
  * Convierte una fila de MySQL a database format
  */
-function rowToDatabaseRecord<T extends FieldSet>(row: any): DatabaseRecord<T> {
+function rowToDatabaseRecord<T extends FieldSet>(row: RowDataPacket): DatabaseRecord<T> {
   const { id, created_at, ...fields } = row;
   
   return {
@@ -269,7 +279,7 @@ function rowToDatabaseRecord<T extends FieldSet>(row: any): DatabaseRecord<T> {
     fields: {
       ...fields,
       created_at: created_at ? new Date(created_at).toISOString() : undefined
-    } as T,
+    } as unknown as T,
     createdTime: created_at ? new Date(created_at).toISOString() : undefined
   };
 }
@@ -336,7 +346,7 @@ export async function getAllRecords<T extends FieldSet>(
   try {
     const safeTableName = escapeTableName(tableName);
     let query = `SELECT * FROM ${safeTableName}`;
-    const params: any[] = [];
+    const params: SqlParam[] = [];
 
     // Convertir filterByFormula a WHERE (con child_id inyectado)
     const whereClause = convertFormulaToWhere(
@@ -363,10 +373,10 @@ export async function getAllRecords<T extends FieldSet>(
       params.push(options.maxRecords);
     }
 
-    const [rows] = await connection.execute(query, params);
+    const [rows] = await connection.execute<RowDataPacket[]>(query, params);
     
     // Convertir a database format
-    const records: Records<T> = (rows as any[]).map(row => rowToDatabaseRecord<T>(row));
+    const records: Records<T> = rows.map(row => rowToDatabaseRecord<T>(row));
 
     if (useCache) {
       cache.set(cacheKey, records);
@@ -420,11 +430,11 @@ export async function createRecord<T extends FieldSet>(
 
     // Inyectar child_id si la tabla es multi-tenant
     const fieldsToInsert = { ...fields };
-    if (MULTI_TENANT_TABLES.includes(tableName as any) && !('child_id' in fieldsToInsert)) {
+    if (isMultiTenantTable(tableName) && !('child_id' in fieldsToInsert)) {
       if (childId === undefined) {
         throw new Error(`childId is required for multi-tenant table "${tableName}"`);
       }
-      (fieldsToInsert as any).child_id = childId;
+      (fieldsToInsert as Record<string, unknown>).child_id = childId;
     }
     
     const columns = Object.keys(fieldsToInsert);
@@ -432,17 +442,17 @@ export async function createRecord<T extends FieldSet>(
     const placeholders = columns.map(() => '?').join(', ');
 
     const query = `INSERT INTO ${safeTableName} (${columns.join(', ')}) VALUES (${placeholders})`;
-    const [result] = await connection.execute(query, values);
+    const [result] = await connection.execute<ResultSetHeader>(query, values);
 
     invalidateTableCache(tableName);
 
     // Obtener el registro creado
-    const insertId = (result as any).insertId || fields['id' as keyof T];
-    const [rows] = await connection.execute(
+    const insertId = result.insertId || fields['id' as keyof T];
+    const [rows] = await connection.execute<RowDataPacket[]>(
       `SELECT * FROM ${safeTableName} WHERE id = ?`, 
       [insertId]
     );
-    const row = (rows as any[])[0];
+    const row = rows[0];
 
     return rowToDatabaseRecord<T>(row);
   } finally {
@@ -467,21 +477,21 @@ export async function updateRecord<T extends FieldSet>(
     const safeTableName = escapeTableName(tableName);
 
     // Verificar que el registro pertenece al child_id correcto (seguridad multi-tenant)
-    if (MULTI_TENANT_TABLES.includes(tableName as any)) {
+    if (isMultiTenantTable(tableName)) {
       if (childId === undefined) {
         throw new Error(`childId is required for multi-tenant table "${tableName}"`);
       }
-      const [checkRows] = await connection.execute(
+      const [checkRows] = await connection.execute<RowDataPacket[]>(
         `SELECT id FROM ${safeTableName} WHERE id = ? AND child_id = ?`,
         [recordId, childId]
       );
-      if ((checkRows as any[]).length === 0) {
+      if (checkRows.length === 0) {
         throw new Error(`Record ${recordId} not found for child_id ${childId} in ${tableName}`);
       }
     }
     
     // Filtrar campos que no se deben actualizar
-    const { id: _id, created_at: _created_at, child_id: _child_id, ...updateFields } = fields as any;
+    const { id: _id, created_at: _created_at, child_id: _child_id, ...updateFields } = fields as Record<string, unknown>;
     
     const updates = Object.keys(updateFields)
       .map(key => `${key} = ?`)
@@ -490,11 +500,11 @@ export async function updateRecord<T extends FieldSet>(
 
     if (Object.keys(updateFields).length === 0) {
       // No hay campos para actualizar, solo devolver el registro actual
-      const [rows] = await connection.execute(
+      const [rows] = await connection.execute<RowDataPacket[]>(
         `SELECT * FROM ${safeTableName} WHERE id = ?`,
         [recordId]
       );
-      return rowToDatabaseRecord<T>((rows as any[])[0]);
+      return rowToDatabaseRecord<T>(rows[0]);
     }
 
     await connection.execute(
@@ -505,11 +515,11 @@ export async function updateRecord<T extends FieldSet>(
     invalidateTableCache(tableName);
 
     // Obtener registro actualizado
-    const [rows] = await connection.execute(
+    const [rows] = await connection.execute<RowDataPacket[]>(
       `SELECT * FROM ${safeTableName} WHERE id = ?`,
       [recordId]
     );
-    const row = (rows as any[])[0];
+    const row = rows[0];
 
     return rowToDatabaseRecord<T>(row);
   } finally {
@@ -538,10 +548,10 @@ export async function deleteRecord(
 
     // Obtener antes de borrar
     let whereClause = 'WHERE id = ?';
-    const params: any[] = [recordId];
+    const params: SqlParam[] = [recordId];
 
     // Verificar child_id si es tabla multi-tenant (seguridad)
-    if (MULTI_TENANT_TABLES.includes(tableName as any)) {
+    if (isMultiTenantTable(tableName)) {
       if (childId === undefined) {
         throw new Error(`childId is required for multi-tenant table "${tableName}"`);
       }
@@ -549,11 +559,11 @@ export async function deleteRecord(
       params.push(childId);
     }
     
-    const [rows] = await connection.execute(
+    const [rows] = await connection.execute<RowDataPacket[]>(
       `SELECT * FROM ${safeTableName} ${whereClause}`,
       params
     );
-    const row = (rows as any[])[0];
+    const row = rows[0];
 
     if (!row) {
       throw new Error(`Record ${recordId} not found in ${tableName} for child_id ${childId}`);
@@ -656,7 +666,7 @@ export async function atomicIncrementFields(
       .join(', ');
 
     let sql: string;
-    let values: any[];
+    let values: SqlParam[];
 
     if (recordId !== null) {
       sql = `UPDATE ${safeTableName} SET ${setClauses} WHERE id = ?`;
@@ -685,7 +695,7 @@ export async function atomicIncrementFields(
 export async function sumField(
   tableName: string,
   field: string,
-  where: Record<string, any> = {}
+  where: Record<string, SqlParam> = {}
 ): Promise<number> {
   const connection = await pool.getConnection();
   try {
@@ -696,11 +706,11 @@ export async function sumField(
     const values = Object.values(where);
     const whereClause = conditions ? `WHERE ${conditions}` : '';
 
-    const [rows] = await connection.execute(
+    const [rows] = await connection.execute<RowDataPacket[]>(
       `SELECT COALESCE(SUM(${safeField}), 0) AS total FROM ${safeTableName} ${whereClause}`,
       values
     );
-    return Number((rows as any[])[0].total);
+    return Number(rows[0].total);
   } finally {
     connection.release();
   }

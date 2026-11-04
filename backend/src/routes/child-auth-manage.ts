@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import bcrypt from 'bcryptjs';
 import { pool } from '../services/database.js';
 import { validateBody, schemas } from '../middleware/validation.js';
@@ -16,15 +17,15 @@ const router = Router();
 // whether each already has a PIN set.
 router.get('/children', async (req: Request, res: Response) => {
   try {
-    const [rows] = await pool.execute(
+    const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT id, name, avatar_emoji, avatar_url, child_id, active,
               (pin_hash IS NOT NULL) AS has_pin
        FROM users
        WHERE role = 'child' AND organization_id = ?
        ORDER BY name ASC`,
       [req.organizationId]
-    ) as any[];
-    res.json((rows as any[]).map(r => ({
+    );
+    res.json(rows.map(r => ({
       id: r.id,
       name: r.name,
       avatarEmoji: r.avatar_emoji,
@@ -50,11 +51,11 @@ router.put('/children/:userId/pin', validateBody(schemas.changePin), async (req:
     const { pin } = req.body as { pin: string };
 
     // Confirm the target child belongs to the parent's org before touching it.
-    const [rows] = await pool.execute(
+    const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT id FROM users WHERE id = ? AND role = 'child' AND organization_id = ?`,
       [userId, req.organizationId]
-    ) as any[];
-    if ((rows as any[]).length === 0) {
+    );
+    if (rows.length === 0) {
       return res.status(404).json({ error: 'Niño no encontrado en tu familia' });
     }
 
@@ -65,15 +66,15 @@ router.put('/children/:userId/pin', validateBody(schemas.changePin), async (req:
     );
 
     // Changing the PIN invalidates every active session for that child.
-    const [result] = await pool.execute(
+    const [result] = await pool.execute<ResultSetHeader>(
       `UPDATE child_sessions SET revoked_at = NOW()
        WHERE user_id = ? AND revoked_at IS NULL`,
       [userId]
-    ) as any[];
+    );
 
     res.json({
       message: 'PIN actualizado',
-      revokedSessions: (result as any).affectedRows ?? 0,
+      revokedSessions: result.affectedRows ?? 0,
     });
   } catch (err) {
     console.error('Error changing child PIN:', err);
@@ -85,7 +86,7 @@ router.put('/children/:userId/pin', validateBody(schemas.changePin), async (req:
 // the parent's org, newest first.
 router.get('/sessions', async (req: Request, res: Response) => {
   try {
-    const [rows] = await pool.execute(
+    const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT s.id, s.user_id, u.name AS child_name, u.avatar_emoji,
               s.ip_address, s.user_agent, s.created_at, s.last_seen_at
        FROM child_sessions s
@@ -93,8 +94,8 @@ router.get('/sessions', async (req: Request, res: Response) => {
        WHERE s.organization_id = ? AND s.revoked_at IS NULL
        ORDER BY s.last_seen_at DESC`,
       [req.organizationId]
-    ) as any[];
-    res.json((rows as any[]).map(r => ({
+    );
+    res.json(rows.map(r => ({
       id: r.id,
       userId: r.user_id,
       childName: r.child_name,
@@ -115,12 +116,12 @@ router.get('/sessions', async (req: Request, res: Response) => {
 router.delete('/sessions/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const [result] = await pool.execute(
+    const [result] = await pool.execute<ResultSetHeader>(
       `UPDATE child_sessions SET revoked_at = NOW()
        WHERE id = ? AND organization_id = ? AND revoked_at IS NULL`,
       [id, req.organizationId]
-    ) as any[];
-    if (((result as any).affectedRows ?? 0) === 0) {
+    );
+    if ((result.affectedRows ?? 0) === 0) {
       return res.status(404).json({ error: 'Sesión no encontrada o ya revocada' });
     }
     res.json({ message: 'Sesión cerrada' });
@@ -134,14 +135,14 @@ router.delete('/sessions/:id', async (req: Request, res: Response) => {
 // parent's org (panic button).
 router.delete('/sessions', async (req: Request, res: Response) => {
   try {
-    const [result] = await pool.execute(
+    const [result] = await pool.execute<ResultSetHeader>(
       `UPDATE child_sessions SET revoked_at = NOW()
        WHERE organization_id = ? AND revoked_at IS NULL`,
       [req.organizationId]
-    ) as any[];
+    );
     res.json({
       message: 'Todas las sesiones cerradas',
-      revokedSessions: (result as any).affectedRows ?? 0,
+      revokedSessions: result.affectedRows ?? 0,
     });
   } catch (err) {
     console.error('Error revoking all child sessions:', err);

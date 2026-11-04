@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import type { RowDataPacket } from 'mysql2';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
@@ -28,11 +29,11 @@ router.get('/users', async (req: Request, res: Response) => {
     let organizationId: string;
 
     if (familySlug) {
-      const [orgRows] = await pool.execute(
+      const [orgRows] = await pool.execute<RowDataPacket[]>(
         `SELECT id FROM \`organization\` WHERE slug = ?`,
         [familySlug]
-      ) as any[];
-      const org = (orgRows as any[])[0];
+      );
+      const org = orgRows[0];
       if (!org) return res.status(404).json({ error: 'Familia no encontrada' });
       organizationId = org.id;
     } else if (DEFAULT_FAMILY_SLUG) {
@@ -40,24 +41,24 @@ router.get('/users', async (req: Request, res: Response) => {
       // marcador directo a /login no lleva slug, así que se resuelve el
       // configurado. Sigue siendo scoped a UNA organización: nunca devuelve
       // los usuarios de todas las familias.
-      const [orgRows] = await pool.execute(
+      const [orgRows] = await pool.execute<RowDataPacket[]>(
         `SELECT id FROM \`organization\` WHERE slug = ?`,
         [DEFAULT_FAMILY_SLUG]
-      ) as any[];
-      const org = (orgRows as any[])[0];
+      );
+      const org = orgRows[0];
       if (!org) return res.status(400).json({ error: 'familySlug es requerido' });
       organizationId = org.id;
     } else {
       // Sin slug ni default configurado: solo es seguro adivinar si existe
       // exactamente una familia en el despliegue.
-      const [orgRows] = await pool.execute(`SELECT id FROM \`organization\``) as any[];
-      if ((orgRows as any[]).length !== 1) {
+      const [orgRows] = await pool.execute<RowDataPacket[]>(`SELECT id FROM \`organization\``);
+      if (orgRows.length !== 1) {
         return res.status(400).json({ error: 'familySlug es requerido' });
       }
-      organizationId = (orgRows as any[])[0].id;
+      organizationId = orgRows[0].id;
     }
 
-    const [rows] = await pool.execute(
+    const [rows] = await pool.execute<RowDataPacket[]>(
       // avatar_url viene del profile-switcher; el filtro por organization_id
       // es el fix multi-tenant de cadedd9 y NO se toca: sin él, este endpoint
       // devuelve los hijos de TODAS las familias.
@@ -76,12 +77,12 @@ router.post('/login', validateBody(schemas.loginData), async (req: Request, res:
   try {
     const { userId, pin } = req.body;
 
-    const [rows] = await pool.execute(
+    const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT id, name, role, avatar_emoji, avatar_url, child_id, organization_id, pin_hash FROM users WHERE id = ? AND active = TRUE`,
       [userId]
-    ) as any[];
+    );
 
-    const user = (rows as any[])[0];
+    const user = rows[0];
     if (!user) return res.status(401).json({ error: 'Usuario no encontrado' });
 
     const pinMatch = await bcrypt.compare(String(pin), user.pin_hash);

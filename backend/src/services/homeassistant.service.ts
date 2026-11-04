@@ -10,6 +10,7 @@
 
 import { pool } from '../services/mysql.js';
 
+import { logger } from '../utils/logger.js';
 export interface HomeAssistantAction {
   type: 'increment_sensor' | 'call_service' | 'toggle_entity' | 'disable_automation_temporarily' | 'composite';
   entity_id: string;
@@ -263,7 +264,7 @@ export class HomeAssistantService {
       const currentValue = parseFloat(currentState.state) || 0;
       const newValue = currentValue + incrementValue;
 
-      console.log(`📊 Incrementando ${entityId}: ${currentValue} + ${incrementValue} = ${newValue}`);
+      logger.info(`📊 Incrementando ${entityId}: ${currentValue} + ${incrementValue} = ${newValue}`);
 
       // Actualizar el estado del sensor
       const updateResponse = await this.requestWithFallback(`/api/states/${entityId}`, {
@@ -282,7 +283,7 @@ export class HomeAssistantService {
         throw new Error(`Error actualizando sensor: ${updateResponse.statusText}`);
       }
 
-      console.log(`✅ Sensor ${entityId} actualizado a ${newValue}`);
+      logger.info(`✅ Sensor ${entityId} actualizado a ${newValue}`);
       return true;
     } catch (error) {
       console.error(`❌ Error incrementando sensor ${entityId}:`, error);
@@ -334,7 +335,7 @@ export class HomeAssistantService {
         throw new Error(`Error llamando servicio: ${response.statusText}`);
       }
 
-      console.log(`✅ Servicio ${service} ejecutado en ${entityId}`);
+      logger.info(`✅ Servicio ${service} ejecutado en ${entityId}`);
       return true;
     } catch (error) {
       console.error(`❌ Error llamando servicio ${service} en ${entityId}:`, error);
@@ -371,7 +372,7 @@ export class HomeAssistantService {
         this.callService('automation.turn_on', entityId)
           .then((ok) => {
             if (ok) {
-              console.log(`✅ Automatización ${entityId} reactivada tras ${minutes} min`);
+              logger.info(`✅ Automatización ${entityId} reactivada tras ${minutes} min`);
             } else {
               console.warn(`⚠️  No se pudo reactivar automatización ${entityId} tras ${minutes} min`);
             }
@@ -381,7 +382,7 @@ export class HomeAssistantService {
           });
       }, durationMs);
 
-      console.log(`⏱️ Automatización ${entityId} desactivada por ${minutes} min`);
+      logger.info(`⏱️ Automatización ${entityId} desactivada por ${minutes} min`);
       return true;
     } catch (error) {
       console.error(`❌ Error desactivando temporalmente automatización ${entityId}:`, error);

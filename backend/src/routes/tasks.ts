@@ -16,6 +16,7 @@ import { validateBody, validateParams, schemas } from '../middleware/validation.
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { getConsistencyOverview } from '../services/consistencyService.js';
 
+import { logger } from '../utils/logger.js';
 const router = Router();
 
 async function getTodayProgressMap(childId: number, taskId?: string): Promise<Map<string, boolean>> {
@@ -73,14 +74,14 @@ router.get('/consistency', asyncHandler(async (req: Request, res: Response) => {
 // GET /api/tasks - Get all tasks (OPTIMIZED: single query for progress)
 router.get('/', asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;
-  console.log('Fetching tasks from database...');
+  logger.info('Fetching tasks from database...');
 
   // 1. Fetch all tasks ordered by display_order (1 request)
   const records = await getAllRecords<Task>(TABLES.TASKS, {
     sort: [{ field: 'display_order', direction: 'asc' }],
     childId
   });
-  console.log('Raw records from database:', records.length);
+  logger.info('Raw records from database:', records.length);
 
   // 2. Resolve the last action in the child's local day in one query.
   const progressMap = await getTodayProgressMap(childId);
@@ -88,8 +89,8 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
   // 4. Map tasks without additional queries
   const tasks: Task[] = records.map(record => convertToTask(record, progressMap));
 
-  console.log('Mapped tasks:', tasks.length);
-  console.log('✅ Optimization: 2 requests instead of', records.length + 1);
+  logger.info('Mapped tasks:', tasks.length);
+  logger.info('✅ Optimization: 2 requests instead of', records.length + 1);
   res.json(tasks);
 }));
 
@@ -234,7 +235,7 @@ router.patch('/reorder', asyncHandler(async (req: Request, res: Response) => {
     return;
   }
 
-  console.log(`Updating display_order for ${tasks.length} tasks...`);
+  logger.info(`Updating display_order for ${tasks.length} tasks...`);
 
   // Actualizar cada tarea con su nuevo display_order
   const updatePromises = tasks.map(async (task: { id: string; displayOrder: number }) => {
@@ -256,7 +257,7 @@ router.patch('/reorder', asyncHandler(async (req: Request, res: Response) => {
 
   await Promise.all(updatePromises);
 
-  console.log('✅ Tasks reordered successfully');
+  logger.info('✅ Tasks reordered successfully');
   res.json({ message: 'Tasks reordered successfully' });
 }));
 
