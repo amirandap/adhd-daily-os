@@ -23,7 +23,9 @@ import { getRewardPrerequisiteStatus } from '../services/rewardPrerequisites.js'
 import { assertRoutineRewardAccess, isRoutineModeRequest, ROUTINE_MODE_HEADER, RoutineError } from '../services/routine.js';
 import { checkUnlockWindows, describeWindowBlock, parseUnlockWindows } from '../utils/rewardWindows.js';
 import { logger } from '../utils/logger.js';
-import { COOLDOWN_MS, redeemCooldownMap, runExclusiveForChild, convertToReward } from './rewards-shared.js';
+import { COOLDOWN_MS, UNDO_WINDOW_SECONDS, redeemCooldownMap, runExclusiveForChild, convertToReward } from './rewards-shared.js';
+import { revertPriceSpike } from '../services/redemptionRevert.js';
+import { registerUndoRoutes } from './rewards-undo.js';
 
 interface RewardLimitsRow extends RowDataPacket {
   daily_redeem_limit: number | null;
@@ -50,21 +52,13 @@ interface RedemptionRow extends RowDataPacket {
   timestamp: Date | string;
 }
 
-interface PriceHistoryRow extends RowDataPacket {
-  id: number;
-  old_cost: number | string;
-  new_cost: number | string;
-}
-
-interface CostRow extends RowDataPacket {
-  cost: number | string;
-}
-
 /**
  * Registra el canje de premios y su reversión (unclaim) en el router de rewards.
  * Se llama en el mismo punto donde estaban definidas para conservar el orden de matching.
  */
 export function registerRedemptionRoutes(router: Router): void {
+  registerUndoRoutes(router);
+
   // POST /api/rewards/:id/redeem - Redeem a reward
   router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async (req: Request, res: Response) => {
     try {
@@ -286,10 +280,11 @@ export function registerRedemptionRoutes(router: Router): void {
           createdAt: now
         });
 
-        await createRecord<ActivityLog>(TABLES.ACTIVITY_LOG, activityData, childId);
+        const created = await createRecord<ActivityLog>(TABLES.ACTIVITY_LOG, activityData, childId);
 
         return {
           committed: true as const,
+          redemptionId: Number(created.id),
           haActionExecuted,
           coinsRemaining: balanceAtCommit - cost
         };
@@ -308,7 +303,7 @@ export function registerRedemptionRoutes(router: Router): void {
         );
       }
 
-      const { haActionExecuted, coinsRemaining } = redeemOutcome;
+      const { haActionExecuted, coinsRemaining, redemptionId } = redeemOutcome;
 
       // ── Spike de precio ×1.5 por canje — APAGADO por defecto ────────────────
       //
@@ -368,9 +363,16 @@ export function registerRedemptionRoutes(router: Router): void {
       }
       // ─────────────────────────────────────────────────────────────────────────
 
+      // Los premios con acción de Home Assistant tienen efecto físico que no se
+      // puede deshacer: no se ofrece la opción (el endpoint también la rechaza).
+      const undo = Number.isFinite(redemptionId) && !rewardFields.ha_action
+        ? { redemptionId, windowSeconds: UNDO_WINDOW_SECONDS }
+        : null;
+
       res.json({
         coinsSpent: cost,
         coinsRemaining,
+        undo,
         tasksCompleted: stats.tasks_completed || 0,
         currentStreak: stats.current_streak || 0,
         homeAssistant: {
@@ -439,30 +441,9 @@ export function registerRedemptionRoutes(router: Router): void {
             throw new Error('La fila de canje desapareció antes de poder revertirla.');
           }
 
-          const [histRows] = await connection.execute<PriceHistoryRow[]>(
-            `SELECT id, old_cost, new_cost FROM reward_price_history
-              WHERE reward_id = ? AND child_id = ? AND reason = 'high_redemption'
-                AND created_at BETWEEN ? AND DATE_ADD(?, INTERVAL 10 SECOND)
-              ORDER BY created_at DESC LIMIT 1`,
-            [redemption.reward_id, childId, redemption.timestamp, redemption.timestamp]
+          priceReverted = await revertPriceSpike(
+            connection, childId, redemption.reward_id, redemption.timestamp
           );
-          const hist = histRows[0];
-
-          if (hist) {
-            const [curRows] = await connection.execute<CostRow[]>(
-              `SELECT cost FROM rewards WHERE id = ? AND child_id = ?`,
-              [redemption.reward_id, childId]
-            );
-            const currentCost = Number(curRows[0]?.cost);
-            if (currentCost === Number(hist.new_cost)) {
-              await connection.execute(
-                `UPDATE rewards SET cost = ?, price_trend = 'down', last_price_change = NOW() WHERE id = ? AND child_id = ?`,
-                [hist.old_cost, redemption.reward_id, childId]
-              );
-              await connection.execute(`DELETE FROM reward_price_history WHERE id = ?`, [hist.id]);
-              priceReverted = true;
-            }
-          }
 
           await connection.commit();
         } catch (txErr) {

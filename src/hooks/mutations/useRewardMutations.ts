@@ -117,6 +117,34 @@ export function useRedeemReward() {
 }
 
 /**
+ * Hook para deshacer una compra recién hecha (ventana de gracia).
+ * Sin optimistic update: el servidor decide (ventana, dueño, idempotencia) y
+ * el saldo se refresca al terminar.
+ */
+export function useUndoRedemption() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (redemptionId: number) => {
+      return await ApiService.Rewards.undoRedemption(redemptionId);
+    },
+
+    // El toast de compra muestra el error en su propio texto accesible.
+    meta: { silent: true },
+
+    onError: (err) => {
+      Logger.error('❌ Error al deshacer la compra:', err);
+    },
+
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
+      queryClient.invalidateQueries({ queryKey: queryKeys.rewards });
+      queryClient.invalidateQueries({ queryKey: queryKeys.timeline });
+    },
+  });
+}
+
+/**
  * Hook para verificar si una recompensa se puede redimir
  */
 export function useCanRedeemReward(rewardId: string): boolean {

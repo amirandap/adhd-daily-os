@@ -300,6 +300,8 @@ export interface ApiResponse<T> {
     /** Se cobraron las monedas pero la acción no se ejecutó: alguien debe activarla a mano. */
     requiresManualActivation: boolean;
   };
+  /** Oferta de deshacer la compra (null si el premio no se puede deshacer). */
+  undo?: { redemptionId: number; windowSeconds: number } | null;
   /** @deprecated Reemplazados por `homeAssistant`. */
   homeAssistantActionExecuted?: boolean;
   /** @deprecated Reemplazados por `homeAssistant`. */

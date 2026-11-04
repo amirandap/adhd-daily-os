@@ -17,7 +17,8 @@ export {
 
 // Reward Mutations
 export { 
-  useRedeemReward, 
+  useRedeemReward,
+  useUndoRedemption,
   useCanRedeemReward,
   useCreateReward,
   useCreateRewardCategory,

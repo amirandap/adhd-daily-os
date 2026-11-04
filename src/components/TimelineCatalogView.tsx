@@ -6,6 +6,7 @@ import { ArrowLeft } from 'lucide-react';
 import { RewardTile, type RewardTileState, type RewardTileTone, type TileItem } from './mvp/RewardTile';
 import { CoinToken, DoneBadge } from './CoinToken';
 import { PurchaseToast } from './PurchaseToast';
+import type { ActiveUndo } from '../utils/purchaseUndo';
 import { Celebration } from './Celebration';
 import { DifficultyFeedbackModal } from './DifficultyFeedbackModal';
 import { useRewardContext } from '../context';
@@ -78,7 +79,7 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<RowMessage | null>(null);
-  const [toastReward, setToastReward] = useState<{ name: string; emoji: string } | null>(null);
+  const [toastReward, setToastReward] = useState<{ name: string; emoji: string; undo?: ActiveUndo | null } | null>(null);
   const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
   const [blockedReward, setBlockedReward] = useState<{ rewardId: string; tasks: Array<{ taskId: string; taskName: string }> } | null>(null);
   const [celebration, setCelebration] = useState<MotivationalPhrase | null>(null);
@@ -191,10 +192,10 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
     setMessage(null);
     setBlockedReward(null);
     try {
-      const ok = await redeemReward(item.id);
-      if (ok) {
+      const outcome = await redeemReward(item.id);
+      if (outcome) {
         SoundService.playPurchase();
-        setToastReward({ name: item.tile.name, emoji: item.tile.emoji || '🎁' });
+        setToastReward({ name: item.tile.name, emoji: item.tile.emoji || '🎁', undo: outcome.undo });
         setMessage({ itemId: item.id, tone: 'ok', text: '¡Canjeado!' });
       }
     } catch (error) {

@@ -11,6 +11,14 @@ export interface PrerequisiteConfigRow {
   sortOrder: number;
 }
 
+export interface UndoRedemptionResult {
+  message: string;
+  rewardName: string;
+  coinsRefunded: number;
+  coinsRemaining: number;
+  priceReverted: boolean;
+}
+
 export const RewardRepository = {
   getPrerequisitesConfig: async (rewardId: string): Promise<PrerequisiteConfigRow[]> => {
     return ApiClient.get<PrerequisiteConfigRow[]>(`/api/rewards/${encodeURIComponent(rewardId)}/prerequisites/config`);
@@ -88,6 +96,17 @@ export const RewardRepository = {
   unclaim: async (activityLogId: number): Promise<ApiResponse<{ rewardName: string; coinsRefunded: number; priceReverted: boolean }>> => {
     return ApiClient.post<ApiResponse<{ rewardName: string; coinsRefunded: number; priceReverted: boolean }>, Record<string, never>>(
       `/api/rewards/redemptions/${activityLogId}/unclaim`,
+      {}
+    );
+  },
+
+  /**
+   * Deshace SU compra dentro de la ventana de gracia (la niña desde el toast).
+   * El servidor valida ventana, dueño y que no esté ya deshecha/devuelta.
+   */
+  undoRedemption: async (redemptionId: number): Promise<UndoRedemptionResult> => {
+    return ApiClient.post<UndoRedemptionResult, Record<string, never>>(
+      `/api/rewards/redemptions/${redemptionId}/undo`,
       {}
     );
   },

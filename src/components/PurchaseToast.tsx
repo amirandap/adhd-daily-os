@@ -1,14 +1,18 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useState, useRef, useId } from "react";
+import { useCallback, useEffect, useState, useRef, useId } from "react";
 import Confetti from "react-confetti";
 import { IconDisplay } from "./IconDisplay";
 import { confettiManager } from "../utils/confettiManager";
+import { UndoPurchaseBar } from "./UndoPurchaseBar";
+import type { ActiveUndo } from "../utils/purchaseUndo";
 
 interface PurchaseToastProps {
   isVisible: boolean;
   reward: {
     name: string;
     emoji: string;
+    /** Oferta de deshacer (ventana de gracia); el toast permanece hasta que termine. */
+    undo?: ActiveUndo | null;
   } | null;
   onComplete: () => void;
 }
@@ -20,6 +24,25 @@ export function PurchaseToast({
 }: PurchaseToastProps) {
   const [show, setShow] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
+  const [celebrationDone, setCelebrationDone] = useState(false);
+  const [undoDone, setUndoDone] = useState(false);
+  const undo = reward?.undo ?? null;
+  const handleUndoDone = useCallback(() => setUndoDone(true), []);
+
+  // Callback estable: un re-render del padre no debe reiniciar la celebración.
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
+  // El toast se cierra cuando terminó la celebración Y la ventana de deshacer.
+  useEffect(() => {
+    if (isVisible && celebrationDone && (undoDone || !undo)) {
+      onCompleteRef.current();
+      setCelebrationDone(false);
+      setUndoDone(false);
+    }
+  }, [isVisible, celebrationDone, undoDone, undo]);
   
   // ID único para esta instancia (estable en Strict Mode)
   const instanceId = useId();
@@ -59,7 +82,7 @@ export function PurchaseToast({
         setShow(false);
         setShowConfetti(false);
         setTimeout(() => {
-          onComplete();
+          setCelebrationDone(true);
           
           // Desregistrar después de completar
           if (isRegisteredRef.current) {
@@ -81,11 +104,19 @@ export function PurchaseToast({
         }
       };
     }
-  }, [isVisible, reward, onComplete, instanceId]);
+  }, [isVisible, reward, instanceId]);
 
   if (!reward) return null;
 
   return (
+    <>
+    {isVisible && undo && !undoDone && (
+      <UndoPurchaseBar
+        key={undo.redemptionId}
+        undo={undo}
+        onDone={handleUndoDone}
+      />
+    )}
     <AnimatePresence>
       {show && (
         <>
@@ -109,7 +140,7 @@ export function PurchaseToast({
             onClick={() => {
               setShow(false);
               setShowConfetti(false);
-              setTimeout(onComplete, 300);
+              setTimeout(() => setCelebrationDone(true), 300);
             }}
           >
             <motion.div
@@ -211,5 +242,6 @@ export function PurchaseToast({
         </>
       )}
     </AnimatePresence>
+    </>
   );
 }
