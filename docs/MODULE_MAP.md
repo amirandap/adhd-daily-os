@@ -15,6 +15,8 @@ primero estas carpetas:
 | `src/components/supermercado/` | Pantallas y modales del módulo supermercado (SupermercadoView, ProductsView, InvoicesView los importan). Tipos compartidos en `types.ts`. Hooks: `useInvoiceEditing`. |
 | `backend/src/routes/supermercado.ts` + `supermercado-variants.ts` | Router de supermercado; variants en su propio router (mismo prefijo). Helpers de negocio en `backend/src/services/supermercado.service.ts`. |
 | `backend/src/routes/supermercado-invoices.ts` | Rutas delgadas; la lógica (parsing de secciones, `findOrCreateVariant`, transacción de `/import`) está en `backend/src/services/supermercado-invoices.service.ts`. |
+| `src/core/services/api.service.ts` | Fachada: re-exporta `src/core/services/api/` (`client.ts` ApiClient/ApiError, `tasks|rewards|catalog|game|auth.repository.ts`) y define `ApiService`. Los imports existentes no cambian. |
+| `src/components/IncidentReportForm.tsx` | Formulario; tipos/constantes en `components/incident/incidentFormData.ts`, secciones expandibles en `components/incident/IncidentDetailSections.tsx`. |
 
 **Regla:** ningún archivo debe volver a superar 800 líneas — al crecer una vista/router, extraer
 a estos módulos.

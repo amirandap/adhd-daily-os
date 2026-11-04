@@ -32,6 +32,7 @@ const LoginView = lazy(() => import('./components/LoginView').then(m => ({ defau
 const SignupView = lazy(() => import('./components/SignupView').then(m => ({ default: m.SignupView })));
 const SlugView = lazy(() => import('./components/SlugView').then(m => ({ default: m.SlugView })));
 const LandingView = lazy(() => import('./components/LandingView').then(m => ({ default: m.LandingView })));
+const NotFoundView = lazy(() => import('./components/NotFoundView').then(m => ({ default: m.NotFoundView })));
 const IncidentReportForm = lazy(() => import('./components/IncidentReportForm').then(m => ({ default: m.IncidentReportForm })));
 
 // Root route: landing for unauthenticated, and profile-aware for authenticated —
@@ -150,8 +151,8 @@ function App() {
             {/* Slug-based family routes — must be AFTER all specific routes */}
             <Route path="/:slug" element={<SlugView />} />
 
-            {/* Fallback a la ruta principal */}
-            <Route path="*" element={<ProtectedRoute><MVPView /></ProtectedRoute>} />
+            {/* Rutas desconocidas (varios segmentos): 404 con botón para volver al inicio */}
+            <Route path="*" element={<NotFoundView />} />
           </Routes>
         </Suspense>
       </Router>

@@ -1,4 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import type { RowDataPacket } from 'mysql2';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { fromNodeHeaders } from 'better-auth/node';
@@ -43,31 +44,31 @@ const handleAvatarUpload = (req: Request, res: Response, next: NextFunction) => 
 // org's parent members. Scoped to req.organizationId.
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const [childRows] = await pool.execute(
+    const [childRows] = await pool.execute<RowDataPacket[]>(
       `SELECT id, name, avatar_emoji, avatar_url
        FROM users
        WHERE role = 'child' AND active = TRUE AND organization_id = ?
        ORDER BY name ASC`,
       [req.organizationId]
-    ) as any[];
+    );
 
-    const [parentRows] = await pool.execute(
+    const [parentRows] = await pool.execute<RowDataPacket[]>(
       `SELECT u.id, u.name, u.email, u.image
        FROM member m
        JOIN \`user\` u ON u.id = m.userId
        WHERE m.organizationId = ?
        ORDER BY u.name ASC`,
       [req.organizationId]
-    ) as any[];
+    );
 
     res.json({
-      children: (childRows as any[]).map(r => ({
+      children: childRows.map(r => ({
         id: r.id,
         name: r.name,
         avatarEmoji: r.avatar_emoji,
         avatarUrl: r.avatar_url,
       })),
-      parents: (parentRows as any[]).map(r => ({
+      parents: parentRows.map(r => ({
         id: r.id,
         name: r.name,
         email: r.email,
@@ -92,14 +93,14 @@ router.post('/switch/child/:userId', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Invalid user id' });
     }
 
-    const [rows] = await pool.execute(
+    const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT id, name, role, avatar_emoji, avatar_url, child_id, organization_id
        FROM users
        WHERE id = ? AND role = 'child' AND active = TRUE AND organization_id = ?`,
       [userId, req.organizationId]
-    ) as any[];
+    );
 
-    const user = (rows as any[])[0];
+    const user = rows[0];
     if (!user) {
       return res.status(404).json({ error: 'Niño no encontrado en tu familia' });
     }
@@ -156,11 +157,11 @@ router.post('/child/:userId/avatar', requireParentOrg, handleAvatarUpload, async
       return res.status(400).json({ error: 'Invalid user id' });
     }
 
-    const [rows] = await pool.execute(
+    const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT avatar_url FROM users WHERE id = ? AND role = 'child' AND organization_id = ?`,
       [userId, req.organizationId]
-    ) as any[];
-    const existing = (rows as any[])[0];
+    );
+    const existing = rows[0];
     if (!existing) {
       deleteAvatarFile(avatarPublicPath(req.file!.filename));
       return res.status(404).json({ error: 'Niño no encontrado en tu familia' });
@@ -192,11 +193,11 @@ router.post('/me/avatar', requireParentOrg, handleAvatarUpload, async (req: Requ
       return res.status(401).json({ error: 'No autenticado' });
     }
 
-    const [rows] = await pool.execute(
+    const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT image FROM \`user\` WHERE id = ?`,
       [session.user.id]
-    ) as any[];
-    const existing = (rows as any[])[0];
+    );
+    const existing = rows[0];
 
     const newUrl = avatarPublicPath(req.file!.filename);
     await pool.execute(

@@ -8,7 +8,7 @@ import { queryKeys } from '../../config/queryClient';
 import { Logger } from '../../utils/logger';
 import { executeHAAction, getHAConfig, type HAAction } from '../../services/homeassistant.browser';
 import { mutationErrorToast } from '../../services/mutationErrorToast.service';
-import type { UserStats, Reward } from '../../models';
+import type { UserStats, Reward, RewardCategory } from '../../models';
 
 const MANUAL_ACTIVATION_MESSAGE =
   '⚠️ El premio se canjeó, pero no se pudo activar solo. Pídele a papá o mamá que lo active.';
@@ -143,6 +143,22 @@ export function useCreateReward() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.rewards });
+    },
+  });
+}
+
+/**
+ * Hook para crear una categoría de recompensas (POST /api/categories)
+ */
+export function useCreateRewardCategory() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (category: Partial<RewardCategory>) => {
+      return await ApiService.RewardCategories.create(category);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.rewardCategories });
     },
   });
 }

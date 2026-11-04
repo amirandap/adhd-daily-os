@@ -42,6 +42,7 @@ import { toNodeHandler } from 'better-auth/node';
 import { auth } from './services/better-auth.js';
 import familyRouter from './routes/family.js';
 
+import { logger } from './utils/logger.js';
 const app = express();
 const PORT = process.env.PORT || 3001;
 const NODE_ENV = process.env.NODE_ENV || 'development';
@@ -272,10 +273,10 @@ app.use((req: express.Request, res: express.Response) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
-  console.log(`📊 Health check: http://localhost:${PORT}/health`);
-  console.log(`🔒 Security enabled: ${NODE_ENV} mode`);
-  console.log(`🌐 CORS origins: ${allowedOrigins.join(', ')}`);
+  logger.info(`🚀 Server running on http://localhost:${PORT}`);
+  logger.info(`📊 Health check: http://localhost:${PORT}/health`);
+  logger.info(`🔒 Security enabled: ${NODE_ENV} mode`);
+  logger.info(`🌐 CORS origins: ${allowedOrigins.join(', ')}`);
 
   // Start background reminder scheduler (only if enabled via env)
   if (process.env.SUPERMERCADO_CRON_ENABLED !== 'false') {

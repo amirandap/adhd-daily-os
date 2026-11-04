@@ -17,13 +17,13 @@ economía de monedas. Producción: `https://app.example.com` (app.example.com ya
 - `npm run lint` · `npm run type-check` — ESLint / `tsc -b --noEmit`
 - `npm run build` — `tsc -b && vite build`
 - `npm run validate:all` — lint + type-check + build en ambos paquetes (lo que valida el CI)
-- Migraciones backend: `npm run mysql:migrate` (wrapper de `backend/scripts/mysql-commands.sh`); SQL en `backend/src/migrations/`
+- Migraciones backend: `npm run mysql:migrate` (wrapper de `backend/scripts/mysql-commands.sh`); SQL en `backend/migrations/` (se aplican a mano, ver su README; `mysql:migrate` solo migra datos de Airtable)
 
 ## Estructura
 ```
 src/                    — frontend React (components/, hooks/, context/, services/, core/, state/)
 backend/src/            — Express API (routes/, services/, middleware/, jobs/, schemas/, config/)
-backend/src/migrations/ — migraciones SQL (numeradas 00x_ + varias por-feature)
+backend/migrations/     — migraciones SQL (numeradas 00x_ + varias por-feature)
 docs/                   — documentación (ver abajo); OJO: README.md y varios docs viejos dicen "SQLite", obsoleto
 .github/workflows/      — ci.yml (PRs: lint+build+test) · deploy.yml (push a main)
 ```

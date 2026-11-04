@@ -17,6 +17,7 @@ import type { Task } from '../models/interfaces';
 import type { FC } from 'react';
 import './TimelineView.css';
 import { Logger } from '../utils/logger';
+import { mutationErrorToast } from '../services/mutationErrorToast.service';
 import { fixMojibake } from '../utils/textEncoding';
 import { TimelineShopCard } from './mvp/TimelineShopCard';
 import { TimelineIncentiveCard } from './mvp/TimelineIncentiveCard';
@@ -444,6 +445,7 @@ export const TimelineView: FC = () => {
       setShowCelebration(true);
     } catch (error) {
       Logger.error('❌ Error completing task:', error);
+      mutationErrorToast.notify('No se pudo completar la tarea. Inténtalo otra vez.');
     }
   };
 
@@ -491,7 +493,7 @@ export const TimelineView: FC = () => {
             <div className="tl-empty text-center py-16 px-6">
               <div className="text-6xl mb-4">🗺️</div>
               <p className="text-xl font-bold text-gray-600 mb-1">Sin ruta todavía</p>
-              <p className="text-gray-400">
+              <p className="text-gray-600">
                 Ninguna tarea tiene horario asignado. Agrega una hora de inicio o fin
                 a las tareas en Admin para que aparezcan aquí.
               </p>

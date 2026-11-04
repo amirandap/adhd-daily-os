@@ -3,89 +3,14 @@ import { X, Save, AlertCircle, CheckCircle2, FileText, ArrowLeft } from 'lucide-
 import { useNavigate } from 'react-router-dom';
 import { IncidentRepository } from '../core/services/api.service';
 import { Logger } from '../utils/logger';
+import { useConfirmDialog } from '../hooks/useConfirmDialog';
 
-interface IncidentFormData {
-  id: string;
-  fecha: string;
-  horaInicio: string;
-  duracion: number | '';
-  lugar: 'Casa' | 'Escuela' | 'Parque' | 'Otro' | '';
-  personasPresentes: string[];
-  actividadAntes: string;
-  disparador: string;
-  descripcionComportamiento: string;
-  emocionesObservadas: string[];
-  intensidad: number | '';
-  pudoComunicar: 'Sí' | 'No' | 'Parcial' | '';
-  comunicacionDetalle: string;
-  estrategiasUsadas: string[];
-  eficaciaEstrategia: 'Muy eficaz' | 'Algo eficaz' | 'Poco eficaz' | 'No funcionó' | '';
-  intervencionDisciplinaria: string;
-  consecuenciaInmediata: string;
-  lesionDano: 'No' | 'Sí' | '';
-  descripcionLesion: string;
-  testigosExternos: string;
-  factorFisico: string[];
-  notasAdicionales: string;
-  accionesSeguimiento: string[];
-  detalleAccion: string;
-  responsable: string;
-}
-
-const INITIAL_FORM_DATA: IncidentFormData = {
-  id: '',
-  fecha: new Date().toISOString().split('T')[0],
-  horaInicio: new Date().toTimeString().slice(0, 5),
-  duracion: '',
-  lugar: '',
-  personasPresentes: [],
-  actividadAntes: '',
-  disparador: '',
-  descripcionComportamiento: '',
-  emocionesObservadas: [],
-  intensidad: '',
-  pudoComunicar: '',
-  comunicacionDetalle: '',
-  estrategiasUsadas: [],
-  eficaciaEstrategia: '',
-  intervencionDisciplinaria: '',
-  consecuenciaInmediata: '',
-  lesionDano: '',
-  descripcionLesion: '',
-  testigosExternos: '',
-  factorFisico: [],
-  notasAdicionales: '',
-  accionesSeguimiento: [],
-  detalleAccion: '',
-  responsable: ''
-};
-
-const LUGARES = ['Casa', 'Escuela', 'Parque', 'Otro'];
-const PERSONAS = ['Papá', 'Mamá', 'Nana', 'Maestro/a', 'Vecinito', 'Otros'];
-const EMOCIONES = ['Enojo', 'Frustración', 'Vergüenza', 'Miedo', 'Tristeza', 'Otro'];
-const ESTRATEGIAS = [
-  'Tiempo de calma guiada',
-  'Retiro a espacio seguro',
-  'Oferta de opción',
-  'Cambio de actividad',
-  'Redirección',
-  'Contacto físico breve y seguro',
-  'Respiración guiada',
-  'Otra'
-];
-const EFICACIA = ['Muy eficaz', 'Algo eficaz', 'Poco eficaz', 'No funcionó'];
-const FACTORES_FISICOS = ['Hambre', 'Sueño', 'Dolor', 'Medicación', 'Cambio de rutina', 'Ninguno'];
-const ACCIONES = [
-  'Reforzamiento positivo planificado',
-  'Revisar medicación con médico',
-  'Ajustar rutina',
-  'Reunión con escuela',
-  'Evaluación psicológica',
-  'Otra'
-];
+import { INITIAL_FORM_DATA, LUGARES, PERSONAS, type IncidentFormData } from './incident/incidentFormData';
+import { IncidentDetailSections, type CheckboxField } from './incident/IncidentDetailSections';
 
 export const IncidentReportForm: React.FC = () => {
   const navigate = useNavigate();
+  const { confirm, dialog } = useConfirmDialog();
   const [formData, setFormData] = useState<IncidentFormData>(INITIAL_FORM_DATA);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error' | 'draft'>('idle');
@@ -132,7 +57,7 @@ export const IncidentReportForm: React.FC = () => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleCheckboxChange = (field: 'personasPresentes' | 'emocionesObservadas' | 'estrategiasUsadas' | 'factorFisico' | 'accionesSeguimiento', value: string) => {
+  const handleCheckboxChange = (field: CheckboxField, value: string) => {
     setFormData(prev => {
       const current = prev[field] as string[];
       if (current.includes(value)) {
@@ -251,13 +176,18 @@ export const IncidentReportForm: React.FC = () => {
     }
   };
 
-  const handleReset = () => {
-    if (window.confirm('¿Estás seguro de limpiar el formulario? Se perderán los datos no guardados.')) {
-      setFormData(INITIAL_FORM_DATA);
-      setSubmitStatus('idle');
-      setErrorMessage('');
-      localStorage.removeItem('incident_current_draft');
-    }
+  const handleReset = async () => {
+    const accepted = await confirm({
+      title: '¿Limpiar el formulario?',
+      message: 'Se perderán los datos que no hayas guardado.',
+      confirmLabel: 'Sí, limpiar formulario',
+      destructive: true,
+    });
+    if (!accepted) return;
+    setFormData(INITIAL_FORM_DATA);
+    setSubmitStatus('idle');
+    setErrorMessage('');
+    localStorage.removeItem('incident_current_draft');
   };
 
   return (
@@ -514,298 +444,11 @@ export const IncidentReportForm: React.FC = () => {
 
           {/* SECCIONES ADICIONALES - Solo si showFullForm es true */}
           {showFullForm && (
-            <>
-          {/* Sección 2B: Más Contexto del Incidente */}
-          <div className="mb-8">
-            <h2 className="text-xl font-bold text-blue-700 mb-4 pb-2 border-b-2 border-blue-200">
-              🔍 Más Contexto del Incidente
-            </h2>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Actividad inmediata antes (antecedente)
-                </label>
-                <input
-                  type="text"
-                  value={formData.actividadAntes}
-                  onChange={(e) => handleInputChange('actividadAntes', e.target.value)}
-                  placeholder="ej. almuerzo, tarea, pantalla, transición"
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Posible disparador
-                </label>
-                <input
-                  type="text"
-                  value={formData.disparador}
-                  onChange={(e) => handleInputChange('disparador', e.target.value)}
-                  placeholder="ej. 'se lo pedí', 'otro niño le quitó un juguete'"
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Sección 3: Estado Emocional */}
-          <div className="mb-8">
-            <h2 className="text-xl font-bold text-pink-700 mb-4 pb-2 border-b-2 border-pink-200">
-              💭 Estado Emocional
-            </h2>
-
-            <div className="mb-4">
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Emociones observadas (según Chichi)
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {EMOCIONES.map(emocion => (
-                  <label key={emocion} className="inline-flex items-center px-4 py-2 bg-gray-50 rounded-lg cursor-pointer hover:bg-pink-50 transition-colors">
-                    <input
-                      type="checkbox"
-                      checked={formData.emocionesObservadas.includes(emocion)}
-                      onChange={() => handleCheckboxChange('emocionesObservadas', emocion)}
-                      className="mr-2 w-4 h-4 text-pink-600"
-                    />
-                    <span className="text-sm font-medium text-gray-700">{emocion}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  ¿Pudo comunicar por palabra lo que sentía?
-                </label>
-                <select
-                  value={formData.pudoComunicar}
-                  onChange={(e) => handleInputChange('pudoComunicar', e.target.value)}
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-pink-400 focus:outline-none"
-                >
-                  <option value="">Seleccionar...</option>
-                  <option value="Sí">Sí</option>
-                  <option value="No">No</option>
-                  <option value="Parcial">Parcial</option>
-                </select>
-              </div>
-            </div>
-
-            {formData.pudoComunicar && formData.pudoComunicar !== 'No' && (
-              <div className="mt-4">
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  ¿Qué dijo exactamente?
-                </label>
-                <textarea
-                  value={formData.comunicacionDetalle}
-                  onChange={(e) => handleInputChange('comunicacionDetalle', e.target.value)}
-                  rows={2}
-                  placeholder="Descripción de lo que comunicó..."
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-pink-400 focus:outline-none resize-none"
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Sección 4: Intervención */}
-          <div className="mb-8">
-            <h2 className="text-xl font-bold text-green-700 mb-4 pb-2 border-b-2 border-green-200">
-              🛡️ Intervención y Estrategias
-            </h2>
-
-            <div className="mb-4">
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Estrategias de contención usadas
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {ESTRATEGIAS.map(estrategia => (
-                  <label key={estrategia} className="inline-flex items-center px-4 py-2 bg-gray-50 rounded-lg cursor-pointer hover:bg-green-50 transition-colors">
-                    <input
-                      type="checkbox"
-                      checked={formData.estrategiasUsadas.includes(estrategia)}
-                      onChange={() => handleCheckboxChange('estrategiasUsadas', estrategia)}
-                      className="mr-2 w-4 h-4 text-green-600"
-                    />
-                    <span className="text-sm font-medium text-gray-700">{estrategia}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Eficacia de la estrategia
-                </label>
-                <select
-                  value={formData.eficaciaEstrategia}
-                  onChange={(e) => handleInputChange('eficaciaEstrategia', e.target.value)}
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-green-400 focus:outline-none"
-                >
-                  <option value="">Seleccionar...</option>
-                  {EFICACIA.map(eficacia => (
-                    <option key={eficacia} value={eficacia}>{eficacia}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Intervención disciplinaria aplicada
-                </label>
-                <input
-                  type="text"
-                  value={formData.intervencionDisciplinaria}
-                  onChange={(e) => handleInputChange('intervencionDisciplinaria', e.target.value)}
-                  placeholder="Límites aplicados y cómo (evitar castigos)"
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-green-400 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Consecuencia inmediata (qué pasó después)
-                </label>
-                <textarea
-                  value={formData.consecuenciaInmediata}
-                  onChange={(e) => handleInputChange('consecuenciaInmediata', e.target.value)}
-                  rows={3}
-                  placeholder="Calmó, cayó al suelo, se fue a su cuarto, etc."
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-green-400 focus:outline-none resize-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Sección 5: Factores Adicionales */}
-          <div className="mb-8">
-            <h2 className="text-xl font-bold text-orange-700 mb-4 pb-2 border-b-2 border-orange-200">
-              ⚠️ Factores Adicionales
-            </h2>
-
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Lesión o daño material
-                  </label>
-                  <select
-                    value={formData.lesionDano}
-                    onChange={(e) => handleInputChange('lesionDano', e.target.value)}
-                    className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-orange-400 focus:outline-none"
-                  >
-                    <option value="">Seleccionar...</option>
-                    <option value="No">No</option>
-                    <option value="Sí">Sí</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Testigos externos
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.testigosExternos}
-                    onChange={(e) => handleInputChange('testigosExternos', e.target.value)}
-                    placeholder="Otros niños, vecinos, etc."
-                    className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-orange-400 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {formData.lesionDano === 'Sí' && (
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Descripción de lesión o daño
-                  </label>
-                  <textarea
-                    value={formData.descripcionLesion}
-                    onChange={(e) => handleInputChange('descripcionLesion', e.target.value)}
-                    rows={2}
-                    placeholder="Describir la lesión o daño material..."
-                    className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-orange-400 focus:outline-none resize-none"
-                  />
-                </div>
-              )}
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Posibles factores físicos
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {FACTORES_FISICOS.map(factor => (
-                    <label key={factor} className="inline-flex items-center px-4 py-2 bg-gray-50 rounded-lg cursor-pointer hover:bg-orange-50 transition-colors">
-                      <input
-                        type="checkbox"
-                        checked={formData.factorFisico.includes(factor)}
-                        onChange={() => handleCheckboxChange('factorFisico', factor)}
-                        className="mr-2 w-4 h-4 text-orange-600"
-                      />
-                      <span className="text-sm font-medium text-gray-700">{factor}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Sección 6: Seguimiento */}
-          <div className="mb-8">
-            <h2 className="text-xl font-bold text-indigo-700 mb-4 pb-2 border-b-2 border-indigo-200">
-              📌 Notas y Seguimiento
-            </h2>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Notas adicionales / Observaciones del adulto
-                </label>
-                <textarea
-                  value={formData.notasAdicionales}
-                  onChange={(e) => handleInputChange('notasAdicionales', e.target.value)}
-                  rows={4}
-                  placeholder="Cualquier observación adicional que consideres relevante..."
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-indigo-400 focus:outline-none resize-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Acción sugerida / Seguimiento
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {ACCIONES.map(accion => (
-                    <label key={accion} className="inline-flex items-center px-4 py-2 bg-gray-50 rounded-lg cursor-pointer hover:bg-indigo-50 transition-colors">
-                      <input
-                        type="checkbox"
-                        checked={formData.accionesSeguimiento.includes(accion)}
-                        onChange={() => handleCheckboxChange('accionesSeguimiento', accion)}
-                        className="mr-2 w-4 h-4 text-indigo-600"
-                      />
-                      <span className="text-sm font-medium text-gray-700">{accion}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Detalle de acción sugerida
-                </label>
-                <textarea
-                  value={formData.detalleAccion}
-                  onChange={(e) => handleInputChange('detalleAccion', e.target.value)}
-                  rows={3}
-                  placeholder="Descripción específica de las acciones de seguimiento..."
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-indigo-400 focus:outline-none resize-none"
-                />
-              </div>
-            </div>
-          </div>
-          </>
+            <IncidentDetailSections
+              formData={formData}
+              onInputChange={handleInputChange}
+              onCheckboxChange={handleCheckboxChange}
+            />
           )}
 
           {/* Botones de Acción */}
@@ -845,6 +488,7 @@ export const IncidentReportForm: React.FC = () => {
           Los campos marcados con * son obligatorios
         </div>
       </div>
+      {dialog}
     </div>
   );
 };

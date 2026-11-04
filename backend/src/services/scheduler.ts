@@ -28,6 +28,7 @@ import cron from 'node-cron';
 import { pool } from './mysql.js';
 import { sendWaliMessage } from './waliChat.js';
 
+import { logger } from '../utils/logger.js';
 // ─────────────────────────────────────────────────────────────
 // Per-organization toggle — starts DISABLED for a new org (`organization`.
 // `whatsapp_enabled` default FALSE). Stored in the DB, not in memory, so
@@ -269,7 +270,7 @@ async function runReminderCheckForOrg(organizationId: string): Promise<void> {
 
     // Skip reminders while snoozed
     if (snoozed_until && new Date(snoozed_until + 'Z') > new Date()) {
-      console.log(`[Scheduler] Cycle ${id} (org ${organizationId}) snoozed until ${snoozed_until} UTC — skipping.`);
+      logger.info(`[Scheduler] Cycle ${id} (org ${organizationId}) snoozed until ${snoozed_until} UTC — skipping.`);
       return;
     }
 

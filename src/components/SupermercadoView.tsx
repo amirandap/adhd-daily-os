@@ -8,6 +8,9 @@ import { useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ShoppingCart, CheckCircle, Truck, ClipboardList, RotateCcw } from 'lucide-react';
 import { environment } from '../core/config/environment';
+import { Logger } from '../utils/logger';
+import { mutationErrorToast } from '../services/mutationErrorToast.service';
+import { useConfirmDialog } from '../hooks/useConfirmDialog';
 import type { CycleItem } from './supermercado/types';
 import { WaitingScreen } from './supermercado/WaitingScreen';
 import { DraftScreen } from './supermercado/DraftScreen';
@@ -101,6 +104,7 @@ type ViewMode = 'nana' | 'asistente';
 
 export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
   const navigate = useNavigate();
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
 
   const [cycle, setCycle] = useState<Cycle | null>(null);
   const [items, setItems] = useState<CycleItem[]>([]);
@@ -163,7 +167,8 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
       });
     } catch (err) {
       // Revert optimistic update on error
-      console.error('Failed to update toBuy:', err);
+      Logger.error('Failed to update toBuy', err);
+      mutationErrorToast.notify('No se pudo marcar el producto. Inténtalo de nuevo.');
       setItems(prev =>
         prev.map(it =>
           it.productId === productId ? { ...it, toBuy: currentValue } : it
@@ -185,8 +190,8 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
         body: JSON.stringify([{ productId: productId, requestedQuantity: qty }]),
       });
     } catch (err) {
-      console.error('Failed to update quantity:', err);
-      // Quantity will be corrected on next cycle reload
+      Logger.error('Failed to update quantity', err);
+      mutationErrorToast.notify('No se guardó la cantidad. Revisa la conexión y vuelve a intentarlo.');
     }
   };
 
@@ -218,8 +223,14 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
     }
   };
 
-  const handleResetOrder = () => {
-    if (!confirm('¿Resetear el pedido? Volverás a la lista de selección — los productos marcados se mantienen.')) return;
+  const handleResetOrder = async () => {
+    const ok = await confirm({
+      title: '¿Resetear el pedido?',
+      message: 'Volverás a la lista de selección. Los productos marcados se mantienen.',
+      confirmLabel: 'Sí, resetear pedido',
+      destructive: true,
+    });
+    if (!ok) return;
     transition('reset');
   };
 
@@ -408,6 +419,7 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
       className="h-screen bg-green-50 flex flex-col overflow-hidden"
       style={{ fontFamily: 'Poppins, Comic Sans MS, cursive' }}
     >
+      {confirmDialog}
       {/* Header */}
       <div className="bg-green-600 text-white px-4 py-3 flex items-center gap-3 shadow-md sticky top-0 z-10">
         <button

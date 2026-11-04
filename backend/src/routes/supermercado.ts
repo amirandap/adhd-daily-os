@@ -4,6 +4,7 @@
  *
  * Estados: DRAFT → PENDING_ORDER → RECEIVING → CLOSED (→ nuevo DRAFT)
  */
+import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { Router, Request, Response } from 'express';
 import { pool } from '../services/mysql.js';
 import { notifyStateChange, notifyPendingItems, notifySnooze } from '../services/waliChat.js';
@@ -28,6 +29,10 @@ import {
   createDraftCycle,
 } from '../services/supermercado.service.js';
 
+
+/** Parámetro posicional válido para un prepared statement de mysql2. */
+type SqlParam = string | number | boolean | null;
+
 const router = Router();
 
 const CYCLE_ITEMS_SELECT = `SELECT ci.*, p.name AS product_name, p.default_quantity,
@@ -43,16 +48,16 @@ const PRODUCT_WITH_SECTION_SELECT = `SELECT p.*, s.name AS section_name FROM sup
    JOIN supermercado_sections s ON p.section_id = s.id WHERE p.id = ? AND p.organization_id = ?`;
 
 async function fetchCycleItems(organizationId: string, cycleId: number) {
-  const [rows] = await pool.execute(CYCLE_ITEMS_SELECT, [organizationId, cycleId]);
-  return batchToCamelCase(rows as any[]);
+  const [rows] = await pool.execute<RowDataPacket[]>(CYCLE_ITEMS_SELECT, [organizationId, cycleId]);
+  return batchToCamelCase(rows);
 }
 
 async function cycleBelongsToOrg(organizationId: string, cycleId: number): Promise<boolean> {
-  const [rows] = await pool.execute(
+  const [rows] = await pool.execute<RowDataPacket[]>(
     `SELECT id FROM supermercado_cycles WHERE id = ? AND organization_id = ?`,
     [cycleId, organizationId]
   );
-  return (rows as any[]).length > 0;
+  return rows.length > 0;
 }
 
 // ─────────────────────────────────────────────
@@ -79,7 +84,7 @@ router.get('/products', async (req: Request, res: Response) => {
     const organizationId = req.organizationId!;
     const includeInactive = req.query.includeInactive === 'true';
     const activeClause = includeInactive ? '' : ' AND p.active = 1';
-    const [rows] = await pool.execute(
+    const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT p.*, s.name AS section_name, s.sort_order AS section_sort_order
        FROM supermercado_products p
        JOIN supermercado_sections s ON p.section_id = s.id AND s.organization_id = p.organization_id
@@ -87,7 +92,7 @@ router.get('/products', async (req: Request, res: Response) => {
        ORDER BY s.sort_order, p.sort_order, p.name`,
       [organizationId]
     );
-    res.json(batchToCamelCase(rows as any[]));
+    res.json(batchToCamelCase(rows));
   } catch (error) {
     console.error('Error fetching supermercado products:', error);
     res.status(500).json({ error: 'Failed to fetch products' });
@@ -137,7 +142,7 @@ router.put(
 
       for (const upd of updates) {
         const sets: string[] = [];
-        const vals: any[] = [];
+        const vals: SqlParam[] = [];
         if (upd.toBuy !== undefined) { sets.push('to_buy = ?'); vals.push(upd.toBuy ? 1 : 0); }
         if (upd.requestedQuantity !== undefined) { sets.push('requested_quantity = ?'); vals.push(upd.requestedQuantity); }
         if (sets.length === 0) continue;
@@ -172,11 +177,11 @@ router.post(
       const cycleId = Number(req.params.id);
       const payload = req.body as CycleTransition;
 
-      const [cycleRows] = await pool.execute(
+      const [cycleRows] = await pool.execute<RowDataPacket[]>(
         `${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`,
         [cycleId, organizationId]
       );
-      const cycle = (cycleRows as any[])[0];
+      const cycle = cycleRows[0];
       if (!cycle) return res.status(404).json({ error: 'Cycle not found' });
 
       const STATUS_MAP: Record<string, { from: string; to: string }> = {
@@ -205,9 +210,9 @@ router.post(
            WHERE id = ? AND organization_id = ?`,
           [organizationId, cycleId, organizationId]
         );
-        const [updated] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
+        const [updated] = await pool.execute<RowDataPacket[]>(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
         notifyStateChange('DRAFT', organizationId, cycleId).catch(err => console.error('[WaliChat] notify error:', err));
-        return res.json(toCamelCase((updated as any[])[0]));
+        return res.json(toCamelCase(updated[0]));
       }
 
       if (payload.action !== 'confirm_receipt') {
@@ -222,10 +227,10 @@ router.post(
            WHERE id = ? AND organization_id = ?`,
           [to, organizationId, cycleId, organizationId]
         );
-        const [updated] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
+        const [updated] = await pool.execute<RowDataPacket[]>(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
         // Fire WhatsApp notification (non-blocking)
         notifyStateChange(to, organizationId, cycleId).catch(err => console.error('[WaliChat] notify error:', err));
-        return res.json(toCamelCase((updated as any[])[0]));
+        return res.json(toCamelCase(updated[0]));
       }
 
       if (cycle.status !== 'RECEIVING') {
@@ -249,20 +254,20 @@ router.post(
         );
 
         // 2. Create receipt
-        const [receiptResult] = await conn.execute(
+        const [receiptResult] = await conn.execute<ResultSetHeader>(
           `INSERT INTO supermercado_receipts (cycle_id) VALUES (?)`,
           [cycleId]
-        ) as any[];
+        );
         receiptId = receiptResult.insertId;
 
         // 3. Save receipt items + update product.pending
         for (const item of items) {
           // Get requested_quantity from cycle_items
-          const [ciRows] = await conn.execute(
+          const [ciRows] = await conn.execute<RowDataPacket[]>(
             `SELECT requested_quantity FROM supermercado_cycle_items WHERE cycle_id = ? AND product_id = ?`,
             [cycleId, item.productId]
           );
-          const requestedQty = (ciRows as any[])[0]?.requested_quantity ?? 0;
+          const requestedQty = ciRows[0]?.requested_quantity ?? 0;
 
           await conn.execute(
             `INSERT INTO supermercado_receipt_items (receipt_id, product_id, requested_quantity, received_quantity) VALUES (?, ?, ?, ?)`,
@@ -279,7 +284,7 @@ router.post(
 
           // Collect names of items not received
           if (item.receivedQuantity === 0) {
-            const [pRows] = await conn.execute(
+            const [pRows] = await conn.execute<RowDataPacket[]>(
               `SELECT name FROM supermercado_products WHERE id = ? AND organization_id = ?`,
               [item.productId, organizationId]
             );
@@ -348,11 +353,11 @@ router.get('/cycles', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'offset must be >= 0' });
     }
 
-    const [rows] = await pool.execute(
+    const [rows] = await pool.execute<RowDataPacket[]>(
       `${CYCLE_SELECT} WHERE ${where.join(' AND ')} ORDER BY c.id DESC LIMIT ? OFFSET ?`,
       [...params, parsedLimit, parsedOffset]
     );
-    res.json(batchToCamelCase(rows as any[]));
+    res.json(batchToCamelCase(rows));
   } catch (error) {
     console.error('Error fetching supermercado cycles:', error);
     res.status(500).json({ error: 'Failed to fetch cycles' });
@@ -374,11 +379,11 @@ router.post(
       const { minutes } = req.body as { minutes: number };
 
       // Fetch cycle to get current status
-      const [cycleRows] = await pool.execute(
+      const [cycleRows] = await pool.execute<RowDataPacket[]>(
         `${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`,
         [cycleId, organizationId]
       );
-      const cycle = (cycleRows as any[])[0];
+      const cycle = cycleRows[0];
       if (!cycle) return res.status(404).json({ error: 'Cycle not found' });
 
       if (minutes === 0) {
@@ -398,8 +403,8 @@ router.post(
           .catch(err => console.error('[Snooze] notify error:', err));
       }
 
-      const [rows] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
-      res.json(toCamelCase((rows as any[])[0]));
+      const [rows] = await pool.execute<RowDataPacket[]>(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
+      res.json(toCamelCase(rows[0]));
     } catch (error) {
       console.error('Error snoozing cycle:', error);
       res.status(500).json({ error: 'Failed to snooze cycle' });
@@ -413,11 +418,11 @@ router.post(
 router.get('/sections', async (req: Request, res: Response) => {
   try {
     const organizationId = req.organizationId!;
-    const [rows] = await pool.execute(
+    const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT * FROM supermercado_sections WHERE organization_id = ? ORDER BY sort_order`,
       [organizationId]
     );
-    res.json(batchToCamelCase(rows as any[]));
+    res.json(batchToCamelCase(rows));
   } catch (error) {
     console.error('Error fetching sections:', error);
     res.status(500).json({ error: 'Failed to fetch sections' });
@@ -442,24 +447,24 @@ router.post('/products', validateBody(productCreate), async (req: Request, res: 
     } = req.body as ProductCreate;
 
     // Verify the section belongs to this org before attaching a product to it.
-    const [sectionRows] = await pool.execute(
+    const [sectionRows] = await pool.execute<RowDataPacket[]>(
       `SELECT id FROM supermercado_sections WHERE id = ? AND organization_id = ?`,
       [sectionId, organizationId]
     );
-    if ((sectionRows as any[]).length === 0) {
+    if (sectionRows.length === 0) {
       return res.status(400).json({ error: 'Invalid sectionId' });
     }
 
-    const [result] = await pool.execute(
+    const [result] = await pool.execute<ResultSetHeader>(
       `INSERT INTO supermercado_products
         (section_id, name, active, sort_order, default_quantity, frequency_days, pending, preferred_variant_id, organization_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [sectionId, name, active ? 1 : 0, sortOrder, defaultQuantity,
        frequencyDays, pending ? 1 : 0, preferredVariantId, organizationId]
-    ) as any[];
+    );
 
-    const [rows] = await pool.execute(PRODUCT_WITH_SECTION_SELECT, [result.insertId, organizationId]);
-    res.status(201).json(toCamelCase((rows as any[])[0]));
+    const [rows] = await pool.execute<RowDataPacket[]>(PRODUCT_WITH_SECTION_SELECT, [result.insertId, organizationId]);
+    res.status(201).json(toCamelCase(rows[0]));
   } catch (error) {
     console.error('Error creating product:', error);
     res.status(500).json({ error: 'Failed to create product' });
@@ -480,17 +485,17 @@ router.put(
       const body = req.body as ProductUpdate;
 
       if (body.sectionId !== undefined) {
-        const [sectionRows] = await pool.execute(
+        const [sectionRows] = await pool.execute<RowDataPacket[]>(
           `SELECT id FROM supermercado_sections WHERE id = ? AND organization_id = ?`,
           [body.sectionId, organizationId]
         );
-        if ((sectionRows as any[]).length === 0) {
+        if (sectionRows.length === 0) {
           return res.status(400).json({ error: 'Invalid sectionId' });
         }
       }
 
       const sets: string[] = [];
-      const vals: any[] = [];
+      const vals: SqlParam[] = [];
 
       if (body.sectionId !== undefined)          { sets.push('section_id = ?');           vals.push(body.sectionId); }
       if (body.name !== undefined)               { sets.push('name = ?');                 vals.push(body.name); }
@@ -504,8 +509,8 @@ router.put(
       vals.push(id, organizationId);
       await pool.execute(`UPDATE supermercado_products SET ${sets.join(', ')} WHERE id = ? AND organization_id = ?`, vals);
 
-      const [rows] = await pool.execute(PRODUCT_WITH_SECTION_SELECT, [id, organizationId]);
-      const updated = (rows as any[])[0];
+      const [rows] = await pool.execute<RowDataPacket[]>(PRODUCT_WITH_SECTION_SELECT, [id, organizationId]);
+      const updated = rows[0];
       if (!updated) return res.status(404).json({ error: 'Product not found' });
       res.json(toCamelCase(updated));
     } catch (error) {
@@ -525,7 +530,7 @@ router.get('/analytics', async (req: Request, res: Response) => {
     // 1. Product-level stats (ahora agregado a nivel de producto genérico)
     // ri/r/c are child tables joined transitively via p.id (globally-unique
     // product ids), so restricting p.organization_id is sufficient scoping.
-    const [productRows] = await pool.execute(
+    const [productRows] = await pool.execute<RowDataPacket[]>(
       `SELECT
          p.id,
          p.name,
@@ -561,7 +566,7 @@ router.get('/analytics', async (req: Request, res: Response) => {
     );
 
     // 2. Cycle-level stats (closed cycles only)
-    const [cycleRows] = await pool.execute(
+    const [cycleRows] = await pool.execute<RowDataPacket[]>(
       `SELECT
          c.id,
          c.created_at,
@@ -586,7 +591,7 @@ router.get('/analytics', async (req: Request, res: Response) => {
     );
 
     // 3. Gap analysis per product (days between consecutive orders)
-    const [gapRows] = await pool.execute(
+    const [gapRows] = await pool.execute<RowDataPacket[]>(
       `SELECT
          ri.product_id,
          c.closed_at,
@@ -600,7 +605,7 @@ router.get('/analytics', async (req: Request, res: Response) => {
 
     // Compute avg gap per product in JS
     const gapMap: Record<number, number[]> = {};
-    for (const row of gapRows as any[]) {
+    for (const row of gapRows) {
       if (row.prev_closed_at && row.closed_at) {
         const days = Math.round(
           (new Date(row.closed_at).getTime() - new Date(row.prev_closed_at).getTime()) / 86400000
@@ -617,13 +622,13 @@ router.get('/analytics', async (req: Request, res: Response) => {
     }
 
     // Attach avg gap to product rows
-    const products = (productRows as any[]).map(p => toCamelCase<Record<string, unknown>>({
+    const products = productRows.map(p => toCamelCase<Record<string, unknown>>({
       ...p,
       avg_gap_days: avgGap[p.id] ?? null,
     }));
 
     // 4. Summary
-    const rawCycles = cycleRows as any[];
+    const rawCycles = cycleRows;
     const closedCycles = rawCycles.length;
     const avgFulfillment = closedCycles > 0
       ? Math.round(rawCycles.reduce((acc, c) => acc + (c.fulfillment_rate ?? 0), 0) / closedCycles)
@@ -652,13 +657,13 @@ router.get('/products/:id/history', validateParams(productIdParam), async (req: 
     const id = Number(req.params.id);
 
     // Verify the product belongs to this org before returning its history.
-    const [productRows] = await pool.execute(
+    const [productRows] = await pool.execute<RowDataPacket[]>(
       `SELECT id FROM supermercado_products WHERE id = ? AND organization_id = ?`,
       [id, organizationId]
     );
-    if ((productRows as any[]).length === 0) return res.status(404).json({ error: 'Product not found' });
+    if (productRows.length === 0) return res.status(404).json({ error: 'Product not found' });
 
-    const [rows] = await pool.execute(
+    const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT
          ri.requested_quantity,
          ri.received_quantity,
@@ -673,7 +678,7 @@ router.get('/products/:id/history', validateParams(productIdParam), async (req: 
        LIMIT 30`,
       [id, organizationId]
     );
-    res.json(batchToCamelCase(rows as any[]));
+    res.json(batchToCamelCase(rows));
   } catch (error) {
     console.error('Error fetching product history:', error);
     res.status(500).json({ error: 'Failed to fetch product history' });
@@ -688,11 +693,11 @@ router.delete('/products/:id', validateParams(productIdParam), async (req: Reque
     const organizationId = req.organizationId!;
     const id = Number(req.params.id);
 
-    const [existing] = await pool.execute(
+    const [existing] = await pool.execute<RowDataPacket[]>(
       `SELECT id FROM supermercado_products WHERE id = ? AND organization_id = ?`,
       [id, organizationId]
     );
-    if ((existing as any[]).length === 0) return res.status(404).json({ error: 'Product not found' });
+    if (existing.length === 0) return res.status(404).json({ error: 'Product not found' });
 
     await pool.execute(`UPDATE supermercado_products SET active = 0 WHERE id = ? AND organization_id = ?`, [id, organizationId]);
     res.status(204).end();

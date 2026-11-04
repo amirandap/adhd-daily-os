@@ -12,6 +12,8 @@ import { ScheduleBlockDialog } from './ScheduleBlockDialog';
 import { IconDisplay } from '../IconDisplay';
 import { planAgendaLayout, type BusyRange } from '../../utils/agendaSegments';
 import './TasksAgendaView.css';
+import { Logger } from '../../utils/logger';
+import { mutationErrorToast } from '../../services/mutationErrorToast.service';
 
 interface TasksAgendaViewProps {
   tasks: Task[];
@@ -376,8 +378,10 @@ export function TasksAgendaView({ tasks, onTimeChange, onDaysChange, onSelect }:
     if (end.getDate() !== start.getDate()) return; // no cruzar medianoche
     try {
       await onTimeChange(event.id, formatTime(start), formatTime(end));
-    } catch {
-      // si falla, la tarea sigue como burbuja y se puede volver a soltar
+    } catch (error) {
+      // la tarea sigue como burbuja y se puede volver a soltar
+      Logger.error('Failed to schedule task from agenda', error);
+      mutationErrorToast.notify('No se pudo agendar la tarea. Revisa la conexión y vuelve a soltarla en el calendario.');
     }
   };
 

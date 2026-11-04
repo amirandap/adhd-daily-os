@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { Logger } from '../../utils/logger';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import CreateRewardModal from '../CreateRewardModal';
 import { useRewards, useRewardCategories } from '../../hooks/reactQuery';
 import { useCreateReward, useUpdateReward, useDeleteReward } from '../../hooks/reactQuery';
@@ -19,6 +20,7 @@ interface NewReward {
 }
 
 export function RewardsAdminSection() {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const { data: rewards = [] } = useRewards();
   const { data: categories = [] } = useRewardCategories();
 
@@ -64,7 +66,14 @@ export function RewardsAdminSection() {
   };
 
   const deleteReward = async (rewardId: string) => {
-    if (!confirm('¿Eliminar esta recompensa permanentemente?')) return;
+    const name = rewards.find(r => r.id === rewardId)?.name;
+    const ok = await confirm({
+      title: name ? `¿Eliminar "${name}"?` : '¿Eliminar esta recompensa?',
+      message: 'Se elimina de la tienda de forma permanente. No se puede deshacer.',
+      confirmLabel: 'Sí, eliminar recompensa',
+      destructive: true,
+    });
+    if (!ok) return;
 
     try {
       await deleteRewardMutation.mutateAsync(rewardId);
@@ -112,6 +121,7 @@ export function RewardsAdminSection() {
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-xl font-semibold text-gray-800">🎁 Gestión de Recompensas</h2>
         <button
