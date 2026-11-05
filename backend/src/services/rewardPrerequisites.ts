@@ -42,16 +42,41 @@ export function appliesOnWeekday(daysOfWeek: string | null, weekday: number): bo
   return daysOfWeek.split(',').map(x => Number(x.trim())).includes(weekday);
 }
 
+/** Una tarea-requisito deja de exigirse cuando su horario terminó hace más de esto. */
+export const PREREQUISITE_EXPIRY_MINUTES = 180;
+
+/** Minutos transcurridos del día en hora local de Santo Domingo (UTC-4 fijo). */
+export function localMinutesOfDay(instant: Date = new Date()): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Santo_Domingo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(instant);
+  const find = (part: string) => Number(parts.find(p => p.type === part)?.value ?? 0);
+  return find('hour') * 60 + find('minute');
+}
+
+/**
+ * true si el horario de la tarea (`tasks.end_time`, 'HH:MM[:SS]') terminó hace
+ * más de PREREQUISITE_EXPIRY_MINUTES. Falla cerrado: sin hora o con formato
+ * inválido la tarea sigue siendo requisito.
+ */
+export function isTaskWindowExpired(endTime: string | null, nowMinutes: number): boolean {
+  const match = /^(\d{1,2}):(\d{2})/.exec(endTime ?? '');
+  if (!match) return false;
+  const endMinutes = Number(match[1]) * 60 + Number(match[2]);
+  return nowMinutes - endMinutes > PREREQUISITE_EXPIRY_MINUTES;
+}
+
 export async function getRewardPrerequisiteStatus(
   childId: number,
   rewardId: string,
   now: Date = new Date()
 ): Promise<RewardPrerequisiteStatus> {
   const { weekday, startUtc, endUtc } = localCalendarDay(now);
-  let rules: Array<{task_id:string; days_of_week:string; task_name:string|null}>;
+  const nowMinutes = localMinutesOfDay(now);
+  let rules: Array<{task_id:string; days_of_week:string; task_name:string|null; end_time:string|null}>;
   try {
     const [ruleRows] = await pool.execute(
-      `SELECT p.task_id, p.days_of_week, t.name AS task_name
+      `SELECT p.task_id, p.days_of_week, t.name AS task_name, t.end_time
          FROM reward_prerequisites p
          LEFT JOIN tasks t ON t.id=p.task_id AND t.child_id=p.child_id
         WHERE p.child_id=? AND p.reward_id=? AND p.enabled=1
@@ -67,7 +92,9 @@ export async function getRewardPrerequisiteStatus(
     logger.warn('[Prerequisites] DB migration 010 missing; existing rewards remain operational');
     return { rewardId, eligible: true, requirements: [], missing: [] };
   }
-  const activeRules = rules.filter(r => appliesOnWeekday(r.days_of_week, weekday));
+  const isRequiredNow = (r: { days_of_week: string; end_time: string | null }): boolean =>
+    appliesOnWeekday(r.days_of_week, weekday) && !isTaskWindowExpired(r.end_time, nowMinutes);
+  const activeRules = rules.filter(isRequiredNow);
 
   if (!activeRules.length) {
     return { rewardId, eligible: true, requirements: [], missing: [] };
@@ -93,7 +120,7 @@ export async function getRewardPrerequisiteStatus(
   }
 
   const requirements: RewardPrerequisite[] = rules.map(r => {
-    const appliesToday = appliesOnWeekday(r.days_of_week, weekday);
+    const appliesToday = isRequiredNow(r);
     return {
       taskId: r.task_id,
       taskName: r.task_name ?? 'Actividad pendiente',
