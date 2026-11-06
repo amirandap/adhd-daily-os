@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ev, loadUmami } from '../utils/analytics';
+import { ev, loadUmami, track } from '../utils/analytics';
+import { useVariant, type Variant } from '../utils/abTest';
+import { faqs, faqJsonLd } from './landing/faqs';
 
 // Design system from UI UX Pro Max skill:
 // Style: Claymorphism — Soft 3D, chunky, bubbly, rounded (16-24px), thick borders (3-4px), double shadows
@@ -11,7 +13,7 @@ import { ev, loadUmami } from '../utils/analytics';
 const clay = {
   card: 'bg-white rounded-3xl border-[3px] border-black/10 shadow-[4px_4px_0px_rgba(0,0,0,0.12),inset_-2px_-2px_6px_rgba(0,0,0,0.06)]',
   btn: {
-    primary: 'bg-[#F97316] text-white rounded-2xl border-[3px] border-orange-700/30 shadow-[3px_3px_0px_rgba(0,0,0,0.2)] hover:shadow-[1px_1px_0px_rgba(0,0,0,0.2)] hover:translate-y-[2px] transition-all duration-150 font-bold',
+    primary: 'bg-[#C2410C] text-white rounded-2xl border-[3px] border-orange-700/30 shadow-[3px_3px_0px_rgba(0,0,0,0.2)] hover:shadow-[1px_1px_0px_rgba(0,0,0,0.2)] hover:translate-y-[2px] transition-all duration-150 font-bold',
     secondary: 'bg-white text-[#4F46E5] rounded-2xl border-[3px] border-indigo-200 shadow-[3px_3px_0px_rgba(79,70,229,0.2)] hover:shadow-[1px_1px_0px_rgba(79,70,229,0.2)] hover:translate-y-[2px] transition-all duration-150 font-bold',
   },
   badge: 'bg-white rounded-2xl border-[2px] border-indigo-100 shadow-[2px_2px_0px_rgba(79,70,229,0.15)] px-4 py-1.5',
@@ -105,33 +107,6 @@ const steps = [
   { n: '3', title: 'Un paso a la vez', desc: 'Tu hijo toca, gana monedas y tú te tomas el café caliente por una vez.', emoji: '🚀' },
 ];
 
-const faqs = [
-  {
-    q: '¿De verdad es gratis? ¿Cuál es el truco?',
-    a: 'Es gratis mientras no seamos demasiados. Si esto crece tanto que el servidor empieza a costar dinero de verdad, pondremos un precio razonable y te avisaremos antes de cobrar nada. El truco es ese: algún día el servidor tendrá que comer.',
-  },
-  {
-    q: '¿Reemplaza la terapia o al especialista de mi hijo?',
-    a: 'No. Es un apoyo para el día a día en casa. Lo ideal es que armes las rutinas y los premios junto con su terapeuta o pediatra.',
-  },
-  {
-    q: '¿Mi hijo necesita un diagnóstico para usarla?',
-    a: 'No. Sirve para cualquier niño al que le cueste seguir rutinas. Los apoyos (pasos cortos, horario visual, refuerzo inmediato) están pensados para TDAH, TOD y autismo.',
-  },
-  {
-    q: '¿Y si no cumple las tareas?',
-    a: 'Empieza con pocas tareas fáciles para que gane desde el primer día, y sube la dificultad poco a poco. La pantalla de constancia te muestra qué tareas se están cayendo para que las ajustes, sin regaños.',
-  },
-  {
-    q: '¿Qué premios puedo poner?',
-    a: 'Los que ustedes definan: un rato de pantalla, elegir la cena, una salida. Los premios los ve y los elige el niño, así tiene control sobre lo que gana.',
-  },
-  {
-    q: '¿Cómo entra mi hijo a la app?',
-    a: 'Con un PIN de 4 dígitos. Sus datos quedan dentro de tu espacio familiar y tú puedes revocar sus sesiones.',
-  },
-];
-
 /**
  * BORRADOR: testimonios inventados como guía de tono. Reemplazar por citas reales
  * (con permiso) antes de publicar. Mientras DRAFT_PROOF sea true, la UI los marca como ejemplo.
@@ -153,6 +128,24 @@ const testimonials = [
   },
 ];
 
+interface HeroHeadline {
+  pre: string;
+  highlight: string;
+  post: string;
+}
+
+/** Prueba A/B "headline": A = beneficio emocional, B = quién hace el trabajo. */
+const HEADLINES: Record<Variant, HeroHeadline> = {
+  A: { pre: 'Mañanas con', highlight: 'menos pelea', post: ', rutinas que tu hijo sí puede seguir' },
+  B: { pre: 'Que la rutina se la diga', highlight: 'la app', post: ', no tú por décima vez' },
+};
+
+/** Prueba A/B "cta": A = acción directa, B = acción acotada y sin riesgo. */
+const CTA_LABELS: Record<Variant, string> = {
+  A: 'Crear la rutina de mi hijo',
+  B: 'Probar la mañana gratis',
+};
+
 function PhoneShot({ img, alt, w, h }: Pick<Pillar, 'img' | 'alt' | 'w' | 'h'>) {
   return (
     <div className="mx-auto w-[230px] sm:w-[260px] rounded-[2.2rem] border-[6px] border-slate-800 bg-slate-800 shadow-[8px_8px_0px_rgba(79,70,229,0.18)] overflow-hidden">
@@ -162,8 +155,24 @@ function PhoneShot({ img, alt, w, h }: Pick<Pillar, 'img' | 'alt' | 'w' | 'h'>) 
 }
 
 export function LandingView() {
+  const headlineVariant = useVariant('headline');
+  const ctaVariant = useVariant('cta');
+  const headline = HEADLINES[headlineVariant];
+  const ctaLabel = CTA_LABELS[ctaVariant];
+  const abProps = { headline: headlineVariant, cta: ctaVariant };
+
   useEffect(() => {
     loadUmami();
+    track('ab-exposure', abProps);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- una exposición por carga; las variantes no cambian
+  }, []);
+
+  useEffect(() => {
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.textContent = JSON.stringify(faqJsonLd());
+    document.head.appendChild(script);
+    return () => script.remove();
   }, []);
 
   return (
@@ -192,16 +201,17 @@ export function LandingView() {
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <Link to="/login" {...ev('login-click')} className="px-4 py-2 text-sm font-semibold text-[#4F46E5] hover:text-indigo-800 transition-colors">
+            <Link to="/login" {...ev('login-click')} className="hidden min-[380px]:block px-4 py-2 text-sm font-semibold text-[#4F46E5] hover:text-indigo-800 transition-colors">
               Entrar
             </Link>
-            <Link to="/signup" {...ev('cta-signup', { location: 'nav' })} className={`${clay.btn.primary} px-4 sm:px-5 py-2 text-sm whitespace-nowrap`}>
+            <Link to="/signup" {...ev('cta-signup', { location: 'nav', ...abProps })} className={`${clay.btn.primary} px-4 sm:px-5 py-2 text-sm whitespace-nowrap`}>
               Empezar<span className="hidden sm:inline"> gratis</span>
             </Link>
           </div>
         </div>
       </nav>
 
+      <main>
       {/* ── Hero ── */}
       <section className="relative pt-16 pb-12 px-5">
         <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-12 items-center">
@@ -214,7 +224,7 @@ export function LandingView() {
               className="text-4xl md:text-6xl font-bold mb-6 leading-tight"
               style={{ fontFamily: "'Fredoka', sans-serif", color: '#1E1B4B' }}
             >
-              Mañanas con{' '}
+              {headline.pre}{' '}
               <span
                 className="inline-block"
                 style={{
@@ -223,9 +233,9 @@ export function LandingView() {
                   WebkitTextFillColor: 'transparent',
                 }}
               >
-                menos pelea
+                {headline.highlight}
               </span>
-              , rutinas que tu hijo sí puede seguir
+              {headline.post}
             </h1>
 
             <p className="text-lg md:text-xl text-indigo-700/80 max-w-xl mx-auto md:mx-0 mb-8 leading-relaxed font-medium">
@@ -233,8 +243,8 @@ export function LandingView() {
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center md:justify-start">
-              <Link to="/signup" {...ev('cta-signup', { location: 'hero' })} className={`${clay.btn.primary} px-8 py-4 text-base`}>
-                Crear la rutina de mi hijo
+              <Link to="/signup" {...ev('cta-signup', { location: 'hero', ...abProps })} className={`${clay.btn.primary} px-8 py-4 text-base`}>
+                {ctaLabel}
               </Link>
               <Link to="/login" {...ev('login-click')} className={`${clay.btn.secondary} px-8 py-4 text-base`}>
                 Ya tengo cuenta →
@@ -243,7 +253,7 @@ export function LandingView() {
 
             <div className="flex flex-wrap justify-center md:justify-start gap-3 mt-8">
               {['Sin publicidad', 'Sin tarjeta', 'Gratis (mientras no seamos demasiados)', 'Hecha por un papá'].map(t => (
-                <span key={t} className={`${clay.badge} text-xs font-semibold text-indigo-500`}>{t}</span>
+                <span key={t} className={`${clay.badge} text-xs font-semibold text-indigo-700`}>{t}</span>
               ))}
             </div>
           </div>
@@ -323,8 +333,8 @@ export function LandingView() {
       <section className="px-5 pb-4">
         <div className="max-w-2xl mx-auto text-center">
           <p className="text-lg font-semibold text-slate-700 mb-4">¿Te suena familiar? Prueba solo con la mañana: es la guerra más corta del día.</p>
-          <Link to="/signup" {...ev('cta-signup', { location: 'mid' })} className={`${clay.btn.primary} inline-block px-8 py-4 text-base`}>
-            Crear la rutina de mi hijo
+          <Link to="/signup" {...ev('cta-signup', { location: 'mid', ...abProps })} className={`${clay.btn.primary} inline-block px-8 py-4 text-base`}>
+            {ctaLabel}
           </Link>
         </div>
       </section>
@@ -490,8 +500,8 @@ export function LandingView() {
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link
                 to="/signup"
-                {...ev('cta-signup', { location: 'final' })}
-                className="bg-[#F97316] text-white px-8 py-4 rounded-2xl border-[3px] border-orange-700/40 shadow-[3px_3px_0px_rgba(0,0,0,0.25)] hover:shadow-[1px_1px_0px_rgba(0,0,0,0.25)] hover:translate-y-[2px] transition-all font-bold text-base"
+                {...ev('cta-signup', { location: 'final', ...abProps })}
+                className="bg-[#C2410C] text-white px-8 py-4 rounded-2xl border-[3px] border-orange-700/40 shadow-[3px_3px_0px_rgba(0,0,0,0.25)] hover:shadow-[1px_1px_0px_rgba(0,0,0,0.25)] hover:translate-y-[2px] transition-all font-bold text-base"
               >
                 Crear mi familia gratis
               </Link>
@@ -505,6 +515,8 @@ export function LandingView() {
           </div>
         </div>
       </section>
+
+      </main>
 
       {/* Footer */}
       <footer className="py-8 px-5 text-center border-t-[2px] border-indigo-100">

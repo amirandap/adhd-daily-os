@@ -31,3 +31,31 @@ export function ev(name: string, props: Record<string, string> = {}): Record<str
     ...Object.fromEntries(Object.entries(props).map(([k, v]) => [`data-umami-event-${k}`, v])),
   };
 }
+
+declare global {
+  interface Window {
+    umami?: { track: (name: string, data?: Record<string, string>) => void };
+  }
+}
+
+const TRACK_RETRY_MS = 250;
+const TRACK_MAX_RETRIES = 20; // ~5 s esperando al script de Umami (carga con defer)
+
+/** Evento por JS. Si el tracker aún no cargó, reintenta unos segundos y desiste sin error. */
+export function track(name: string, data?: Record<string, string>): void {
+  if (!UMAMI_WEBSITE_ID) return;
+  if (window.umami) {
+    window.umami.track(name, data);
+    return;
+  }
+  let tries = 0;
+  const id = window.setInterval(() => {
+    tries += 1;
+    if (window.umami) {
+      window.clearInterval(id);
+      window.umami.track(name, data);
+    } else if (tries >= TRACK_MAX_RETRIES) {
+      window.clearInterval(id);
+    }
+  }, TRACK_RETRY_MS);
+}
