@@ -19,6 +19,14 @@ export interface RewardPrerequisiteStatus {
   missing: RewardPrerequisite[];
 }
 
+/** Row shape from reward_prerequisites joined to tasks. */
+interface PrerequisiteRule {
+  task_id: string;
+  days_of_week: string;
+  task_name: string | null;
+  end_time: string | null;
+}
+
 export function localCalendarDay(instant: Date = new Date()): {
   isoDate: string; weekday: number; startUtc: string; endUtc: string;
 } {
@@ -75,7 +83,7 @@ export async function getRewardPrerequisiteStatus(
   const { weekday, startUtc, endUtc } = localCalendarDay(now);
   const nowMinutes = localMinutesOfDay(now);
   const inapplicable = await getInapplicableTaskIds(childId, now);
-  let rules: Array<{task_id:string; days_of_week:string; task_name:string|null; end_time:string|null}>;
+  let rules: PrerequisiteRule[];
   try {
     const [ruleRows] = await pool.execute(
       `SELECT p.task_id, p.days_of_week, t.name AS task_name, t.end_time
@@ -94,7 +102,7 @@ export async function getRewardPrerequisiteStatus(
     logger.warn('[Prerequisites] DB migration 010 missing; existing rewards remain operational');
     return { rewardId, eligible: true, requirements: [], missing: [] };
   }
-  const isRequiredNow = (r: { days_of_week: string; end_time: string | null }): boolean =>
+  const isRequiredNow = (r: PrerequisiteRule): boolean =>
     appliesOnWeekday(r.days_of_week, weekday) && !inapplicable.has(r.task_id) && !isTaskWindowExpired(r.end_time, nowMinutes);
   const activeRules = rules.filter(isRequiredNow);
 

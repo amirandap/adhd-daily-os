@@ -41,6 +41,7 @@ import {
   getRoutineShopAccess, getRoutineState, routineLocalDay, routineScheduleSchema,
   type RoutineSchedule,
 } from '../src/services/routine.js';
+import { clearApplicabilityCache } from '../src/services/taskApplicability.js';
 
 const app = express();
 app.use(express.json());
@@ -62,6 +63,7 @@ let events: Array<{ task_id: string; action: string }>;
 let advances: Array<{ block_id: string }>;
 
 beforeEach(() => {
+  clearApplicabilityCache();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(now);
   stored = plan(); events = []; advances = [];
@@ -251,13 +253,17 @@ describe('direct reward redemption gate', () => {
     const response = await fromRoutine('/api/rewards/current-category/redeem');
     expect(response.status).toBe(200);
     expect(mocks.createRecord).toHaveBeenCalledOnce();
-    expect(mocks.execute.mock.calls.filter(([sql]) => sql.includes('FROM routine_schedules'))).toHaveLength(2);
+    // 2 lecturas del candado de tienda (chequeo + revalidación antes del débito)
+    // y 1 del resolver de tareas iCalendar; la segunda se sirve del caché de 60s.
+    expect(mocks.execute.mock.calls.filter(([sql]) => sql.includes('FROM routine_schedules'))).toHaveLength(3);
   });
   it('vista clásica (sin cabecera): no se bloquea aunque el bloque de tienda esté cerrado', async () => {
     const response = await request(app).post('/api/rewards/locked-reward/redeem').send({});
     expect(response.status).toBe(200);
     expect(mocks.createRecord).toHaveBeenCalledOnce();
-    expect(mocks.execute.mock.calls.filter(([sql]) => sql.includes('FROM routine_schedules'))).toHaveLength(0);
+    // Sin x-routine-mode no se consulta el candado de tienda; sí se carga el
+    // horario una vez para omitir prerrequisitos vinculados a iCalendar.
+    expect(mocks.execute.mock.calls.filter(([sql]) => sql.includes('FROM routine_schedules'))).toHaveLength(1);
   });
   it('desde /horario pero en un día sin bloques: no se bloquea', async () => {
     stored!.blocks.forEach(entry => { entry.daysOfWeek = [7]; }); // hoy (lunes) no hay ningún bloque
