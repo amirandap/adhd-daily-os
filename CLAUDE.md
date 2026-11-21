@@ -32,7 +32,7 @@ docs/                   — documentación (ver abajo); OJO: README.md y varios 
 - Ningún archivo debe superar 800 líneas; al crecer una vista/router, extraer a módulos — mapa en [docs/MODULE_MAP.md](docs/MODULE_MAP.md).
 - Producción real es `child_id = 2` (Chichi). `child_id = 1` (Demo) está inactivo, ignorarlo. Filtrar SIEMPRE por `child_id` en `activity_log`.
 - `GET /health` NO está bajo `/api/`, así que nginx no lo proxea desde afuera (devuelve el `index.html` de la SPA). Chequear el backend con `curl localhost:3001/health` en el server.
-- Vite solo lee `VITE_*` de archivos `.env*`, no de variables de shell. `.env.production` está trackeado en git — nunca escribir la key ahí; usar `.env.production.local`. Un bundle con `VITE_API_KEY` vacía = sitio entero en 401.
+- Vite solo lee `VITE_*` de archivos `.env*`, no de variables de shell. `.env.production` no va en git (está en `.gitignore`); la key se escribe en `.env.production.local` al compilar. Un bundle con `VITE_API_KEY` vacía = sitio entero en 401.
 - El `.env` del backend y los `VITE_*` viven en Doppler (`CHICHIRUTINAS_BACKEND_ENV` / `CHICHIRUTINAS_FRONTEND_ENV`, project `repos` config `prd`). Un `.env` editado a mano en el server lo revierte el próximo deploy si no se actualiza Doppler también.
 - Deploy es por CI (`git push origin main`). No editar `/opt/chichirutinas` a mano ni rsync/scp como flujo normal.
 - `backend/src` con `instances: 1` (fork): el cooldown anti-binge usa un Map en memoria que asume un solo proceso.

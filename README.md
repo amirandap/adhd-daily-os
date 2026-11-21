@@ -112,7 +112,18 @@ npm run init-db
 cd ..
 ```
 
-### 2. Ejecutar con VS Code Tasks (Método Recomendado)
+### 2. Variables de entorno
+
+Copia las plantillas y sustituye los placeholders. No tienen secretos reales:
+
+```bash
+cp .env.example .env
+cp backend/.env.example backend/.env
+```
+
+No commitees `.env`, `.env.local`, `.env.production` ni `.env.production.local`. En producción el frontend toma `VITE_*` de `.env.production.local` (gitignoreado), que el CI escribe desde Doppler al compilar.
+
+### 3. Ejecutar con VS Code Tasks (Método Recomendado)
 
 **¿Por qué VS Code Tasks?**
 - ✅ Evita problemas de compatibilidad entre terminales

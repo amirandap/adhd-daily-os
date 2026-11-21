@@ -13,12 +13,31 @@ dist-ssr
 *.local
 *.tsbuildinfo
 
-# Environment variables
+# Environment variables and secrets.
+# Ignore rules do not untrack files already committed — remove those with git rm --cached.
 .env
 .env.*
+*.env
 !.env.example
+!**/.env.example
 backend/.env
 backend/.env.local
+
+# Private keys and credential dumps
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+*credentials*.json
+*service-account*.json
+*serviceAccount*.json
+appsettings*.json
 
 # Editor directories and files
 .vscode/*

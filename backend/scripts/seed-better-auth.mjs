@@ -7,6 +7,7 @@
  *
  * Usage: node scripts/seed-better-auth.mjs
  * Run AFTER: migrations/002_better_auth.sql has been applied
+ * ADMIN_PASSWORD is required (see backend/.env.example). The password is never printed.
  */
 import 'dotenv/config';
 import mysql from 'mysql2/promise';
@@ -27,6 +28,10 @@ function newId() {
 }
 
 async function seed() {
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminPassword) {
+    throw new Error('ADMIN_PASSWORD is required. Set it in backend/.env (see backend/.env.example).');
+  }
   const conn = await pool.getConnection();
   try {
     // 1. Read existing children from DB
@@ -36,7 +41,6 @@ async function seed() {
     // 2. Create admin user
     const adminId = newId();
     const adminEmail = process.env.ADMIN_EMAIL || 'amp@example.com';
-    const adminPassword = process.env.ADMIN_PASSWORD || '***REMOVED***';
     // Use better-auth's scrypt format: "salt:key"
     const adminPasswordHash = await new Promise((resolve, reject) => {
       const salt = randomBytes(16).toString('hex');
@@ -63,7 +67,7 @@ async function seed() {
        ON DUPLICATE KEY UPDATE password = VALUES(password)`,
       [accountId, adminEmail, actualUserId, adminPasswordHash]
     );
-    console.log(`Admin user: ${adminEmail} (password: ${adminPassword})`);
+    console.log(`Admin user: ${adminEmail}`);
 
     // 3. Create "chichi" organization (the main family)
     const orgId = newId();
@@ -106,7 +110,7 @@ async function seed() {
 
     console.log('\nSeed complete!');
     console.log(`   Family URL: /chichi`);
-    console.log(`   Admin login: ${adminEmail} / ${adminPassword}`);
+    console.log(`   Admin login: ${adminEmail}`);
     console.log(`   Remember to run: backend/migrations/002_better_auth.sql first`);
   } finally {
     conn.release();
