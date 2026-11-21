@@ -10,6 +10,7 @@ import {
 } from '../services/database.js';
 import type { Task } from '../types.js';
 import { getRoutineDayWindow } from '../services/routine.js';
+import { getInapplicableTaskIds } from '../services/taskApplicability.js';
 import { mapFields, toSnakeCase } from '../utils/mappers.js';
 import { isDuplicateKeyError } from '../utils/dbErrors.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
@@ -87,7 +88,8 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
   const progressMap = await getTodayProgressMap(childId);
 
   // 4. Map tasks without additional queries
-  const tasks: Task[] = records.map(record => convertToTask(record, progressMap));
+  const inapplicable = await getInapplicableTaskIds(childId);
+  const tasks: Task[] = records.map(record => ({ ...convertToTask(record, progressMap), applicableToday: !inapplicable.has(record.id) }));
 
   logger.info('Mapped tasks:', tasks.length);
   logger.info('✅ Optimization: 2 requests instead of', records.length + 1);
@@ -108,7 +110,8 @@ router.get('/:id', validateParams(schemas.idParam), asyncHandler(async (req: Req
   }
 
   const progressMap = await getTodayProgressMap(childId, id);
-  const task = convertToTask(records[0], progressMap);
+  const inapplicable = await getInapplicableTaskIds(childId);
+  const task = { ...convertToTask(records[0], progressMap), applicableToday: !inapplicable.has(id) };
 
   res.json(task);
 }));

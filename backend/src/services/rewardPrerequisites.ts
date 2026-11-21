@@ -1,4 +1,5 @@
 import { pool } from './database.js';
+import { getInapplicableTaskIds } from './taskApplicability.js';
 
 import { logger } from '../utils/logger.js';
 // Reward requirements are reusable: any reward may require any task on
@@ -73,6 +74,7 @@ export async function getRewardPrerequisiteStatus(
 ): Promise<RewardPrerequisiteStatus> {
   const { weekday, startUtc, endUtc } = localCalendarDay(now);
   const nowMinutes = localMinutesOfDay(now);
+  const inapplicable = await getInapplicableTaskIds(childId, now);
   let rules: Array<{task_id:string; days_of_week:string; task_name:string|null; end_time:string|null}>;
   try {
     const [ruleRows] = await pool.execute(
@@ -93,7 +95,7 @@ export async function getRewardPrerequisiteStatus(
     return { rewardId, eligible: true, requirements: [], missing: [] };
   }
   const isRequiredNow = (r: { days_of_week: string; end_time: string | null }): boolean =>
-    appliesOnWeekday(r.days_of_week, weekday) && !isTaskWindowExpired(r.end_time, nowMinutes);
+    appliesOnWeekday(r.days_of_week, weekday) && !inapplicable.has(r.task_id) && !isTaskWindowExpired(r.end_time, nowMinutes);
   const activeRules = rules.filter(isRequiredNow);
 
   if (!activeRules.length) {

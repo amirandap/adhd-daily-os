@@ -3,6 +3,7 @@ import { TABLES, pool } from '../services/database.js';
 import type { PoolConnection } from 'mysql2/promise';
 import { getNowUTC } from '../utils/dateUtils.js';
 import { getRoutineDayWindow } from '../services/routine.js';
+import { getInapplicableTaskIds } from '../services/taskApplicability.js';
 import { validateBody, schemas } from '../middleware/validation.js';
 import { bumpStreakOnTaskComplete } from '../utils/streak.js';
 import { awardConsistencyBonus } from '../services/consistencyService.js';
@@ -97,6 +98,10 @@ const completeTaskHandler = async (req: Request, res: Response) => {
         if (!task) throw new ProgressRequestError(404, ERROR_CODES.TASK_NOT_FOUND, 'Esa tarea no existe.');
 
         const now = getNowUTC();
+        if ((await getInapplicableTaskIds(childId, new Date(now))).has(taskId)) {
+          throw new ProgressRequestError(409, ERROR_CODES.TASK_NOT_APPLICABLE_TODAY,
+            'Esta actividad no corresponde hoy porque no aparece en el calendario.');
+        }
         const { latest } = await latestTaskAction(connection, childId, taskId, now);
         if (latest?.action === 'complete') {
           throw new ProgressRequestError(409, ERROR_CODES.MISSING_REQUIRED_FIELDS,

@@ -17,6 +17,7 @@
  */
 
 import type { RowDataPacket } from 'mysql2';
+import { getInapplicableTaskIds } from './taskApplicability.js';
 import { pool } from './database.js';
 import {
   CONSISTENCY_WINDOW_DAYS,
@@ -24,7 +25,6 @@ import {
 } from './consistency.js';
 import {
   isScheduledOn,
-  scheduledDaysInWindow,
   toISODate,
   windowDates,
 } from '../utils/schedule.js';
@@ -151,7 +151,15 @@ export async function awardConsistencyBonus(params: {
     if (await bonusAlreadyPaidToday(childId, taskId)) return vacio;
 
     const priorDays = await countPriorCompletedDays(childId, taskId, settings.windowDays);
-    const scheduledDays = scheduledDaysInWindow(daysOfWeek, settings.windowDays);
+    // La misma regla que oculta tareas/autoriza canjes también define los
+    // días válidos para premios de constancia: un feriado no resta cumplimiento.
+    const windows = windowDates(settings.windowDays, new Date());
+    let scheduledDays = 0;
+    for (const date of windows) {
+      if (!isScheduledOn(daysOfWeek, date)) continue;
+      const dateLabel = toISODate(date);
+      if (!(await getInapplicableTaskIds(childId, new Date(`${dateLabel}T12:00:00-04:00`))).has(taskId)) scheduledDays++;
+    }
 
     const resultado = consistencyBonus({
       completedDays: priorDays + 1, // +1 = la completación de hoy
@@ -309,6 +317,11 @@ export async function getConsistencyOverview(
   }, new Map());
 
   const fechas = windowDates(windowDays, today);
+  const excludedByDate = new Map<string, Set<string>>();
+  for (const fecha of fechas) {
+    const iso = toISODate(fecha);
+    excludedByDate.set(iso, await getInapplicableTaskIds(childId, new Date(`${iso}T12:00:00-04:00`)));
+  }
 
   return taskRows.map(task => {
     const completadas = completedByTask.get(task.id) ?? new Set<string>();
@@ -317,7 +330,7 @@ export async function getConsistencyOverview(
       const iso = toISODate(fecha);
       return {
         date: iso,
-        scheduled: isScheduledOn(task.days_of_week, fecha),
+        scheduled: isScheduledOn(task.days_of_week, fecha) && !excludedByDate.get(iso)?.has(task.id),
         completed: completadas.has(iso),
       };
     });

@@ -48,6 +48,8 @@ export interface Task {
   endTime?: string;
   bonusTime?: number;
   completed?: boolean;
+  /** Decisión del backend: false cuando el evento recurrente asociado no existe hoy. */
+  applicableToday?: boolean;
   order?: number;
   displayOrder?: number;
   daysOfWeek?: string;

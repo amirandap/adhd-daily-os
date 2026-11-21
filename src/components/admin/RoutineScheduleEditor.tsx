@@ -337,7 +337,7 @@ function RoutineScheduleForm() {
                     <label className="block text-sm font-medium text-slate-700">Vincular a evento de iCalendar
                       <select className={`${FIELD} mt-1`} value={block.calendarLink?.uid || ''} onChange={event => {
                         const selected = relatedEvents.find(item => item.originalEventId === event.target.value);
-                        updateBlock(block.id, { calendarLink: selected ? { uid: selected.originalEventId, title: selected.name, anchor: block.calendarLink?.anchor || 'start', offsetMinutes: block.calendarLink?.offsetMinutes || 0 } : undefined });
+                        updateBlock(block.id, { calendarLink: selected ? { uid: selected.originalEventId, title: selected.name, anchor: block.calendarLink?.anchor || 'start', offsetMinutes: block.calendarLink?.offsetMinutes || 0, onMissing: block.calendarLink?.onMissing } : undefined });
                       }}>
                         <option value="">Sin enlace · usar horas manuales</option>
                         {block.calendarLink && !relatedEvents.some(event => event.originalEventId === block.calendarLink?.uid) && <option value={block.calendarLink.uid}>{block.calendarLink.title} (sin evento en los próximos 7 días)</option>}

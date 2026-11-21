@@ -184,6 +184,7 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
 
     // Paso 1: filtros básicos (categoría, día de la semana, búsqueda)
     const dayFiltered = tasks
+      .filter(task => task.applicableToday !== false)
       .filter(task => !filters.category || task.skillId === filters.category)
       .filter(task => TaskActivationService.isTaskActiveToday(task))
       .filter(task => {

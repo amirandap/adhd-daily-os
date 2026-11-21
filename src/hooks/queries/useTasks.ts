@@ -16,7 +16,8 @@ export function useTasks() {
   return useQuery({
     queryKey: queryKeys.tasks,
     queryFn: () => ApiService.Tasks.getAll(),
-    staleTime: 1000 * 60 * 5, // 5 minutos - las tareas no cambian tan frecuentemente
+    staleTime: 1000 * 60, // La aplicabilidad depende del calendario del día.
+    refetchInterval: 1000 * 60, // Refrescar también cuando el calendario cambia sin editar tareas.
     enabled, // no dispares /api/tasks sin sesión (evita 401 en browsers nuevos)
   });
 }

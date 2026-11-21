@@ -73,6 +73,7 @@ export const TaskActivationService = {
    */
   isTaskActiveToday(task: Task): boolean {
     // Si no tiene días especificados, está activa todos los días
+    if (task.applicableToday === false) return false;
     if (!task.daysOfWeek) return true;
     
     const today = new Date().getDay();
