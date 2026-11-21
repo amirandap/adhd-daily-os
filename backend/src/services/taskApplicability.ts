@@ -18,6 +18,11 @@ interface ScheduleRow { blocks: string | CalendarBlock[]; time_zone: string }
 const cache = new Map<string, { expires: number; inapplicable: Set<string> }>();
 const CACHE_MS = 60_000;
 
+/** Limpia el caché de aplicabilidad. Solo para tests, para no filtrar entre casos. */
+export function clearApplicabilityCache(): void {
+  cache.clear();
+}
+
 function localDay(date: Date): string {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Santo_Domingo', year: 'numeric', month: '2-digit', day: '2-digit'
@@ -103,23 +108,26 @@ export async function getInapplicableTaskIds(childId: number, now = new Date()):
   const cached = cache.get(key);
   if (cached && cached.expires > Date.now()) return new Set(cached.inapplicable);
   const result = new Set<string>();
+  const remember = (inapplicable: Set<string>) => {
+    cache.set(key, { expires: Date.now() + CACHE_MS, inapplicable: new Set(inapplicable) });
+    return new Set(inapplicable);
+  };
   try {
     const [rows] = await pool.execute(
       'SELECT blocks, time_zone FROM routine_schedules WHERE child_id=? LIMIT 1', [childId]
     ) as [ScheduleRow[], unknown];
-    if (!rows.length) return result;
+    if (!rows.length) return remember(result);
     const blocks: CalendarBlock[] = typeof rows[0].blocks === 'string'
       ? JSON.parse(rows[0].blocks) : rows[0].blocks;
-    if (!Array.isArray(blocks) || !blocks.some(block => block.calendarLink?.onMissing === 'skip')) return result;
+    if (!Array.isArray(blocks) || !blocks.some(block => block.calendarLink?.onMissing === 'skip')) return remember(result);
     const status = await getFeedStatus(childId);
-    if (!status.connected) return result;
+    if (!status.connected) return remember(result);
     const ics = await getFeedIcs(childId);
     const updated = await getFeedStatus(childId);
-    if (updated.lastError) return result; // Nunca interpretar un feed obsoleto como ausencia.
+    if (updated.lastError) return remember(result); // Nunca interpretar un feed obsoleto como ausencia.
     const weekday = new Date(`${day}T12:00:00Z`).getUTCDay() || 7;
     const absent = absentLinkedTasks(blocks, parseCalendarDay(ics, day), weekday);
-    cache.set(key, { expires: Date.now() + CACHE_MS, inapplicable: absent });
-    return absent;
+    return remember(absent);
   } catch (error) {
     logger.warn('[Calendar applicability] Unable to verify event occurrences; using scheduled tasks', error);
     return result;
