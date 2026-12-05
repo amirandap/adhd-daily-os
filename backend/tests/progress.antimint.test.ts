@@ -162,9 +162,13 @@ describe('POST /api/progress/complete — anti-acuñación', () => {
     expect(writes[0].params.slice(0, 4)).toEqual([CHILD_ID, 'cepillarse', 'Cepillarse', 5]);
     const lookup = execute.mock.calls.find(([sql]) => /FROM tasks/i.test(String(sql)));
     expect(lookup?.[1]).toEqual(['cepillarse', CHILD_ID]);
-    expect(execute.mock.calls[0]).toEqual([
+    // El calendario (pool) se resuelve ANTES de abrir la transacción; el lock del
+    // niño es la primera query dentro de ella.
+    const lockIndex = execute.mock.calls.findIndex(([sql]) => /FROM children WHERE id = \? FOR UPDATE/.test(String(sql)));
+    expect(execute.mock.calls[lockIndex]).toEqual([
       'SELECT id FROM children WHERE id = ? FOR UPDATE', [CHILD_ID],
     ]);
+    expect(execute.mock.calls.slice(0, lockIndex).some(([sql]) => /routine_schedules/.test(String(sql)))).toBe(true);
     expect(commit).toHaveBeenCalledOnce();
     expect(release).toHaveBeenCalledOnce();
   });

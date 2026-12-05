@@ -538,68 +538,6 @@ export async function deleteRecord(
 }
 
 /**
- * Update multiple records
- * WITH CACHE INVALIDATION
- */
-export async function updateRecords<T extends FieldSet>(
-  tableName: string,
-  records: Array<{ id: string; fields: Partial<T> }>
-): Promise<Records<T>> {
-  const connection = await pool.getConnection();
-  try {
-    await connection.beginTransaction();
-
-    const updatedRecords: Records<T> = [];
-
-    for (const record of records) {
-      const result = await updateRecord<T>(tableName, record.id, record.fields);
-      updatedRecords.push(result);
-    }
-
-    await connection.commit();
-    invalidateTableCache(tableName);
-
-    return updatedRecords;
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    connection.release();
-  }
-}
-
-/**
- * Create multiple records
- * WITH CACHE INVALIDATION
- */
-export async function createRecords<T extends FieldSet>(
-  tableName: string,
-  records: Array<{ fields: Partial<T>; childId?: number }>
-): Promise<Records<T>> {
-  const connection = await pool.getConnection();
-  try {
-    await connection.beginTransaction();
-
-    const createdRecords: Records<T> = [];
-
-    for (const record of records) {
-      const result = await createRecord<T>(tableName, record.fields, record.childId);
-      createdRecords.push(result);
-    }
-
-    await connection.commit();
-    invalidateTableCache(tableName);
-
-    return createdRecords;
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    connection.release();
-  }
-}
-
-/**
  * Aggregate SUM of a numeric column with optional equality filters.
  * Much more efficient than getAllRecords + JS reduce for large tables.
  * @param tableName - Table to aggregate
