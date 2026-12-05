@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
-import { addLedger, addReward, balance, buildApp, closePool, count, CHILD, hasDb, resetData } from './helpers.js';
+import { addLedger, addReward, balance, buildApp, closePool, count, CHILD, hasDb, pool, resetData } from './helpers.js';
 import { withChildTransaction } from '../../src/services/childBalance.js';
 
 describe.skipIf(!hasDb)('canje concurrente contra MariaDB real', () => {
@@ -45,6 +45,25 @@ describe.skipIf(!hasDb)('canje concurrente contra MariaDB real', () => {
     const out = await Promise.all(Array.from({ length: 10 }, (_, i) => debit(i)));
     expect(out.filter(Boolean)).toHaveLength(3);
     expect(await balance()).toBe(0);
+  });
+
+  it('CONTROL: la misma carrera SIN `FOR UPDATE` sí sobregira (el test anterior discrimina)', async () => {
+    await addLedger(30);
+    const unsafeDebit = async () => {
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        const [rows] = await conn.execute('SELECT COALESCE(SUM(coins_change),0) AS b FROM activity_log WHERE child_id=?', [CHILD]);
+        if (Number((rows as Array<{ b: number }>)[0].b) < 10) { await conn.rollback(); return false; }
+        await new Promise(r => setTimeout(r, 15));
+        await conn.execute(`INSERT INTO activity_log (child_id, type, action, coins_change) VALUES (?, 'reward', 'redeem', -10)`, [CHILD]);
+        await conn.commit();
+        return true;
+      } finally { conn.release(); }
+    };
+    const out = await Promise.all(Array.from({ length: 10 }, unsafeDebit));
+    expect(out.filter(Boolean).length).toBeGreaterThan(3);
+    expect(await balance()).toBeLessThan(0);
   });
 
   it('límite diario 1: 10 canjes simultáneos del mismo premio, solo 1 pasa', async () => {

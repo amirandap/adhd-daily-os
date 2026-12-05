@@ -13,8 +13,8 @@ import { faqs, faqJsonLd } from './landing/faqs';
 const clay = {
   card: 'bg-white rounded-3xl border-[3px] border-black/10 shadow-[4px_4px_0px_rgba(0,0,0,0.12),inset_-2px_-2px_6px_rgba(0,0,0,0.06)]',
   btn: {
-    primary: 'bg-[#C2410C] text-white rounded-2xl border-[3px] border-orange-700/30 shadow-[3px_3px_0px_rgba(0,0,0,0.2)] hover:shadow-[1px_1px_0px_rgba(0,0,0,0.2)] hover:translate-y-[2px] transition-all duration-150 font-bold',
-    secondary: 'bg-white text-[#4F46E5] rounded-2xl border-[3px] border-indigo-200 shadow-[3px_3px_0px_rgba(79,70,229,0.2)] hover:shadow-[1px_1px_0px_rgba(79,70,229,0.2)] hover:translate-y-[2px] transition-all duration-150 font-bold',
+    primary: 'bg-[#C2410C] text-white rounded-2xl border-[3px] border-orange-700/30 shadow-[3px_3px_0px_rgba(0,0,0,0.2)] hover:shadow-[1px_1px_0px_rgba(0,0,0,0.2)] hover:translate-y-[2px] transition-all duration-150 font-bold motion-reduce:transition-none motion-reduce:hover:translate-y-0',
+    secondary: 'bg-white text-[#4F46E5] rounded-2xl border-[3px] border-indigo-200 shadow-[3px_3px_0px_rgba(79,70,229,0.2)] hover:shadow-[1px_1px_0px_rgba(79,70,229,0.2)] hover:translate-y-[2px] transition-all duration-150 font-bold motion-reduce:transition-none motion-reduce:hover:translate-y-0',
   },
   badge: 'bg-white rounded-2xl border-[2px] border-indigo-100 shadow-[2px_2px_0px_rgba(79,70,229,0.15)] px-4 py-1.5',
 };
@@ -195,16 +195,16 @@ export function LandingView() {
       <nav className="sticky top-0 z-sticky backdrop-blur-md bg-white/70 border-b-[2px] border-indigo-100">
         <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="text-3xl">🦁</span>
+            <span aria-hidden="true" className="text-3xl">🦁</span>
             <span style={{ fontFamily: "'Fredoka', sans-serif" }} className="text-xl font-semibold text-[#4F46E5]">
               Chichirutinas
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <Link to="/login" {...ev('login-click')} className="hidden min-[380px]:block px-4 py-2 text-sm font-semibold text-[#4F46E5] hover:text-indigo-800 transition-colors">
+            <Link to="/login" {...ev('login-click')} className="hidden min-[380px]:flex min-h-11 items-center px-4 text-sm font-semibold text-[#4F46E5] hover:text-indigo-800 transition-colors">
               Entrar
             </Link>
-            <Link to="/signup" {...ev('cta-signup', { location: 'nav', ...abProps })} className={`${clay.btn.primary} px-4 sm:px-5 py-2 text-sm whitespace-nowrap`}>
+            <Link to="/signup" {...ev('cta-signup', { location: 'nav', ...abProps })} className={`${clay.btn.primary} inline-flex min-h-11 items-center px-4 sm:px-5 text-sm whitespace-nowrap`}>
               Empezar<span className="hidden sm:inline"> gratis</span>
             </Link>
           </div>
@@ -217,18 +217,18 @@ export function LandingView() {
         <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-12 items-center">
           <div className="text-center md:text-left">
             <div className={`${clay.badge} inline-flex items-center gap-2 text-sm font-semibold text-indigo-600 mb-7`}>
-              <span>🧠</span> Para familias con niños con TDAH, TOD y autismo
+              <span aria-hidden="true">🧠</span> Para familias con niños con TDAH, TOD y autismo
             </div>
 
             <h1
-              className="text-4xl md:text-6xl font-bold mb-6 leading-tight"
+              className="text-3xl min-[400px]:text-4xl md:text-6xl font-bold mb-6 leading-tight"
               style={{ fontFamily: "'Fredoka', sans-serif", color: '#1E1B4B' }}
             >
               {headline.pre}{' '}
               <span
                 className="inline-block"
                 style={{
-                  background: 'linear-gradient(135deg, #F97316, #FBBF24)',
+                  background: 'linear-gradient(135deg, #C2410C, #B45309)',
                   WebkitBackgroundClip: 'text',
                   WebkitTextFillColor: 'transparent',
                 }}
@@ -238,15 +238,15 @@ export function LandingView() {
               {headline.post}
             </h1>
 
-            <p className="text-lg md:text-xl text-indigo-700/80 max-w-xl mx-auto md:mx-0 mb-8 leading-relaxed font-medium">
+            <p className="text-lg md:text-xl text-indigo-800 max-w-xl mx-auto md:mx-0 mb-8 leading-relaxed font-medium">
               Un paso a la vez, horario visual y premios al instante. Porque la quinta vez que dices "ponte los zapatos" no funcionó mejor que la primera.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center md:justify-start">
-              <Link to="/signup" {...ev('cta-signup', { location: 'hero', ...abProps })} className={`${clay.btn.primary} px-8 py-4 text-base`}>
+              <Link to="/signup" {...ev('cta-signup', { location: 'hero', ...abProps })} className={`${clay.btn.primary} px-8 py-4 text-base text-center`}>
                 {ctaLabel}
               </Link>
-              <Link to="/login" {...ev('login-click')} className={`${clay.btn.secondary} px-8 py-4 text-base`}>
+              <Link to="/login" {...ev('login-click')} className={`${clay.btn.secondary} px-8 py-4 text-base text-center`}>
                 Ya tengo cuenta →
               </Link>
             </div>
@@ -292,12 +292,12 @@ export function LandingView() {
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-14">
             <h2
-              className="text-4xl md:text-5xl font-bold mb-3"
+              className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3"
               style={{ fontFamily: "'Fredoka', sans-serif", color: '#1E1B4B' }}
             >
               Qué hace la app y por qué ayuda
             </h2>
-            <p className="text-indigo-600/70 font-medium max-w-lg mx-auto">
+            <p className="text-indigo-800 font-medium max-w-lg mx-auto">
               Cada pantalla responde a una dificultad concreta, con el razonamiento psicológico detrás.
             </p>
           </div>
@@ -333,7 +333,7 @@ export function LandingView() {
       <section className="px-5 pb-4">
         <div className="max-w-2xl mx-auto text-center">
           <p className="text-lg font-semibold text-slate-700 mb-4">¿Te suena familiar? Prueba solo con la mañana: es la guerra más corta del día.</p>
-          <Link to="/signup" {...ev('cta-signup', { location: 'mid', ...abProps })} className={`${clay.btn.primary} inline-block px-8 py-4 text-base`}>
+          <Link to="/signup" {...ev('cta-signup', { location: 'mid', ...abProps })} className={`${clay.btn.primary} inline-block px-8 py-4 text-base text-center`}>
             {ctaLabel}
           </Link>
         </div>
@@ -344,19 +344,19 @@ export function LandingView() {
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-12">
             <h2
-              className="text-4xl md:text-5xl font-bold mb-3"
+              className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3"
               style={{ fontFamily: "'Fredoka', sans-serif", color: '#1E1B4B' }}
             >
               Cada niño es distinto
             </h2>
-            <p className="text-indigo-600/70 font-medium max-w-lg mx-auto">
+            <p className="text-indigo-800 font-medium max-w-lg mx-auto">
               Lo que más ayuda según el perfil. Tú eliges cuánto usar de cada cosa.
             </p>
           </div>
           <div className="grid md:grid-cols-3 gap-5">
             {conditions.map(c => (
               <div key={c.name} className={`rounded-3xl border-[3px] ${c.border} ${c.bg} ${c.shadow} p-6`}>
-                <div className="text-3xl mb-3">{c.emoji}</div>
+                <div aria-hidden="true" className="text-3xl mb-3">{c.emoji}</div>
                 <h3 className="font-bold text-lg mb-2" style={{ fontFamily: "'Fredoka', sans-serif" }}>{c.name}</h3>
                 <p className="text-sm text-slate-600 leading-relaxed font-medium">{c.helps}</p>
               </div>
@@ -370,19 +370,19 @@ export function LandingView() {
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-12">
             <h2
-              className="text-4xl md:text-5xl font-bold mb-3"
+              className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3"
               style={{ fontFamily: "'Fredoka', sans-serif", color: '#1E1B4B' }}
             >
               Y para ti, el respiro
             </h2>
-            <p className="text-indigo-600/70 font-medium max-w-lg mx-auto">
+            <p className="text-indigo-800 font-medium max-w-lg mx-auto">
               Criar a un niño con TDAH, TOD o autismo cansa. La app reparte la carga.
             </p>
           </div>
           <div className="grid sm:grid-cols-2 gap-5">
             {familyBenefits.map(b => (
               <div key={b.title} className={`${clay.card} p-6 flex gap-4`}>
-                <div className="text-3xl shrink-0">{b.emoji}</div>
+                <div aria-hidden="true" className="text-3xl shrink-0">{b.emoji}</div>
                 <div>
                   <h3 className="font-bold text-lg mb-1" style={{ fontFamily: "'Fredoka', sans-serif" }}>{b.title}</h3>
                   <p className="text-sm text-slate-600 leading-relaxed font-medium">{b.desc}</p>
@@ -390,7 +390,7 @@ export function LandingView() {
               </div>
             ))}
           </div>
-          <p className="text-center text-sm text-slate-500 font-medium max-w-2xl mx-auto mt-10">
+          <p className="text-center text-sm text-slate-600 font-medium max-w-2xl mx-auto mt-10">
             Chichirutinas es una herramienta de apoyo para el día a día. No reemplaza el diagnóstico ni la terapia:
             conversa con el especialista de tu hijo sobre cómo usarla.
           </p>
@@ -401,7 +401,7 @@ export function LandingView() {
       <section className="py-16 px-5">
         <div className="max-w-5xl mx-auto">
           <h2
-            className="text-4xl md:text-5xl font-bold mb-3 text-center"
+            className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3 text-center"
             style={{ fontFamily: "'Fredoka', sans-serif", color: '#1E1B4B' }}
           >
             Hecha en casa, con un niño de verdad
@@ -415,7 +415,7 @@ export function LandingView() {
             {testimonials.map(t => (
               <figure key={t.who} className={`${clay.card} p-6 flex flex-col`}>
                 {DRAFT_PROOF && (
-                  <span className="self-start mb-3 rounded-lg bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 uppercase tracking-wide">
+                  <span className="self-start mb-3 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold px-2 py-0.5 uppercase tracking-wide">
                     Ejemplo (borrador)
                   </span>
                 )}
@@ -431,7 +431,7 @@ export function LandingView() {
       <section className="py-16 px-5">
         <div className="max-w-3xl mx-auto">
           <h2
-            className="text-4xl md:text-5xl font-bold mb-10 text-center"
+            className="text-3xl sm:text-4xl md:text-5xl font-bold mb-10 text-center"
             style={{ fontFamily: "'Fredoka', sans-serif", color: '#1E1B4B' }}
           >
             Preguntas frecuentes
@@ -441,7 +441,7 @@ export function LandingView() {
               <details key={f.q} className={`${clay.card} group px-6 py-4`}>
                 <summary className="cursor-pointer list-none font-bold text-slate-800 flex justify-between items-center gap-4">
                   {f.q}
-                  <span aria-hidden className="text-indigo-500 transition-transform group-open:rotate-45 text-2xl leading-none">+</span>
+                  <span aria-hidden className="text-indigo-500 transition-transform motion-reduce:transition-none group-open:rotate-45 text-2xl leading-none">+</span>
                 </summary>
                 <p className="mt-3 text-slate-600 font-medium leading-relaxed">{f.a}</p>
               </details>
@@ -455,12 +455,12 @@ export function LandingView() {
         <div className="max-w-4xl mx-auto">
           <div className="text-center mb-12">
             <h2
-              className="text-4xl md:text-5xl font-bold mb-3"
+              className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3"
               style={{ fontFamily: "'Fredoka', sans-serif", color: '#1E1B4B' }}
             >
               ¿Cómo empezar?
             </h2>
-            <p className="text-indigo-600/70 font-medium">En 3 pasos, listos para mañana</p>
+            <p className="text-indigo-800 font-medium">En 3 pasos, listos para mañana</p>
           </div>
 
           <div className="grid md:grid-cols-3 gap-6">
@@ -472,8 +472,8 @@ export function LandingView() {
                 <div
                   className="relative z-10 w-20 h-20 rounded-3xl bg-[#4F46E5] border-[3px] border-indigo-700/30 shadow-[4px_4px_0px_rgba(79,70,229,0.3)] flex flex-col items-center justify-center mb-5"
                 >
-                  <span className="text-3xl">{s.emoji}</span>
-                  <span className="text-[10px] font-bold text-indigo-200 mt-0.5">Paso {s.n}</span>
+                  <span aria-hidden="true" className="text-3xl">{s.emoji}</span>
+                  <span className="text-xs font-bold text-white mt-0.5">Paso {s.n}</span>
                 </div>
                 <h3 className="font-bold text-lg mb-1" style={{ fontFamily: "'Fredoka', sans-serif" }}>{s.title}</h3>
                 <p className="text-sm text-slate-600 font-medium leading-relaxed max-w-[200px]">{s.desc}</p>
@@ -487,27 +487,27 @@ export function LandingView() {
       <section className="py-20 px-5">
         <div className="max-w-2xl mx-auto text-center">
           <div className="bg-[#4F46E5] rounded-3xl border-[3px] border-indigo-700/40 shadow-[6px_6px_0px_rgba(79,70,229,0.4)] px-8 py-14">
-            <div className="text-6xl mb-5">🦁</div>
+            <div aria-hidden="true" className="text-6xl mb-5">🦁</div>
             <h2
-              className="text-4xl md:text-5xl font-bold text-white mb-4"
+              className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4"
               style={{ fontFamily: "'Fredoka', sans-serif" }}
             >
               Empieza con una sola rutina
             </h2>
-            <p className="text-indigo-200 font-medium mb-10 text-lg">
+            <p className="text-white font-medium mb-10 text-lg">
               Menos de 2 minutos y sin tarjeta. Si no te sirve, te vas y no pasó nada.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link
                 to="/signup"
                 {...ev('cta-signup', { location: 'final', ...abProps })}
-                className="bg-[#C2410C] text-white px-8 py-4 rounded-2xl border-[3px] border-orange-700/40 shadow-[3px_3px_0px_rgba(0,0,0,0.25)] hover:shadow-[1px_1px_0px_rgba(0,0,0,0.25)] hover:translate-y-[2px] transition-all font-bold text-base"
+                className="bg-[#C2410C] text-white px-8 py-4 rounded-2xl border-[3px] border-orange-700/40 shadow-[3px_3px_0px_rgba(0,0,0,0.25)] hover:shadow-[1px_1px_0px_rgba(0,0,0,0.25)] hover:translate-y-[2px] transition-all motion-reduce:transition-none motion-reduce:hover:translate-y-0 font-bold text-base text-center"
               >
                 Crear mi familia gratis
               </Link>
               <Link
                 to="/login"
-                className="bg-white/15 text-white px-8 py-4 rounded-2xl border-[3px] border-white/30 shadow-[3px_3px_0px_rgba(0,0,0,0.15)] hover:shadow-[1px_1px_0px_rgba(0,0,0,0.15)] hover:translate-y-[2px] transition-all font-bold text-base"
+                className="bg-white/15 text-white px-8 py-4 rounded-2xl border-[3px] border-white/30 shadow-[3px_3px_0px_rgba(0,0,0,0.15)] hover:shadow-[1px_1px_0px_rgba(0,0,0,0.15)] hover:translate-y-[2px] transition-all motion-reduce:transition-none motion-reduce:hover:translate-y-0 font-bold text-base text-center"
               >
                 Ya tengo cuenta →
               </Link>
@@ -520,8 +520,8 @@ export function LandingView() {
 
       {/* Footer */}
       <footer className="py-8 px-5 text-center border-t-[2px] border-indigo-100">
-        <div className="text-2xl mb-2">🦁</div>
-        <p className="text-indigo-400 font-semibold text-sm">
+        <div aria-hidden="true" className="text-2xl mb-2">🦁</div>
+        <p className="text-indigo-800 font-semibold text-sm">
           Chichirutinas — Hecha por un papá que ya no quería ser el despertador. Gratis hasta que el servidor se queje.
         </p>
       </footer>

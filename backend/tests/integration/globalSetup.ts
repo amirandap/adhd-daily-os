@@ -6,7 +6,7 @@
  * Las sentencias que fallan se ignoran A PROPÓSITO solo si pertenecen a tablas
  * fuera del alcance (recetas, supermercado… que no creamos); se loguea el resto.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
@@ -78,12 +78,22 @@ export default async function setup(): Promise<void> {
     await conn.query(`CREATE DATABASE \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
     await conn.query(`USE \`${database}\``);
 
-    // Base: solo tablas (sin vistas ni los triggers legacy que 011 reemplaza).
-    let base = readFileSync(join(BACKEND, 'schema-optimized.sql'), 'utf8');
-    base = base.replace(/CREATE DATABASE[^;]*;/i, '').replace(/^USE [^;]*;/im, '');
-    const triggersAt = base.indexOf('TRIGGERS MULTI-TENANT');
-    if (triggersAt > 0) base = base.slice(0, base.lastIndexOf('-- ====', triggersAt));
-    const scripts = [base, ...MIGRATIONS.map(m => readFileSync(join(BACKEND, 'migrations', `${m}.sql`), 'utf8'))];
+    // Preferido: el esquema consolidado `db/schema.sql` (incluye los triggers reales).
+    // Si no existe, se reconstruye: schema-optimized.sql (solo tablas) + migraciones.
+    const consolidated = join(BACKEND, 'db', 'schema.sql');
+    let scripts: string[];
+    if (existsSync(consolidated)) {
+      scripts = [readFileSync(consolidated, 'utf8').replace(/CREATE DATABASE[^;]*;/i, '').replace(/^USE [^;]*;/im, '')];
+    } else {
+      let base = readFileSync(join(BACKEND, 'schema-optimized.sql'), 'utf8');
+      base = base.replace(/CREATE DATABASE[^;]*;/i, '').replace(/^USE [^;]*;/im, '');
+      const triggersAt = base.indexOf('TRIGGERS MULTI-TENANT');
+      if (triggersAt > 0) base = base.slice(0, base.lastIndexOf('-- ====', triggersAt));
+      scripts = [base, ...MIGRATIONS.map(m => readFileSync(join(BACKEND, 'migrations', `${m}.sql`), 'utf8'))];
+    }
+    // `tasks.days_of_week` lo leen progress.ts / consistencyService.ts pero ningún
+    // archivo committed lo crea (existe en producción): se agrega para igualarla.
+    scripts.push('ALTER TABLE tasks ADD COLUMN IF NOT EXISTS days_of_week VARCHAR(30) DEFAULT NULL');
 
     const skipped: string[] = [];
     for (const script of scripts) {
