@@ -1,7 +1,7 @@
 /**
  * Seeds the better-auth database with defaults based on existing Chichi profile.
  * Creates:
- *   - Admin user (Alejandro Miranda)
+ *   - Admin user (ADMIN_NAME / ADMIN_EMAIL)
  *   - "chichi" organization (the main family)
  *   - Links existing child_id=1 to the chichi organization
  *
@@ -40,7 +40,8 @@ async function seed() {
 
     // 2. Create admin user
     const adminId = newId();
-    const adminEmail = process.env.ADMIN_EMAIL || 'amp@example.com';
+    const adminEmail = process.env.ADMIN_EMAIL || 'admin@example.com';
+    const adminName = process.env.ADMIN_NAME || 'Admin';
     // Use better-auth's scrypt format: "salt:key"
     const adminPasswordHash = await new Promise((resolve, reject) => {
       const salt = randomBytes(16).toString('hex');
@@ -50,9 +51,9 @@ async function seed() {
 
     await conn.execute(
       `INSERT INTO \`user\` (id, name, email, emailVerified, role, createdAt, updatedAt)
-       VALUES (?, 'Alejandro Miranda', ?, TRUE, 'admin', NOW(), NOW())
+       VALUES (?, ?, ?, TRUE, 'admin', NOW(), NOW())
        ON DUPLICATE KEY UPDATE name = VALUES(name), role = 'admin'`,
-      [adminId, adminEmail]
+      [adminId, adminName, adminEmail]
     );
 
     // Get the actual user id (in case it already existed from a previous seed)

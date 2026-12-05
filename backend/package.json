@@ -12,6 +12,7 @@
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "validate": "npm run type-check && npm run build",
     "mysql:help": "bash scripts/mysql-commands.sh help",
     "mysql:test": "bash scripts/mysql-commands.sh test",

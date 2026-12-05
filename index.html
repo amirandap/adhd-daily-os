@@ -10,13 +10,9 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-32x32.svg">
     <link rel="manifest" href="/manifest.json">
 
-    <!-- Resource hints: abrir handshake con la API en paralelo a la descarga
-         de JS. En dev VITE_API_URL apunta a localhost (no aplica), en prod
-         apunta a app.example.com — preconectar ahorra ~100-300ms en la
-         primera llamada a /api en redes móviles/tablets. -->
-    <link rel="preconnect" href="https://app.example.com" crossorigin>
-    <link rel="dns-prefetch" href="https://app.example.com">
-    
+    <!-- El preconnect a la API (si VITE_API_URL es de otro origen) y las URLs
+         absolutas de og:image se inyectan en build desde vite.config.ts. -->
+
     <!-- Meta tags para PWA -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#8B5CF6" />
@@ -32,12 +28,12 @@
     <meta property="og:site_name" content="Chichirutinas">
     <meta property="og:title" content="Chichirutinas — Rutinas para niños con TDAH, TOD y autismo">
     <meta property="og:description" content="Un paso a la vez, horario visual y premios al instante. Menos peleas en casa.">
-    <meta property="og:image" content="https://app.example.com/landing/og.jpg">
+    <meta property="og:image" content="/landing/og.jpg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="Pantalla de la app mostrando un solo paso de la rutina del niño">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:image" content="https://app.example.com/landing/og.jpg">
+    <meta name="twitter:image" content="/landing/og.jpg">
     <!-- Playful Creative typography: Fredoka + Nunito (UI UX Pro Max skill rec for kids apps) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

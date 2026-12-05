@@ -120,7 +120,7 @@ export const PriceHistoryModal: FC<PriceHistoryModalProps> = ({ isOpen, onClose 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[10000] bg-slate-900/50 flex items-center justify-center p-4 overflow-auto">
+    <div className="fixed inset-0 z-modal-top bg-slate-900/50 flex items-center justify-center p-4 overflow-auto">
       <div
         ref={dialogRef}
         role="dialog"

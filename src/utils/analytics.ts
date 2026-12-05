@@ -1,5 +1,5 @@
 /**
- * Umami self-hosted (analytics.example.com), solo para la landing pública.
+ * Umami self-hosted, solo para la landing pública.
  *
  * - Se carga únicamente desde LandingView: la app de los niños no se mide.
  * - Apagado si falta VITE_UMAMI_WEBSITE_ID (cada sitio en Umami tiene su propio ID).
@@ -9,7 +9,7 @@
 
 const UMAMI_SRC = import.meta.env.VITE_UMAMI_SRC ?? 'https://analytics.example.com/script.js';
 const UMAMI_WEBSITE_ID = import.meta.env.VITE_UMAMI_WEBSITE_ID as string | undefined;
-const UMAMI_DOMAINS = import.meta.env.VITE_UMAMI_DOMAINS ?? 'app.example.com';
+const UMAMI_DOMAINS = import.meta.env.VITE_UMAMI_DOMAINS ?? window.location.hostname;
 const SCRIPT_ID = 'umami-analytics';
 
 /** Inyecta el tracker una sola vez. No hace nada si no hay website ID. */

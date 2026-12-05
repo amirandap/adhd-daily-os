@@ -10,7 +10,7 @@ import { Logger } from '../utils/logger';
 export const AUTH_EXPIRED_EVENT = 'chichi:auth-expired';
 
 /** Endpoints donde un 401 es "credenciales incorrectas", no "sesión vencida". */
-const NO_AUTH_EXPIRY_PATHS = ['/api/child-auth/login', '/api/monitoring/homeassistant/env-urls'];
+const NO_AUTH_EXPIRY_PATHS = ['/api/child-auth/login', '/api/child-auth/verify-parent', '/api/monitoring/homeassistant/env-urls'];
 
 /**
  * Un `error` snake_case del backend (`daily_limit_reached`) es un código para

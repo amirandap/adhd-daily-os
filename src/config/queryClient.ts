@@ -76,18 +76,15 @@ export const queryClient = new QueryClient({
 export const queryKeys = {
   // Tasks
   tasks: ['tasks'] as const,
-  task: (id: string) => ['tasks', id] as const,
   taskDeadlineEnforcement: ['tasks', 'deadline-enforcement'] as const,
   timelineRescroll: ['settings', 'timeline-rescroll'] as const,
   taskConsistency: ['tasks', 'consistency'] as const,
 
   // Progress
-  progress: ['progress'] as const,
   todayProgress: ['progress', 'today'] as const,
   
   // Rewards
   rewards: ['rewards'] as const,
-  reward: (id: string) => ['rewards', id] as const,
   rewardCategories: ['categories', 'time_slot'] as const,
   incentiveCategories: ['categories', 'time_slot', 'tasks'] as const,
   

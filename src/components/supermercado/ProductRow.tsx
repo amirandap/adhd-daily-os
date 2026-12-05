@@ -28,10 +28,12 @@ export function ProductRow({
       {/* Active toggle */}
       <button
         onClick={onToggleActive}
-        className={`flex-shrink-0 ${product.active ? 'text-green-500' : 'text-gray-300'}`}
+        className={`flex min-h-11 min-w-11 flex-shrink-0 items-center justify-center ${product.active ? 'text-green-600' : 'text-gray-500'}`}
         title={product.active ? 'Desactivar' : 'Activar'}
+        aria-label={`${product.active ? 'Desactivar' : 'Activar'} ${product.name}`}
+        aria-pressed={!!product.active}
       >
-        {product.active ? <ToggleRight size={22} /> : <ToggleLeft size={22} />}
+        {product.active ? <ToggleRight size={22} aria-hidden="true" /> : <ToggleLeft size={22} aria-hidden="true" />}
       </button>
 
       {/* Info — clickable to view */}
@@ -76,25 +78,28 @@ export function ProductRow({
       <div className="flex items-center gap-1 flex-shrink-0">
         <button
           onClick={onView}
-          className="p-2 rounded-lg hover:bg-gray-100 text-gray-400 transition-colors"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-gray-100 text-gray-600 transition-colors"
           title="Ver detalle"
+          aria-label={`Ver detalle de ${product.name}`}
         >
-          <Eye size={15} />
+          <Eye size={15} aria-hidden="true" />
         </button>
         <button
           onClick={onEdit}
-          className="p-2 rounded-lg hover:bg-blue-50 text-blue-500 transition-colors"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-blue-50 text-blue-700 transition-colors"
           title="Editar"
+          aria-label={`Editar ${product.name}`}
         >
-          <Edit2 size={15} />
+          <Edit2 size={15} aria-hidden="true" />
         </button>
         {product.active === 1 && (
           <button
             onClick={onDelete}
-            className="p-2 rounded-lg hover:bg-red-50 text-red-400 transition-colors"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-red-50 text-red-700 transition-colors"
             title="Desactivar"
+            aria-label={`Desactivar ${product.name}`}
           >
-            <Trash2 size={15} />
+            <Trash2 size={15} aria-hidden="true" />
           </button>
         )}
       </div>

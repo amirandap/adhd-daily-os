@@ -1,5 +1,6 @@
 import React, { useId, useState } from 'react';
 import { useModalA11y } from '../hooks/useModalA11y';
+import { Button, IconButton } from './ui';
 import { X, Save } from 'lucide-react';
 
 interface CreateCategoryModalProps {
@@ -95,7 +96,7 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-modal p-4">
       <div
         ref={dialogRef}
         role="dialog"
@@ -107,14 +108,9 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
         {/* Header */}
         <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center">
           <h2 id={titleId} className="text-2xl font-bold text-gray-800">🏷️ Crear Nueva Categoría</h2>
-          <button
-            onClick={onClose}
-            className="min-h-11 min-w-11 flex items-center justify-center hover:bg-gray-100 rounded-full transition-colors"
-            disabled={saving}
-            aria-label="Cerrar"
-          >
+          <IconButton label="Cerrar" onClick={onClose} disabled={saving}>
             <X size={24} aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
 
         {/* Content */}
@@ -271,30 +267,16 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
 
         {/* Footer */}
         <div className="sticky bottom-0 bg-gray-50 border-t border-gray-200 px-6 py-4 flex justify-end gap-3">
-          <button
-            onClick={onClose}
-            disabled={saving}
-            className="min-h-11 px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors disabled:opacity-50"
-          >
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancelar
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={handleSave}
-            disabled={saving}
-            className="min-h-11 px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+            loading={saving}
+            leftIcon={saving ? undefined : <Save size={18} aria-hidden="true" />}
           >
-            {saving ? (
-              <>
-                <div role="status" aria-label="Guardando" className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                Guardando...
-              </>
-            ) : (
-              <>
-                <Save size={18} />
-                Crear Categoría
-              </>
-            )}
-          </button>
+            {saving ? 'Guardando...' : 'Crear Categoría'}
+          </Button>
         </div>
       </div>
     </div>

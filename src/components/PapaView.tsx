@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Settings, Plus, ThumbsUp, ThumbsDown, Grid3x3, TrendingUp } from 'lucide-react';
 import { Logger } from '../utils/logger';
 import { IconDisplay } from './IconDisplay';
-import AdminPanel from './AdminPanel';
+import { useNavigate } from 'react-router-dom';
 import CreateTaskModal from './CreateTaskModal';
 import PriceHistoryModal from './PriceHistoryModal';
 import { PunishmentModal } from './PunishmentModal';
@@ -42,7 +42,7 @@ export const PapaView: React.FC = () => {
   // Estados
   const [selectedDate, setSelectedDate] = useState<string>(getTodayLocal());
   const [selectedDay, setSelectedDay] = useState<number>(new Date().getDay());
-  const [showAdminPanel, setShowAdminPanel] = useState<boolean>(false);
+  const navigate = useNavigate();
   const [showCreateTaskModal, setShowCreateTaskModal] = useState<boolean>(false);
   const [showPriceHistoryModal, setShowPriceHistoryModal] = useState<boolean>(false);
   const [showPunishmentModal, setShowPunishmentModal] = useState<boolean>(false);
@@ -205,7 +205,7 @@ export const PapaView: React.FC = () => {
             </IconButton>
             <IconButton
               label="Administración"
-              onClick={() => setShowAdminPanel(true)}
+              onClick={() => navigate('/admin')}
               className="bg-white border border-slate-200 shadow-sm"
             >
               <Settings className="w-5 h-5" aria-hidden="true" />
@@ -374,7 +374,7 @@ export const PapaView: React.FC = () => {
         type="button"
         aria-label="Crear nueva tarea"
         title="Crear nueva tarea"
-        className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-4 sm:right-8 bg-indigo-600 text-white rounded-full p-5 shadow-xl hover:bg-indigo-700 transition-colors z-50"
+        className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-4 sm:right-8 bg-indigo-600 text-white rounded-full p-5 shadow-xl hover:bg-indigo-700 transition-colors z-sticky"
         onClick={() => setShowCreateTaskModal(true)}
       >
         <Plus className="w-8 h-8" strokeWidth={3} aria-hidden="true" />
@@ -398,15 +398,6 @@ export const PapaView: React.FC = () => {
         isOpen={showPriceHistoryModal}
         onClose={() => setShowPriceHistoryModal(false)}
       />
-
-      {/* ============================================ */}
-      {/* PANEL DE ADMINISTRACIÓN */}
-      {/* ============================================ */}
-      {showAdminPanel && (
-        <div className="fixed inset-0 z-[9999] bg-white">
-          <AdminPanel onClose={() => setShowAdminPanel(false)} />
-        </div>
-      )}
 
       {showPunishmentModal && (
         <PunishmentModal onClose={() => setShowPunishmentModal(false)} />

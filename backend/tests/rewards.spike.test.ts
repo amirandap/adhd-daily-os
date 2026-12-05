@@ -1,16 +1,14 @@
 /**
  * Tests del spike de precio ×1.5 al canjear, con cap en ×3 del base_cost
- * (`src/routes/rewards.ts`, ruta `POST /:id/redeem`).
+ * (`src/routes/rewards-redemption.ts`, ruta `POST /:id/redeem`).
  *
  * Es el freno anti-binge: cada canje encarece el premio en el acto, para
  * que el siguiente canje de la misma sesión ya cueste más. Sin el cap, el
  * precio crecería exponencialmente hasta volver el premio inalcanzable.
  *
- * NOTA — la lógica está INLINE en el handler (no hay una función pura que
- * testear), así que estos tests montan el router real con supertest y todo
- * el I/O mockeado. Nada toca la base. Extraer el cálculo a
- * `services/dynamicPricing.ts` lo haría testeable sin montar Express, pero
- * eso es un refactor del código fuente y queda anotado como pendiente.
+ * NOTA — este archivo es la prueba de integración (router real con supertest y
+ * todo el I/O mockeado; nada toca la base). El cálculo puro está en
+ * `services/redeemSpike.ts` y se prueba directo en `redeemSpike.test.ts`.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';

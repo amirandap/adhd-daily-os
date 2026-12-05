@@ -6,7 +6,7 @@ const BOX = 'flex flex-col items-center justify-center gap-3 p-8 text-center';
 
 export function LoadingState({ message = 'Cargando...', className = '' }: { message?: string; className?: string }) {
   return (
-    <div role="status" aria-live="polite" className={`${BOX} text-violet-600 ${className}`}>
+    <div role="status" aria-live="polite" className={`${BOX} text-indigo-600 ${className}`}>
       <Spinner size="lg" label="" />
       <p className="text-base font-semibold text-gray-600">{message}</p>
     </div>

@@ -192,7 +192,7 @@ export function LandingView() {
       </div>
 
       {/* ── Nav ── */}
-      <nav className="sticky top-0 z-50 backdrop-blur-md bg-white/70 border-b-[2px] border-indigo-100">
+      <nav className="sticky top-0 z-sticky backdrop-blur-md bg-white/70 border-b-[2px] border-indigo-100">
         <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="text-3xl">🦁</span>

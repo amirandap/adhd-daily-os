@@ -1,9 +1,9 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { soundPlayer } from '../utils/sounds';
+import { apiFetch } from '../services/apiFetch';
 
 interface UseTaskOverrideOptions {
   onOverrideSuccess?: () => void;
-  password?: string;
 }
 
 interface UseTaskOverrideReturn {
@@ -16,7 +16,7 @@ interface UseTaskOverrideReturn {
   // Funciones
   handleLongPressStart: () => void;
   handleLongPressEnd: () => void;
-  handlePasswordSubmit: (e: React.FormEvent) => void;
+  handlePasswordSubmit: (e: React.FormEvent) => Promise<void>;
   handlePasswordChange: (value: string) => void;
   handleModalClose: () => void;
   executeOverride: () => void;
@@ -28,10 +28,9 @@ interface UseTaskOverrideReturn {
  * Centraliza toda la lógica de contraseña, modal y activación
  */
 export const useTaskOverride = (options: UseTaskOverrideOptions = {}): UseTaskOverrideReturn => {
-  const {
-    onOverrideSuccess,
-    password: expectedPassword = '8080'
-  } = options;
+  // El PIN de papá se valida en el servidor (POST /api/child-auth/verify-parent);
+  // ya no existe ninguna contraseña en el bundle.
+  const { onOverrideSuccess } = options;
 
   // Estados del override
   const [isOverridden, setIsOverridden] = useState(false);
@@ -41,6 +40,7 @@ export const useTaskOverride = (options: UseTaskOverrideOptions = {}): UseTaskOv
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Ref al timer del reset de error para poder limpiarlo en unmount
   const errorResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const verifyingRef = useRef(false);
 
   // Función para iniciar el long press
   const handleLongPressStart = useCallback(() => {
@@ -85,18 +85,34 @@ export const useTaskOverride = (options: UseTaskOverrideOptions = {}): UseTaskOv
   }, [onOverrideSuccess]);
 
   // Función para manejar el submit del modal
-  const handlePasswordSubmit = useCallback((e: React.FormEvent) => {
+  const handlePasswordSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (password === expectedPassword) {
-      // Contraseña correcta - ejecutar override
+    if (verifyingRef.current) return;
+    verifyingRef.current = true;
+
+    let ok = false;
+    try {
+      const result = await apiFetch<{ ok?: boolean }>('/api/child-auth/verify-parent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: password }),
+        retries: 0
+      });
+      ok = result?.ok === true;
+    } catch {
+      // PIN incorrecto (401), bloqueo temporal (429) o error de red: no se autoriza.
+      ok = false;
+    } finally {
+      verifyingRef.current = false;
+    }
+
+    if (ok) {
       handleModalClose();
       executeOverride();
     } else {
-      // Contraseña incorrecta
       setPasswordError(true);
       soundPlayer.playError();
-      
+
       // Limpiar error después de 2 segundos
       if (errorResetTimerRef.current) {
         clearTimeout(errorResetTimerRef.current);
@@ -106,7 +122,7 @@ export const useTaskOverride = (options: UseTaskOverrideOptions = {}): UseTaskOv
         errorResetTimerRef.current = null;
       }, 2000);
     }
-  }, [password, expectedPassword, handleModalClose, executeOverride]);
+  }, [password, handleModalClose, executeOverride]);
 
   // Limpiar timers pendientes al desmontar para evitar memory leaks
   useEffect(() => {

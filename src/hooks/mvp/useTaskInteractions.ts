@@ -8,7 +8,7 @@ import {
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable';
 import { Logger } from '../../utils/logger';
-import { TaskActivationService } from '../../services';
+import { TaskActivationService } from '../../services/task-activation.service';
 import { soundPlayer } from '../../utils/sounds';
 import { mutationErrorToast } from '../../services/mutationErrorToast.service';
 import { ApiError } from '../../services/apiFetch';

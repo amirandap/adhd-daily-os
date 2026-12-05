@@ -190,7 +190,7 @@ export function ShopModalKid({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-blue-900 to-purple-900"
+        className="fixed inset-0 z-modal flex items-center justify-center bg-gradient-to-br from-blue-900 to-purple-900"
         data-section="shop-modal-kid"
         onClick={() => !closing && onClose()}
         role="dialog"

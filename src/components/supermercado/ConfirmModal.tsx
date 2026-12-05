@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import { motion } from 'framer-motion';
 import type { Product } from './types';
+import { Button } from '../ui';
 
 // ─── Delete Confirm Modal ──────────────────────────────────────
 export function ConfirmModal({
@@ -21,7 +22,7 @@ export function ConfirmModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-modal bg-slate-900/50 flex items-center justify-center p-4"
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
       <motion.div
@@ -42,19 +43,18 @@ export function ConfirmModal({
           Puedes reactivarlo después.
         </p>
         <div className="flex gap-3">
-          <button
-            onClick={onClose}
-            className="flex-1 min-h-11 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-semibold"
-          >
+          <Button variant="secondary" size="sm" className="flex-1" onClick={onClose}>
             Cancelar
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            className="flex-1"
             disabled={saving}
             onClick={async () => { setSaving(true); await onConfirm(); }}
-            className="flex-1 min-h-11 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold transition-colors disabled:opacity-50"
           >
             {saving ? 'Desactivando...' : 'Desactivar'}
-          </button>
+          </Button>
         </div>
       </motion.div>
     </motion.div>

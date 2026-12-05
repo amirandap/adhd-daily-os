@@ -17,8 +17,10 @@ import { RouletteModal } from './RouletteModal';
 import { RewardInfoModal } from './mvp/RewardInfoModal';
 import { useRouletteToday, useSpinRoulette, useCompleteRouletteTask } from '../hooks/queries/useRoulette';
 import { useTaskContext } from '../state/tasks';
-import { useRewardContext } from '../context/useRewardContext';
-import { TaskActivationService } from '../services';
+import { useRewards } from '../hooks/queries/useRewards';
+import { useUserStats } from '../hooks/queries/useUserStats';
+import { useRedeemFlow } from '../hooks/mvp/useRedeemFlow';
+import { TaskActivationService } from '../services/task-activation.service';
 import { useUpdateTaskCategory } from '../hooks/reactQuery';
 import { useNow } from '../hooks/useNow';
 import { useMvpUiState } from '../hooks/mvp/useMvpUiState';
@@ -65,12 +67,9 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
     getTaskById,
     reorderTasks,
   } = useTaskContext();
-  const {
-    rewards,
-    userStats,
-    redeeming,
-    redeemReward: redeemRewardAction
-  } = useRewardContext();
+  const { data: rewards = [] } = useRewards();
+  const { data: userStats = null } = useUserStats();
+  const { redeeming, redeemReward: redeemRewardAction } = useRedeemFlow();
 
   // Mutation for cross-section drag (category change)
   const updateTaskCategoryMutation = useUpdateTaskCategory();

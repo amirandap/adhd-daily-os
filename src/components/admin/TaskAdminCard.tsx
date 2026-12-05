@@ -48,8 +48,9 @@ export function TaskAdminCard({ task, onEdit, onDelete }: TaskAdminCardProps) {
             </span>
           )}
           {hasWindow && (
-            <span title="Ventana horaria" className="inline-flex max-w-full items-center gap-1 rounded-full bg-black/25 px-2 py-0.5 text-xs font-semibold text-white">
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-black/25 px-2 py-0.5 text-xs font-semibold text-white">
               <Clock size={12} aria-hidden="true" />
+              <span className="sr-only">Ventana horaria: </span>
               <span className="truncate">{formatTime12h(task.startTime)} - {formatTime12h(task.endTime)}</span>
             </span>
           )}

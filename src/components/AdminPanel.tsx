@@ -10,7 +10,7 @@ import { TasksAdminSection } from './admin/TasksAdminSection';
 import { RewardsAdminSection } from './admin/RewardsAdminSection';
 import { CategoriesAdminSection } from './admin/CategoriesAdminSection';
 import { RoutineScheduleEditor } from './admin/RoutineScheduleEditor';
-import { LoadingState } from './ui';
+import { Button, LoadingState } from './ui';
 import { DEFAULT_ADMIN_TAB, type AdminTab, type TasksView } from './admin/adminTabs';
 
 interface AdminPanelProps {
@@ -113,12 +113,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, tab, onTabChange, task
           <div className="flex items-center gap-3 flex-shrink-0">
             <ProfileSwitcherButton />
             {onClose && (
-              <button
-                onClick={onClose}
-                className="min-h-11 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
-              >
-                Volver
-              </button>
+              <Button onClick={onClose}>Volver</Button>
             )}
           </div>
         </div>

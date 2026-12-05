@@ -11,8 +11,8 @@ import { PurchaseToast } from './PurchaseToast';
 import { getTaskCompletionPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
 import { useTaskContext } from '../state/tasks';
 import { useNow } from '../hooks/useNow';
-import { useRewardContext } from '../context/useRewardContext';
-import { TaskActivationService } from '../services';
+import { useUserStats } from '../hooks/queries/useUserStats';
+import { TaskActivationService } from '../services/task-activation.service';
 import { soundPlayer } from '../utils/sounds';
 import type { Task } from '../models/interfaces';
 import type { FC } from 'react';
@@ -240,7 +240,7 @@ export const TimelineView: FC = () => {
     completeTask: completeTaskAction,
     getTaskById 
   } = useTaskContext();
-  const { userStats } = useRewardContext();
+  const { data: userStats = null } = useUserStats();
 
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);

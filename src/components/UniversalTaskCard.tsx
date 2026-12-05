@@ -530,7 +530,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
         onPasswordChange={override.handlePasswordChange}
         onSubmit={override.handlePasswordSubmit}
         onClose={override.handleModalClose}
-        title="Contraseña de Papá"
+        title="Contraseña de padre/madre"
         description="Ingresa la contraseña para habilitar esta tarea"
       />
     </motion.div>

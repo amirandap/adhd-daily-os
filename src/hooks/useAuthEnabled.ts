@@ -5,7 +5,7 @@
  * /api/progress, /api/stats, /api/timeline, /api/roulette) are guarded by
  * `requireChild` on the backend and 401 without a valid session.
  *
- * The data providers (TaskProvider / RewardProvider) are mounted ABOVE the router
+ * The data providers (TaskProvider) are mounted ABOVE the router
  * in App.tsx, so their React Query hooks would otherwise fire on EVERY load —
  * including the landing/login page and brand-new browsers with no token — which
  * produced a burst of 401s on every unauthenticated visit (and, via

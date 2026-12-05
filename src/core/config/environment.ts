@@ -35,7 +35,7 @@ const configs = {
     }
   },
   production: {
-    apiUrl: import.meta.env.VITE_API_URL || 'https://app.example.com',
+    apiUrl: import.meta.env.VITE_API_URL ?? '', // '' = mismo origen (nginx proxea /api)
     apiKey: import.meta.env.VITE_API_KEY || '',
     logLevel: 'warn',
     buildId: import.meta.env.VITE_BUILD_ID || 'unknown',

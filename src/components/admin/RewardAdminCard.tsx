@@ -66,7 +66,6 @@ export function RewardAdminCard({ reward, onEdit, onDelete }: RewardAdminCardPro
             {chips.map(chip => (
               <span
                 key={chip.key}
-                title={chip.label}
                 className="inline-flex max-w-full items-center gap-1 rounded-full bg-black/25 px-2 py-0.5 text-xs font-semibold text-white"
               >
                 {chip.icon}

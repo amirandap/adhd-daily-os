@@ -31,7 +31,7 @@ export function useAnalyticsData() {
         avgDurationHours: numOrNull(data.summary.avgDurationHours),
       });
     } catch (e: unknown) {
-      setError((e as Error).message || 'Error cargando datos');
+      setError((e as Error).message || 'Error al cargar los datos');
     } finally {
       setLoading(false);
     }

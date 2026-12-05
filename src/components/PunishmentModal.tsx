@@ -14,8 +14,13 @@ export function PunishmentModal({ onClose }: PunishmentModalProps) {
   const [appliedMessage, setAppliedMessage] = useState('');
   const uid = useId();
   const dialogRef = useModalA11y<HTMLDivElement>({
-    isOpen: true,
-    onClose: () => (confirming ? setConfirming(null) : onClose()),
+    // Mientras hay confirmacion, el dialogo de confirmacion tiene su propia trampa de foco.
+    isOpen: !confirming,
+    onClose,
+  });
+  const confirmRef = useModalA11y<HTMLDivElement>({
+    isOpen: !!confirming,
+    onClose: () => setConfirming(null),
   });
 
   const { data: punishments = [], isLoading } = useQuery({
@@ -36,7 +41,7 @@ export function PunishmentModal({ onClose }: PunishmentModalProps) {
   });
 
   return (
-    <div className="fixed inset-0 bg-slate-900/50 flex items-end sm:items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-slate-900/50 flex items-end sm:items-center justify-center z-modal p-4">
       <div
         ref={dialogRef}
         role="dialog"
@@ -99,8 +104,8 @@ export function PunishmentModal({ onClose }: PunishmentModalProps) {
 
       {/* Confirmation overlay */}
       {confirming && (
-        <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-[60] p-6">
-          <div role="alertdialog" aria-modal="true" aria-label={`Confirmar castigo ${confirming.name}`} className="bg-white rounded-3xl p-6 w-full max-w-xs text-center shadow-2xl">
+        <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-modal-top p-6">
+          <div ref={confirmRef} tabIndex={-1} role="alertdialog" aria-modal="true" aria-label={`Confirmar castigo ${confirming.name}`} className="bg-white rounded-3xl p-6 w-full max-w-xs text-center shadow-2xl">
             <div className="text-5xl mb-3">{confirming.emoji}</div>
             <h3 className="text-lg font-bold text-gray-800 mb-1">{confirming.name}</h3>
             <p className="text-gray-500 text-sm mb-4">

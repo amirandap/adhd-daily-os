@@ -13,8 +13,8 @@
  *  4. Botón "¡Genial!" cierra el modal
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import Confetti from 'react-confetti';
+import { motion, AnimatePresence } from 'framer-motion';
+import { renderConfetti } from '../utils/confetti';
 import type { FC } from 'react';
 import type { Task } from '../models';
 import { soundPlayer } from '../utils/sounds';
@@ -39,7 +39,6 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, 
   // Track if the spin happened in this session (to show confetti only on new spins)
   const [isNewSpin, setIsNewSpin] = useState(false);
   const cancelledRef = useRef(false);
-  const reduceMotion = useReducedMotion();
   const dialogRef = useModalA11y<HTMLDivElement>({ isOpen: true, onClose });
 
   // Build a long, repeating reel of tasks so the spin looks continuous
@@ -96,17 +95,14 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, 
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+        className="fixed inset-0 bg-black/70 flex items-center justify-center z-modal p-4"
         onClick={phase === 'stopped' ? onClose : undefined}
       >
-        {phase === 'stopped' && isNewSpin && !reduceMotion && (
-          <Confetti
-            recycle={false}
-            numberOfPieces={80}
-            gravity={0.25}
-            tweenDuration={4000}
-          />
-        )}
+        {phase === 'stopped' && isNewSpin && renderConfetti({
+          numberOfPieces: 80,
+          gravity: 0.25,
+          tweenDuration: 4000,
+        })}
 
         <motion.div
           ref={dialogRef}

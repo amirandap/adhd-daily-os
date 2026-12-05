@@ -39,7 +39,7 @@ router.get('/users', async (req: Request, res: Response) => {
       if (!org) return res.status(404).json({ error: 'Familia no encontrada' });
       organizationId = org.id;
     } else if (DEFAULT_FAMILY_SLUG) {
-      // Este despliegue sirve una familia principal (app.example.com). Un
+      // Este despliegue puede servir una familia principal (DEFAULT_FAMILY_SLUG). Un
       // marcador directo a /login no lleva slug, así que se resuelve el
       // configurado. Sigue siendo scoped a UNA organización: nunca devuelve
       // los usuarios de todas las familias.

@@ -33,6 +33,7 @@ import rouletteRouter from './routes/roulette.js';
 import { startDailyRouletteReset } from './jobs/dailyRouletteReset.js';
 import authRouter from './routes/auth.js';
 import childAuthManageRouter from './routes/child-auth-manage.js';
+import parentVerifyRouter from './routes/parent-verify.js';
 import profilesRouter from './routes/profiles.js';
 import { AVATARS_DIR } from './middleware/upload.js';
 import punishmentsRouter from './routes/punishments.js';
@@ -181,6 +182,9 @@ app.use('/api/child-auth/login', strictLimiter);
 // and gated by requireParentOrg (better-auth parent session only) so a
 // child's PIN JWT can never reach these endpoints.
 app.use('/api/child-auth/manage', requireParentOrg, childAuthManageRouter);
+
+// Parent PIN check for the kid-tablet task override (needs a live session).
+app.use('/api/child-auth/verify-parent', requireChild, requireOrganization, parentVerifyRouter);
 
 // Legacy PIN-based child auth (kept for children's login)
 app.use('/api/child-auth', authRouter);

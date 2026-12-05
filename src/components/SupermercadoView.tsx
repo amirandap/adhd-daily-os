@@ -16,6 +16,7 @@ import { WaitingScreen } from './supermercado/WaitingScreen';
 import { DraftScreen } from './supermercado/DraftScreen';
 import { PendingOrderScreen } from './supermercado/PendingOrderScreen';
 import { ReceivingScreen } from './supermercado/ReceivingScreen';
+import { LoadingState, ErrorState } from './ui';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -124,7 +125,7 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
       }
       setReceivedMap(map);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Error cargando datos');
+      setError(e instanceof Error ? e.message : 'Error al cargar los datos');
     } finally {
       setLoading(false);
     }
@@ -212,7 +213,7 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
         setCycle(result as Cycle);
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Error en la transición');
+      setError(e instanceof Error ? e.message : 'Error al cambiar el estado del pedido');
     } finally {
       setSaving(false);
     }
@@ -242,30 +243,16 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-dvh bg-green-50">
-        <div className="text-center">
-          <div className="text-6xl mb-4">🛒</div>
-          <p className="text-xl font-semibold text-green-700 font-display">
-            Cargando supermercado...
-          </p>
-        </div>
+      <div className="flex h-dvh items-center justify-center bg-green-50">
+        <LoadingState message="Cargando supermercado..." />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex items-center justify-center h-dvh bg-red-50 p-6">
-        <div className="text-center max-w-sm">
-          <div className="text-6xl mb-4">⚠️</div>
-          <p className="text-xl font-semibold text-red-700 mb-4">{error}</p>
-          <button
-            onClick={loadCycle}
-            className="px-6 py-3 bg-red-500 text-white rounded-2xl font-bold text-lg"
-          >
-            Reintentar
-          </button>
-        </div>
+      <div className="flex h-dvh items-center justify-center bg-green-50 p-4">
+        <ErrorState title="No pudimos cargar el supermercado" message={error} onRetry={loadCycle} />
       </div>
     );
   }
@@ -320,7 +307,6 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
             emoji="⏳"
             title="Lista enviada"
             body="Estamos esperando que se realice el pedido al proveedor. Te avisaremos cuando llegue la mercancía."
-            color="text-blue-700"
           />
         );
         actionLabel = 'Esperando pedido...';
@@ -346,7 +332,6 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
           emoji="✅"
           title="Ciclo cerrado"
           body="El ciclo de compras fue completado exitosamente."
-          color="text-gray-600"
         />
       );
       actionLabel = 'Ciclo cerrado';
@@ -361,7 +346,6 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
           emoji="🛒"
           title="Lista en preparación"
           body="La nana todavía está seleccionando los productos. La lista aparecerá aquí cuando sea enviada."
-          color="text-green-700"
         />
       );
       actionLabel = 'Esperando lista...';
@@ -385,7 +369,6 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
           emoji="📦"
           title="Pedido realizado"
           body="El pedido fue marcado como realizado. La nana confirmará la recepción cuando llegue la mercancía."
-          color="text-orange-700"
         />
       );
       actionLabel = 'Pedido realizado ✅';
@@ -398,7 +381,6 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
           emoji="✅"
           title="Ciclo cerrado"
           body="El ciclo de compras fue completado exitosamente."
-          color="text-gray-600"
         />
       );
       actionLabel = 'Ciclo cerrado';
@@ -415,23 +397,23 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
     >
       {confirmDialog}
       {/* Header */}
-      <div className="bg-green-600 text-white px-4 py-3 flex items-center gap-3 shadow-md sticky top-0 z-10">
+      <div className="bg-green-700 text-white px-3 sm:px-4 py-3 flex items-center gap-2 sm:gap-3 shadow-md sticky top-0 z-10">
         <button
           onClick={() => navigate(backPath)}
-          className="p-2 rounded-full bg-green-700 hover:bg-green-800 transition-colors"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-full bg-green-800 hover:bg-green-900 transition-colors"
           aria-label="Volver"
         >
           <ArrowLeft size={22} />
         </button>
-        <div className="flex items-center gap-2 flex-1">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <span className="text-3xl">{mode === 'nana' ? '🛒' : '📋'}</span>
-          <span className="text-xl font-bold">{headerTitle}</span>
+          <span className="truncate text-xl font-bold">{headerTitle}</span>
         </div>
         {(status === 'PENDING_ORDER' || status === 'RECEIVING') && (
           <button
             onClick={handleResetOrder}
             disabled={saving}
-            className="p-2 rounded-full bg-green-700 hover:bg-green-800 transition-colors disabled:opacity-50"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-full bg-green-800 hover:bg-green-900 transition-colors disabled:opacity-50"
             aria-label="Resetear pedido"
             title="Resetear pedido"
           >
@@ -439,7 +421,7 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
           </button>
         )}
         <span
-          className={`flex items-center gap-1 px-3 py-1 rounded-full border text-sm font-semibold ${statusInfo.color}`}
+          className={`flex flex-shrink-0 items-center gap-1 px-2 sm:px-3 py-1 rounded-full border text-xs sm:text-sm font-semibold ${statusInfo.color}`}
         >
           {statusInfo.icon}
           {statusInfo.label}

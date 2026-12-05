@@ -21,7 +21,7 @@ module.exports = {
        *   surface = white / slate-50 / violet-50 -> fondos y tarjetas
        *   danger  = red (500/600)    -> acciones destructivas y errores
        * Escala z-index semantica: z-dropdown/sticky/overlay/modal/toast
-       * en lugar de z-[9999] / z-[10000].
+       * en lugar de z-[9999] / z-[10000]. modal-top = dialogos anidados (confirmaciones) sobre un modal.
        */
       fontFamily: {
         // Superficies infantiles y titulos
@@ -34,6 +34,7 @@ module.exports = {
         sticky: '20',
         overlay: '30',
         modal: '40',
+        'modal-top': '45',
         toast: '50',
       },
       animation: {

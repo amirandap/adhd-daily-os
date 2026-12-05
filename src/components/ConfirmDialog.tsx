@@ -23,7 +23,7 @@ export function ConfirmDialog({
   const dialogRef = useModalA11y<HTMLDivElement>({ isOpen: true, onClose: onCancel });
 
   return (
-    <div className="fixed inset-0 z-[70] grid place-items-center p-4 bg-black/40" onClick={onCancel}>
+    <div className="fixed inset-0 z-modal-top grid place-items-center p-4 bg-black/40" onClick={onCancel}>
       <div
         ref={dialogRef}
         role="alertdialog"

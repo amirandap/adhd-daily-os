@@ -8,7 +8,6 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '../config/queryClient';
 // Importamos el Provider del módulo de estado
 import { TaskProvider } from '../state/tasks/TaskProvider';
-import { RewardProvider } from './RewardContext';
 import { MutationErrorToast } from '../components/MutationErrorToast';
 
 interface AppProviderProps {
@@ -24,9 +23,7 @@ export function AppProvider({ children }: AppProviderProps) {
     <QueryClientProvider client={queryClient}>
       <MutationErrorToast />
       <TaskProvider>
-        <RewardProvider>
-          {children}
-        </RewardProvider>
+        {children}
       </TaskProvider>
     </QueryClientProvider>
   );

@@ -9,6 +9,7 @@ import { useRewards, useRewardCategories, useCreateRewardCategory } from '../../
 import { IncentiveCategoriesSection } from './IncentiveCategoriesSection';
 import { CategoryRenameForm } from './CategoryRenameForm';
 import { useRoutine } from '../../hooks/queries/useRoutine';
+import { Button } from '../ui';
 
 interface NewCategory {
   id: string;
@@ -148,12 +149,12 @@ export function CategoriesAdminSection() {
                   )}
                   {category.id !== 'premios' && (pendingDeleteId === category.id ? (
                     <span className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" onClick={() => void confirmDelete(category.id)} className="rounded min-h-11 bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">
+                      <Button variant="danger" size="sm" onClick={() => void confirmDelete(category.id)}>
                         Eliminar
-                      </button>
-                      <button type="button" onClick={() => setPendingDeleteId(null)} className="rounded min-h-11 border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+                      </Button>
+                      <Button variant="secondary" size="sm" onClick={() => setPendingDeleteId(null)}>
                         Cancelar
-                      </button>
+                      </Button>
                     </span>
                   ) : (
                     <button

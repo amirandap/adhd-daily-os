@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Home, CheckCircle, XCircle, Loader2, Clock } from 'lucide-react';
 import { useHomeAssistantConfig } from '../../hooks/useHomeAssistantConfig';
 import { apiFetch } from '../../services/apiFetch';
+import { getHAConfig } from '../../services/homeassistant.browser';
 import { Logger } from '../../utils/logger';
 import { useTaskDeadlineEnforcement, useSetTaskDeadlineEnforcement } from '../../hooks/reactQuery';
 import {
@@ -57,11 +58,15 @@ export function HAConfigPanel() {
     )
       .then(d => {
         setEnvUrls(d);
-        // Auto-apply if browser config is blank or still has the old homeassistant.local default
+        // Auto-apply if browser config is blank or still has the old homeassistant.local default.
+        // The HA token is deliberately copied to the tablet's localStorage: the production
+        // server (DigitalOcean) cannot reach the home LAN, so HA calls fall back to the
+        // browser. Trade-off documented in docs/SECURITY.md.
         const url = d.internalUrl || d.externalUrl;
         const token = d.token;
         if (url && token) {
-          const currentConfig = JSON.parse(localStorage.getItem('ha_browser_config') || '{}');
+          // getHAConfig() ya tolera JSON corrupto en localStorage (devuelve el default).
+          const currentConfig = getHAConfig();
           const isDefault = !currentConfig.url || currentConfig.url === 'http://homeassistant.local:8123';
           if (isDefault) {
             updateConfig({ url, token, enabled: true });
@@ -179,11 +184,11 @@ export function HAConfigPanel() {
             type="url"
             value={config.url}
             onChange={e => updateConfig({ url: e.target.value })}
-            placeholder={suggestedUrl || 'https://home.example.com'}
+            placeholder={suggestedUrl || 'https://homeassistant.example.com'}
             className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none font-mono"
           />
           <p className="text-xs text-gray-600 mt-1">
-            El <strong>navegador</strong> llama a esta URL — debe ser accesible desde la red local (ej: <code className="bg-gray-100 px-0.5 rounded">https://home.example.com</code>)
+            El <strong>navegador</strong> llama a esta URL — debe ser accesible desde la red local (ej: <code className="bg-gray-100 px-0.5 rounded">https://homeassistant.example.com</code>)
           </p>
         </div>
 

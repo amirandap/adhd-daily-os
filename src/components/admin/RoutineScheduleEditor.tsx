@@ -10,6 +10,7 @@ import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { downloadRoutineIcs } from '../../services/routineSchedule';
 import type { RoutineBlock, RoutineSchedule } from '../../types/routine';
 import type { ChichiCalendarEvent } from '../../types/icsCalendar';
+import { Button } from '../ui';
 
 const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const FIELD = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100';
@@ -371,7 +372,7 @@ function RoutineScheduleForm() {
           <button type="button" className={BUTTON} disabled={busy} onClick={exportCalendar}>Exportar .ics · 28 días</button>
           <button type="button" className={BUTTON} disabled={busy || routine.isFetching} onClick={() => void reload()}>{routine.isFetching ? 'Cargando…' : 'Recargar guardado'}</button>
         </div>
-        <button type="button" className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || !dirty || !!remoteChanged || tasksFailed || categoriesFailed} onClick={() => void save()}>{busy ? 'Guardando…' : draft.enabled ? 'Guardar y activar' : 'Guardar borrador'}</button>
+        <Button disabled={busy || !dirty || !!remoteChanged || tasksFailed || categoriesFailed} onClick={() => void save()}>{busy ? 'Guardando…' : draft.enabled ? 'Guardar y activar' : 'Guardar borrador'}</Button>
       </div>
       {calendarConfigOpen && <CalendarConfig isOpen onClose={() => setCalendarConfigOpen(false)} />}
     </div>

@@ -25,6 +25,7 @@ import { useIncentiveCategories, useTasks, useUpdateTaskCategory } from '../../h
 import { useRoutine } from '../../hooks/queries/useRoutine';
 import { formatTime12h } from '../../utils/timeHelpers';
 import type { Task } from '../../models/interfaces';
+import { Button } from '../ui';
 
 const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const POOL_ID = 'pool';
@@ -274,8 +275,8 @@ export function IncentiveCategoriesSection() {
                   )}
                   {renamingId === category.id ? null : pendingDeleteId === category.id ? (
                     <span className="flex shrink-0 items-center gap-2">
-                      <button type="button" onClick={() => void confirmDelete(category.id)} className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">Eliminar</button>
-                      <button type="button" onClick={() => setPendingDeleteId(null)} className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Cancelar</button>
+                      <Button variant="danger" size="sm" onClick={() => void confirmDelete(category.id)}>Eliminar</Button>
+                      <Button variant="secondary" size="sm" onClick={() => setPendingDeleteId(null)}>Cancelar</Button>
                     </span>
                   ) : (
                     <span className="flex shrink-0 items-center">

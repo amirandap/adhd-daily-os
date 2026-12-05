@@ -4,7 +4,7 @@ import { soundPlayer } from '../../utils/sounds';
 import { ApiError } from '../../core/services/api.service';
 import type { Reward } from '../../models/interfaces';
 import type { MvpUiState } from './useMvpUiState';
-import type { RedeemOutcome } from '../../context/RewardContext';
+import type { RedeemOutcome } from './useRedeemFlow';
 
 interface UsePurchaseFlowParams {
   ui: MvpUiState;

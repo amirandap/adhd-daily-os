@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { motion } from 'framer-motion';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import { Trash2 } from 'lucide-react';
+import { Button } from '../ui';
 
 interface InvoiceDeleteModalProps {
   onCancel: () => void;
@@ -16,7 +17,7 @@ export function InvoiceDeleteModal({ onCancel, onConfirm }: InvoiceDeleteModalPr
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-slate-900/50 p-4"
       onClick={onCancel}
     >
       <motion.div
@@ -42,18 +43,12 @@ export function InvoiceDeleteModal({ onCancel, onConfirm }: InvoiceDeleteModalPr
             </p>
           </div>
           <div className="flex gap-3">
-            <button
-              onClick={onCancel}
-              className="flex-1 min-h-11 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-medium text-sm hover:bg-gray-50 transition-colors"
-            >
+            <Button variant="secondary" size="sm" className="flex-1" onClick={onCancel}>
               Cancelar
-            </button>
-            <button
-              onClick={onConfirm}
-              className="flex-1 min-h-11 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm transition-colors"
-            >
+            </Button>
+            <Button variant="danger" size="sm" className="flex-1" onClick={onConfirm}>
               Eliminar
-            </button>
+            </Button>
           </div>
         </div>
       </motion.div>

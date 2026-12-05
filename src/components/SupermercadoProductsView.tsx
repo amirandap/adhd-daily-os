@@ -45,7 +45,7 @@ export function SupermercadoProductsView() {
       setProducts(prods);
       setSections(secs);
     } catch (e: unknown) {
-      setError((e as Error).message || 'Error cargando datos');
+      setError((e as Error).message || 'Error al cargar los datos');
     } finally {
       setLoading(false);
     }

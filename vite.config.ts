@@ -1,11 +1,39 @@
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
-  const backendUrl = loadEnv(mode, '.', '').BACKEND_URL ?? 'http://localhost:3001'
+  const env = loadEnv(mode, '.', '')
+  const backendUrl = env.BACKEND_URL ?? 'http://localhost:3001'
+  // Hosts permitidos por `vite preview` (lista separada por comas). Siempre incluye localhost.
+  const allowedHosts = [
+    ...(env.VITE_ALLOWED_HOSTS ?? '').split(',').map((h) => h.trim()).filter(Boolean),
+    'localhost',
+    '127.0.0.1',
+  ]
+  // URL pública (https://tu-dominio) para og:image, preconnect y sitemap.xml.
+  const publicUrl = (env.VITE_PUBLIC_URL ?? '').trim().replace(/\/+$/, '')
+  const apiUrl = (env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
+  const siteMeta: Plugin = {
+    name: 'site-meta',
+    transformIndexHtml(html) {
+      let out = html.replace(/(content=")(\/landing\/og\.jpg")/g, `$1${publicUrl}$2`)
+      if (/^https?:\/\//.test(apiUrl)) {
+        out = out.replace('</head>', `    <link rel="preconnect" href="${apiUrl}" crossorigin>\n  </head>`)
+      }
+      return out
+    },
+    generateBundle() {
+      if (!publicUrl) return
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sitemap.xml',
+        source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${publicUrl}/</loc>\n    <changefreq>monthly</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n`,
+      })
+    },
+  }
   return {
-  plugins: [react()],
+  plugins: [react(), siteMeta],
   server: {
     port: 4010,
     host: '0.0.0.0',
@@ -20,7 +48,7 @@ export default defineConfig(({ mode }) => {
     port: 4010,
     host: '0.0.0.0',
     strictPort: false,
-    allowedHosts: ['app.example.com', 'app.example.com', 'localhost', '127.0.0.1']
+    allowedHosts
     // No Access-Control-Allow-Origin header; frontend CORS is managed by the API server
   },
   build: {

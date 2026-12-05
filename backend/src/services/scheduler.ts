@@ -26,7 +26,7 @@
 
 import cron from 'node-cron';
 import { pool } from './mysql.js';
-import { sendWaliMessage } from './waliChat.js';
+import { sendWaliMessage, SUPERMERCADO_LINK } from './waliChat.js';
 
 import { logger } from '../utils/logger.js';
 import { TZ } from '../utils/tz.js';
@@ -87,7 +87,6 @@ interface ActiveCycle {
 // Constant
 // ─────────────────────────────────────────────────────────────
 
-const SUPERMERCADO_LINK = 'www.example.com/chichi/supermercado';
 
 // ─────────────────────────────────────────────────────────────
 // Stage loader (reads from DB every tick — stays fresh without restart)

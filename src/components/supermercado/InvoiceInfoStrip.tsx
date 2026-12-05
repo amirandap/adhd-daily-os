@@ -62,10 +62,11 @@ export function InvoiceInfoStrip({ invoice, edit, onDelete }: InvoiceInfoStripPr
         <div className="flex items-center gap-2">
           <button
             onClick={onDelete}
-            className="p-2 rounded-lg border border-gray-200 hover:bg-red-50 hover:border-red-200 text-gray-400 hover:text-red-500 transition-colors"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-gray-200 hover:bg-red-50 hover:border-red-200 text-gray-600 hover:text-red-700 transition-colors"
             title="Eliminar factura"
+            aria-label="Eliminar factura"
           >
-            <Trash2 size={15} />
+            <Trash2 size={15} aria-hidden="true" />
           </button>
           <button
             onClick={handleImport}

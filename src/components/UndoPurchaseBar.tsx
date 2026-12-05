@@ -81,7 +81,7 @@ export function UndoPurchaseBar({ undo, onDone }: UndoPurchaseBarProps) {
     <div
       role="region"
       aria-label="Deshacer compra"
-      className="fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[80] flex justify-center px-4"
+      className="fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-toast flex justify-center px-4"
     >
       <div className="w-full max-w-md rounded-2xl border-4 border-gray-900 bg-white p-4 text-gray-900 shadow-2xl">
         {result ? (

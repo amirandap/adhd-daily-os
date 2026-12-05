@@ -1,3 +1,4 @@
+import { computeSpikeCost, REDEEM_MULTIPLIER, MAX_MULTIPLIER } from '../services/redeemSpike.js';
 import type { Router, Request, Response } from 'express';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
@@ -349,9 +350,6 @@ async function applyRedeemPriceSpike(
   childId: number
 ): Promise<boolean> {
   try {
-    const REDEEM_MULTIPLIER = 1.5;
-    const MAX_MULTIPLIER = 3.0; // cap at 3× base_cost
-
     const [priceRows] = await connection.execute<PriceRow[]>(
       `SELECT r.cost, r.base_cost, COALESCE(c.rewards_enabled, 0) AS pricing_enabled
          FROM rewards r
@@ -361,15 +359,11 @@ async function applyRedeemPriceSpike(
       [rewardId, childId]
     );
     const pr = priceRows[0];
-    if (!pr || Number(pr.pricing_enabled) !== 1 || !(Number(pr.base_cost) > 0)) return false;
+    if (!pr || Number(pr.pricing_enabled) !== 1) return false;
 
     const oldCost = Number(pr.cost);
-    const baseCost = Number(pr.base_cost);
-    const newCost = Math.min(
-      Math.round(oldCost * REDEEM_MULTIPLIER),
-      Math.round(baseCost * MAX_MULTIPLIER)
-    );
-    if (newCost === oldCost) return false;
+    const newCost = computeSpikeCost(oldCost, Number(pr.base_cost));
+    if (newCost === null) return false;
 
     await connection.execute(
       `UPDATE rewards

@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useId, useMemo } from 'react';
-import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
-import Confetti from 'react-confetti';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
+import { renderConfetti } from '../utils/confetti';
 import { getRandomMotivationalPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
 import { confettiManager } from '../utils/confettiManager';
 import type { FC } from 'react';
@@ -17,7 +17,6 @@ const SPARKLE_COUNT = 12;
 const CONFETTI_COLORS = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#feca57', '#ff9ff3'];
 
 export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, customPhrase }) => {
-  const reduceMotion = useReducedMotion();
   const [showConfetti, setShowConfetti] = useState(false);
   const [showEmojis, setShowEmojis] = useState(false);
   const [motivationalPhrase, setMotivationalPhrase] = useState<MotivationalPhrase | null>(null);
@@ -166,16 +165,13 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
       {isVisible && (
         <>
           {/* Confetti */}
-          {showConfetti && !reduceMotion && (
-            <Confetti
-              width={windowDimensions.width}
-              height={windowDimensions.height}
-              numberOfPieces={60}
-              recycle={false}
-              gravity={0.3}
-              colors={CONFETTI_COLORS}
-            />
-          )}
+          {showConfetti && renderConfetti({
+            width: windowDimensions.width,
+            height: windowDimensions.height,
+            numberOfPieces: 60,
+            gravity: 0.3,
+            colors: CONFETTI_COLORS,
+          })}
 
           {/* Main celebration overlay */}
           <motion.div
@@ -185,7 +181,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 flex items-center justify-center pointer-events-none z-50"
+            className="fixed inset-0 flex items-center justify-center pointer-events-none z-modal"
           >
             {/* Big celebration emoji */}
             <motion.div

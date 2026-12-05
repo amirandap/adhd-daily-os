@@ -322,15 +322,3 @@ export const apiKeyAuth = (req: Request, res: Response, next: NextFunction) => {
   // API key válida, continuar
   next();
 };
-
-/**
- * Middleware opcional para desarrollo
- * Permite bypass de autenticación en modo development
- */
-export const devBypass = (req: Request, res: Response, next: NextFunction) => {
-  if (process.env.NODE_ENV === 'development' && req.headers['x-dev-bypass'] === 'true') {
-    logger.info('⚠️ DEV BYPASS enabled for:', req.path);
-    return next();
-  }
-  return apiKeyAuth(req, res, next);
-};

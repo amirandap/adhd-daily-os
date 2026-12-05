@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { IconDisplay } from './IconDisplay';
 import { CalendarConfig } from './CalendarConfig';
 import { useICSCalendar } from '../hooks/useICSCalendar';
-import { useRewardContext } from '../context/useRewardContext';
+import { useUserStats } from '../hooks/queries/useUserStats';
 import type { ChichiCalendarEvent } from '../types/icsCalendar';
 import type { FC } from 'react';
 import './TimelineView.css';
@@ -212,7 +212,7 @@ const CalendarEventCard: FC<CalendarEventCardProps> = ({
 
 export const CalendarTimelineView: FC = () => {
   const navigate = useNavigate();
-  const { userStats } = useRewardContext();
+  const { data: userStats = null } = useUserStats();
   
   // Estado del calendario ICS
   const { 

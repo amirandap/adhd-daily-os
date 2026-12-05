@@ -68,19 +68,34 @@ async function getRouletteDay(childId: number, db: Db = pool) {
   return getRoutineDayWindow(childId, new Date(), db);
 }
 
+const ROULETTE_SELECT = `SELECT id, child_id, task_id, DATE_FORMAT(date, '%Y-%m-%d') AS date,
+            spun_at, completed_at, multiplier FROM daily_roulette`;
+
 async function getTodayEntry(
   childId: number, date: string, db: Db = pool, forUpdate = false
 ): Promise<DailyRouletteRow | null> {
+  const lock = forUpdate ? ' FOR UPDATE' : '';
   const [rows] = await db.execute(
-    `SELECT id, child_id, task_id, DATE_FORMAT(date, '%Y-%m-%d') AS date,
-            spun_at, completed_at, multiplier
-       FROM daily_roulette
-      WHERE child_id = ? AND date = ?
-      LIMIT 1${forUpdate ? ' FOR UPDATE' : ''}`,
+    `${ROULETTE_SELECT} WHERE child_id = ? AND date = ? LIMIT 1${lock}`,
     [childId, date]
   );
   const list = rows as DailyRouletteRow[];
-  return list.length > 0 ? list[0] : null;
+  if (list.length > 0) return list[0];
+
+  // Transición UTC -> día local: antes del cambio la fila se guardaba con la
+  // fecha UTC. Un giro hecho entre ~20:00 y 24:00 locales quedó con la fecha
+  // UTC del día siguiente; se acepta si se giró dentro de la ventana del día
+  // local actual. Solo corre al no encontrar la fila (y cuando ambas fechas difieren).
+  const utcDate = new Date().toISOString().slice(0, 10);
+  if (utcDate === date) return null;
+  const window = await getRoutineDayWindow(childId, new Date(), db);
+  if (window.date !== date) return null;
+  const [legacy] = await db.execute(
+    `${ROULETTE_SELECT} WHERE child_id = ? AND date = ? AND spun_at >= ? AND spun_at < ? LIMIT 1${lock}`,
+    [childId, utcDate, window.startUtc, window.endUtc]
+  );
+  const legacyRows = legacy as DailyRouletteRow[];
+  return legacyRows.length > 0 ? legacyRows[0] : null;
 }
 
 /**

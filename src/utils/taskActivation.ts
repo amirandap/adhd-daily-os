@@ -121,10 +121,3 @@ export const handleTaskCardClick = (
   // No hacer nada para otros casos
   return false;
 };
-
-/**
- * Función utilitaria para activar una tarea después de un override exitoso
- */
-export const activateTaskAfterOverride = (onClick: () => void): void => {
-  onClick();
-};

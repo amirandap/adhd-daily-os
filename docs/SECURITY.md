@@ -58,6 +58,25 @@ ALLOWED_ORIGINS=http://localhost:4010,https://app.example.com
 
 ---
 
+### 8. **Parent verification, PIN lockout and parent-only writes**
+- **Override de tareas ("papá")**: `POST /api/child-auth/verify-parent` `{ pin }` (`backend/src/routes/parent-verify.ts`). Exige
+  sesión viva (`requireChild` + `requireOrganization`) y compara el PIN con el `pin_hash` (bcrypt) de los usuarios `parent`
+  activos de la organización. Responde `{ ok: true }`; el override es solo una compuerta de UI. No existe contraseña por
+  defecto ni valor en el bundle (antes había una constante en el frontend): sin padres con PIN, siempre 401.
+- **Bloqueo por intentos**: `services/loginThrottle.ts` (en memoria, proceso único). Tras 5 fallos por usuario/organización
+  (20 por IP) se aplica backoff exponencial 30s, 60s, 120s... hasta 15 min, con `429` + `Retry-After`. `verify-parent` y
+  `/api/child-auth/login` comparten el mecanismo.
+- **`parentWritesOnly`** (`middleware/parentWritesOnly.ts`): en tasks, rewards, punishments, categories y calendar, un JWT de
+  niño solo puede leer (403 en escrituras, salvo la lista `allow`: canjear/deshacer premios, reordenar). Las demás escrituras
+  exigen sesión de padre (`requireParentOrg`).
+
+### 9. **Home Assistant token exposure (trade-off aceptado)**
+El servidor de producción (DigitalOcean) no alcanza la LAN de la casa, así que el control de HA tiene un fallback desde el
+navegador de la tablet. Por eso `GET /api/monitoring/homeassistant/env-urls` entrega el token de HA al cliente, que lo guarda en
+`localStorage` (`ha_browser_config`). Riesgo: quien tenga acceso a la tablet/sesión puede leerlo. Mitigación: usar un token de
+larga duración dedicado y con los mínimos permisos, rotarlo si se pierde un dispositivo. Quitar el fallback rompería el
+control de HA, por eso no se elimina.
+
 ## 🔑 Environment Setup
 
 ### Backend (backend/.env)

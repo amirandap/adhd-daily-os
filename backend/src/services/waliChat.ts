@@ -107,7 +107,9 @@ function phoneToTag(phoneTag: string): string {
   return '@' + phoneTag.replace(/^\+/, '');
 }
 
-const SUPERMERCADO_LINK = 'www.example.com/chichi/supermercado';
+// Enlace público a la vista de supermercado que se incluye en los mensajes.
+// Base configurable con PUBLIC_APP_URL (sin barra final); ver backend/.env.example.
+export const SUPERMERCADO_LINK = `${(process.env.PUBLIC_APP_URL?.trim() || 'http://localhost:4010').replace(/\/+$/, '')}/supermercado`;
 
 // ─────────────────────────────────────────────────────────────
 // Public: notify state change (reads announce_message from supermercado_stages)

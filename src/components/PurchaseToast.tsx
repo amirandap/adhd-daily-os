@@ -1,6 +1,6 @@
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useCallback, useEffect, useState, useRef, useId } from "react";
-import Confetti from "react-confetti";
+import { renderConfetti } from "../utils/confetti";
 import { IconDisplay } from "./IconDisplay";
 import { confettiManager } from "../utils/confettiManager";
 import { useModalA11y } from "../hooks/useModalA11y";
@@ -107,7 +107,6 @@ export function PurchaseToast({
     }
   }, [isVisible, reward, instanceId]);
 
-  const reduceMotion = useReducedMotion();
   const titleId = useId();
   const dismiss = useCallback(() => {
     setShow(false);
@@ -131,22 +130,19 @@ export function PurchaseToast({
       {show && (
         <>
           {/* Confetti de celebración */}
-          {showConfetti && !reduceMotion && (
-            <Confetti
-              width={window.innerWidth}
-              height={window.innerHeight}
-              recycle={false}
-              numberOfPieces={60}
-              gravity={0.3}
-            />
-          )}
+          {showConfetti && renderConfetti({
+            width: window.innerWidth,
+            height: window.innerHeight,
+            numberOfPieces: 60,
+            gravity: 0.3,
+          })}
 
           {/* Toast central gigante */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/40"
+            className="fixed inset-0 z-modal-top flex items-center justify-center p-4 bg-black/40"
             onClick={dismiss}
           >
             <motion.div

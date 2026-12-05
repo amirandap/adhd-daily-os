@@ -24,7 +24,7 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
   onPasswordChange,
   onSubmit,
   onClose,
-  title = 'Contraseña de Papá',
+  title = 'Contraseña de padre/madre',
   description = 'Ingresa la contraseña para habilitar esta tarea'
 }) => {
   const uid = useId();
@@ -36,7 +36,7 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-[9999]"
+          className="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-modal-top"
           onClick={onClose}
         >
           <motion.div
@@ -49,7 +49,7 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
             initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.9, opacity: 0 }}
-            className="bg-white rounded-2xl p-6 shadow-2xl max-w-sm w-full mx-4 max-h-[90dvh] overflow-y-auto relative z-[10000]"
+            className="bg-white rounded-2xl p-6 shadow-2xl max-w-sm w-full mx-4 max-h-[90dvh] overflow-y-auto relative"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="text-center mb-6">

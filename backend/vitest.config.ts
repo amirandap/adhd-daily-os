@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 /**
  * Variables de entorno del proceso de test.
@@ -41,6 +41,9 @@ export default defineConfig({
     // compila `src/**/*` a `dist/`, así que dejar los tests ahí los
     // empaquetaría en el build de producción.
     include: ['tests/**/*.test.ts'],
+    // Los tests de integración (MariaDB real) tienen su propia config:
+    // `npm run test:integration` (ver vitest.integration.config.ts).
+    exclude: [...configDefaults.exclude, 'tests/integration/**'],
     // El guard anti-producción vive acá y corre antes de cualquier import
     // de código de la app. Ver tests/setup.ts.
     setupFiles: ['./tests/setup.ts'],

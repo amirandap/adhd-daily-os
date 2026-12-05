@@ -14,8 +14,10 @@ export const CYCLE_SELECT = `SELECT c.*, st.name AS status, st.display_name AS s
   FROM supermercado_cycles c
   JOIN supermercado_stages st ON c.stage_id = st.id AND st.organization_id = c.organization_id`;
 
-export async function getActiveCycle(organizationId: string): Promise<any | null> {
-  const [rows] = await pool.execute(
+export async function getActiveCycle(
+  organizationId: string, db: Pick<PoolConnection, 'execute'> = pool
+): Promise<any | null> {
+  const [rows] = await db.execute(
     `${CYCLE_SELECT} WHERE c.organization_id = ? AND st.name != 'CLOSED' ORDER BY c.id DESC LIMIT 1`,
     [organizationId]
   );
@@ -58,9 +60,10 @@ export async function createDraftCycle(organizationId: string, existingConn?: Po
       );
     }
 
+    // Se lee con la MISMA conexión (nunca pool.* mientras se retiene una conexión;
+    // además así se ve la fila aún no confirmada cuando el llamador es dueño de la transacción).
+    const [rows] = await conn.execute(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
     if (!existingConn) await conn.commit();
-
-    const [rows] = await pool.execute(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
     return toCamelCase((rows as any[])[0]);
   } catch (err) {
     if (!existingConn) await conn.rollback();
@@ -84,9 +87,18 @@ export async function ensureActiveCycle(organizationId: string): Promise<{ cycle
     const [lockRows] = await lockConn.execute(`SELECT GET_LOCK(?, 10) AS got`, [lockName]);
     locked = (lockRows as any[])[0]?.got === 1;
     if (!locked) throw new Error('No se pudo obtener el lock de ciclo');
-    const existing = await getActiveCycle(organizationId);
+    // Todo sobre lockConn: GET_LOCK es por conexión y no se llama a pool.* mientras se retiene.
+    const existing = await getActiveCycle(organizationId, lockConn);
     if (existing) return { cycle: existing, created: false };
-    return { cycle: await createDraftCycle(organizationId), created: true };
+    await lockConn.beginTransaction();
+    try {
+      const cycle = await createDraftCycle(organizationId, lockConn);
+      await lockConn.commit();
+      return { cycle, created: true };
+    } catch (err) {
+      await lockConn.rollback();
+      throw err;
+    }
   } finally {
     if (locked) {
       await lockConn.execute(`SELECT RELEASE_LOCK(?)`, [lockName]).catch(() => undefined);

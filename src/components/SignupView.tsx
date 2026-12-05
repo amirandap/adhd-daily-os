@@ -192,7 +192,7 @@ export function SignupView() {
             <div>
               <label htmlFor="su-slug" className="text-sm font-medium text-gray-700 mb-1 block">URL de tu familia</label>
               <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-indigo-400">
-                <span className="px-2 py-3 text-xs sm:text-sm text-gray-600 bg-gray-50 shrink-0 border-r border-gray-200">app.example.com/</span>
+                <span className="px-2 py-3 text-xs sm:text-sm text-gray-600 bg-gray-50 shrink-0 border-r border-gray-200">{window.location.host}/</span>
                 <input id="su-slug"
                   type="text"
                   value={form.slug}

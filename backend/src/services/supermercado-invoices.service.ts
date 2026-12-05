@@ -182,13 +182,33 @@ export async function findOrCreateVariant(
     const productName = product?.name || 'Unknown';
     const variantName = packSize && packSizeUnit ? `${productName} ${packSize}${packSizeUnit}` : productName;
 
-    const [insertResult] = await conn.execute(
-      `INSERT INTO supermercado_product_variants
-        (product_id, name, barcode, pack_size, pack_size_unit, pack_size_base_value, pack_size_base_unit, active, organization_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-      [productId, variantName, barcode, packSize, packSizeUnit, packSizeBaseValue, packSizeBaseUnit, organizationId]
-    );
-    const newVariantId = (insertResult as ResultSetHeader).insertId;
+    let insertResult: ResultSetHeader;
+    try {
+      [insertResult] = await conn.execute<ResultSetHeader>(
+        `INSERT INTO supermercado_product_variants
+          (product_id, name, barcode, pack_size, pack_size_unit, pack_size_base_value, pack_size_base_unit, active, organization_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+        [productId, variantName, barcode, packSize, packSizeUnit, packSizeBaseValue, packSizeBaseUnit, organizationId]
+      );
+    } catch (err) {
+      // Con la migración 020 (UNIQUE product_id+barcode) un duplicado, p. ej. una
+      // variante INACTIVA con ese barcode que el SELECT de arriba no ve, lanza
+      // ER_DUP_ENTRY: se reutiliza esa fila. Sin la migración nunca ocurre.
+      if (barcode && (err as { code?: string })?.code === 'ER_DUP_ENTRY') {
+        const [dupRows] = await conn.execute(
+          `SELECT id FROM supermercado_product_variants
+           WHERE product_id = ? AND barcode = ? AND organization_id = ? ORDER BY active DESC, id ASC LIMIT 1`,
+          [productId, barcode, organizationId]
+        );
+        const dup = (dupRows as DbVariant[])[0];
+        if (dup) {
+          await conn.commit();
+          return dup.id;
+        }
+      }
+      throw err;
+    }
+    const newVariantId = insertResult.insertId;
 
     // El producto no tenía preferred_variant_id: esta pasa a ser la preferida
     await conn.execute(
