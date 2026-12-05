@@ -3,6 +3,7 @@ import { TABLES, pool } from '../services/database.js';
 import type { PoolConnection } from 'mysql2/promise';
 import { getNowUTC } from '../utils/dateUtils.js';
 import { getRoutineDayWindow } from '../services/routine.js';
+import { runExclusiveForChild, withChildTransaction } from '../services/childBalance.js';
 import { getInapplicableTaskIds } from '../services/taskApplicability.js';
 import { validateBody, schemas } from '../middleware/validation.js';
 import { bumpStreakOnTaskComplete } from '../utils/streak.js';
@@ -17,21 +18,6 @@ const DEFAULT_PROGRESS_LIMIT = 200;
 const MAX_PROGRESS_LIMIT = 1000;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-// Keep the optional bonus inside the same child's queue as complete/undo.
-// The database row lock below also protects the ledger across processes.
-const childProgressQueue = new Map<number, Promise<void>>();
-
-async function runExclusiveForChild<T>(childId: number, operation: () => Promise<T>): Promise<T> {
-  const previous = childProgressQueue.get(childId) ?? Promise.resolve();
-  const result = previous.then(operation);
-  const settled = result.then(() => undefined, () => undefined);
-  childProgressQueue.set(childId, settled);
-  void settled.then(() => {
-    if (childProgressQueue.get(childId) === settled) childProgressQueue.delete(childId);
-  });
-  return result;
-}
-
 class ProgressRequestError extends Error {
   constructor(readonly status: number, readonly code: ErrorCode, message: string,
     readonly details?: Record<string, unknown>) {
@@ -39,26 +25,18 @@ class ProgressRequestError extends Error {
   }
 }
 
+/**
+ * Transacción con la fila del niño bloqueada (`withChildTransaction`): serializa
+ * complete/uncomplete con canjes, castigos y ruleta sobre el mismo saldo.
+ * Dentro de `operation` solo se usa la conexión recibida, nunca `pool`.
+ */
 async function mutateChildProgress<T>(
   childId: number,
   operation: (connection: PoolConnection) => Promise<T>
 ): Promise<T> {
-  const connection = await pool.getConnection();
-  try {
-    await connection.beginTransaction();
-    // A stable row exists even before the first ledger event. Locking it
-    // serializes both complete and undo for every task of the same child.
-    await connection.execute('SELECT id FROM children WHERE id = ? FOR UPDATE', [childId]);
-    const result = await operation(connection);
-    await connection.commit();
-    invalidateTableCache(TABLES.ACTIVITY_LOG);
-    return result;
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    connection.release();
-  }
+  const result = await withChildTransaction(childId, operation);
+  invalidateTableCache(TABLES.ACTIVITY_LOG);
+  return result;
 }
 
 async function latestTaskAction(connection: PoolConnection, childId: number, taskId: string, now: string) {
@@ -88,6 +66,11 @@ const completeTaskHandler = async (req: Request, res: Response) => {
     const { taskId, taskName, difficultyFeedback } = req.body;
 
     await runExclusiveForChild(childId, async () => {
+      // El calendario puede hacer un fetch HTTP y usa el pool: se resuelve ANTES
+      // de abrir la transacción para no retener una conexión mientras tanto.
+      const now = getNowUTC();
+      const inapplicable = await getInapplicableTaskIds(childId, new Date(now));
+
       const { coins, daysOfWeek } = await mutateChildProgress(childId, async connection => {
         // Coins always come from this child's task, never the request body.
         const [taskRows] = await connection.execute(
@@ -97,8 +80,7 @@ const completeTaskHandler = async (req: Request, res: Response) => {
         const task = (taskRows as Array<{ coins: number; days_of_week?: string | null }>)[0];
         if (!task) throw new ProgressRequestError(404, ERROR_CODES.TASK_NOT_FOUND, 'Esa tarea no existe.');
 
-        const now = getNowUTC();
-        if ((await getInapplicableTaskIds(childId, new Date(now))).has(taskId)) {
+        if (inapplicable.has(taskId)) {
           throw new ProgressRequestError(409, ERROR_CODES.TASK_NOT_APPLICABLE_TODAY,
             'Esta actividad no corresponde hoy porque no aparece en el calendario.');
         }

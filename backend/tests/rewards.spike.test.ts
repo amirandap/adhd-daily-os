@@ -43,7 +43,7 @@ const activityRows: Array<Record<string, unknown>> = [];
 
 // ── Mocks ─────────────────────────────────────────────────────────────────
 
-const execute = vi.fn(async (sql: string, params: unknown[] = []) => {
+const baseExecute = async (sql: string, params: unknown[] = []) => {
   if (/SELECT daily_redeem_limit/i.test(sql)) {
     return [[{ daily_redeem_limit: null, weekly_redeem_limit: null, global_redeem_limit: null }], []];
   }
@@ -59,20 +59,31 @@ const execute = vi.fn(async (sql: string, params: unknown[] = []) => {
       pricing_enabled: rewardsPricingEnabled,
     }], []];
   }
-  if (/UPDATE rewards SET cost = \?, price_trend = 'up'/i.test(sql)) {
-    reward.cost = params[0] as number;
+  if (/UPDATE rewards\s+SET cost = LEAST\(ROUND\(cost \* 1\.5\), ROUND\(base_cost \* 3\)\)/i.test(sql)) {
+    // El UPDATE atómico calcula el tope en SQL: se emula igual aquí.
+    reward.cost = Math.min(Math.round(reward.cost * 1.5), Math.round(reward.base_cost * 3));
     priceUpdates.push({
-      cost: params[0] as number,
-      rewardId: params[1] as string,
-      childId: params[2] as number,
+      cost: reward.cost,
+      rewardId: params[0] as string,
+      childId: params[1] as number,
     });
     return [{ affectedRows: 1 }, []];
+  }
+  if (/SUM\(coins_change\), 0\) AS balance/i.test(sql)) {
+    return [[{ balance }], []];
+  }
+  if (/^\s*INSERT INTO activity_log/i.test(sql)) {
+    // [childId, rewardId, rewardName, coinsChange, ts, ts]
+    activityRows.push({ coins_change: params[3], reward_id: params[1] });
+    balance += Number(params[3]);
+    return [{ affectedRows: 1, insertId: 55 }, []];
   }
   if (/INSERT INTO reward_price_history/i.test(sql)) {
     return [{ affectedRows: 1 }, []];
   }
   return [[], []];
-});
+};
+const execute = vi.fn(baseExecute);
 
 vi.mock('../src/services/database.js', () => ({
   TABLES: { REWARDS: 'rewards', ACTIVITY_LOG: 'activity_log', CHILD_STATS: 'child_stats' },
@@ -80,15 +91,20 @@ vi.mock('../src/services/database.js', () => ({
   findRecordsByField: vi.fn(async () => [
     { id: 'rec', fields: { id: reward.id, name: reward.name, cost: reward.cost, ha_action: reward.ha_action } },
   ]),
-  createRecord: vi.fn(async (_table: string, data: Record<string, unknown>) => {
-    activityRows.push(data);
-    balance += Number(data.coins_change ?? 0);
-    return { id: 'act' };
-  }),
+  createRecord: vi.fn(),
   updateRecord: vi.fn(),
   deleteRecord: vi.fn(),
   sumField: vi.fn(async () => balance),
-  pool: { execute: (...args: [string, unknown[]?]) => execute(...args) },
+  pool: {
+    execute: (...args: [string, unknown[]?]) => execute(...args),
+    getConnection: async () => ({
+      execute: (...args: [string, unknown[]?]) => execute(...args),
+      beginTransaction: async () => undefined,
+      commit: async () => undefined,
+      rollback: async () => undefined,
+      release: () => undefined,
+    }),
+  },
 }));
 
 vi.mock('../src/services/homeassistant.service.js', () => ({
@@ -151,6 +167,8 @@ function advanceSixMinutes() {
 }
 
 beforeEach(() => {
+  execute.mockReset();
+  execute.mockImplementation(baseExecute);
   reward = { id: 'youtube-tv-30min', name: 'YouTube 30 min', cost: 10, base_cost: 10, ha_action: null };
   balance = 100_000;
   // Los tests del spike lo encienden explícitamente. El describe de
@@ -210,15 +228,11 @@ describe('spike APAGADO por defecto (rewards_enabled = 0)', () => {
   it('FALLA CERRADO: sin fila de config tampoco aplica el spike', async () => {
     // COALESCE(c.rewards_enabled, 0) → un niño sin config no hereda el
     // comportamiento viejo por accidente.
-    execute.mockImplementationOnce(async () => [
-      [{ daily_redeem_limit: null, weekly_redeem_limit: null, global_redeem_limit: null }], [],
-    ]);
-    const original = execute.getMockImplementation()!;
     execute.mockImplementation(async (sql: string, params: unknown[] = []) => {
       if (/pricing_enabled/i.test(sql)) {
         return [[{ cost: reward.cost, base_cost: reward.base_cost, pricing_enabled: 0 }], []];
       }
-      return original(sql, params);
+      return baseExecute(sql, params);
     });
 
     const res = await redeem();
@@ -306,13 +320,9 @@ describe('spike ×1.5 al canjear (sólo si rewards_enabled = 1)', () => {
 
   it('un fallo al actualizar el precio NO revierte el canje ya cobrado', async () => {
     // El spike es non-fatal a propósito: la moneda ya salió del saldo.
-    execute.mockImplementationOnce(async () => [
-      [{ daily_redeem_limit: null, weekly_redeem_limit: null, global_redeem_limit: null }], [],
-    ]);
-    const original = execute.getMockImplementation()!;
     execute.mockImplementation(async (sql: string, params: unknown[] = []) => {
       if (/pricing_enabled/i.test(sql)) throw new Error('DB caída');
-      return original(sql, params);
+      return baseExecute(sql, params);
     });
 
     const res = await redeem();

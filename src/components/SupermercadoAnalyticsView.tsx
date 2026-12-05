@@ -3,6 +3,7 @@
  * Análisis estadístico de pedidos y consumos para planificación predictiva.
  * Ruta: /supermercado/analytics
  */
+import { LoadingState } from './ui';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -32,9 +33,10 @@ export function SupermercadoAnalyticsView() {
         <div className="max-w-5xl mx-auto flex items-center gap-3 px-4 py-3">
           <button
             onClick={() => navigate('/supermercado/admin')}
-            className="p-2 rounded-xl hover:bg-gray-100 transition-colors text-gray-600"
+            aria-label="Volver"
+            className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors text-gray-600"
           >
-            <ArrowLeft size={20} />
+            <ArrowLeft size={20} aria-hidden="true" />
           </button>
           <div className="flex-1">
             <h1 className="text-base font-bold text-gray-800 flex items-center gap-2">
@@ -45,9 +47,10 @@ export function SupermercadoAnalyticsView() {
           </div>
           <button
             onClick={load}
-            className="p-2 rounded-xl hover:bg-gray-100 transition-colors text-gray-500"
+            aria-label="Actualizar"
+            className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors text-gray-600"
           >
-            <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
+            <RefreshCw aria-hidden="true" size={18} className={loading ? 'animate-spin' : ''} />
           </button>
         </div>
 
@@ -69,9 +72,7 @@ export function SupermercadoAnalyticsView() {
 
       <div className="max-w-5xl mx-auto px-4 py-4 space-y-5">
         {loading && (
-          <div className="flex justify-center py-20 text-gray-300">
-            <RefreshCw size={32} className="animate-spin" />
-          </div>
+          <LoadingState message="Cargando análisis..." />
         )}
 
         {!loading && error && (

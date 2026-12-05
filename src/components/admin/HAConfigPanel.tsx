@@ -158,7 +158,7 @@ export function HAConfigPanel() {
 
         {/* URL */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="ha-config-url" className="block text-sm font-medium text-gray-700 mb-1">
             URL de Home Assistant
           </label>
           {suggestedUrl && config.url !== suggestedUrl && (
@@ -168,30 +168,32 @@ export function HAConfigPanel() {
               </span>
               <button
                 onClick={() => updateConfig({ url: suggestedUrl, ...(envUrls?.token ? { token: envUrls.token } : {}) })}
-                className="text-xs font-medium text-blue-600 hover:text-blue-800 whitespace-nowrap"
+                className="min-h-11 px-2 text-xs font-medium text-blue-700 hover:text-blue-900 whitespace-nowrap"
               >
                 Usar esta URL
               </button>
             </div>
           )}
           <input
+            id="ha-config-url"
             type="url"
             value={config.url}
             onChange={e => updateConfig({ url: e.target.value })}
             placeholder={suggestedUrl || 'https://home.example.com'}
             className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none font-mono"
           />
-          <p className="text-xs text-gray-400 mt-1">
+          <p className="text-xs text-gray-600 mt-1">
             El <strong>navegador</strong> llama a esta URL — debe ser accesible desde la red local (ej: <code className="bg-gray-100 px-0.5 rounded">https://home.example.com</code>)
           </p>
         </div>
 
         {/* Token */}
         <div className="mb-5">
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="ha-config-token" className="block text-sm font-medium text-gray-700 mb-1">
             Long-Lived Access Token
           </label>
           <textarea
+            id="ha-config-token"
             value={config.token}
             onChange={e => updateConfig({ token: e.target.value })}
             placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."

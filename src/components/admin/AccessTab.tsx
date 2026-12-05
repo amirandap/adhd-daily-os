@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { LoadingState } from '../ui';
 import { AnimatePresence } from 'framer-motion';
 import {
   AuthManageRepository,
@@ -119,7 +120,7 @@ export function AccessTab() {
   };
 
   if (loading) {
-    return <div role="status" aria-live="polite" className="text-center text-gray-400 py-12 text-lg">⏳ Cargando...</div>;
+    return <LoadingState message="Cargando accesos..." />;
   }
 
   if (error) {
@@ -199,7 +200,7 @@ export function AccessTab() {
                       aria-label={`Guardar PIN de ${child.name}`}
                       className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors disabled:opacity-40"
                     >
-                      {savingPin ? '⏳' : 'Guardar'}
+                      {savingPin ? 'Guardando…' : 'Guardar'}
                     </button>
                     <button
                       type="button"

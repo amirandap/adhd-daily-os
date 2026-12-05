@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { motion } from 'framer-motion';
+import { useModalA11y } from '../hooks/useModalA11y';
 import { Calendar, Save, X, AlertCircle, CheckCircle, Upload } from 'lucide-react';
 import { useICSCalendar } from '../hooks/useICSCalendar';
 import { MAX_ICS_BYTES } from '../services/icsCalendar.service';
@@ -39,10 +40,11 @@ export function CalendarConfig({ isOpen, onClose }: CalendarConfigProps) {
     await connect(async () => importCalendar(await file.text()), 'Archivo importado y guardado para este perfil.');
   };
 
+  const dialogRef = useModalA11y<HTMLDivElement>({ isOpen, onClose: saving ? undefined : onClose });
   if (!isOpen) return null;
   return <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-    className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-    <motion.div role="dialog" aria-modal="true" aria-labelledby="calendar-config-title"
+    className="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-50 p-4">
+    <motion.div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="calendar-config-title"
       initial={{ scale: 0.95 }} animate={{ scale: 1 }}
       className="bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-6">
       <div className="flex items-center justify-between mb-5">
@@ -50,8 +52,8 @@ export function CalendarConfig({ isOpen, onClose }: CalendarConfigProps) {
           <Calendar size={26} className="text-purple-600" />
           <h2 id="calendar-config-title" className="text-xl font-bold text-gray-900">Conectar calendario</h2>
         </div>
-        <button aria-label="Cerrar configuración" onClick={onClose} disabled={saving} className="p-2 hover:bg-gray-100 rounded-full">
-          <X size={20} />
+        <button aria-label="Cerrar configuración" onClick={onClose} disabled={saving} className="min-h-11 min-w-11 flex items-center justify-center hover:bg-gray-100 rounded-full">
+          <X size={20} aria-hidden="true" />
         </button>
       </div>
       <p className="text-sm text-gray-600 mb-5">Conecta el calendario de este perfil para usar sus eventos en los bloques de rutina. El servidor lee la dirección y la actualiza solo; si cancelas un evento en el calendario, la rutina lo refleja.</p>

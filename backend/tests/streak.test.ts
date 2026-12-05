@@ -35,8 +35,12 @@ vi.mock('../src/services/database.js', () => ({
 const { bumpStreakOnTaskComplete } = await import('../src/utils/streak.js');
 
 /** SQL con espacios normalizados, para que el formato no rompa los tests. */
-function sqlOf(callIndex = 0): string {
-  return String(execute.mock.calls[callIndex]?.[0] ?? '').replace(/\s+/g, ' ').trim();
+function streakCall() {
+  // La primera query (si hay) solo resuelve el día local de la rutina.
+  return execute.mock.calls.find(([sql]) => /child_stats/.test(String(sql)));
+}
+function sqlOf(): string {
+  return String(streakCall()?.[0] ?? '').replace(/\s+/g, ' ').trim();
 }
 
 beforeEach(() => {
@@ -49,12 +53,15 @@ describe('bumpStreakOnTaskComplete', () => {
     // Un SELECT previo seguido de UPDATE abriría una race: dos tareas
     // completadas a la vez leerían el mismo current_streak y una pisaría a la otra.
     await bumpStreakOnTaskComplete(2);
-    expect(execute).toHaveBeenCalledTimes(1);
+    expect(execute.mock.calls.filter(([sql]) => /child_stats/.test(String(sql)))).toHaveLength(1);
   });
 
   it('pasa el child_id como parámetro, nunca interpolado en el SQL', async () => {
     await bumpStreakOnTaskComplete(2);
-    expect(execute.mock.calls[0][1]).toEqual([2]);
+    const params = streakCall()![1] as unknown[];
+    expect(params[0]).toBe(2);
+    // Hoy/ayer son días locales de la rutina, vinculados como parámetros.
+    expect(params.slice(1)).toEqual([expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), expect.any(String), expect.any(String), expect.any(String)]);
     expect(sqlOf()).not.toContain(' 2)');
   });
 
@@ -67,21 +74,21 @@ describe('bumpStreakOnTaskComplete', () => {
 
   it('la fila nueva arranca en streak 1 (primera tarea de la vida)', async () => {
     await bumpStreakOnTaskComplete(2);
-    expect(sqlOf()).toMatch(/VALUES \(\?, 1, 1, CURDATE\(\)\)/i);
+    expect(sqlOf()).toMatch(/VALUES \(\?, 1, 1, \?\)/i);
   });
 
   it('completar DOS VECES el mismo día no incrementa el streak', async () => {
-    // Rama: last_activity_date = CURDATE() → current_streak (sin cambio).
+    // Rama: last_activity_date = hoy local → current_streak (sin cambio).
     await bumpStreakOnTaskComplete(2);
     expect(sqlOf()).toMatch(
-      /WHEN last_activity_date = CURDATE\(\) THEN current_streak\b(?!\s*\+)/i
+      /WHEN last_activity_date = \? THEN current_streak\b(?!\s*\+)/i
     );
   });
 
   it('completar hoy habiendo completado AYER incrementa el streak en 1', async () => {
     await bumpStreakOnTaskComplete(2);
     expect(sqlOf()).toMatch(
-      /WHEN last_activity_date = CURDATE\(\) - INTERVAL 1 DAY THEN current_streak \+ 1/i
+      /WHEN last_activity_date = \? THEN current_streak \+ 1/i
     );
   });
 
@@ -106,9 +113,22 @@ describe('bumpStreakOnTaskComplete', () => {
     expect(posBest).toBeGreaterThan(posCurrent);
   });
 
+  it('usa el día LOCAL: a las 22:00 en Santo Domingo (02:00 UTC) "hoy" sigue siendo el día local', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-18T02:00:00Z')); // 17-oct 22:00 en Santo Domingo
+    try {
+      await bumpStreakOnTaskComplete(2);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(streakCall()![1]).toEqual([2, '2026-10-17', '2026-10-17', '2026-10-16', '2026-10-17']);
+  });
+
   it('propaga el error de DB al caller (no lo traga en silencio)', async () => {
     // progress.ts lo atrapa y sigue a propósito: el streak es un extra y la
     // tarea ya quedó registrada. Pero el error tiene que LLEGAR hasta ahí.
+    execute.mockReset();
+    execute.mockResolvedValueOnce([[], []]);
     execute.mockRejectedValueOnce(new Error('DB caída'));
     await expect(bumpStreakOnTaskComplete(2)).rejects.toThrow('DB caída');
   });

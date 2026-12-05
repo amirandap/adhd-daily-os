@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { LoadingState } from '../ui';
 import { TaskRepository } from '../../core/services/api.service';
 import type { TaskConsistency } from '../../models/interfaces';
 import { ConsistencyStrip } from '../ConsistencyStrip';
@@ -19,7 +20,7 @@ export function ConsistencyTab() {
   });
 
   if (isLoading) {
-    return <div className="p-8 text-center text-gray-400">Cargando constancia...</div>;
+    return <LoadingState message="Cargando constancia..." />;
   }
 
   if (isError) {

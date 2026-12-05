@@ -139,7 +139,7 @@ export function CategoriesAdminSection() {
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); setRenamingId(category.id); }}
-                      className="p-2 text-gray-600 hover:bg-gray-100 rounded transition-colors"
+                      className="flex min-h-11 min-w-11 items-center justify-center text-gray-600 hover:bg-gray-100 rounded transition-colors"
                       title="Renombrar categoría"
                       aria-label={`Renombrar categoría ${category.name}`}
                     >
@@ -148,10 +148,10 @@ export function CategoriesAdminSection() {
                   )}
                   {category.id !== 'premios' && (pendingDeleteId === category.id ? (
                     <span className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" onClick={() => void confirmDelete(category.id)} className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">
+                      <button type="button" onClick={() => void confirmDelete(category.id)} className="rounded min-h-11 bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">
                         Eliminar
                       </button>
-                      <button type="button" onClick={() => setPendingDeleteId(null)} className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+                      <button type="button" onClick={() => setPendingDeleteId(null)} className="rounded min-h-11 border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
                         Cancelar
                       </button>
                     </span>
@@ -162,7 +162,7 @@ export function CategoriesAdminSection() {
                         e.stopPropagation();
                         requestDelete(category.id, category.name);
                       }}
-                      className="p-2 text-red-600 hover:bg-red-50 rounded transition-colors"
+                      className="flex min-h-11 min-w-11 items-center justify-center text-red-600 hover:bg-red-50 rounded transition-colors"
                       title="Eliminar categoría"
                       aria-label={`Eliminar categoría ${category.name}`}
                     >

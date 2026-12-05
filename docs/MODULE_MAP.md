@@ -18,7 +18,7 @@ primero estas carpetas:
 | `src/core/services/api.service.ts` | Fachada: re-exporta `src/core/services/api/` (`client.ts` ApiClient/ApiError, `tasks|rewards|catalog|game|auth.repository.ts`) y define `ApiService`. Los imports existentes no cambian. |
 | `src/components/IncidentReportForm.tsx` | Formulario; tipos/constantes en `components/incident/incidentFormData.ts`, secciones expandibles en `components/incident/IncidentDetailSections.tsx`. |
 | `backend/src/routes/rewards.ts` (271) | Router de recompensas: CRUD, listado, `/price-history`. Registra en el mismo router los módulos de abajo, en el mismo orden que antes del split. |
-| `backend/src/routes/rewards-shared.ts` | Helpers compartidos: `convertToReward`, cooldown anti-binge (`redeemCooldownMap`), mutex por niño y `parentOwnsReward`. |
+| `backend/src/routes/rewards-shared.ts` | Helpers compartidos: `convertToReward`, cooldown anti-binge (`redeemCooldownMap`) y `parentOwnsReward`; el lock por niño vive en `services/childBalance.ts`. `rewards-unclaim.ts`: devolución por un padre. |
 | `backend/src/routes/rewards-prerequisites.ts` | Las 4 rutas de prerrequisitos de recompensas. |
 | `backend/src/routes/rewards-redemption.ts` | `/redeem` y `/unclaim` (canje y devolución). |
 

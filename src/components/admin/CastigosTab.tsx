@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LoadingState } from '../ui';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PunishmentRepository } from '../../core/services/api.service';
 import type { Punishment } from '../../models/interfaces';
@@ -30,7 +31,7 @@ export function CastigosTab() {
     setNewP({ name: '', emoji: '⚠️', cost: 5, description: '' });
   };
 
-  if (isLoading) return <div role="status" aria-live="polite" className="p-8 text-center text-gray-400">Cargando castigos...</div>;
+  if (isLoading) return <LoadingState message="Cargando castigos..." />;
 
   return (
     <div className="space-y-4">

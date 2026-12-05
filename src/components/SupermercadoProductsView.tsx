@@ -4,6 +4,7 @@
  * Permite crear, editar, activar/desactivar y eliminar (soft) productos.
  * Ruta: /supermercado/products
  */
+import { LoadingState } from './ui';
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
@@ -119,9 +120,10 @@ export function SupermercadoProductsView() {
         <div className="max-w-2xl mx-auto flex items-center gap-3 px-4 py-3">
           <button
             onClick={() => navigate('/supermercado/admin')}
-            className="p-2 rounded-xl hover:bg-gray-100 transition-colors text-gray-600"
+            aria-label="Volver"
+            className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors text-gray-600"
           >
-            <ArrowLeft size={20} />
+            <ArrowLeft size={20} aria-hidden="true" />
           </button>
           <div className="flex-1">
             <h1 className="text-base font-bold text-gray-800 flex items-center gap-2">
@@ -133,7 +135,8 @@ export function SupermercadoProductsView() {
           </div>
           <button
             onClick={() => load(true)}
-            className="p-2 rounded-xl hover:bg-gray-100 transition-colors text-gray-500"
+            aria-label="Actualizar"
+            className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors text-gray-600"
             title="Actualizar"
           >
             <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
@@ -160,8 +163,8 @@ export function SupermercadoProductsView() {
               className="w-full border border-gray-200 rounded-xl pl-8 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
             />
             {search && (
-              <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
-                <X size={14} />
+              <button onClick={() => setSearch('')} aria-label="Borrar búsqueda" className="absolute right-0 top-1/2 -translate-y-1/2 min-h-11 min-w-11 flex items-center justify-center text-gray-500">
+                <X size={14} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -208,9 +211,7 @@ export function SupermercadoProductsView() {
       {/* Content */}
       <div className="max-w-2xl mx-auto px-4 py-4 space-y-4">
         {loading && (
-          <div className="flex justify-center py-16 text-gray-300">
-            <RefreshCw size={32} className="animate-spin" />
-          </div>
+          <LoadingState message="Cargando productos..." />
         )}
 
         {!loading && error && (

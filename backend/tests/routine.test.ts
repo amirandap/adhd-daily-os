@@ -58,6 +58,8 @@ const plan = (): RoutineSchedule => ({
   ],
 });
 const now = new Date('2026-10-12T17:15:00Z'); // Monday 13:15 Dominican time
+/** Débitos de canje escritos (el INSERT corre dentro de la transacción del lock por niño). */
+const debits = () => mocks.execute.mock.calls.filter(([sql]) => String(sql).includes('INSERT INTO activity_log'));
 let stored: RoutineSchedule | null;
 let events: Array<{ task_id: string; action: string }>;
 let advances: Array<{ block_id: string }>;
@@ -76,6 +78,8 @@ beforeEach(() => {
     if (sql.includes('FROM activity_log') && sql.includes('task_id, action')) return [events, []];
     if (sql.includes('FROM routine_block_progress')) return [advances, []];
     if (sql.includes('FROM children')) return [[{ id: 2 }], []];
+    if (sql.includes('SUM(coins_change)')) return [[{ balance: 1000 }], []];
+    if (sql.includes('INSERT INTO activity_log')) return [{ affectedRows: 1, insertId: 7 }, []];
     if (sql.includes('FROM tasks')) return [[{ id: 'comer-almuerzo' }], []];
     if (sql.includes('FROM categories')) return [[{ id: 'pantallas' }, { id: 'premios' }], []];
     if (sql.includes('INSERT INTO routine_schedules')) { stored = { ...stored!, revision: 2 }; return [{ affectedRows: 1 }, []]; }
@@ -229,7 +233,7 @@ describe('routine API and scoped persistence', () => {
     expect(response.status).toBe(200);
     expect(response.body.completedBlockIds).toContain('descanso');
     expect(response.body.shopAccess[0].categoryIds).toEqual(['premios']);
-    expect(mocks.createRecord).not.toHaveBeenCalled();
+    expect(debits()).toHaveLength(0);
   });
 });
 
@@ -240,27 +244,27 @@ describe('direct reward redemption gate', () => {
     const response = await fromRoutine('/api/rewards/locked-reward/redeem');
     expect(response.status).toBe(409);
     expect(response.body.code).toBe('ROUTINE_SHOP_CLOSED');
-    expect(mocks.createRecord).not.toHaveBeenCalled();
+    expect(debits()).toHaveLength(0);
   });
   it('denies a category after its shop block was advanced', async () => {
     events = [{ task_id: 'comer-almuerzo', action: 'complete' }]; advances = [{ block_id: 'descanso' }];
     const response = await fromRoutine('/api/rewards/wrong-category/redeem');
     expect(response.status).toBe(409);
-    expect(mocks.createRecord).not.toHaveBeenCalled();
+    expect(debits()).toHaveLength(0);
   });
   it('permits the current category and rechecks the schedule before debit', async () => {
     events = [{ task_id: 'comer-almuerzo', action: 'complete' }];
     const response = await fromRoutine('/api/rewards/current-category/redeem');
     expect(response.status).toBe(200);
-    expect(mocks.createRecord).toHaveBeenCalledOnce();
-    // 2 lecturas del candado de tienda (chequeo + revalidación antes del débito)
-    // y 1 del resolver de tareas iCalendar; la segunda se sirve del caché de 60s.
-    expect(mocks.execute.mock.calls.filter(([sql]) => sql.includes('FROM routine_schedules'))).toHaveLength(3);
+    expect(debits()).toHaveLength(1);
+    // 1 lectura del candado de tienda (dentro de la sección exclusiva, justo antes
+    // del débito) y 1 del resolver de tareas iCalendar.
+    expect(mocks.execute.mock.calls.filter(([sql]) => sql.includes('FROM routine_schedules'))).toHaveLength(2);
   });
   it('vista clásica (sin cabecera): no se bloquea aunque el bloque de tienda esté cerrado', async () => {
     const response = await request(app).post('/api/rewards/locked-reward/redeem').send({});
     expect(response.status).toBe(200);
-    expect(mocks.createRecord).toHaveBeenCalledOnce();
+    expect(debits()).toHaveLength(1);
     // Sin x-routine-mode no se consulta el candado de tienda; sí se carga el
     // horario una vez para omitir prerrequisitos vinculados a iCalendar.
     expect(mocks.execute.mock.calls.filter(([sql]) => sql.includes('FROM routine_schedules'))).toHaveLength(1);
@@ -269,12 +273,12 @@ describe('direct reward redemption gate', () => {
     stored!.blocks.forEach(entry => { entry.daysOfWeek = [7]; }); // hoy (lunes) no hay ningún bloque
     const response = await fromRoutine('/api/rewards/no-blocks-day-reward/redeem');
     expect(response.status).toBe(200);
-    expect(mocks.createRecord).toHaveBeenCalledOnce();
+    expect(debits()).toHaveLength(1);
   });
   it('keeps the previous purchase behavior when the plan is disabled', async () => {
     stored!.enabled = false;
     const response = await request(app).post('/api/rewards/disabled-plan/redeem').send({});
     expect(response.status).toBe(200);
-    expect(mocks.createRecord).toHaveBeenCalledOnce();
+    expect(debits()).toHaveLength(1);
   });
 });

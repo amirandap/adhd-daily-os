@@ -79,7 +79,7 @@ export function ReceivingScreen({
                     {/* Quick actions */}
                     <button
                       onClick={() => onReceived(item.productId, 0)}
-                      className="flex-1 py-2 rounded-xl bg-red-100 hover:bg-red-200 text-red-700 font-semibold text-xs border border-red-300 transition-all active:scale-95"
+                      className="flex-1 min-h-11 py-2 rounded-xl bg-red-100 hover:bg-red-200 text-red-700 font-semibold text-xs border border-red-300 transition-all active:scale-95"
                       title="No llegó nada"
                     >
                       ❌ Nada
@@ -90,7 +90,8 @@ export function ReceivingScreen({
                       <button
                         onClick={() => onReceived(item.productId, Math.max(0, received - 1))}
                         disabled={received === 0}
-                        className="w-8 h-8 rounded-lg bg-orange-100 text-orange-700 text-lg font-bold flex items-center justify-center active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                        aria-label={`Quitar una unidad de ${item.productName}`}
+                        className="w-11 h-11 rounded-lg bg-orange-100 text-orange-700 text-lg font-bold flex items-center justify-center active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         −
                       </button>
@@ -99,7 +100,8 @@ export function ReceivingScreen({
                       </span>
                       <button
                         onClick={() => onReceived(item.productId, received + 1)}
-                        className="w-8 h-8 rounded-lg bg-orange-100 text-orange-700 text-lg font-bold flex items-center justify-center active:scale-90"
+                        aria-label={`Agregar una unidad de ${item.productName}`}
+                        className="w-11 h-11 rounded-lg bg-orange-100 text-orange-700 text-lg font-bold flex items-center justify-center active:scale-90"
                       >
                         +
                       </button>
@@ -107,7 +109,7 @@ export function ReceivingScreen({
 
                     <button
                       onClick={() => onReceived(item.productId, requested)}
-                      className="flex-1 py-2 rounded-xl bg-green-100 hover:bg-green-200 text-green-700 font-semibold text-xs border border-green-300 transition-all active:scale-95"
+                      className="flex-1 min-h-11 py-2 rounded-xl bg-green-100 hover:bg-green-200 text-green-700 font-semibold text-xs border border-green-300 transition-all active:scale-95"
                       title="Llegó todo"
                     >
                       ✅ Todo

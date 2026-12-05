@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { LoadingState, ErrorState } from '../ui';
 import { ApiClient, RewardRepository } from '../../core/services/api.service';
 import { formatClock12h } from '../../utils/timeHelpers';
 import { Logger } from '../../utils/logger';
@@ -162,13 +163,13 @@ export function ActivityHistoryPanel() {
 
       {/* Table */}
       {loading && (
-        <div className="flex justify-center py-12 text-gray-400">Cargando...</div>
+        <LoadingState message="Cargando historial..." />
       )}
       {error && (
-        <div className="text-red-500 text-sm py-4">{error}</div>
+        <ErrorState title="No pudimos cargar el historial" message={error} />
       )}
       {unclaimError && (
-        <div className="text-red-500 text-sm py-2">{unclaimError}</div>
+        <p role="alert" className="text-red-700 text-sm py-2">{unclaimError}</p>
       )}
       {!loading && data && (
         <>

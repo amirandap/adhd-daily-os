@@ -216,7 +216,7 @@ export function SupermercadoScanView() {
       <header className="flex items-center gap-3 px-4 py-3 bg-gray-900 border-b border-gray-800">
         <button
           onClick={() => { stopScanning(); navigate('/supermercado'); }}
-          className="flex items-center gap-1 text-gray-400 hover:text-white transition-colors"
+          className="flex items-center gap-1 min-h-11 text-gray-300 hover:text-white transition-colors"
         >
           <ArrowLeft size={20} />
           <span className="text-sm">Volver</span>
@@ -226,7 +226,8 @@ export function SupermercadoScanView() {
         </div>
         <button
           onClick={scanning ? stopScanning : startScanning}
-          className="flex items-center gap-1 text-gray-400 hover:text-white transition-colors"
+          aria-label={scanning ? 'Detener cámara' : 'Reiniciar cámara'}
+          className="flex items-center justify-center min-h-11 min-w-11 text-gray-300 hover:text-white transition-colors"
           title={scanning ? 'Detener' : 'Reiniciar'}
         >
           <RefreshCw size={18} className={scanning ? 'animate-spin' : ''} />
@@ -366,8 +367,8 @@ export function SupermercadoScanView() {
                     {/* Header picker */}
                     <div className="flex items-center justify-between px-3 py-2 bg-gray-800">
                       <span className="text-xs font-semibold text-gray-300">¿A qué producto pertenece?</span>
-                      <button onClick={() => setShowPicker(false)} className="text-gray-500 hover:text-white">
-                        <X size={14} />
+                      <button onClick={() => setShowPicker(false)} aria-label="Cerrar lista" className="min-h-11 min-w-11 flex items-center justify-center text-gray-400 hover:text-white">
+                        <X size={14} aria-hidden="true" />
                       </button>
                     </div>
 
@@ -391,7 +392,7 @@ export function SupermercadoScanView() {
                         onChange={e => setPickerSearch(e.target.value)}
                         placeholder="Buscar producto..."
                         autoFocus
-                        className="flex-1 bg-transparent text-sm text-white placeholder-gray-600 py-1.5 focus:outline-none"
+                        className="flex-1 bg-transparent text-sm text-white placeholder-gray-600 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                       />
                     </div>
 

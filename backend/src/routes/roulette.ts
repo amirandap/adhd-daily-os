@@ -12,11 +12,12 @@
  */
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
-import { pool, TABLES, sumField, type ActivityLog } from '../services/database.js';
-import { batchQueue } from '../utils/batchQueue.js';
-import { getNowUTC, getTodayUTC } from '../utils/dateUtils.js';
+import type { PoolConnection } from 'mysql2/promise';
+import { pool, TABLES } from '../services/database.js';
+import { getRoutineDayWindow } from '../services/routine.js';
+import { getBalance, toSqlUtc, withChildLock } from '../services/childBalance.js';
+import { invalidateTableCache } from '../utils/cache.js';
 import { validateBody } from '../middleware/validation.js';
-import { toSnakeCase } from '../utils/mappers.js';
 import { bumpStreakOnTaskComplete } from '../utils/streak.js';
 import { strictLimiter } from '../middleware/rateLimiters.js';
 import { ERROR_CODES, apiError, internalError } from '../errors.js';
@@ -55,13 +56,27 @@ function rowToState(row: DailyRouletteRow): RouletteState {
   };
 }
 
-async function getTodayEntry(childId: number, date: string): Promise<DailyRouletteRow | null> {
-  const [rows] = await pool.execute(
+/** Un `execute` de pool o de conexión (dentro de una transacción hay que usar la conexión). */
+type Db = Pick<PoolConnection, 'execute'>;
+
+/**
+ * Clave "hoy" de la ruleta: el día LOCAL del niño (el mismo de las tareas), no
+ * el día UTC — que rueda a las 20:00 hora de Santo Domingo y rompía la ruleta
+ * (y el bonus) por la noche.
+ */
+async function getRouletteDay(childId: number, db: Db = pool) {
+  return getRoutineDayWindow(childId, new Date(), db);
+}
+
+async function getTodayEntry(
+  childId: number, date: string, db: Db = pool, forUpdate = false
+): Promise<DailyRouletteRow | null> {
+  const [rows] = await db.execute(
     `SELECT id, child_id, task_id, DATE_FORMAT(date, '%Y-%m-%d') AS date,
             spun_at, completed_at, multiplier
        FROM daily_roulette
       WHERE child_id = ? AND date = ?
-      LIMIT 1`,
+      LIMIT 1${forUpdate ? ' FOR UPDATE' : ''}`,
     [childId, date]
   );
   const list = rows as DailyRouletteRow[];
@@ -77,7 +92,7 @@ async function getTodayEntry(childId: number, date: string): Promise<DailyRoulet
 router.get('/today', async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
-    const today = getTodayUTC();
+    const today = (await getRouletteDay(childId)).date;
     const entry = await getTodayEntry(childId, today);
     if (!entry) {
       return apiError(res, 404, ERROR_CODES.ROULETTE_NOT_SPUN, 'Todavía no has girado la ruleta hoy.', { date: today });
@@ -96,7 +111,7 @@ router.get('/today', async (req: Request, res: Response) => {
 router.post('/spin', strictLimiter, async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
-    const today = getTodayUTC();
+    const today = (await getRouletteDay(childId)).date;
 
     // Idempotency: return existing entry if any
     const existing = await getTodayEntry(childId, today);
@@ -112,11 +127,11 @@ router.post('/spin', strictLimiter, async (req: Request, res: Response) => {
             SELECT DISTINCT task_id FROM activity_log
             WHERE child_id = ? AND action = 'complete'
               AND task_id IS NOT NULL
-              AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+              AND created_at >= ?
           )
         ORDER BY RAND()
         LIMIT 1`,
-      [childId, childId]
+      [childId, childId, toSqlUtc(new Date(Date.now() - 7 * 86_400_000))]
     );
     const tasks = taskRows as Array<{ id: string }>;
 
@@ -158,65 +173,95 @@ const completeRouletteSchema = z.object({
   difficultyFeedback: z.string().optional(),
 });
 
+type CompleteOutcome =
+  | { ok: true; coins: number; multiplier: number; coinsRemaining: number }
+  | { ok: false; respond: (res: Response) => unknown };
+
 /**
  * POST /api/roulette/complete
  * Completes the chosen task with the daily multiplier applied to coins.
+ *
+ * Todo corre bajo el lock por niño (el mismo de canjes/castigos/tareas) y en UNA
+ * transacción: el bonus se "reclama" primero con un UPDATE condicional
+ * (`completed_at IS NULL`), y el crédito se escribe directo en `activity_log`
+ * (no por una cola con flush diferido). Si algo falla, el rollback deja el bonus
+ * otra vez disponible; si dos requests compiten, solo uno cobra.
  */
 router.post('/complete', strictLimiter, validateBody(completeRouletteSchema), async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
-    const today = getTodayUTC();
     const { taskId, taskName, difficultyFeedback } = req.body as {
       taskId: string;
       taskName: string;
       difficultyFeedback?: string;
     };
 
-    const entry = await getTodayEntry(childId, today);
-    if (!entry) {
-      return apiError(res, 400, ERROR_CODES.ROULETTE_NOT_SPUN, 'Todavía no has girado la ruleta hoy.', { date: today });
-    }
-    if (entry.task_id !== taskId) {
-      return apiError(res, 400, ERROR_CODES.ROULETTE_TASK_MISMATCH, 'Esta no es la tarea elegida por la ruleta.', { expectedTaskId: entry.task_id });
-    }
-    if (entry.completed_at) {
-      return apiError(res, 409, ERROR_CODES.ROULETTE_ALREADY_COMPLETED, 'Ya conseguiste el bonus de la ruleta hoy.');
-    }
+    const outcome = await withChildLock<CompleteOutcome>(childId, async connection => {
+      const day = await getRouletteDay(childId, connection);
+      const today = day.date;
+      const fail = (respond: (res: Response) => unknown): CompleteOutcome => ({ ok: false, respond });
 
-    // SECURITY: never trust a client-supplied coin value — look up the task's
-    // real base coins from the DB, scoped to this child, before multiplying.
-    const [taskRows] = await pool.execute(
-      `SELECT coins FROM tasks WHERE id = ? AND child_id = ?`,
-      [taskId, childId]
-    ) as any[];
-    const task = (taskRows as any[])[0];
-    if (!task) {
-      return apiError(res, 404, ERROR_CODES.TASK_NOT_FOUND, 'Esa tarea no existe.');
-    }
-    const coins = Number(task.coins);
+      const entry = await getTodayEntry(childId, today, connection, true);
+      if (!entry) {
+        return fail(r => apiError(r, 400, ERROR_CODES.ROULETTE_NOT_SPUN, 'Todavía no has girado la ruleta hoy.', { date: today }));
+      }
+      if (entry.task_id !== taskId) {
+        return fail(r => apiError(r, 400, ERROR_CODES.ROULETTE_TASK_MISMATCH, 'Esta no es la tarea elegida por la ruleta.', { expectedTaskId: entry.task_id }));
+      }
+      if (entry.completed_at) {
+        return fail(r => apiError(r, 409, ERROR_CODES.ROULETTE_ALREADY_COMPLETED, 'Ya conseguiste el bonus de la ruleta hoy.'));
+      }
 
-    const multiplier = entry.multiplier || DEFAULT_MULTIPLIER;
-    const totalCoins = coins * multiplier;
-    const now = getNowUTC();
+      // SECURITY: never trust a client-supplied coin value — look up the task's
+      // real base coins from the DB, scoped to this child, before multiplying.
+      const [taskRows] = await connection.execute(
+        `SELECT coins FROM tasks WHERE id = ? AND child_id = ?`,
+        [taskId, childId]
+      );
+      const task = (taskRows as Array<{ coins: number | string }>)[0];
+      if (!task) {
+        return fail(r => apiError(r, 404, ERROR_CODES.TASK_NOT_FOUND, 'Esa tarea no existe.'));
+      }
+      const coins = Number(task.coins);
 
-    // Log the activity with bonus coins
-    const activityData = toSnakeCase({
-      type: 'task',
-      action: 'complete',
-      taskId,
-      taskName,
-      coinsChange: totalCoins,
-      difficultyFeedback: difficultyFeedback || undefined,
-      timestamp: now,
-      createdAt: now,
+      // Si la tarea ya se completó hoy por /progress/complete (1x), el bonus no
+      // puede cobrarse además (1x + 3x). Misma definición de "hoy" que progress.
+      const [latestRows] = await connection.execute(
+        `SELECT action FROM activity_log
+          WHERE child_id = ? AND task_id = ? AND type = 'task'
+            AND action IN ('complete','uncomplete')
+            AND timestamp >= ? AND timestamp < ?
+          ORDER BY timestamp DESC, id DESC LIMIT 1`,
+        [childId, taskId, day.startUtc, day.endUtc]
+      );
+      if ((latestRows as Array<{ action: string }>)[0]?.action === 'complete') {
+        return fail(r => apiError(r, 409, ERROR_CODES.ROULETTE_ALREADY_COMPLETED, 'Esta actividad ya está completada hoy.'));
+      }
+
+      // Reclamo atómico: solo una request puede pasar de NULL a completada.
+      const [claim] = await connection.execute(
+        `UPDATE daily_roulette SET completed_at = UTC_TIMESTAMP() WHERE id = ? AND completed_at IS NULL`,
+        [entry.id]
+      );
+      if ((claim as { affectedRows: number }).affectedRows !== 1) {
+        return fail(r => apiError(r, 409, ERROR_CODES.ROULETTE_ALREADY_COMPLETED, 'Ya conseguiste el bonus de la ruleta hoy.'));
+      }
+
+      const multiplier = entry.multiplier || DEFAULT_MULTIPLIER;
+      const totalCoins = coins * multiplier;
+      const sqlNow = toSqlUtc(new Date());
+      await connection.execute(
+        `INSERT INTO activity_log
+           (child_id, type, action, task_id, task_name, coins_change, difficulty_feedback, timestamp, created_at)
+         VALUES (?, 'task', 'complete', ?, ?, ?, ?, ?, ?)`,
+        [childId, taskId, taskName, totalCoins, difficultyFeedback || null, sqlNow, sqlNow]
+      );
+
+      return { ok: true, coins: totalCoins, multiplier, coinsRemaining: await getBalance(connection, childId) };
     });
-    await batchQueue.addCreate<ActivityLog>(TABLES.ACTIVITY_LOG, activityData, childId);
 
-    // Mark roulette as completed
-    await pool.execute(
-      `UPDATE daily_roulette SET completed_at = UTC_TIMESTAMP() WHERE id = ?`,
-      [entry.id]
-    );
+    if (!outcome.ok) return outcome.respond(res);
+    invalidateTableCache(TABLES.ACTIVITY_LOG);
 
     try {
       await bumpStreakOnTaskComplete(childId);
@@ -225,18 +270,10 @@ router.post('/complete', strictLimiter, validateBody(completeRouletteSchema), as
       logger.warn('[Streak] No se pudo actualizar el streak:', streakErr);
     }
 
-    // Read fresh balance for response (best-effort)
-    let coinsRemaining: number | undefined;
-    try {
-      coinsRemaining = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: childId });
-    } catch {
-      coinsRemaining = undefined;
-    }
-
     res.json({
-      coins: totalCoins,
-      multiplier,
-      coinsRemaining,
+      coins: outcome.coins,
+      multiplier: outcome.multiplier,
+      coinsRemaining: outcome.coinsRemaining,
     });
   } catch (error) {
     internalError(res, 'Error completing roulette task', error);

@@ -279,13 +279,13 @@ export function IncentiveCategoriesSection() {
                     </span>
                   ) : (
                     <span className="flex shrink-0 items-center">
-                      <button type="button" onClick={() => toggleOpen(category.id)} className="rounded p-2 text-gray-600 hover:bg-gray-100" aria-expanded={isOpen} aria-label={isOpen ? `Cerrar las tarjetas de ${category.name}` : `Ver las tarjetas de ${category.name} en grande`} title={isOpen ? 'Cerrar las tarjetas' : 'Ver las tarjetas en grande'}>
+                      <button type="button" onClick={() => toggleOpen(category.id)} className="flex min-h-11 min-w-11 items-center justify-center rounded text-gray-600 hover:bg-gray-100" aria-expanded={isOpen} aria-label={isOpen ? `Cerrar las tarjetas de ${category.name}` : `Ver las tarjetas de ${category.name} en grande`} title={isOpen ? 'Cerrar las tarjetas' : 'Ver las tarjetas en grande'}>
                         {isOpen ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />}
                       </button>
-                      <button type="button" onClick={() => setRenamingId(category.id)} className="rounded p-2 text-gray-600 hover:bg-gray-100" aria-label={`Renombrar categoría ${category.name}`} title="Renombrar categoría">
+                      <button type="button" onClick={() => setRenamingId(category.id)} className="flex min-h-11 min-w-11 items-center justify-center rounded text-gray-600 hover:bg-gray-100" aria-label={`Renombrar categoría ${category.name}`} title="Renombrar categoría">
                         <Pencil size={18} aria-hidden="true" />
                       </button>
-                      <button type="button" onClick={() => requestDelete(category.id, category.name)} className="rounded p-2 text-red-600 hover:bg-red-50" aria-label={`Eliminar categoría ${category.name}`} title="Eliminar categoría">
+                      <button type="button" onClick={() => requestDelete(category.id, category.name)} className="flex min-h-11 min-w-11 items-center justify-center rounded text-red-600 hover:bg-red-50" aria-label={`Eliminar categoría ${category.name}`} title="Eliminar categoría">
                         <Trash2 size={18} aria-hidden="true" />
                       </button>
                     </span>

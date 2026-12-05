@@ -43,7 +43,7 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
                   value={formData.actividadAntes}
                   onChange={(e) => handleInputChange('actividadAntes', e.target.value)}
                   placeholder="ej. almuerzo, tarea, pantalla, transición"
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 />
               </div>
 
@@ -56,7 +56,7 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
                   value={formData.disparador}
                   onChange={(e) => handleInputChange('disparador', e.target.value)}
                   placeholder="ej. 'se lo pedí', 'otro niño le quitó un juguete'"
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 />
               </div>
             </div>
@@ -95,7 +95,7 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
                 <select id="inc-d-4"
                   value={formData.pudoComunicar}
                   onChange={(e) => handleInputChange('pudoComunicar', e.target.value)}
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-pink-400 focus:outline-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-pink-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 >
                   <option value="">Seleccionar...</option>
                   <option value="Sí">Sí</option>
@@ -115,7 +115,7 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
                   onChange={(e) => handleInputChange('comunicacionDetalle', e.target.value)}
                   rows={2}
                   placeholder="Descripción de lo que comunicó..."
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-pink-400 focus:outline-none resize-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-pink-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 resize-none"
                 />
               </div>
             )}
@@ -154,7 +154,7 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
                 <select id="inc-d-7"
                   value={formData.eficaciaEstrategia}
                   onChange={(e) => handleInputChange('eficaciaEstrategia', e.target.value)}
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-green-400 focus:outline-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-green-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 >
                   <option value="">Seleccionar...</option>
                   {EFICACIA.map(eficacia => (
@@ -172,7 +172,7 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
                   value={formData.intervencionDisciplinaria}
                   onChange={(e) => handleInputChange('intervencionDisciplinaria', e.target.value)}
                   placeholder="Límites aplicados y cómo (evitar castigos)"
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-green-400 focus:outline-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-green-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 />
               </div>
 
@@ -185,7 +185,7 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
                   onChange={(e) => handleInputChange('consecuenciaInmediata', e.target.value)}
                   rows={3}
                   placeholder="Calmó, cayó al suelo, se fue a su cuarto, etc."
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-green-400 focus:outline-none resize-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-green-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 resize-none"
                 />
               </div>
             </div>
@@ -206,7 +206,7 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
                   <select id="inc-d-10"
                     value={formData.lesionDano}
                     onChange={(e) => handleInputChange('lesionDano', e.target.value)}
-                    className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-orange-400 focus:outline-none"
+                    className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-orange-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                   >
                     <option value="">Seleccionar...</option>
                     <option value="No">No</option>
@@ -223,7 +223,7 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
                     value={formData.testigosExternos}
                     onChange={(e) => handleInputChange('testigosExternos', e.target.value)}
                     placeholder="Otros niños, vecinos, etc."
-                    className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-orange-400 focus:outline-none"
+                    className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-orange-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                   />
                 </div>
               </div>
@@ -238,7 +238,7 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
                     onChange={(e) => handleInputChange('descripcionLesion', e.target.value)}
                     rows={2}
                     placeholder="Describir la lesión o daño material..."
-                    className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-orange-400 focus:outline-none resize-none"
+                    className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-orange-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 resize-none"
                   />
                 </div>
               )}
@@ -280,7 +280,7 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
                   onChange={(e) => handleInputChange('notasAdicionales', e.target.value)}
                   rows={4}
                   placeholder="Cualquier observación adicional que consideres relevante..."
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-indigo-400 focus:outline-none resize-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-indigo-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 resize-none"
                 />
               </div>
 
@@ -312,7 +312,7 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
                   onChange={(e) => handleInputChange('detalleAccion', e.target.value)}
                   rows={3}
                   placeholder="Descripción específica de las acciones de seguimiento..."
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-indigo-400 focus:outline-none resize-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-indigo-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 resize-none"
                 />
               </div>
             </div>

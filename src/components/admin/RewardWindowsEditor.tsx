@@ -35,15 +35,15 @@ export function RewardWindowsEditor({ windows, onChange }: RewardWindowsEditorPr
       <div className="space-y-2">
         {windows.map((w, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2 bg-white rounded p-2 border border-blue-100">
-            <div className="flex gap-1" role="group" aria-label="Días que aplica la regla">
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Días que aplica la regla">
               {DAY_LABELS.map(({ value, label }) => (
                 <button
                   key={value}
                   type="button"
                   aria-pressed={w.days?.includes(value) ?? false}
                   onClick={() => toggleDay(i, value)}
-                  className={`w-7 h-7 rounded-full text-xs font-medium ${
-                    w.days?.includes(value) ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600'
+                  className={`w-11 h-11 rounded-full text-sm font-medium ${
+                    w.days?.includes(value) ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'
                   }`}
                 >
                   {label}
@@ -56,7 +56,7 @@ export function RewardWindowsEditor({ windows, onChange }: RewardWindowsEditorPr
                 type="time"
                 value={w.from ?? ''}
                 onChange={(e) => update(i, { from: e.target.value || undefined })}
-                className="border border-gray-300 rounded px-1 py-0.5 text-sm"
+                className="border border-gray-300 rounded px-2 min-h-11 text-sm"
               />
             </label>
             <label className="text-xs text-gray-600 flex items-center gap-1">
@@ -65,7 +65,7 @@ export function RewardWindowsEditor({ windows, onChange }: RewardWindowsEditorPr
                 type="time"
                 value={w.until ?? ''}
                 onChange={(e) => update(i, { until: e.target.value || undefined })}
-                className="border border-gray-300 rounded px-1 py-0.5 text-sm"
+                className="border border-gray-300 rounded px-2 min-h-11 text-sm"
               />
             </label>
             <button

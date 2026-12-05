@@ -3,11 +3,13 @@
  * Pantalla de administración de pedidos (ciclos de supermercado).
  * Permite ver todos los ciclos y hacer snooze/unsnooze de recordatorios.
  */
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useId, useRef, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, BellOff, Bell, RefreshCw, Clock, ShoppingCart, Package, CheckCircle, AlarmClock } from 'lucide-react';
 import { apiFetch } from './supermercado/api';
+import { useModalA11y } from '../hooks/useModalA11y';
+import { LoadingState, EmptyState, ErrorState } from './ui';
 import { Logger } from '../utils/logger';
 import { mutationErrorToast } from '../services/mutationErrorToast.service';
 
@@ -101,6 +103,8 @@ function SnoozeModal({ cycle, onClose, onSnoozed }: SnoozeModalProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const titleId = useId();
+  const dialogRef = useModalA11y<HTMLDivElement>({ isOpen: true, onClose });
   const totalMinutes = days * 1440 + hours * 60 + minutes;
 
   async function handleSnooze() {
@@ -122,19 +126,24 @@ function SnoozeModal({ cycle, onClose, onSnoozed }: SnoozeModalProps) {
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       onClick={onClose}
     >
       <motion.div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 max-h-[90dvh] overflow-y-auto"
         initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 mb-5">
           <div className="text-3xl">😴</div>
           <div>
-            <h2 className="text-lg font-bold text-gray-800">Pausar recordatorios</h2>
+            <h2 id={titleId} className="text-lg font-bold text-gray-800">Pausar recordatorios</h2>
             <p className="text-sm text-gray-500">Ciclo #{cycle.id} · {STATUS_INFO[cycle.status].label}</p>
           </div>
         </div>
@@ -144,22 +153,23 @@ function SnoozeModal({ cycle, onClose, onSnoozed }: SnoozeModalProps) {
         </p>
 
         {/* Time inputs */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+        <div className="grid grid-cols-3 gap-2 mb-4">
           {[
             { label: 'Días', val: days, set: setDays, max: 30 },
             { label: 'Horas', val: hours, set: setHours, max: 23 },
             { label: 'Minutos', val: minutes, set: setMinutes, max: 59 },
           ].map(({ label, val, set, max }) => (
             <div key={label} className="flex flex-col items-center gap-1">
-              <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{label}</label>
+              <label htmlFor={`sm-admin-timer-${label}`} className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{label}</label>
               <input
+                id={`sm-admin-timer-${label}`}
                 type="number"
                 min={0}
                 max={max}
                 value={val}
                 onChange={e => set(Math.max(0, Math.min(max, parseInt(e.target.value) || 0)))}
                 className="w-full text-center text-2xl font-bold border-2 border-gray-200 rounded-xl py-2
-                           focus:border-indigo-400 focus:outline-none"
+                           focus:border-indigo-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
               />
             </div>
           ))}
@@ -315,7 +325,7 @@ function CycleCard({ cycle, onSnooze, onUnsnooze: _onUnsnooze, onUpdate }: Cycle
             <button
               onClick={handleUnsnooze}
               disabled={unsnoozing}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-green-300
+              className="flex items-center gap-1.5 px-3 min-h-11 rounded-lg bg-white border border-green-300
                          text-green-700 text-xs font-semibold hover:bg-green-50 transition-colors disabled:opacity-50"
             >
               {unsnoozing
@@ -326,7 +336,7 @@ function CycleCard({ cycle, onSnooze, onUnsnooze: _onUnsnooze, onUpdate }: Cycle
           ) : (
             <button
               onClick={() => onSnooze(cycle)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-indigo-300
+              className="flex items-center gap-1.5 px-3 min-h-11 rounded-lg bg-white border border-indigo-300
                          text-indigo-700 text-xs font-semibold hover:bg-indigo-50 transition-colors"
             >
               <BellOff size={12} />
@@ -398,9 +408,10 @@ export function SupermercadoAdminView() {
         <div className="max-w-2xl mx-auto flex items-center gap-3 px-4 py-3">
           <button
             onClick={() => navigate(-1)}
-            className="p-2 rounded-xl hover:bg-gray-100 transition-colors text-gray-600"
+            aria-label="Volver"
+            className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors text-gray-600"
           >
-            <ArrowLeft size={20} />
+            <ArrowLeft size={20} aria-hidden="true" />
           </button>
           <div className="flex-1">
             <h1 className="text-lg font-bold text-gray-800 flex items-center gap-2">
@@ -410,22 +421,32 @@ export function SupermercadoAdminView() {
             <p className="text-xs text-gray-500">Ciclos de supermercado · Gestión de recordatorios</p>
           </div>
           <button
+            onClick={() => load(true)}
+            disabled={refreshing}
+            aria-label="Actualizar"
+            className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-gray-100 text-gray-600 transition-colors"
+          >
+            <RefreshCw aria-hidden="true" size={18} className={refreshing ? 'animate-spin' : ''} />
+          </button>
+        </div>
+        <div className="max-w-2xl mx-auto flex gap-2 overflow-x-auto px-4 pb-3">
+          <button
             onClick={() => navigate('/supermercado')}
-            className="flex items-center gap-1.5 bg-green-50 hover:bg-green-100 text-green-700 px-3 py-2 rounded-xl text-xs font-semibold transition-colors"
+            className="flex items-center gap-1.5 bg-green-50 hover:bg-green-100 text-green-700 px-3 min-h-11 shrink-0 rounded-xl text-xs font-semibold transition-colors"
             title="Vista Nana"
           >
             🛒 Nana
           </button>
           <button
             onClick={() => navigate('/asistente')}
-            className="flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 px-3 py-2 rounded-xl text-xs font-semibold transition-colors"
+            className="flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 px-3 min-h-11 shrink-0 rounded-xl text-xs font-semibold transition-colors"
             title="Vista Asistente"
           >
             📋 Asistente
           </button>
           <button
             onClick={() => navigate('/supermercado/products')}
-            className="flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 px-3 py-2 rounded-xl text-xs font-semibold transition-colors"
+            className="flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 px-3 min-h-11 shrink-0 rounded-xl text-xs font-semibold transition-colors"
             title="Gestionar productos"
           >
             <Package size={14} />
@@ -433,24 +454,17 @@ export function SupermercadoAdminView() {
           </button>
           <button
             onClick={() => navigate('/supermercado/analytics')}
-            className="flex items-center gap-1.5 bg-violet-50 hover:bg-violet-100 text-violet-700 px-3 py-2 rounded-xl text-xs font-semibold transition-colors"
+            className="flex items-center gap-1.5 bg-violet-50 hover:bg-violet-100 text-violet-700 px-3 min-h-11 shrink-0 rounded-xl text-xs font-semibold transition-colors"
             title="Análisis predictivo"
           >
             📊 Análisis
           </button>
           <button
             onClick={() => navigate('/supermercado/invoices')}
-            className="flex items-center gap-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 px-3 py-2 rounded-xl text-xs font-semibold transition-colors"
+            className="flex items-center gap-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 px-3 min-h-11 shrink-0 rounded-xl text-xs font-semibold transition-colors"
             title="Facturas importadas"
           >
             🧾 Facturas
-          </button>
-          <button
-            onClick={() => load(true)}
-            disabled={refreshing}
-            className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 transition-colors"
-          >
-            <RefreshCw size={18} className={refreshing ? 'animate-spin' : ''} />
           </button>
         </div>
 
@@ -460,7 +474,8 @@ export function SupermercadoAdminView() {
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors
+              aria-pressed={filter === f}
+              className={`px-3 min-h-11 rounded-lg text-xs font-semibold transition-colors
                 ${filter === f
                   ? 'bg-indigo-600 text-white'
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
@@ -485,24 +500,14 @@ export function SupermercadoAdminView() {
 
       {/* Content */}
       <div className="max-w-2xl mx-auto px-4 py-4 space-y-3">
-        {loading && (
-          <div className="flex justify-center py-12 text-gray-400">
-            <RefreshCw size={28} className="animate-spin" />
-          </div>
-        )}
+        {loading && <LoadingState message="Cargando ciclos..." />}
 
         {!loading && error && (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700 text-center">
-            ⚠️ {error}
-            <button onClick={() => load()} className="block mx-auto mt-2 underline text-xs">Reintentar</button>
-          </div>
+          <ErrorState title="No pudimos cargar los ciclos" message={error} onRetry={() => load()} />
         )}
 
         {!loading && !error && cycles.length === 0 && (
-          <div className="text-center py-12 text-gray-400">
-            <ShoppingCart size={32} className="mx-auto mb-2 opacity-30" />
-            <p>No hay ciclos para mostrar</p>
-          </div>
+          <EmptyState icon="🛒" title="No hay ciclos para mostrar" />
         )}
 
         <AnimatePresence>

@@ -137,9 +137,10 @@ export function SupermercadoInvoicesView() {
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
           <button
             onClick={() => mode === 'review' ? backToList() : navigate('/supermercado/admin')}
-            className="p-2 rounded-lg hover:bg-gray-100 text-gray-600 transition-colors"
+            aria-label="Volver"
+            className="min-h-11 min-w-11 flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-600 transition-colors"
           >
-            <ArrowLeft size={18} />
+            <ArrowLeft size={18} aria-hidden="true" />
           </button>
           <div className="flex items-center gap-2">
             <FileText size={20} className="text-blue-600" />

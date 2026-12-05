@@ -67,7 +67,7 @@ export function PromptCard({ store, items }: { store: string; items: CycleItem[]
                 value={prompt}
                 rows={Math.min(12, prompt.split('\n').length + 1)}
                 className="w-full text-xs font-mono bg-white border border-indigo-200 rounded-xl p-3
-                           text-gray-700 resize-none leading-relaxed focus:outline-none select-all"
+                           text-gray-700 resize-none leading-relaxed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 select-all"
                 onClick={e => (e.target as HTMLTextAreaElement).select()}
               />
               <button

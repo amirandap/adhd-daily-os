@@ -44,9 +44,34 @@ const balanceOf = (childId: number) =>
 const isRedeemDebit = (r: LogRow, childId: number) =>
   r.child_id === childId && r.reward_id === reward.id && r.type === 'reward' && r.action === 'redeem' && r.coins_change < 0;
 
-const connectionExecute = async (sql: string, params: unknown[] = []) => {
+const connectionExecuteSpy: { impl: (sql: string, params?: unknown[]) => Promise<unknown> } = {
+  impl: (sql, params) => connectionExecute(sql, params),
+};
+
+const sqlToMs = (value: unknown) => Date.parse(`${String(value).replace(' ', 'T')}Z`);
+
+const connectionExecute = async (sql: string, params: unknown[] = []): Promise<unknown> => {
+  if (/FROM children WHERE id = \? FOR UPDATE/i.test(sql)) return [[{ id: params[0] }], []];
+  if (/^\s*INSERT INTO activity_log[^]*'redeem'/i.test(sql)) {
+    // [childId, rewardId, rewardName, coinsChange, ts, ts]
+    const id = nextId++;
+    rows.push({
+      id, child_id: Number(params[0]), type: 'reward', action: 'redeem', reward_id: String(params[1]),
+      reward_name: String(params[2]), coins_change: Number(params[3]), tsMs: Date.now(),
+    });
+    return [{ affectedRows: 1, insertId: id }, []];
+  }
+  if (/^\s*SELECT id, reward_id, reward_name, coins_change, timestamp\s+FROM activity_log/i.test(sql)) {
+    // /unclaim: [id, childId]
+    const [id, childId] = params as [number, number];
+    const row = rows.find(r => r.id === id && r.child_id === childId && r.type === 'reward' && r.action === 'redeem');
+    return [row ? [{
+      id: row.id, reward_id: row.reward_id, reward_name: row.reward_name,
+      coins_change: row.coins_change, timestamp: new Date(row.tsMs),
+    }] : [], []];
+  }
   if (/FROM activity_log a\s+JOIN children/i.test(sql)) {
-    const [id, childId, org] = params as [number, number, string | undefined];
+    const [, id, childId, org] = params as [string, number, number, string | undefined];
     const row = rows.find(r => r.id === id && r.child_id === childId && r.type === 'reward' && r.action === 'redeem');
     if (!row || (org !== undefined && childOrg[childId] !== org)) return [[], []];
     return [[{
@@ -88,7 +113,7 @@ const connectionExecute = async (sql: string, params: unknown[] = []) => {
   if (/SUM\(coins_change\), 0\) AS balance/i.test(sql)) {
     return [[{ balance: balanceOf(params[0] as number) }], []];
   }
-  throw new Error(`SQL no soportado por el fake de conexión: ${sql}`);
+  return poolExecute(sql, params);
 };
 
 const poolExecute = async (sql: string, params: unknown[] = []) => {
@@ -97,20 +122,22 @@ const poolExecute = async (sql: string, params: unknown[] = []) => {
   }
   if (/COUNT\(\*\) AS cnt/i.test(sql)) {
     const childId = params[1] as number;
-    if (/INTERVAL 5 MINUTE/i.test(sql)) {
-      const cnt = rows.filter(r => isRedeemDebit(r, childId) && Date.now() - r.tsMs < 5 * 60_000).length;
-      return [[{ cnt }], []];
+    if (/action = 'redeem'/i.test(sql)) {
+      // Cooldown: `timestamp > ?` con el corte en UTC (hora JS).
+      const cutoff = sqlToMs(params[2]);
+      return [[{ cnt: rows.filter(r => isRedeemDebit(r, childId) && r.tsMs > cutoff).length }], []];
     }
-    if (/CURDATE\(\)/i.test(sql) && !/DATE_SUB/i.test(sql)) {
-      return [[{ cnt: rows.filter(r => isRedeemDebit(r, childId)).length }], []];
+    if (/timestamp < \?/i.test(sql)) {
+      // Límite diario: ventana [startUtc, endUtc) del día local.
+      return [[{ cnt: rows.filter(r => isRedeemDebit(r, childId) && r.tsMs >= sqlToMs(params[2]) && r.tsMs < sqlToMs(params[3])).length }], []];
     }
     return [[{ cnt: 0 }], []];
   }
   if (/pricing_enabled/i.test(sql)) {
     return [[{ cost: reward.cost, base_cost: 10, pricing_enabled: spikeOnRedeem ? 1 : 0 }], []];
   }
-  if (/^UPDATE rewards SET cost = \?, price_trend = 'up'/i.test(sql)) {
-    reward.cost = Number(params[0]);
+  if (/^UPDATE rewards\s+SET cost = LEAST/i.test(sql)) {
+    reward.cost = Math.min(Math.round(reward.cost * 1.5), 30);
     return [{ affectedRows: 1 }, []];
   }
   if (/INSERT INTO reward_price_history/i.test(sql)) {
@@ -161,7 +188,7 @@ vi.mock('../src/services/database.js', () => ({
           snapshot = null;
         },
         release: () => undefined,
-        execute: connectionExecute,
+        execute: (sql: string, params?: unknown[]) => connectionExecuteSpy.impl(sql, params),
       };
     },
   },
@@ -169,6 +196,13 @@ vi.mock('../src/services/database.js', () => ({
 
 vi.mock('../src/services/homeassistant.service.js', () => ({
   HomeAssistantService: { executeAction: vi.fn(async () => true) },
+}));
+
+vi.mock('../src/middleware/auth.js', () => ({
+  requireParentOrg: (req: express.Request, _res: express.Response, next: express.NextFunction) => {
+    req.organizationId = ORG;
+    next();
+  },
 }));
 
 vi.mock('../src/middleware/rateLimiters.js', () => ({
@@ -420,5 +454,98 @@ describe('POST /redemptions/:id/undo', () => {
       expect(res.body.priceReverted).toBe(false);
       expect(reward.cost).toBe(10);
     });
+  });
+});
+
+describe('integridad del saldo: lock por niño', () => {
+  const unclaim = (id: number) => request(app).post(`/api/rewards/redemptions/${id}/unclaim`).send({});
+
+  it('doble toque simultáneo de canje: un solo débito y un 429', async () => {
+    const results = await Promise.all([redeem(), redeem()]);
+
+    expect(results.map(r => r.status).sort()).toEqual([200, 429]);
+    expect(rows.filter(r => r.action === 'redeem')).toHaveLength(1);
+    expect(balanceOf(CHILD_ID)).toBe(90);
+  });
+
+  it('límite diario con ráfaga: solo un canje pasa aunque lleguen juntos', async () => {
+    limits.daily = 1;
+
+    const results = await Promise.all([redeem(), redeem(), redeem()]);
+
+    expect(results.filter(r => r.status === 200)).toHaveLength(1);
+    expect(rows.filter(r => r.action === 'redeem')).toHaveLength(1);
+  });
+
+  it('el débito queda escrito ANTES de ejecutar Home Assistant', async () => {
+    const { HomeAssistantService } = await import('../src/services/homeassistant.service.js');
+    reward.ha_action = JSON.stringify({ type: 'service', service: 'light.turn_on' });
+    let debitsWhenHaFired = -1;
+    vi.mocked(HomeAssistantService.executeAction).mockImplementationOnce(async () => {
+      debitsWhenHaFired = rows.filter(r => r.action === 'redeem').length;
+      return true;
+    });
+
+    const res = await redeem();
+
+    expect(res.status).toBe(200);
+    expect(debitsWhenHaFired).toBe(1);
+  });
+
+  it('si Home Assistant falla el canje queda cobrado y se pide activación manual (nunca gratis)', async () => {
+    const { HomeAssistantService } = await import('../src/services/homeassistant.service.js');
+    reward.ha_action = JSON.stringify({ type: 'service', service: 'light.turn_on' });
+    vi.mocked(HomeAssistantService.executeAction).mockResolvedValueOnce(false);
+
+    const res = await redeem();
+
+    expect(res.status).toBe(200);
+    expect(res.body.homeAssistant).toEqual({ executed: false, requiresManualActivation: true });
+    expect(balanceOf(CHILD_ID)).toBe(90);
+  });
+
+  it('un fallo al escribir el débito revierte y NO deja el cooldown puesto', async () => {
+    const original = connectionExecuteSpy.impl;
+    connectionExecuteSpy.impl = async (sql: string, params?: unknown[]) => {
+      if (/INSERT INTO activity_log[^]*'redeem'/i.test(sql)) throw new Error('DB caída');
+      return original(sql, params);
+    };
+    try {
+      expect((await redeem()).status).toBe(500);
+    } finally {
+      connectionExecuteSpy.impl = original;
+    }
+
+    const retry = await redeem(); // sin esperar 5 min: el cooldown no debe haber quedado marcado
+
+    expect(retry.status).toBe(200);
+    expect(rows.filter(r => r.action === 'redeem')).toHaveLength(1);
+  });
+
+  it('unclaim de un padre: devuelve monedas, deja auditoría, libera el cooldown y el segundo es 404', async () => {
+    const { body } = await redeem();
+    const id = body.undo.redemptionId;
+
+    const first = await unclaim(id);
+    expect(first.status).toBe(200);
+    expect(first.body.coinsRefunded).toBe(10);
+    expect(balanceOf(CHILD_ID)).toBe(100);
+    expect(rows.filter(r => r.action === 'undo_redeem')).toHaveLength(1);
+
+    const second = await unclaim(id);
+    expect(second.status).toBe(404);
+    expect(second.body.code).toBe('REDEMPTION_NOT_FOUND');
+
+    // El cooldown de 5 min ya no bloquea volver a canjear.
+    expect((await redeem()).status).toBe(200);
+  });
+
+  it('unclaim simultáneo: uno gana (200) y el otro recibe 404, no 500', async () => {
+    const { body } = await redeem();
+
+    const [a, b] = await Promise.all([unclaim(body.undo.redemptionId), unclaim(body.undo.redemptionId)]);
+
+    expect([a.status, b.status].sort()).toEqual([200, 404]);
+    expect(balanceOf(CHILD_ID)).toBe(100);
   });
 });

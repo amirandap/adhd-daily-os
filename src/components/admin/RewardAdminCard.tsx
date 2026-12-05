@@ -82,7 +82,7 @@ export function RewardAdminCard({ reward, onEdit, onDelete }: RewardAdminCardPro
         onClick={onDelete}
         aria-label={`Eliminar recompensa ${reward.name}`}
         title="Eliminar"
-        className="absolute right-1 top-1 flex h-10 w-10 items-center justify-center rounded-full bg-black/25 text-white
+        className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-full bg-black/25 text-white
           transition-colors duration-150 hover:bg-red-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70"
       >
         <Trash2 size={16} aria-hidden="true" />

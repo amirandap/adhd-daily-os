@@ -9,7 +9,7 @@
  *     que documenta fix_activity_log_action_enum_missing_apply.sql. Por eso
  *     ante cualquier duda no se paga el bonus.
  *   · Idempotencia por día: descompletar y volver a completar no paga dos veces.
- *   · El día de hoy cuenta sin depender de que el batchQueue haya hecho flush.
+ *   · El día de hoy cuenta sin depender de que la fila de hoy ya sea visible.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -36,6 +36,7 @@ function callMatching(pattern: RegExp): [string, unknown[]] | undefined {
 const CHILD = 2;
 
 beforeEach(() => {
+  vi.useRealTimers();
   execute.mockReset();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -97,8 +98,11 @@ function wireDb(opts: {
     if (/COUNT\(\*\) AS ya_pagado/i.test(sql)) {
       return [[{ ya_pagado: yaPagado ? 1 : 0 }], []];
     }
-    if (/COUNT\(DISTINCT DATE\(timestamp\)\)/i.test(sql)) {
-      return [[{ dias: priorDays }], []];
+    if (/AS ts\s+FROM activity_log/i.test(sql)) {
+      // Un 'complete' por cada uno de los `priorDays` días previos (a mediodía UTC = 8 AM local).
+      return [Array.from({ length: priorDays }, (_, i) => ({
+        ts: new Date(Date.now() - (i + 1) * 86_400_000).toISOString().slice(0, 10) + ' 16:00:00',
+      })), []];
     }
     if (/INSERT INTO activity_log/i.test(sql)) {
       return [{ affectedRows: 1, insertId: 99 }, []];
@@ -116,8 +120,8 @@ const award = (daysOfWeek: string | null = null) =>
   });
 
 describe('awardConsistencyBonus', () => {
-  it('cuenta el día de hoy sin esperar el flush del batchQueue', async () => {
-    // La fila de 'complete' la escribe batchQueue (asíncrono). Si contáramos
+  it('cuenta el día de hoy sin depender de filas previas visibles', async () => {
+    // La fila de 'complete' puede no estar visible todavía. Si contáramos
     // desde la DB, hoy podría no estar todavía. Se cuentan los días PREVIOS
     // y se suma 1 por el de hoy.
     wireDb({ priorDays: 6 }); // 6 previos + hoy = 7/7 → semana perfecta
@@ -188,7 +192,7 @@ describe('awardConsistencyBonus', () => {
 
     await award();
 
-    const [sql, params] = callMatching(/COUNT\(DISTINCT DATE\(timestamp\)\)/i)!;
+    const [sql, params] = callMatching(/AS ts\s+FROM activity_log/i)!;
     expect(sql).toMatch(/child_id = \?/);
     expect(sql).toMatch(/task_id = \?/);
     expect(params).toContain(CHILD);
@@ -196,12 +200,57 @@ describe('awardConsistencyBonus', () => {
   });
 
   it('excluye HOY del conteo previo (si no, hoy contaría doble)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-18T02:00:00Z')); // 17-oct 22:00 local: ya es el 18 en UTC
     wireDb({ priorDays: 3 });
 
     await award();
 
-    const [sql] = callMatching(/COUNT\(DISTINCT DATE\(timestamp\)\)/i)!;
-    expect(sql).toMatch(/DATE\(timestamp\) < CURDATE\(\)/i);
+    const [sql, params] = callMatching(/AS ts\s+FROM activity_log/i)!;
+    // Límite superior = medianoche LOCAL de hoy (bind), no CURDATE() de la BD.
+    expect(sql).toMatch(/timestamp < \?/i);
+    expect(sql).not.toMatch(/CURDATE|CURRENT_DATE/i);
+    expect(params[3]).toBe('2026-10-17 04:00:00');
+  });
+
+  it('una completación NOCTURNA de ayer (ya es mañana en UTC) cuenta como el día de ayer', async () => {
+    // 16-oct 21:00 local = 17-oct 01:00 UTC. Con DATE(timestamp) contaba en el
+    // 17 (= "hoy") y se excluía como no-previa: el bonus se perdía.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-18T02:00:00Z')); // 17-oct 22:00 local
+    execute.mockImplementation(async (sql: string) => {
+      if (/consistency_bonus_enabled/i.test(sql)) return [[{ consistency_bonus_enabled: 1, consistency_window_days: 7 }], []];
+      if (/AS ts\s+FROM activity_log/i.test(sql)) {
+        return [[{ ts: '2026-10-17 01:00:00' }, { ts: '2026-10-16 15:00:00' }], []]; // ambas = 16-oct local
+      }
+      if (/INSERT INTO activity_log/i.test(sql)) return [{ affectedRows: 1 }, []];
+      return [[{ ya_pagado: 0 }], []];
+    });
+
+    // 1 día previo distinto (16-oct) + hoy = 2 → escalón de entrada.
+    expect((await award()).bonusCoins).toBe(1);
+  });
+
+  it('escribe el bonus con la hora JS (UTC), no con NOW() de la BD', async () => {
+    wireDb({ priorDays: 6 });
+
+    await award();
+
+    const [sql, params] = callMatching(/INSERT INTO activity_log/i)!;
+    expect(sql).not.toMatch(/NOW\(\)/i);
+    expect(params.filter(p => typeof p === 'string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(p))).toHaveLength(2);
+  });
+
+  it('IDEMPOTENCIA por día local: la consulta de "ya pagado" usa la ventana [inicio, fin) del día local', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-18T02:00:00Z'));
+    wireDb({ priorDays: 6, yaPagado: true });
+
+    await award();
+
+    const [sql, params] = callMatching(/AS ya_pagado/i)!;
+    expect(sql).not.toMatch(/CURDATE/i);
+    expect(params).toEqual([CHILD, 'cepillarse-dientes', '2026-10-17 04:00:00', '2026-10-18 04:00:00']);
   });
 
   it('una tarea de 2 días por semana hecha completa SÍ cobra', async () => {
@@ -247,7 +296,8 @@ describe('getConsistencyOverview', () => {
         return [[{ id: 'quitarse-uniforme', name: 'Quitarse el uniforme', emoji: '👕', days_of_week: '1,2,3,4,5' }], []];
       }
       if (/FROM activity_log/i.test(sql)) {
-        return [completedDays.map(dia => ({ task_id: 'quitarse-uniforme', dia })), []];
+        // Cada día completado llega como el texto UTC de la BD (mediodía local = 16:00 UTC).
+        return [completedDays.map(dia => ({ task_id: 'quitarse-uniforme', ts: `${dia} 16:00:00` })), []];
       }
       return [[], []];
     });
@@ -260,7 +310,7 @@ describe('getConsistencyOverview', () => {
 
     await getConsistencyOverview(CHILD, new Date(2026, 9, 20, 12));
 
-    expect(callMatching(/FROM activity_log/i)?.[0]).toMatch(/DATE_FORMAT\(\s*timestamp\s*,\s*'%Y-%m-%d'\s*\)\s+AS\s+dia/i);
+    expect(callMatching(/FROM activity_log/i)?.[0]).toMatch(/DATE_FORMAT\(\s*timestamp\s*,\s*'%Y-%m-%d %H:%i:%s'\s*\)\s+AS\s+ts/i);
   });
 
   it('marca como completado el día que trae la query, sin correrlo', async () => {

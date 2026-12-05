@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useModalA11y } from '../../hooks/useModalA11y';
 import type { Category } from '../../models/interfaces';
 import type { RoutineBlock } from '../../types/routine';
 
@@ -32,6 +33,7 @@ const toggle = <T,>(list: T[], value: T): T[] =>
 /** Edita un bloque del Horario (tienda o incentivos): nombre, categorías, días y horas. */
 export function ScheduleBlockDialog({ block, isNew, categories, saving, error, onSave, onDelete, onCancel }: ScheduleBlockDialogProps) {
   const copy = COPY[block.kind === 'incentive' ? 'incentive' : 'shop'];
+  const dialogRef = useModalA11y<HTMLDivElement>({ isOpen: true, onClose: saving ? undefined : onCancel });
   const [title, setTitle] = useState(block.title);
   const [categoryIds, setCategoryIds] = useState(block.categoryIds ?? []);
   const [days, setDays] = useState(block.daysOfWeek);
@@ -57,8 +59,15 @@ export function ScheduleBlockDialog({ block, isNew, categories, saving, error, o
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={copy.label}>
-      <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={copy.label}
+        tabIndex={-1}
+        className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"
+      >
         <h2 className="text-lg font-bold text-gray-800">{copy.icon} {isNew ? copy.newLabel : copy.label}</h2>
 
         <label className="block text-sm font-medium text-gray-700">
@@ -79,7 +88,7 @@ export function ScheduleBlockDialog({ block, isNew, categories, saving, error, o
                 type="button"
                 aria-pressed={categoryIds.includes(category.id)}
                 onClick={() => setCategoryIds(toggle(categoryIds, category.id))}
-                className={`rounded-full border px-3 py-1 text-sm ${
+                className={`rounded-full border min-h-11 px-3 py-1 text-sm ${
                   categoryIds.includes(category.id) ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white text-gray-700'
                 }`}
               >
@@ -91,14 +100,14 @@ export function ScheduleBlockDialog({ block, isNew, categories, saving, error, o
 
         <fieldset>
           <legend className="text-sm font-medium text-gray-700">Días</legend>
-          <div className="mt-1 flex gap-1.5">
+          <div className="mt-1 flex flex-wrap gap-1.5">
             {DAYS.map(({ iso, label }) => (
               <button
                 key={iso}
                 type="button"
                 aria-pressed={days.includes(iso)}
                 onClick={() => setDays(toggle(days, iso))}
-                className={`h-9 w-9 rounded-full text-sm font-medium ${days.includes(iso) ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-600'}`}
+                className={`h-11 w-11 rounded-full text-sm font-medium ${days.includes(iso) ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-700'}`}
               >
                 {label}
               </button>
@@ -106,7 +115,7 @@ export function ScheduleBlockDialog({ block, isNew, categories, saving, error, o
           </div>
         </fieldset>
 
-        <div className="flex gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row">
           <label className="flex-1 text-sm font-medium text-gray-700">
             Desde
             <input type="time" value={startTime} onChange={event => setStartTime(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
@@ -117,7 +126,7 @@ export function ScheduleBlockDialog({ block, isNew, categories, saving, error, o
           </label>
         </div>
 
-        {(problem || error) && <p role="alert" className="text-sm text-red-600">{error ?? problem}</p>}
+        {(problem || error) && <p role="alert" className="text-sm text-red-700">{error ?? problem}</p>}
 
         <div className="flex items-center justify-between gap-2 pt-1">
           {isNew ? <span /> : (

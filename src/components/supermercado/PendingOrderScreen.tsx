@@ -49,7 +49,8 @@ export function PendingOrderScreen({
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <button
                     onClick={() => onQuantityChange(item.productId, Math.max(1, item.requestedQuantity - 1))}
-                    className="w-9 h-9 rounded-full bg-blue-100 text-blue-700 text-xl font-bold flex items-center justify-center active:scale-90"
+                    aria-label={`Quitar una unidad de ${item.productName}`}
+                    className="w-11 h-11 rounded-full bg-blue-100 text-blue-700 text-xl font-bold flex items-center justify-center active:scale-90"
                   >
                     −
                   </button>
@@ -58,7 +59,8 @@ export function PendingOrderScreen({
                   </span>
                   <button
                     onClick={() => onQuantityChange(item.productId, item.requestedQuantity + 1)}
-                    className="w-9 h-9 rounded-full bg-blue-100 text-blue-700 text-xl font-bold flex items-center justify-center active:scale-90"
+                    aria-label={`Agregar una unidad de ${item.productName}`}
+                    className="w-11 h-11 rounded-full bg-blue-100 text-blue-700 text-xl font-bold flex items-center justify-center active:scale-90"
                   >
                     +
                   </button>

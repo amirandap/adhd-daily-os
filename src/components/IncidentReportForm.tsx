@@ -212,10 +212,10 @@ export const IncidentReportForm: React.FC = () => {
             </div>
             <button
               onClick={() => navigate('/')}
-              className="p-3 bg-gray-100 rounded-full hover:bg-gray-200 transition-colors"
-              title="Volver al inicio"
+              className="min-h-11 min-w-11 flex items-center justify-center bg-gray-100 rounded-full hover:bg-gray-200 transition-colors"
+              aria-label="Volver al inicio"
             >
-              <ArrowLeft size={24} className="text-gray-700" />
+              <ArrowLeft size={24} className="text-gray-700" aria-hidden="true" />
             </button>
           </div>
 
@@ -316,7 +316,7 @@ export const IncidentReportForm: React.FC = () => {
                   value={formData.fecha}
                   onChange={(e) => handleInputChange('fecha', e.target.value)}
                   required
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 />
               </div>
 
@@ -329,7 +329,7 @@ export const IncidentReportForm: React.FC = () => {
                   value={formData.horaInicio}
                   onChange={(e) => handleInputChange('horaInicio', e.target.value)}
                   required
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 />
               </div>
 
@@ -343,7 +343,7 @@ export const IncidentReportForm: React.FC = () => {
                   onChange={(e) => handleInputChange('duracion', e.target.value ? parseInt(e.target.value) : '')}
                   min="0"
                   placeholder="0"
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 />
               </div>
 
@@ -355,7 +355,7 @@ export const IncidentReportForm: React.FC = () => {
                   value={formData.lugar}
                   onChange={(e) => handleInputChange('lugar', e.target.value)}
                   required
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 >
                   <option value="">Seleccionar...</option>
                   {LUGARES.map(lugar => (
@@ -374,7 +374,7 @@ export const IncidentReportForm: React.FC = () => {
                   onChange={(e) => handleInputChange('responsable', e.target.value)}
                   required
                   placeholder="Tu nombre"
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 />
               </div>
             </div>
@@ -416,7 +416,7 @@ export const IncidentReportForm: React.FC = () => {
                   required
                   rows={4}
                   placeholder="Qué hizo: gritos, golpes, tirar objetos, cierres, correr, etc."
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-none resize-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 resize-none"
                 />
               </div>
 
@@ -431,7 +431,7 @@ export const IncidentReportForm: React.FC = () => {
                   min="1"
                   max="10"
                   placeholder="1-10"
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 />
               </div>
             </div>

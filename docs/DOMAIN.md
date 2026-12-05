@@ -53,10 +53,14 @@ Resumen (algoritmo completo en [DYNAMIC_PRICING.md](DYNAMIC_PRICING.md)):
 ## Cooldown anti-binge
 
 5 min entre redeems del mismo premio. Implementado con:
-1. In-memory Map sincrónico (antes del await) — bloquea ráfagas simultáneas
-2. Check SQL como fallback post-restart
+1. In-memory Map (`redeemCooldownMap`), leído y marcado SOLO dentro de la sección exclusiva por niño (ver abajo) — bloquea ráfagas simultáneas
+2. Check SQL (`timestamp > ?` con hora JS en UTC) como fallback post-restart, también bajo el lock
 
 Con `instances: 1` (fork mode) el Map funciona correctamente.
+
+## Lock del saldo por niño
+
+Toda mutación del saldo (canje, deshacer, devolución de un padre, castigo, ruleta, completar/descompletar tarea) pasa por `backend/src/services/childBalance.ts`: cola en memoria por niño (`runExclusiveForChild`, solo ordena) + transacción con `SELECT … FROM children WHERE id=? FOR UPDATE` (`withChildTransaction`/`withChildLock`, es la fuente de verdad). Dentro del lock se usa SOLO la conexión de la transacción (nunca `pool.*`). Cooldown, límites daily/weekly/global y saldo se verifican dentro del lock; el débito se escribe antes de llamar a Home Assistant. "Hoy" para límites, ruleta, racha y bono de constancia es el día local (`getRoutineDayWindow`), no `CURDATE()` de la BD.
 
 ## API — endpoints principales
 
