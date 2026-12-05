@@ -29,6 +29,7 @@ import { pool } from './mysql.js';
 import { sendWaliMessage } from './waliChat.js';
 
 import { logger } from '../utils/logger.js';
+import { TZ } from '../utils/tz.js';
 // ─────────────────────────────────────────────────────────────
 // Per-organization toggle — starts DISABLED for a new org (`organization`.
 // `whatsapp_enabled` default FALSE). Stored in the DB, not in memory, so
@@ -145,7 +146,7 @@ function pickVariant(stage: Stage, variantIndex: number): string {
 /** Identifier suffix like [R-0830] stamped on every reminder */
 function makeReminderId(): string {
   const t = new Date().toLocaleString('en-US', {
-    timeZone: 'America/Santo_Domingo',
+    timeZone: TZ,
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
@@ -165,7 +166,7 @@ function phoneToTag(phoneTag: string): string {
 /** Returns true if current Santo Domingo time is within the stage's send window */
 function isWithinSendWindow(hourStart: number, hourEnd: number): boolean {
   const hourStr = new Date().toLocaleString('en-US', {
-    timeZone: 'America/Santo_Domingo',
+    timeZone: TZ,
     hour: 'numeric',
     hour12: false,
   });
@@ -176,7 +177,7 @@ function isWithinSendWindow(hourStart: number, hourEnd: number): boolean {
 /** Returns today's window-open time as a Date (e.g. today at 8:00 AM Santo Domingo) */
 function todayWindowOpen(hourStart: number): Date {
   const now   = new Date();
-  const sdStr = now.toLocaleDateString('en-CA', { timeZone: 'America/Santo_Domingo' }); // YYYY-MM-DD
+  const sdStr = now.toLocaleDateString('en-CA', { timeZone: TZ }); // YYYY-MM-DD
   return new Date(`${sdStr}T${String(hourStart).padStart(2, '0')}:00:00-04:00`);
 }
 
@@ -218,11 +219,18 @@ async function getActiveCycle(organizationId: string): Promise<ActiveCycle | nul
   return list.length > 0 ? list[0] : null;
 }
 
-async function stampLastReminder(cycleId: number): Promise<void> {
-  await pool.execute(
-    `UPDATE supermercado_cycles SET last_reminder_at = UTC_TIMESTAMP() WHERE id = ?`,
-    [cycleId]
+/**
+ * Claim atómico del recordatorio: estampa last_reminder_at solo si pasó al menos
+ * `minIntervalSec` desde el último. Devuelve true si este llamador ganó el claim
+ * (y por tanto debe enviar). Evita doble envío entre los jobs de 08:45 y cada-5-min.
+ */
+async function claimReminder(cycleId: number, minIntervalSec: number): Promise<boolean> {
+  const [res] = await pool.execute(
+    `UPDATE supermercado_cycles SET last_reminder_at = UTC_TIMESTAMP()
+     WHERE id = ? AND (last_reminder_at IS NULL OR last_reminder_at < UTC_TIMESTAMP() - INTERVAL ? SECOND)`,
+    [cycleId, Math.max(1, Math.floor(minIntervalSec))]
   );
+  return ((res as { affectedRows?: number }).affectedRows ?? 0) > 0;
 }
 
 async function fetchDraftItemNames(cycleId: number): Promise<string[]> {
@@ -332,8 +340,9 @@ async function runReminderCheckForOrg(organizationId: string): Promise<void> {
     const recipient = stage.whatsapp_group_id;
     if (!recipient) return;
 
+    // Stamp-then-send: el claim atómico garantiza un solo envío por intervalo
+    if (!(await claimReminder(id, intervalSec))) return;
     await sendWaliMessage(buildPayload(recipient, message));
-    await stampLastReminder(id);
   } catch (err) {
     logger.error(`[Scheduler] Error in reminder check (org ${organizationId}):`, err);
   }
@@ -374,13 +383,14 @@ export function startSupermercadoScheduler(): void {
           id:    remindId,
         });
 
+        // Mismo guard que el job */5 (que también dispara a las 08:45): 10 min mínimo entre envíos
+        if (!(await claimReminder(cycle.id, 600))) continue;
         await sendWaliMessage(buildPayload(stage.whatsapp_group_id, message));
-        await stampLastReminder(cycle.id);
       } catch (err) {
         logger.error(`[Scheduler] Daily 8:45 AM job error (org ${organizationId}):`, err);
       }
     }
-  }, { timezone: 'America/Santo_Domingo' });
+  }, { timezone: TZ });
 
   // ── Every 5 minutes: chase PENDING_ORDER and RECEIVING ──
   // Guard anti-solapamiento: si la BD está lenta/bloqueada, no apilar corridas
@@ -392,7 +402,7 @@ export function startSupermercadoScheduler(): void {
     runReminderCheck()
       .catch(err => logger.error('[Scheduler] Every-5-min job error:', err))
       .finally(() => { reminderCheckRunning = false; });
-  });
+  }, { timezone: TZ });
 
   logger.warn('[Scheduler] Supermercado reminders started (DB-driven config).');
 }

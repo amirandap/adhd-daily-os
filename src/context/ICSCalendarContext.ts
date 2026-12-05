@@ -22,8 +22,7 @@ export interface ICSCalendarContextType {
   
   // Configuración
   isConfigured: boolean;
-  feedUrl?: string;
-  sourceMode: 'feed' | 'file' | 'server' | 'none';
+  sourceMode: 'file' | 'server' | 'none';
 }
 
 export const ICSCalendarContext = createContext<ICSCalendarContextType | null>(null);

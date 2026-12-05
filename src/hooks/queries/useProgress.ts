@@ -17,17 +17,6 @@ const toLocalDateStr = (isoTimestamp: string): string => {
 };
 
 /**
- * Hook para obtener todo el progreso
- */
-export function useProgress() {
-  return useQuery({
-    queryKey: queryKeys.progress,
-    queryFn: () => ApiService.Progress.getAll(),
-    staleTime: 1000 * 30, // 30 segundos - el progreso cambia frecuentemente
-  });
-}
-
-/**
  * Hook para obtener el progreso de hoy
  * Filtra los registros de progreso para solo incluir los de hoy
  */
@@ -64,36 +53,5 @@ export function useTodayProgress() {
     // dispositivos (papa/mamá en otra pantalla) y rollover de día.
     refetchInterval: 1000 * 60 * 3,
     refetchOnWindowFocus: true,
-  });
-}
-
-/**
- * Hook para verificar si una tarea está completada hoy
- */
-export function useIsTaskCompleted(taskId: string): boolean {
-  const { data: todayProgress } = useTodayProgress();
-  return todayProgress?.[taskId]?.completed || false;
-}
-
-/**
- * Hook para obtener el progreso de una fecha específica
- */
-export function useProgressByDate(date: string) {
-  return useQuery({
-    queryKey: queryKeys.progressByDate(date),
-    queryFn: async () => {
-      const dayProgress = await ApiService.Progress.getByDate(date);
-
-      const dateRecords = dayProgress.filter(record => {
-        if (!record.completedAt) return false;
-        return toLocalDateStr(record.completedAt) === date;
-      });
-
-      return dateRecords.reduce((acc, record) => {
-        acc[record.taskId] = record;
-        return acc;
-      }, {} as Record<string, ProgressRecord>);
-    },
-    enabled: !!date,
   });
 }

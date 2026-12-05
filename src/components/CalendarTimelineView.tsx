@@ -15,7 +15,7 @@ import type { FC } from 'react';
 import './TimelineView.css';
 import { Logger } from '../utils/logger';
 import { Celebration } from './Celebration';
-import { SoundService } from '../services';
+import { soundPlayer } from '../utils/sounds';
 import { getTaskCompletionPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
 import { formatTime12h } from '../utils/timeHelpers';
 
@@ -309,7 +309,7 @@ export const CalendarTimelineView: FC = () => {
       e.id === eventId ? { ...e, isCompleted: true } : e
     ));
 
-    SoundService.playTaskComplete();
+    soundPlayer.playTaskComplete();
     setCelebrationPhrase(getTaskCompletionPhrase());
     Logger.debug(`¡Actividad "${event.name}" completada! +${event.coins || 0} monedas`);
   };
@@ -317,7 +317,7 @@ export const CalendarTimelineView: FC = () => {
   // Si no está configurado, mostrar mensaje
   if (!isConfigured) {
     return (
-      <div className="h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center p-4">
+      <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center p-4">
         <div className="text-center max-w-md">
           <div className="text-6xl mb-4">📅</div>
           <h2 className="text-2xl font-bold text-gray-900 mb-4">
@@ -347,7 +347,7 @@ export const CalendarTimelineView: FC = () => {
 
   if (loading || calendarState.loading) {
     return (
-      <div className="h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center">
+      <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center">
         <div className="text-center">
           <div className="text-6xl mb-4">📅</div>
           <div className="text-xl text-gray-600">Cargando actividades...</div>
@@ -358,7 +358,7 @@ export const CalendarTimelineView: FC = () => {
 
   if (error) {
     return (
-      <div className="h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center p-4">
+      <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center p-4">
         <div className="text-center max-w-md">
           <div className="text-6xl mb-4">⚠️</div>
           <h2 className="text-xl font-bold text-gray-900 mb-4">Error al cargar calendario</h2>
@@ -392,7 +392,7 @@ export const CalendarTimelineView: FC = () => {
   }
 
   return (
-    <div className="h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden">
+    <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden">
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: -30 }}
@@ -490,7 +490,7 @@ export const CalendarTimelineView: FC = () => {
       <motion.div
         initial={{ opacity: 0, y: 50 }}
         animate={{ opacity: 1, y: 0 }}
-        className="fixed bottom-0 left-0 right-0 bg-white rounded-t-3xl shadow-2xl p-4"
+        className="fixed bottom-0 left-0 right-0 bg-white rounded-t-3xl shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <div className="flex justify-around items-center max-w-md mx-auto">
           <motion.button

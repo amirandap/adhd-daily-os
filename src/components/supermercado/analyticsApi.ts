@@ -1,17 +1,8 @@
-import { environment } from '../../core/config/environment';
+import { apiFetch as sharedApiFetch } from './api';
 import type { CycleStat, ProductStat } from './analyticsTypes';
 
 // ─── API helpers ─────────────────────────────────────────────
-const API_BASE = `${environment.apiUrl}/api/supermercado`;
-const apiKey = import.meta.env.VITE_API_KEY || '';
-
-export async function apiFetch(path: string) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
-  });
-  if (!res.ok) throw new Error(`API error ${res.status}`);
-  return res.json();
-}
+export const apiFetch = (path: string) => sharedApiFetch(path);
 
 // MySQL sometimes returns numeric columns as strings — coerce everything.
 export function num(v: unknown): number { return v == null ? 0 : Number(v); }

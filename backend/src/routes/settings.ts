@@ -19,7 +19,7 @@ import { requireParentOrg } from '../middleware/auth.js';
 import { getWhatsappEnabledForOrg, setWhatsappEnabledForOrg } from '../services/scheduler.js';
 import { HomeAssistantService, type HaNetworkMode } from '../services/homeassistant.service.js';
 import {
-  runDailyAdjustmentForAllChildren,
+  runDailyAdjustmentForOneChild,
   reloadDynamicPricingScheduler,
 } from '../jobs/dailyPriceAdjustment.js';
 
@@ -117,7 +117,7 @@ router.get('/pricing', requireParentOrg, asyncHandler(async (req: Request, res: 
        FROM reward_price_history h
        LEFT JOIN rewards r ON r.id = h.reward_id
        WHERE h.child_id = ?
-       ORDER BY h.applied_at DESC
+       ORDER BY h.id DESC
        LIMIT ?`,
       [childId, limit]
     ),
@@ -131,8 +131,8 @@ router.get('/pricing', requireParentOrg, asyncHandler(async (req: Request, res: 
 }));
 
 // POST /api/settings/pricing/run - Manual trigger (parental dashboard)
-router.post('/pricing/run', requireParentOrg, asyncHandler(async (_req: Request, res: Response) => {
-  await runDailyAdjustmentForAllChildren();
+router.post('/pricing/run', requireParentOrg, asyncHandler(async (req: Request, res: Response) => {
+  await runDailyAdjustmentForOneChild(req.childId!);
   res.json({ message: 'Dynamic pricing run completed' });
 }));
 

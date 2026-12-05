@@ -329,6 +329,20 @@ export interface NewTask {
   displayOrder?: number;
 }
 
+// Datos del formulario de creación de tareas (CreateTaskModal / PapaView / TasksAdminSection)
+export interface NewTaskForm {
+  id: string;
+  name: string;
+  description: string;
+  skill: string;
+  coins: number;
+  emoji: string;
+  startTime: string;
+  endTime: string;
+  bonusTime: number;
+  categoryId?: string;
+}
+
 // Interface for creating new rewards
 export interface NewReward {
   id?: string;

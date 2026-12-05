@@ -42,8 +42,6 @@ Bienvenido a la documentación completa de **ChichiRutinas**, una aplicación we
 
 ### 🔧 Referencias Técnicas
 - **[API Endpoints Completos](api/)** - Documentación detallada de cada endpoint
-- **[Componentes React](referencias/componentes.md)** - Catálogo de componentes
-- **[Utilidades y Helpers](referencias/utilidades.md)** - Funciones auxiliares
 - **[Configuración](referencias/configuracion.md)** - Variables y constantes
 
 ### 📊 Optimizaciones y Refactorizaciones
@@ -63,9 +61,6 @@ Bienvenido a la documentación completa de **ChichiRutinas**, una aplicación we
 - **[Deploy Summary](deployment/DEPLOY_SUMMARY.md)** - Resumen de deployment
 - **[Worker Deployment Status](deployment/WORKER_DEPLOYMENT_STATUS.md)** - Estado del worker
 - **[Protección API Key](deployment/PROTECCION_API_KEY.md)** - Seguridad de credenciales
-
-### 📦 Documentación Histórica
-- **[Archivo de Documentación](../docs-archive/README.md)** - Migraciones y reportes históricos
 
 ## 🎯 Guías Rápidas
 

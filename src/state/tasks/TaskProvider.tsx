@@ -4,12 +4,12 @@
  * Mantiene backward compatibility con la interfaz anterior
  */
 
-import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import React, { useCallback, useMemo, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 
 import { TaskContext } from './context';
 import type { TaskContextType, TaskWithCompleted } from './taskTypes';
-import type { DifficultyFeedback, Task, ProgressRecord } from '../../models/interfaces';
+import type { DifficultyFeedback, Task } from '../../models/interfaces';
 import { TaskActivationService } from '../../services/task-activation.service';
 import { isTaskInTimeWindow, setEnforceTaskDeadline } from '../../utils/taskActivation';
 import { useNow } from '../../hooks/useNow';
@@ -20,7 +20,6 @@ import {
   useTodayProgress,
   useCompleteTask,
   useUncompleteTask,
-  useToggleTask,
   useReorderTasks,
   useTaskDeadlineEnforcement,
 } from '../../hooks/reactQuery';
@@ -31,7 +30,6 @@ interface TaskProviderProps {
 
 interface FilteredTasksCache {
   tasks: Task[];
-  filters: unknown;
   todayProgress: unknown;
   result: Task[];
 }
@@ -58,7 +56,7 @@ const hasSameOrderedIds = (a: Task[], b: Task[]): boolean => {
  */
 export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
   // React Query hooks reemplazan useState + useEffect + fetch manual
-  const { data: tasks = [], isLoading, error: queryError, refetch: refetchTasks } = useTasks();
+  const { data: tasks = [], isLoading, error: queryError } = useTasks();
   const { data: todayProgress = {} } = useTodayProgress();
   const { data: deadlineConfig } = useTaskDeadlineEnforcement();
   const now = useNow();
@@ -73,21 +71,11 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
   // Mutations con optimistic updates automáticos
   const completeTaskMutation = useCompleteTask();
   const uncompleteTaskMutation = useUncompleteTask();
-  const toggleTaskMutation = useToggleTask();
   const reorderTasksMutation = useReorderTasks();
-  
-  // Filtros locales (UI state, no server state)
-  const [filters, setFilters] = useState({
-    category: undefined as string | undefined,
-    searchQuery: '',
-    showCompleted: true,
-    sortBy: 'time' as 'time' | 'name' | 'coins'
-  });
-
-  // Adapter functions para mantener backward compatibility
-  const fetchTasks = useCallback(async () => {
-    await refetchTasks();
-  }, [refetchTasks]);
+  // El objeto devuelto por useMutation cambia en cada render; mutateAsync/mutate son estables.
+  const completeTaskAsync = completeTaskMutation.mutateAsync;
+  const uncompleteTaskAsync = uncompleteTaskMutation.mutateAsync;
+  const reorderTasksMutate = reorderTasksMutation.mutate;
 
   const completeTask = useCallback(
     async (taskId: string, difficultyFeedback?: DifficultyFeedback) => {
@@ -98,14 +86,14 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
 
       // Se devuelve la respuesta ENTERA: `data` trae el ProgressRecord y el
       // nivel superior el bonus por constancia, que la celebración necesita.
-      return completeTaskMutation.mutateAsync({
+      return completeTaskAsync({
         taskId,
         taskName: task.name,
         coins: task.coins,
         difficultyFeedback,
       });
     },
-    [tasks, completeTaskMutation]
+    [tasks, completeTaskAsync]
   );
 
   const uncompleteTask = useCallback(
@@ -115,55 +103,14 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
         throw new Error('Tarea no encontrada');
       }
 
-      await uncompleteTaskMutation.mutateAsync({
+      await uncompleteTaskAsync({
         taskId,
         taskName: task.name,
         coins: task.coins || 0,
       });
     },
-    [tasks, uncompleteTaskMutation]
+    [tasks, uncompleteTaskAsync]
   );
-
-  const toggleTask = useCallback(
-    async (taskId: string, difficultyFeedback?: DifficultyFeedback) => {
-      const task = tasks.find(t => t.id === taskId);
-      if (!task) {
-        throw new Error('Tarea no encontrada');
-      }
-
-      const result = await toggleTaskMutation.mutateAsync({
-        taskId,
-        taskName: task.name,
-        coins: task.coins,
-        difficultyFeedback,
-      });
-
-      // result.data puede ser ProgressRecord (si completa) o { message, coins } (si descompleta)
-      // Retornar solo si es ProgressRecord
-      if (result.data && 'taskId' in result.data) {
-        return result.data as ProgressRecord;
-      }
-      return undefined;
-    },
-    [tasks, toggleTaskMutation]
-  );
-
-  // Filter functions
-  const setCategoryFilter = useCallback((category?: string) => {
-    setFilters(prev => ({ ...prev, category }));
-  }, []);
-
-  const setSearchQuery = useCallback((query: string) => {
-    setFilters(prev => ({ ...prev, searchQuery: query }));
-  }, []);
-
-  const toggleShowCompleted = useCallback(() => {
-    setFilters(prev => ({ ...prev, showCompleted: !prev.showCompleted }));
-  }, []);
-
-  const setSortMethod = useCallback((method: 'time' | 'name' | 'coins') => {
-    setFilters(prev => ({ ...prev, sortBy: method }));
-  }, []);
 
   // Cache de identidad: el tick de `now` (cada 60s) revalida la ventana horaria,
   // pero solo debe propagar un re-render si el conjunto visible realmente cambió.
@@ -182,19 +129,10 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     const MIN_VISIBLE_RUTINAS = 12;
     const INCENTIVOS_TYPE = 'incentivos';
 
-    // Paso 1: filtros básicos (categoría, día de la semana, búsqueda)
+    // Paso 1: filtros básicos (día de la semana)
     const dayFiltered = tasks
       .filter(task => task.applicableToday !== false)
-      .filter(task => !filters.category || task.skillId === filters.category)
-      .filter(task => TaskActivationService.isTaskActiveToday(task))
-      .filter(task => {
-        if (!filters.searchQuery) return true;
-        const query = filters.searchQuery.toLowerCase();
-        return (
-          task.name.toLowerCase().includes(query) ||
-          (task.description || '').toLowerCase().includes(query)
-        );
-      });
+      .filter(task => TaskActivationService.isTaskActiveToday(task));
 
     const isCompleted = (t: Task) => !!(todayProgress[t.id]?.completed);
     const inWindow   = (t: Task) => isCompleted(t) || isTaskInTimeWindow(t, now);
@@ -236,37 +174,18 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     // Combinar: rutinas primero, incentivos al final (MVPView los separará por tipo)
     const timeFiltered = [...rutinasFiltered, ...incentivosFiltered];
 
-    // Paso 3: filtro showCompleted
-    const result = timeFiltered.filter(task => {
-      if (filters.showCompleted) return true;
-      const completed = todayProgress[task.id]?.completed || false;
-      return !completed;
-    });
-
-    // Paso 4: ordenar
-    const sorted = result.sort((a, b) => {
-      switch (filters.sortBy) {
-        case 'time':
-          if (a.displayOrder !== undefined && b.displayOrder !== undefined) {
-            return a.displayOrder - b.displayOrder;
-          } else if (a.startTime && b.startTime) {
-            return a.startTime.localeCompare(b.startTime);
-          } else if (a.startTime) {
-            return -1;
-          } else if (b.startTime) {
-            return 1;
-          }
-          return (a.displayOrder || a.order || 0) - (b.displayOrder || b.order || 0);
-
-        case 'name':
-          return a.name.localeCompare(b.name);
-
-        case 'coins':
-          return (b.coins || 0) - (a.coins || 0);
-
-        default:
-          return (a.displayOrder || a.order || 0) - (b.displayOrder || b.order || 0);
+    // Paso 3: ordenar por displayOrder / hora de inicio
+    const sorted = timeFiltered.sort((a, b) => {
+      if (a.displayOrder !== undefined && b.displayOrder !== undefined) {
+        return a.displayOrder - b.displayOrder;
+      } else if (a.startTime && b.startTime) {
+        return a.startTime.localeCompare(b.startTime);
+      } else if (a.startTime) {
+        return -1;
+      } else if (b.startTime) {
+        return 1;
       }
+      return (a.displayOrder || a.order || 0) - (b.displayOrder || b.order || 0);
     });
 
     // Si los datos de origen son los mismos objetos y el conjunto visible no
@@ -275,16 +194,15 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     const sameSources =
       cached !== null &&
       cached.tasks === tasks &&
-      cached.filters === filters &&
       cached.todayProgress === todayProgress;
 
     if (sameSources && hasSameOrderedIds(cached.result, sorted)) {
       return cached.result;
     }
 
-    filteredTasksCache.current = { tasks, filters, todayProgress, result: sorted };
+    filteredTasksCache.current = { tasks, todayProgress, result: sorted };
     return sorted;
-  }, [tasks, filters, todayProgress, now]);
+  }, [tasks, todayProgress, now]);
 
   // Cachea el objeto `{...task, completed}` por task.id: mientras la tarea de
   // origen y su flag de completado no cambien, se reutiliza la misma referencia
@@ -319,24 +237,14 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     [tasks]
   );
 
-  const isTaskCompleted = useCallback(
-    (taskId: string) => !!todayProgress[taskId]?.completed,
-    [todayProgress]
-  );
-
-  const getTaskProgress = useCallback(
-    (taskId: string) => todayProgress[taskId],
-    [todayProgress]
-  );
-
   const reorderTasks = useCallback(
     (reorderedTasks: Task[]) => {
       const items = reorderedTasks
         .filter(t => t.displayOrder !== undefined)
         .map(t => ({ id: t.id, displayOrder: t.displayOrder! }));
-      reorderTasksMutation.mutate(items);
+      reorderTasksMutate(items);
     },
-    [reorderTasksMutation]
+    [reorderTasksMutate]
   );
 
   // Estado para backward compatibility
@@ -348,43 +256,20 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
       loading: isLoading,
       error: queryError?.message || null,
       todayProgress,
-      filters,
     }),
-    [tasks, filteredTasks, tasksWithCompleted, isLoading, queryError, todayProgress, filters]
+    [tasks, filteredTasks, tasksWithCompleted, isLoading, queryError, todayProgress]
   );
 
   // Context value
   const contextValue: TaskContextType = useMemo(
     () => ({
       state,
-      fetchTasks,
       completeTask,
       uncompleteTask,
-      toggleTask,
-      setCategoryFilter,
-      setSearchQuery,
-      toggleShowCompleted,
-      setSortMethod,
       getTaskById,
-      isTaskCompleted,
-      getTaskProgress,
       reorderTasks,
     }),
-    [
-      state,
-      fetchTasks,
-      completeTask,
-      uncompleteTask,
-      toggleTask,
-      setCategoryFilter,
-      setSearchQuery,
-      toggleShowCompleted,
-      setSortMethod,
-      getTaskById,
-      isTaskCompleted,
-      getTaskProgress,
-      reorderTasks,
-    ]
+    [state, completeTask, uncompleteTask, getTaskById, reorderTasks]
   );
 
   return <TaskContext.Provider value={contextValue}>{children}</TaskContext.Provider>;

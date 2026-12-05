@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import { useModalA11y } from '../hooks/useModalA11y';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { FC } from 'react';
 import { useTaskConsistency } from '../hooks/queries/useConsistency';
@@ -27,12 +28,12 @@ export const DifficultyFeedbackModal: FC<DifficultyFeedbackModalProps> = ({
     ? consistency?.find(entry => entry.taskId === taskId)
     : undefined;
   const [selectedFeedback, setSelectedFeedback] = useState<'angry' | 'neutral' | 'happy' | null>(null);
-  const [isHovering, setIsHovering] = useState<'angry' | 'neutral' | 'happy' | null>(null);
 
   const feedbackOptions = [
     {
       type: 'angry' as const,
       emoji: '😡',
+      label: 'Muy difícil',
       bgColor: 'bg-red-100',
       borderColor: 'border-red-300',
       selectedBg: 'bg-red-200',
@@ -41,6 +42,7 @@ export const DifficultyFeedbackModal: FC<DifficultyFeedbackModalProps> = ({
     {
       type: 'neutral' as const,
       emoji: '😐',
+      label: 'Más o menos',
       bgColor: 'bg-yellow-100',
       borderColor: 'border-yellow-300',
       selectedBg: 'bg-yellow-200',
@@ -49,6 +51,7 @@ export const DifficultyFeedbackModal: FC<DifficultyFeedbackModalProps> = ({
     {
       type: 'happy' as const,
       emoji: '😊',
+      label: 'Fácil',
       bgColor: 'bg-green-100',
       borderColor: 'border-green-300',
       selectedBg: 'bg-green-200',
@@ -56,19 +59,49 @@ export const DifficultyFeedbackModal: FC<DifficultyFeedbackModalProps> = ({
     }
   ];
 
+  // Lock tras la primera selección: evita doble completado y timers colgados.
+  const lockedRef = useRef(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onSelectRef = useRef(onFeedbackSelect);
+  onSelectRef.current = onFeedbackSelect;
+
+  const clearTimer = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen) {
+      lockedRef.current = false;
+      clearTimer();
+    }
+  }, [isOpen]);
+
+  useEffect(() => clearTimer, []);
+
   const handleOptionClick = (feedback: 'angry' | 'neutral' | 'happy') => {
+    if (lockedRef.current) return;
+    lockedRef.current = true;
     setSelectedFeedback(feedback);
     // Auto-confirm after selection with a slight delay for visual feedback
-    setTimeout(() => {
-      onFeedbackSelect(feedback);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      onSelectRef.current(feedback);
       setSelectedFeedback(null);
+      lockedRef.current = false;
     }, 300);
   };
 
   const handleCancel = () => {
+    clearTimer();
+    lockedRef.current = false;
     setSelectedFeedback(null);
     onCancel();
   };
+
+  const dialogRef = useModalA11y<HTMLDivElement>({ isOpen, onClose: handleCancel });
 
   return (
     <AnimatePresence>
@@ -77,15 +110,20 @@ export const DifficultyFeedbackModal: FC<DifficultyFeedbackModalProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50 p-4"
+          className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
           onClick={handleCancel}
         >
           <motion.div
-            initial={{ scale: 0.5, opacity: 0, y: 50 }}
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="difficulty-feedback-title"
+            tabIndex={-1}
+            initial={{ scale: 0.8, opacity: 0, y: 30 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0.5, opacity: 0, y: 50 }}
+            exit={{ scale: 0.8, opacity: 0, y: 30 }}
             transition={{ type: "spring", duration: 0.5, bounce: 0.3 }}
-            className="bg-white rounded-3xl p-8 max-w-sm w-full shadow-2xl"
+            className="bg-white rounded-3xl p-4 sm:p-8 max-w-sm w-full shadow-2xl max-h-[90dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Celebration emoji at top */}
@@ -93,9 +131,10 @@ export const DifficultyFeedbackModal: FC<DifficultyFeedbackModalProps> = ({
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ delay: 0.2, type: "spring", bounce: 0.6 }}
-              className="text-center mb-6"
+              className="text-center mb-3 sm:mb-4"
             >
-              <div className="text-8xl mb-2">🎉</div>
+              <div className="text-6xl sm:text-7xl mb-2" aria-hidden="true">🎉</div>
+              <h2 id="difficulty-feedback-title" className="text-xl font-extrabold text-gray-800">¿Cómo te fue?</h2>
             </motion.div>
 
             {/* Constancia de la semana — sólo si la tarea tiene días programados */}
@@ -110,51 +149,41 @@ export const DifficultyFeedbackModal: FC<DifficultyFeedbackModalProps> = ({
                   days={taskConsistency.days}
                   taskName={taskConsistency.name}
                 />
-                <div className="text-sm font-semibold text-gray-600">
+                <div className="text-sm font-semibold text-gray-700">
                   Llevas {taskConsistency.completedDays} de {taskConsistency.scheduledDays} días
                 </div>
               </motion.div>
             )}
 
             {/* Three big emoji options */}
-            <div className="flex justify-center gap-4 mb-6">
+            <div className="flex justify-center gap-2 sm:gap-4 mb-4 sm:mb-6">
               {feedbackOptions.map((option, index) => (
                 <motion.button
                   key={option.type}
-                  initial={{ scale: 0, rotate: -180 }}
-                  animate={{ scale: 1, rotate: 0 }}
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
                   transition={{ 
                     delay: 0.4 + index * 0.1, 
                     type: "spring", 
                     bounce: 0.5 
                   }}
-                  whileHover={{ 
-                    scale: 1.2, 
-                    y: -10,
-                    transition: { duration: 0.2 }
-                  }}
                   whileTap={{ scale: 0.9 }}
                   onClick={() => handleOptionClick(option.type)}
-                  onHoverStart={() => setIsHovering(option.type)}
-                  onHoverEnd={() => setIsHovering(null)}
+                  disabled={selectedFeedback !== null}
+                  aria-label={option.label}
+                  aria-pressed={selectedFeedback === option.type}
                   className={`
-                    w-24 h-24 rounded-3xl border-4 transition-all duration-200
+                    relative w-20 h-20 sm:w-24 sm:h-24 rounded-3xl border-4 transition-all duration-200
                     ${selectedFeedback === option.type 
                       ? `${option.selectedBg} ${option.selectedBorder} ring-4 ring-blue-200` 
                       : `${option.bgColor} ${option.borderColor} hover:shadow-xl`
                     }
-                    ${isHovering === option.type ? 'shadow-2xl' : 'shadow-lg'}
+                    shadow-lg
                   `}
                 >
-                  <motion.div 
-                    className="text-5xl"
-                    animate={{ 
-                      rotate: isHovering === option.type ? [0, -10, 10, 0] : 0 
-                    }}
-                    transition={{ duration: 0.3 }}
-                  >
+                  <div className="text-4xl sm:text-5xl" aria-hidden="true">
                     {option.emoji}
-                  </motion.div>
+                  </div>
 
                   {/* Selection checkmark */}
                   <AnimatePresence>
@@ -163,7 +192,7 @@ export const DifficultyFeedbackModal: FC<DifficultyFeedbackModalProps> = ({
                         initial={{ scale: 0, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
                         exit={{ scale: 0, opacity: 0 }}
-                        className="absolute -top-2 -right-2 bg-blue-500 text-white rounded-full w-8 h-8 flex items-center justify-center text-lg font-bold shadow-lg"
+                        className="absolute -top-2 -right-2 bg-blue-700 text-white rounded-full w-8 h-8 flex items-center justify-center text-lg font-bold shadow-lg"
                       >
                         ✓
                       </motion.div>
@@ -181,9 +210,9 @@ export const DifficultyFeedbackModal: FC<DifficultyFeedbackModalProps> = ({
               className="flex justify-center"
             >
               <motion.button
-                whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}
                 onClick={handleCancel}
+                aria-label="Cerrar sin responder"
                 className="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center text-2xl hover:bg-gray-300 transition-colors"
               >
                 ❌

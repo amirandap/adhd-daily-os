@@ -31,7 +31,7 @@ interface DbSection extends RowDataPacket {
   id: number;
 }
 
-interface DbInvoice extends RowDataPacket {
+export interface DbInvoice extends RowDataPacket {
   id: number;
   original_name: string;
   stored_filename: string;
@@ -50,7 +50,7 @@ interface DbInvoice extends RowDataPacket {
   cycle_id: number | null;
 }
 
-interface DbInvoiceItem extends RowDataPacket {
+export interface DbInvoiceItem extends RowDataPacket {
   id: number;
   barcode: string | null;
   raw_description: string;
@@ -131,88 +131,80 @@ export async function findOrCreateVariant(
   _rawDescription: string,
   organizationId: string
 ): Promise<number> {
-  // 1. Si hay barcode, buscar variant con ese barcode
-  if (barcode) {
-    const [rows] = await pool.execute(
-      `SELECT id FROM supermercado_product_variants
-       WHERE product_id = ? AND barcode = ? AND active = 1 AND organization_id = ? LIMIT 1`,
-      [productId, barcode, organizationId]
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    // Lock de la fila del producto: serializa find-or-create concurrentes del mismo producto.
+    const [productRows] = await conn.execute(
+      `SELECT name, preferred_variant_id FROM supermercado_products WHERE id = ? AND organization_id = ? FOR UPDATE`,
+      [productId, organizationId]
     );
-    const variants = rows as DbVariant[];
-    if (variants.length > 0) {
-      logger.warn(`[findOrCreateVariant] Found existing variant by barcode: ${variants[0].id}`);
-      return variants[0].id;
-    }
-  }
+    const product = (productRows as DbProduct[])[0];
 
-  // 2. Si hay pack_size, buscar variant con tamaño similar (exacto)
-  if (packSize && packSizeUnit) {
-    const [rows] = await pool.execute(
-      `SELECT id FROM supermercado_product_variants
-       WHERE product_id = ?
-         AND pack_size = ?
-         AND pack_size_unit = ?
-         AND active = 1
-         AND organization_id = ?
-       LIMIT 1`,
-      [productId, packSize, packSizeUnit, organizationId]
+    // 1. Si hay barcode, buscar variant con ese barcode
+    if (barcode) {
+      const [rows] = await conn.execute(
+        `SELECT id FROM supermercado_product_variants
+         WHERE product_id = ? AND barcode = ? AND active = 1 AND organization_id = ? LIMIT 1`,
+        [productId, barcode, organizationId]
+      );
+      const variants = rows as DbVariant[];
+      if (variants.length > 0) {
+        await conn.commit();
+        return variants[0].id;
+      }
+    }
+
+    // 2. Si hay pack_size, buscar variant con tamaño exacto
+    if (packSize && packSizeUnit) {
+      const [rows] = await conn.execute(
+        `SELECT id FROM supermercado_product_variants
+         WHERE product_id = ? AND pack_size = ? AND pack_size_unit = ? AND active = 1 AND organization_id = ?
+         LIMIT 1`,
+        [productId, packSize, packSizeUnit, organizationId]
+      );
+      const variants = rows as DbVariant[];
+      if (variants.length > 0) {
+        await conn.commit();
+        return variants[0].id;
+      }
+    }
+
+    // 3. Variant preferida del producto
+    const preferredVariantId = product?.preferred_variant_id;
+    if (preferredVariantId) {
+      await conn.commit();
+      return preferredVariantId;
+    }
+
+    // 4. Crear nueva variant
+    const productName = product?.name || 'Unknown';
+    const variantName = packSize && packSizeUnit ? `${productName} ${packSize}${packSizeUnit}` : productName;
+
+    const [insertResult] = await conn.execute(
+      `INSERT INTO supermercado_product_variants
+        (product_id, name, barcode, pack_size, pack_size_unit, pack_size_base_value, pack_size_base_unit, active, organization_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+      [productId, variantName, barcode, packSize, packSizeUnit, packSizeBaseValue, packSizeBaseUnit, organizationId]
     );
-    const variants = rows as DbVariant[];
-    if (variants.length > 0) {
-      logger.warn(`[findOrCreateVariant] Found existing variant by pack_size: ${variants[0].id}`);
-      return variants[0].id;
-    }
-  }
+    const newVariantId = (insertResult as ResultSetHeader).insertId;
 
-  // 3. Buscar la variant preferida del producto
-  const [preferredRows] = await pool.execute(
-    `SELECT preferred_variant_id FROM supermercado_products WHERE id = ? AND organization_id = ?`,
-    [productId, organizationId]
-  );
-  const products = preferredRows as DbProduct[];
-  const preferredVariantId = products[0]?.preferred_variant_id;
-  if (preferredVariantId) {
-    logger.warn(`[findOrCreateVariant] Using preferred variant: ${preferredVariantId}`);
-    return preferredVariantId;
-  }
-
-  // 4. Si no encuentra nada, crear nueva variant
-  logger.warn(`[findOrCreateVariant] Creating new variant for product ${productId}`);
-
-  // Obtener nombre del producto para usar como base
-  const [productRows] = await pool.execute(
-    `SELECT name FROM supermercado_products WHERE id = ? AND organization_id = ?`,
-    [productId, organizationId]
-  );
-  const products2 = productRows as DbProduct[];
-  const productName = products2[0]?.name || 'Unknown';
-
-  // Construir nombre de variant basado en tamaño (si existe)
-  let variantName = productName;
-  if (packSize && packSizeUnit) {
-    variantName = `${productName} ${packSize}${packSizeUnit}`;
-  }
-
-  const [insertResult] = await pool.execute(
-    `INSERT INTO supermercado_product_variants
-      (product_id, name, barcode, pack_size, pack_size_unit, pack_size_base_value, pack_size_base_unit, active, organization_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-    [productId, variantName, barcode, packSize, packSizeUnit, packSizeBaseValue, packSizeBaseUnit, organizationId]
-  );
-
-  const newVariantId = (insertResult as ResultSetHeader).insertId;
-  logger.warn(`[findOrCreateVariant] Created new variant: ${newVariantId}`);
-
-  // Si el producto no tiene preferred_variant_id, establecer esta como preferida
-  if (!preferredVariantId) {
-    await pool.execute(
+    // El producto no tenía preferred_variant_id: esta pasa a ser la preferida
+    await conn.execute(
       `UPDATE supermercado_products SET preferred_variant_id = ? WHERE id = ? AND organization_id = ?`,
       [newVariantId, productId, organizationId]
     );
-    logger.warn(`[findOrCreateVariant] Set as preferred variant for product ${productId}`);
-  }
 
-  return newVariantId;
+    await conn.commit();
+    logger.info(`[findOrCreateVariant] Created variant ${newVariantId} for product ${productId}`);
+    return newVariantId;
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
 }
 
 // ─── importInvoiceItems ───────────────────────────────────────────────────────
@@ -253,7 +245,7 @@ export async function importInvoiceItems(
 
     // Cargar factura
     const [[invoice]] = await conn.execute(
-      `SELECT * FROM supermercado_invoices WHERE id = ? AND organization_id = ?`, [invoiceId, organizationId]
+      `SELECT * FROM supermercado_invoices WHERE id = ? AND organization_id = ? FOR UPDATE`, [invoiceId, organizationId]
     ) as unknown as [DbInvoice[], ResultSetHeader];
 
     if (!invoice) {
@@ -261,6 +253,18 @@ export async function importInvoiceItems(
       return { ok: false, status: 404, error: 'Factura no encontrada' };
     }
     if (invoice.imported_at) {
+      await conn.rollback();
+      return { ok: false, status: 409, error: 'Esta factura ya fue importada' };
+    }
+
+    // Claim atómico: solo una importación concurrente gana este UPDATE; la otra
+    // espera el lock de fila y luego ve imported_at != NULL (affectedRows = 0).
+    const [claim] = await conn.execute(
+      `UPDATE supermercado_invoices SET imported_at = UTC_TIMESTAMP()
+       WHERE id = ? AND organization_id = ? AND imported_at IS NULL`,
+      [invoiceId, organizationId]
+    );
+    if ((claim as ResultSetHeader).affectedRows === 0) {
       await conn.rollback();
       return { ok: false, status: 409, error: 'Esta factura ya fue importada' };
     }

@@ -1,4 +1,5 @@
 import { pool } from '../services/database.js';
+import { getRoutineDayWindow } from '../services/routine.js';
 
 /**
  * ⚠️  DECISIÓN (2026-08-26): esta racha NO se muestra a la niña.
@@ -23,17 +24,29 @@ import { pool } from '../services/database.js';
  * está visible para la expresión de best_streak que le sigue).
  */
 export async function bumpStreakOnTaskComplete(childId: number): Promise<void> {
+  // "Hoy"/"ayer" son días LOCALES de la rutina (ventana de getRoutineDayWindow),
+  // no CURDATE() de la BD: en una sesión UTC éste rueda a las 20:00 hora de
+  // Santo Domingo y partiría la racha de una tarea hecha de noche.
+  const today = (await getRoutineDayWindow(childId)).date;
+  const yesterday = shiftDate(today, -1);
   await pool.execute(
     `INSERT INTO child_stats (child_id, current_streak, best_streak, last_activity_date)
-     VALUES (?, 1, 1, CURDATE())
+     VALUES (?, 1, 1, ?)
      ON DUPLICATE KEY UPDATE
        current_streak = CASE
-         WHEN last_activity_date = CURDATE() THEN current_streak
-         WHEN last_activity_date = CURDATE() - INTERVAL 1 DAY THEN current_streak + 1
+         WHEN last_activity_date = ? THEN current_streak
+         WHEN last_activity_date = ? THEN current_streak + 1
          ELSE 1
        END,
        best_streak = GREATEST(best_streak, current_streak),
-       last_activity_date = CURDATE()`,
-    [childId]
+       last_activity_date = ?`,
+    [childId, today, today, yesterday, today]
   );
+}
+
+/** Desplaza una fecha YYYY-MM-DD N días (aritmética de calendario en UTC). */
+function shiftDate(date: string, days: number): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
 }

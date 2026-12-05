@@ -8,7 +8,10 @@ import {
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable';
 import { Logger } from '../../utils/logger';
-import { SoundService, TaskActivationService } from '../../services';
+import { TaskActivationService } from '../../services';
+import { soundPlayer } from '../../utils/sounds';
+import { mutationErrorToast } from '../../services/mutationErrorToast.service';
+import { ApiError } from '../../services/apiFetch';
 import { getTaskCompletionPhrase, getExtraCoinsPhrase, type MotivationalPhrase } from '../../utils/motivationalPhrases';
 import type { Task, TaskPatchDTO } from '../../models';
 import type { RouletteState } from '../../models/interfaces';
@@ -54,10 +57,14 @@ export function useTaskInteractions({
   incentivoTasksWithStatus,
 }: UseTaskInteractionsParams) {
   const pendingRoutineAuthorizedRef = useRef(false);
+  // Tareas con una operación (completar/descompletar) en vuelo: evita doble envío.
+  const inFlightRef = useRef<Set<string>>(new Set());
   const handleTaskClick = (taskId: string, options?: { routineAuthorized?: boolean }) => {
     if (taskState.loading) return;
     const task = getTaskById(taskId);
     if (!task) return;
+    if (inFlightRef.current.has(taskId)) return;
+    if (completeRouletteMutation.isPending && rouletteState?.taskId === taskId) return;
 
     // Evitar procesar múltiples clicks si ya hay un modal abierto
     if (ui.showFeedbackModal || ui.pendingTaskId) {
@@ -83,14 +90,18 @@ export function useTaskInteractions({
   };
 
   const handleUncompleteTask = async (taskId: string) => {
+    if (inFlightRef.current.has(taskId)) return;
+    inFlightRef.current.add(taskId);
     try {
       await uncompleteTaskAction(taskId);
 
       // 🔊 Sonido de descompletar (opcional - puedes usar un sonido diferente)
-      SoundService.playError(); // O crear un nuevo sonido específico
+      soundPlayer.playError(); // O crear un nuevo sonido específico
     } catch (error) {
       Logger.error(' Error al descompletar tarea:', error);
-      alert('No se pudo descompletar la tarea. Inténtalo de nuevo.');
+      mutationErrorToast.notify('No se pudo descompletar la tarea. Inténtalo de nuevo.');
+    } finally {
+      inFlightRef.current.delete(taskId);
     }
   };
 
@@ -103,6 +114,8 @@ export function useTaskInteractions({
       Logger.warn('⚠️ No hay taskId pendiente');
       return;
     }
+    if (inFlightRef.current.has(taskIdToComplete)) return;
+    inFlightRef.current.add(taskIdToComplete);
 
     // Cerrar el modal inmediatamente para evitar múltiples clicks
     ui.setPendingTaskId(null);
@@ -131,13 +144,14 @@ export function useTaskInteractions({
       );
 
       if (isRouletteBonus && task) {
+        if (completeRouletteMutation.isPending) return;
         await completeRouletteMutation.mutateAsync({
           taskId: taskIdToComplete,
           taskName: task.name,
           coins: task.coins,
           difficultyFeedback: feedback,
         });
-        SoundService.playCoinsEarned();
+        soundPlayer.playCoinsEarned();
         const multiplier = rouletteState?.multiplier ?? 3;
         const phrase: MotivationalPhrase = {
           text: `¡BONUS ${multiplier}×!`,
@@ -154,9 +168,9 @@ export function useTaskInteractions({
 
       // 🔊 Sonido apropiado
       if (isIncentivo) {
-        SoundService.playCoinsEarned();
+        soundPlayer.playCoinsEarned();
       } else {
-        SoundService.playTaskComplete();
+        soundPlayer.playTaskComplete();
       }
 
       // Mostrar celebración con frase personalizada. Si la constancia pagó
@@ -176,15 +190,16 @@ export function useTaskInteractions({
     } catch (error) {
       Logger.error(' Error completing task:', error);
 
-      // Verificar si es un error de "tarea ya completada"
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      if (errorMessage.includes('already completed') || errorMessage.includes('409')) {
+      // 409 = "ya completada" (tarea o ruleta): duplicado benigno, sin aviso.
+      if (error instanceof ApiError && error.status === 409) {
         Logger.warn(' La tarea ya fue completada, actualizando estado...');
         // No mostrar error al usuario, solo registrar el evento
       } else {
         // Mostrar mensaje de error solo para errores reales
-        alert('No se pudo completar la tarea. Inténtalo de nuevo.');
+        mutationErrorToast.notify('No se pudo completar la tarea. Inténtalo de nuevo.');
       }
+    } finally {
+      inFlightRef.current.delete(taskIdToComplete);
     }
   };
 

@@ -8,9 +8,6 @@ export const PunishmentRepository = {
   create: async (punishment: Partial<Punishment>): Promise<{ message: string }> => {
     return ApiClient.post<{ message: string }, Partial<Punishment>>('/api/punishments', punishment);
   },
-  update: async (id: string, updates: Partial<Punishment>): Promise<{ message: string }> => {
-    return ApiClient.put<{ message: string }, Partial<Punishment>>(`/api/punishments/${id}`, updates);
-  },
   delete: async (id: string): Promise<void> => {
     return ApiClient.delete<void>(`/api/punishments/${id}`);
   },

@@ -38,7 +38,6 @@ export interface ChichiCalendarEvent {
 
 // Configuración del feed ICS
 export interface ICSCalendarConfig {
-  feedUrl: string;
   refreshIntervalMinutes?: number;
   timezone?: string;
   maxEventsPerDay?: number;
@@ -52,7 +51,6 @@ export interface CalendarState {
   lastFetchTime?: Date;
   loading: boolean;
   error: string | null;
-  feedUrl?: string;
 }
 
 // Filtros para obtener eventos

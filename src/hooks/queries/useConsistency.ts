@@ -6,7 +6,6 @@ import { useQuery } from '@tanstack/react-query';
 import { ApiService } from '../../core/services/api.service';
 import { queryKeys } from '../../config/queryClient';
 import { useAuthEnabled } from '../useAuthEnabled';
-import type { ConsistencyDay, TaskConsistency } from '../../models';
 
 /**
  * Todas las tareas con su constancia.
@@ -25,10 +24,4 @@ export function useTaskConsistency() {
     staleTime: 1000 * 60 * 5,
     enabled,
   });
-}
-
-/** Los días de la ventana para UNA tarea. `undefined` si todavía no cargó. */
-export function useConsistencyDays(taskId: string): ConsistencyDay[] | undefined {
-  const { data } = useTaskConsistency();
-  return data?.find((entry: TaskConsistency) => entry.taskId === taskId)?.days;
 }

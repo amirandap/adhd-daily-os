@@ -38,6 +38,8 @@ export function useSpinRoulette() {
 export function useCompleteRouletteTask() {
   const queryClient = useQueryClient();
   return useMutation({
+    // useTaskInteractions maneja el error (409 benigno / aviso propio): sin toast doble.
+    meta: { silent: true },
     mutationFn: ({
       taskId,
       taskName,

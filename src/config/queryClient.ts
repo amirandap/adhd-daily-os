@@ -4,6 +4,7 @@
  */
 import { QueryClient, MutationCache } from '@tanstack/react-query';
 import { Logger } from '../utils/logger';
+import { ApiError } from '../services/apiFetch';
 import { mutationErrorToast } from '../services/mutationErrorToast.service';
 
 /**
@@ -17,12 +18,12 @@ const defaultQueryConfig = {
     // Tiempo que los datos se mantienen en cache antes de ser garbage collected
     gcTime: 1000 * 60 * 10, // 10 minutos (anteriormente cacheTime)
     
-    // Re-intentos en caso de error. Un 401 no se arregla reintentando —
+    // Re-intentos en caso de error. Un 4xx (401 incluido) no se arregla reintentando —
     // ApiService ya disparó AUTH_EXPIRED_EVENT para forzar el re-login,
     // así que insistir aquí solo genera ráfagas de requests contra un
     // token que ya sabemos que es inválido.
     retry: (failureCount: number, error: unknown) => {
-      if (error instanceof Error && error.message === 'Unauthorized') return false;
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429) return false;
       return failureCount < 2;
     },
     retryDelay: (attemptIndex: number) => Math.min(1000 * 2 ** attemptIndex, 30000),
@@ -40,8 +41,9 @@ const defaultQueryConfig = {
     refetchInterval: undefined,
   },
   mutations: {
-    // Re-intentos para mutaciones (más conservador)
-    retry: 1,
+    // Sin re-intentos: las mutaciones (canjear, completar, ruleta) no son
+    // idempotentes; reintentar tras perder la respuesta choca con el cooldown/409.
+    retry: 0,
     onError: (error: Error) => {
       Logger.error('❌ Mutation error:', error);
     },
@@ -82,7 +84,6 @@ export const queryKeys = {
   // Progress
   progress: ['progress'] as const,
   todayProgress: ['progress', 'today'] as const,
-  progressByDate: (date: string) => ['progress', date] as const,
   
   // Rewards
   rewards: ['rewards'] as const,
@@ -100,46 +101,9 @@ export const queryKeys = {
   timeline: ['timeline'] as const,
   timelineByDate: (date: string) => ['timeline', date] as const,
   
-  // Calendar
-  calendar: ['calendar'] as const,
-  calendarEvents: ['calendar', 'events'] as const,
-  calendarTodayEvents: ['calendar', 'events', 'today'] as const,
-  calendarEventsByDate: (date: string) => ['calendar', 'events', date] as const,
-
   // Daily Roulette
   rouletteToday: ['roulette', 'today'] as const,
 
   // Profile switcher (children + parent members of the org)
   profiles: ['profiles'] as const,
 } as const;
-
-/**
- * Helper para invalidar múltiples queries relacionadas
- */
-export const invalidateRelatedQueries = async (type: 'task' | 'reward' | 'all') => {
-  switch (type) {
-    case 'task':
-      // Cuando se completa/descompleta una tarea, invalidar:
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.progress }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.userStats }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.timeline }),
-        // La tira de constancia y el bonus dependen de lo completado hoy.
-        queryClient.invalidateQueries({ queryKey: queryKeys.taskConsistency }),
-      ]);
-      break;
-      
-    case 'reward':
-      // Cuando se redime una recompensa, invalidar:
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.userStats }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.timeline }),
-      ]);
-      break;
-      
-    case 'all':
-      // Invalidar todo (útil en cambio de día o sync completo)
-      await queryClient.invalidateQueries();
-      break;
-  }
-};

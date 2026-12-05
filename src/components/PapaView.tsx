@@ -12,23 +12,13 @@ import { useTimelineByDate } from '../hooks/queries/useTimeline';
 import { useCreateTask } from '../hooks/reactQuery';
 import { queryKeys } from '../config/queryClient';
 import { ProfileSwitcherButton } from './profile-switcher';
+import { LoadingState, ErrorState, EmptyState, IconButton } from './ui';
+import { getTodayLocal } from '../utils/dateUtils';
+import type { NewTaskForm } from '../models/interfaces';
 
 // ============================================
 // INTERFACES
 // ============================================
-
-interface NewTask {
-  id: string;
-  name: string;
-  description: string;
-  skill: string;
-  coins: number;
-  emoji: string;
-  startTime: string;
-  endTime: string;
-  bonusTime: number;
-  categoryId?: string;
-}
 
 interface WeekDay {
   name: string;
@@ -50,7 +40,7 @@ export const PapaView: React.FC = () => {
   };
 
   // Estados
-  const [selectedDate, setSelectedDate] = useState<string>(getLocalDateString());
+  const [selectedDate, setSelectedDate] = useState<string>(getTodayLocal());
   const [selectedDay, setSelectedDay] = useState<number>(new Date().getDay());
   const [showAdminPanel, setShowAdminPanel] = useState<boolean>(false);
   const [showCreateTaskModal, setShowCreateTaskModal] = useState<boolean>(false);
@@ -127,10 +117,9 @@ export const PapaView: React.FC = () => {
 
   const createTaskMutation = useCreateTask();
 
-  const handleSaveTask = async (task: NewTask) => {
+  const handleSaveTask = async (task: NewTaskForm) => {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await createTaskMutation.mutateAsync(task as any);
+      await createTaskMutation.mutateAsync(task);
     } catch (error) {
       Logger.error('Error creando tarea:', error);
       throw error;
@@ -143,11 +132,8 @@ export const PapaView: React.FC = () => {
 
   if (loading && timelineEvents.length === 0) {
     return (
-      <div className="h-screen bg-gradient-to-br from-purple-500 via-purple-400 to-blue-400 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-4 border-white border-t-transparent mx-auto mb-4"></div>
-          <p className="text-white text-xl font-semibold">Loading timeline...</p>
-        </div>
+      <div className="h-dvh bg-slate-50 flex items-center justify-center">
+        <LoadingState message="Cargando línea de tiempo..." />
       </div>
     );
   }
@@ -155,18 +141,12 @@ export const PapaView: React.FC = () => {
   if (isError) {
     const errorMessage = timelineError instanceof Error ? timelineError.message : 'Error desconocido';
     return (
-      <div className="h-screen bg-gradient-to-br from-purple-500 via-purple-400 to-blue-400 flex items-center justify-center p-6">
-        <div className="text-center bg-white/20 backdrop-blur-sm rounded-3xl p-8 shadow-2xl">
-          <div className="text-7xl mb-4">⚠️</div>
-          <h2 className="text-white text-2xl font-bold mb-2">Oops!</h2>
-          <p className="text-purple-100 mb-6">{errorMessage}</p>
-          <button 
-            onClick={() => queryClient.invalidateQueries({ queryKey: queryKeys.timelineByDate(selectedDate) })}
-            className="bg-white text-purple-600 px-6 py-3 rounded-full font-bold hover:bg-purple-50 transition-all shadow-lg hover:scale-105"
-          >
-            🔄 Reintentar
-          </button>
-        </div>
+      <div className="h-dvh bg-slate-50 flex items-center justify-center p-6">
+        <ErrorState
+          title="No pudimos cargar la línea de tiempo"
+          message={errorMessage}
+          onRetry={() => queryClient.invalidateQueries({ queryKey: queryKeys.timelineByDate(selectedDate) })}
+        />
       </div>
     );
   }
@@ -176,58 +156,60 @@ export const PapaView: React.FC = () => {
   // ============================================
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-500 via-purple-400 to-blue-400 p-4 pb-24 overflow-y-auto">
+    <div className="min-h-dvh bg-slate-50 p-4 pb-24 overflow-y-auto">
       <div className="max-w-2xl mx-auto">
         
         {/* ============================================ */}
         {/* HEADER MODERNO */}
         {/* ============================================ */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           {/* Avatar + Título */}
           <div className="flex items-center gap-3">
-            <div className="w-14 h-14 bg-yellow-400 rounded-full flex items-center justify-center text-3xl shadow-lg ring-4 ring-white/30">
+            <div className="w-14 h-14 bg-yellow-400 rounded-full flex items-center justify-center text-3xl shadow-sm">
               👾
             </div>
             <div>
-              <h1 className="text-white text-2xl font-bold tracking-tight">Schedule</h1>
-              <p className="text-purple-100 text-sm">Chichi's Timeline</p>
+              <h1 className="text-slate-900 text-2xl font-bold tracking-tight">Horario</h1>
+              <p className="text-slate-600 text-sm">Línea de tiempo de Chichi</p>
             </div>
           </div>
           
           {/* Coins Badge + Iconos */}
           <div className="flex items-center gap-2">
             <ProfileSwitcherButton />
-            <div className="bg-white/20 backdrop-blur-sm rounded-full px-4 py-2 flex items-center gap-2 shadow-lg">
-              <span className="text-xl">🪙</span>
-              <span className="text-white font-bold text-lg">{totalUserCoins}</span>
+            <div className="bg-white border border-slate-200 rounded-full px-4 min-h-11 flex items-center gap-2 shadow-sm">
+              <span className="text-xl" aria-hidden="true">🪙</span>
+              <span className="sr-only">Monedas:</span>
+              <span className="text-slate-900 font-bold text-lg">{totalUserCoins}</span>
             </div>
-            <button 
-              onClick={() => window.location.href = '/'}
-              className="bg-white/20 backdrop-blur-sm rounded-full p-3 shadow-lg hover:bg-white/30 transition-all"
-              title="Volver a tarjetas"
+            <IconButton
+              label="Volver a tarjetas"
+              onClick={() => { window.location.href = '/'; }}
+              className="bg-white border border-slate-200 shadow-sm"
             >
-              <Grid3x3 className="w-5 h-5 text-white" />
-            </button>
-            <button
+              <Grid3x3 className="w-5 h-5" aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              label="Precios dinámicos"
               onClick={() => setShowPriceHistoryModal(true)}
-              className="bg-white/20 backdrop-blur-sm rounded-full p-3 shadow-lg hover:bg-white/30 transition-all"
-              title="Precios dinámicos"
+              className="bg-white border border-slate-200 shadow-sm"
             >
-              <TrendingUp className="w-5 h-5 text-white" />
-            </button>
-            <button
+              <TrendingUp className="w-5 h-5" aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              label="Aplicar castigo"
               onClick={() => setShowPunishmentModal(true)}
-              className="p-2 bg-red-500/20 hover:bg-red-500/30 rounded-xl transition-all"
-              title="Aplicar castigo"
+              className="bg-red-50 border border-red-200 text-red-700 hover:bg-red-100"
             >
-              ⚡
-            </button>
-            <button
+              <span aria-hidden="true">⚡</span>
+            </IconButton>
+            <IconButton
+              label="Administración"
               onClick={() => setShowAdminPanel(true)}
-              className="bg-white/20 backdrop-blur-sm rounded-full p-3 shadow-lg hover:bg-white/30 transition-all"
+              className="bg-white border border-slate-200 shadow-sm"
             >
-              <Settings className="w-5 h-5 text-white" />
-            </button>
+              <Settings className="w-5 h-5" aria-hidden="true" />
+            </IconButton>
           </div>
         </div>
 
@@ -242,19 +224,20 @@ export const PapaView: React.FC = () => {
             return (
               <button
                 key={day.index}
+                aria-pressed={isSelected}
                 onClick={() => selectDay(day.index)}
                 className={`
-                  flex-shrink-0 px-5 py-3 rounded-full font-semibold text-sm transition-all shadow-md min-w-[70px]
+                  flex-shrink-0 min-h-11 px-5 py-3 rounded-full font-semibold text-sm transition-colors min-w-[70px]
                   ${isSelected 
-                    ? 'bg-white text-purple-600 scale-105 shadow-xl' 
+                    ? 'bg-indigo-600 text-white shadow-md' 
                     : hasActivity
-                      ? 'bg-white/40 text-white backdrop-blur-sm hover:bg-white/50'
-                      : 'bg-white/20 text-purple-100 backdrop-blur-sm opacity-60'
+                      ? 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-100'
+                      : 'bg-slate-100 text-slate-500 border border-slate-200'
                   }
                 `}
               >
                 <div className="text-center">
-                  <div className="text-xs opacity-80">{day.name}</div>
+                  <div className="text-xs">{day.name}</div>
                   <div className="font-bold">{day.label}</div>
                   {hasActivity && !isSelected && (
                     <div className="text-xs mt-0.5">✓</div>
@@ -273,21 +256,21 @@ export const PapaView: React.FC = () => {
         {/* ============================================ */}
         {timelineEvents.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-            <div className="bg-white/20 backdrop-blur-sm rounded-2xl p-4 text-center shadow-lg border border-white/30">
-              <div className="text-3xl font-bold text-white">{summary.taskCompletions}</div>
-              <div className="text-xs text-purple-100 font-medium mt-1">✅ Tareas</div>
+            <div className="bg-white rounded-2xl p-4 text-center shadow-sm border border-slate-200">
+              <div className="text-3xl font-bold text-slate-900">{summary.taskCompletions}</div>
+              <div className="text-xs text-slate-600 font-medium mt-1">✅ Tareas</div>
             </div>
-            <div className="bg-white/20 backdrop-blur-sm rounded-2xl p-4 text-center shadow-lg border border-white/30">
-              <div className="text-3xl font-bold text-white">{summary.rewardRedemptions}</div>
-              <div className="text-xs text-purple-100 font-medium mt-1">🎁 Premios</div>
+            <div className="bg-white rounded-2xl p-4 text-center shadow-sm border border-slate-200">
+              <div className="text-3xl font-bold text-slate-900">{summary.rewardRedemptions}</div>
+              <div className="text-xs text-slate-600 font-medium mt-1">🎁 Premios</div>
             </div>
-            <div className="bg-white/20 backdrop-blur-sm rounded-2xl p-4 text-center shadow-lg border border-white/30">
-              <div className="text-3xl font-bold text-white">+{summary.totalCoinsEarned}</div>
-              <div className="text-xs text-purple-100 font-medium mt-1">💰 Ganadas</div>
+            <div className="bg-white rounded-2xl p-4 text-center shadow-sm border border-slate-200">
+              <div className="text-3xl font-bold text-slate-900">+{summary.totalCoinsEarned}</div>
+              <div className="text-xs text-slate-600 font-medium mt-1">💰 Ganadas</div>
             </div>
-            <div className="bg-white/20 backdrop-blur-sm rounded-2xl p-4 text-center shadow-lg border border-white/30">
-              <div className="text-3xl font-bold text-white">-{summary.totalCoinsSpent}</div>
-              <div className="text-xs text-purple-100 font-medium mt-1">💸 Gastadas</div>
+            <div className="bg-white rounded-2xl p-4 text-center shadow-sm border border-slate-200">
+              <div className="text-3xl font-bold text-slate-900">-{summary.totalCoinsSpent}</div>
+              <div className="text-xs text-slate-600 font-medium mt-1">💸 Gastadas</div>
             </div>
           </div>
         )}
@@ -297,21 +280,18 @@ export const PapaView: React.FC = () => {
         {/* ============================================ */}
         <div className="space-y-4">
           {loading ? (
-            <div className="text-white text-center py-12">
-              <div className="animate-spin rounded-full h-12 w-12 border-4 border-white border-t-transparent mx-auto mb-4"></div>
-              <p className="text-lg font-medium">Cargando actividades...</p>
-            </div>
+            <LoadingState message="Cargando actividades..." />
           ) : timelineEvents.length === 0 ? (
-            <div className="bg-white/20 backdrop-blur-sm rounded-3xl p-10 text-center shadow-lg border border-white/30">
-              <div className="text-7xl mb-4">🌟</div>
-              <p className="text-white text-xl font-bold mb-2">Sin actividad aún</p>
-              <p className="text-purple-100 text-sm">
-                {selectedDate === getLocalDateString()
+            <EmptyState
+              icon="🌟"
+              title="Sin actividad aún"
+              description={
+                selectedDate === getTodayLocal()
                   ? '¡Las tareas completadas aparecerán aquí!'
                   : 'No hay registros para esta fecha.'
-                }
-              </p>
-            </div>
+              }
+              className="bg-white rounded-3xl border border-slate-200 shadow-sm"
+            />
           ) : (
             timelineEvents.map((event) => {
               const isComplete = event.type === 'task_complete';
@@ -391,10 +371,13 @@ export const PapaView: React.FC = () => {
       {/* BOTÓN FLOTANTE: ADD NEW TASK */}
       {/* ============================================ */}
       <button
-        className="fixed bottom-8 right-8 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-full p-6 shadow-2xl hover:shadow-3xl hover:scale-110 transition-all z-50 ring-4 ring-white/30"
+        type="button"
+        aria-label="Crear nueva tarea"
+        title="Crear nueva tarea"
+        className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-4 sm:right-8 bg-indigo-600 text-white rounded-full p-5 shadow-xl hover:bg-indigo-700 transition-colors z-50"
         onClick={() => setShowCreateTaskModal(true)}
       >
-        <Plus className="w-8 h-8" strokeWidth={3} />
+        <Plus className="w-8 h-8" strokeWidth={3} aria-hidden="true" />
       </button>
 
       {/* ============================================ */}

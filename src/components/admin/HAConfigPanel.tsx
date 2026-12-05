@@ -244,7 +244,7 @@ export function HAConfigPanel() {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {(['external', 'internal', 'auto'] as const).map(mode => {
             const labels = { external: '🌍 External', internal: '🏠 Internal', auto: '🔄 Auto' };
             const descs = {

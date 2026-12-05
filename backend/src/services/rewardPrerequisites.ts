@@ -2,6 +2,7 @@ import { pool } from './database.js';
 import { getInapplicableTaskIds } from './taskApplicability.js';
 
 import { logger } from '../utils/logger.js';
+import { TZ, localDate } from '../utils/tz.js';
 // Reward requirements are reusable: any reward may require any task on
 // selected ISO weekdays (1=Monday ... 7=Sunday).
 export interface RewardPrerequisite {
@@ -30,11 +31,7 @@ interface PrerequisiteRule {
 export function localCalendarDay(instant: Date = new Date()): {
   isoDate: string; weekday: number; startUtc: string; endUtc: string;
 } {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Santo_Domingo', year: 'numeric', month: '2-digit', day: '2-digit'
-  }).formatToParts(instant);
-  const find = (part: string) => parts.find(p => p.type === part)?.value ?? '';
-  const isoDate = `${find('year')}-${find('month')}-${find('day')}`;
+  const isoDate = localDate(instant);
   // Derive ISO weekday from the local calendar DATE, without host timezone.
   const localMidday = new Date(`${isoDate}T12:00:00Z`);
   const weekday = localMidday.getUTCDay() || 7;
@@ -57,7 +54,7 @@ export const PREREQUISITE_EXPIRY_MINUTES = 180;
 /** Minutos transcurridos del día en hora local de Santo Domingo (UTC-4 fijo). */
 export function localMinutesOfDay(instant: Date = new Date()): number {
   const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'America/Santo_Domingo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
   }).formatToParts(instant);
   const find = (part: string) => Number(parts.find(p => p.type === part)?.value ?? 0);
   return find('hour') * 60 + find('minute');

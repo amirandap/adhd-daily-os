@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { useModalA11y } from '../../hooks/useModalA11y';
 import { motion } from 'framer-motion';
 import {
   RefreshCw, X, Check,
@@ -23,6 +24,8 @@ export function ProductModal({
   onClose: () => void;
 }) {
   const isEdit = product !== null;
+  const uid = useId();
+  const dialogRef = useModalA11y<HTMLDivElement>({ isOpen: true, onClose });
   const [draft, setDraft] = useState<ProductDraft>(
     product
       ? {
@@ -81,43 +84,52 @@ export function ProductModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
       <motion.div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${uid}-title`}
+        tabIndex={-1}
         initial={{ y: 60, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 60, opacity: 0 }}
-        className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden"
+        className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col"
       >
         {/* Header */}
         <div className="flex items-center gap-3 px-5 py-4 border-b border-gray-100 bg-gray-50">
           <span className="text-2xl">{isEdit ? '✏️' : '➕'}</span>
           <div className="flex-1">
-            <h2 className="text-base font-bold text-gray-800">
+            <h2 id={`${uid}-title`} className="text-base font-bold text-gray-800">
               {isEdit ? 'Editar producto' : 'Nuevo producto'}
             </h2>
             {isEdit && <p className="text-xs text-gray-400">ID #{product!.id}</p>}
           </div>
-          <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-200 transition-colors text-gray-500">
-            <X size={18} />
+          <button
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="min-h-11 min-w-11 flex items-center justify-center rounded-full hover:bg-gray-200 transition-colors text-gray-500"
+          >
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         {/* Form */}
-        <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div className="p-5 space-y-4 flex-1 overflow-y-auto">
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-2 text-sm text-red-700">
+            <div role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-2 text-sm text-red-700">
               ⚠️ {error}
             </div>
           )}
 
           {/* Nombre */}
           <div>
-            <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">
+            <label htmlFor={`${uid}-name`} className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">
               Nombre *
             </label>
-            <input
+            <input id={`${uid}-name`}
               type="text"
               value={draft.name}
               onChange={e => set('name', e.target.value)}
@@ -129,10 +141,10 @@ export function ProductModal({
 
           {/* Alias */}
           <div>
-            <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">
+            <label htmlFor={`${uid}-alias`} className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">
               Alias / nombre alternativo
             </label>
-            <input
+            <input id={`${uid}-alias`}
               type="text"
               value={draft.alias ?? ''}
               onChange={e => set('alias', e.target.value || null)}
@@ -144,10 +156,10 @@ export function ProductModal({
 
           {/* Sección */}
           <div>
-            <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">
+            <label htmlFor={`${uid}-section`} className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">
               Sección *
             </label>
-            <select
+            <select id={`${uid}-section`}
               value={draft.sectionId}
               onChange={e => set('sectionId', parseInt(e.target.value, 10))}
               className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white"
@@ -161,10 +173,10 @@ export function ProductModal({
           {/* Tienda preferida + Precio máximo */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1 mb-1">
+              <label htmlFor={`${uid}-store`} className="text-xs font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1 mb-1">
                 <Store size={11} /> Tienda preferida
               </label>
-              <input
+              <input id={`${uid}-store`}
                 type="text"
                 list="store-datalist"
                 value={draft.preferredStore ?? ''}
@@ -179,10 +191,10 @@ export function ProductModal({
               </datalist>
             </div>
             <div>
-              <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1 mb-1">
+              <label htmlFor={`${uid}-maxp`} className="text-xs font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1 mb-1">
                 <DollarSign size={11} /> Precio máximo
               </label>
-              <input
+              <input id={`${uid}-maxp`}
                 type="number"
                 min={0}
                 step={0.01}
@@ -195,12 +207,12 @@ export function ProductModal({
           </div>
 
           {/* Cantidad por defecto + Frecuencia + Sort */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
             <div>
-              <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">
+              <label htmlFor={`${uid}-qty`} className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">
                 Cantidad
               </label>
-              <input
+              <input id={`${uid}-qty`}
                 type="number"
                 min={1}
                 value={draft.defaultQuantity}
@@ -209,10 +221,10 @@ export function ProductModal({
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">
+              <label htmlFor={`${uid}-freq`} className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">
                 Frec. (días)
               </label>
-              <input
+              <input id={`${uid}-freq`}
                 type="number"
                 min={1}
                 value={draft.frequencyDays ?? ''}
@@ -222,10 +234,10 @@ export function ProductModal({
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">
+              <label htmlFor={`${uid}-order`} className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">
                 Orden
               </label>
-              <input
+              <input id={`${uid}-order`}
                 type="number"
                 value={draft.sortOrder}
                 onChange={e => set('sortOrder', parseInt(e.target.value, 10) || 0)}
@@ -236,7 +248,7 @@ export function ProductModal({
 
           {/* Códigos de Barra */}
           <div>
-            <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1 mb-2">
+            <label htmlFor={`${uid}-bc`} className="text-xs font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1 mb-2">
               <Barcode size={11} /> Códigos de barra
             </label>
 
@@ -252,9 +264,10 @@ export function ProductModal({
                     <button
                       type="button"
                       onClick={() => removeBarcode(i)}
-                      className="text-red-400 hover:text-red-600 transition-colors"
+                      aria-label={`Quitar código ${bc.code}`}
+                      className="min-h-11 min-w-11 flex items-center justify-center text-red-500 hover:text-red-700 transition-colors"
                     >
-                      <X size={14} />
+                      <X size={16} aria-hidden="true" />
                     </button>
                   </div>
                 ))}
@@ -264,6 +277,7 @@ export function ProductModal({
             {/* Agregar nuevo */}
             <div className="flex gap-2">
               <input
+                id={`${uid}-bc`}
                 type="text"
                 value={bcCode}
                 onChange={e => setBcCode(e.target.value)}
@@ -272,21 +286,23 @@ export function ProductModal({
                 className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 font-mono"
               />
               <input
+                aria-label="Marca (opcional)"
                 type="text"
                 value={bcBrand}
                 onChange={e => setBcBrand(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && addBarcode()}
                 placeholder="Marca (opc.)"
-                className="w-28 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-28 shrink-0 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
               />
               <button
                 type="button"
                 onClick={addBarcode}
                 disabled={!bcCode.trim()}
-                className="p-2 rounded-xl bg-blue-500 hover:bg-blue-600 text-white transition-colors disabled:opacity-30"
+                className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white transition-colors disabled:opacity-30"
                 title="Agregar código"
+                aria-label="Agregar código"
               >
-                <PlusCircle size={18} />
+                <PlusCircle size={18} aria-hidden="true" />
               </button>
             </div>
             <p className="text-[11px] text-gray-400 mt-1">Un producto puede tener múltiples barcodes (distintas marcas)</p>
@@ -295,22 +311,26 @@ export function ProductModal({
           {/* Toggles: Activo + Pendiente */}
           <div className="flex gap-4">
             <button
+              type="button"
+              aria-pressed={!!draft.active}
               onClick={() => set('active', draft.active ? 0 : 1)}
               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all flex-1 justify-center ${
                 draft.active
                   ? 'border-green-400 bg-green-50 text-green-700'
-                  : 'border-gray-200 bg-gray-50 text-gray-400'
+                  : 'border-gray-200 bg-gray-50 text-gray-600'
               }`}
             >
               {draft.active ? <ToggleRight size={18} /> : <ToggleLeft size={18} />}
               {draft.active ? 'Activo' : 'Inactivo'}
             </button>
             <button
+              type="button"
+              aria-pressed={!!draft.pending}
               onClick={() => set('pending', draft.pending ? 0 : 1)}
               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all flex-1 justify-center ${
                 draft.pending
                   ? 'border-amber-400 bg-amber-50 text-amber-700'
-                  : 'border-gray-200 bg-gray-50 text-gray-400'
+                  : 'border-gray-200 bg-gray-50 text-gray-600'
               }`}
             >
               <Package size={16} />
@@ -323,14 +343,14 @@ export function ProductModal({
         <div className="flex gap-3 px-5 py-4 border-t border-gray-100 bg-gray-50">
           <button
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-semibold hover:bg-gray-100 transition-colors"
+            className="flex-1 min-h-11 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-semibold hover:bg-gray-100 transition-colors"
           >
             Cancelar
           </button>
           <button
             onClick={handleSubmit}
             disabled={saving}
-            className="flex-1 py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white text-sm font-bold transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+            className="flex-1 min-h-11 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {saving ? (
               <RefreshCw size={16} className="animate-spin" />

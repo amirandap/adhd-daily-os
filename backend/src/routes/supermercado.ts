@@ -25,8 +25,8 @@ import {
 } from '../schemas/supermercado.js';
 import {
   CYCLE_SELECT,
-  getActiveCycle,
-  createDraftCycle,
+  ensureActiveCycle,
+  transitionCycleStage,
 } from '../services/supermercado.service.js';
 
 
@@ -67,10 +67,8 @@ async function cycleBelongsToOrg(organizationId: string, cycleId: number): Promi
 router.post('/cycle', async (req: Request, res: Response) => {
   try {
     const organizationId = req.organizationId!;
-    const cycle = await getActiveCycle(organizationId);
-    if (cycle) return res.json(cycle);
-    const created = await createDraftCycle(organizationId);
-    res.status(201).json(created);
+    const { cycle, created } = await ensureActiveCycle(organizationId);
+    res.status(created ? 201 : 200).json(cycle);
   } catch (error) {
     logger.error('Error ensuring supermercado cycle:', error);
     res.status(500).json({ error: 'Failed to ensure cycle' });
@@ -204,13 +202,11 @@ router.post(
         if (cycle.status !== 'PENDING_ORDER' && cycle.status !== 'RECEIVING') {
           return res.status(400).json({ error: `Invalid transition: cycle is ${cycle.status}, expected PENDING_ORDER or RECEIVING` });
         }
-        await pool.execute(
-          `UPDATE supermercado_cycles
-           SET stage_id = (SELECT id FROM supermercado_stages WHERE name = 'DRAFT' AND organization_id = ? LIMIT 1),
-               status_changed_at = UTC_TIMESTAMP(), last_reminder_at = NULL, snoozed_until = NULL
-           WHERE id = ? AND organization_id = ?`,
-          [organizationId, cycleId, organizationId]
+        const moved = await transitionCycleStage(
+          pool, organizationId, cycleId, ['PENDING_ORDER', 'RECEIVING'], 'DRAFT',
+          'last_reminder_at = NULL, snoozed_until = NULL'
         );
+        if (!moved) return res.status(409).json({ error: 'El ciclo ya cambió de estado' });
         const [updated] = await pool.execute<RowDataPacket[]>(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
         notifyStateChange('DRAFT', organizationId, cycleId).catch(err => logger.error('[WaliChat] notify error:', err));
         return res.json(toCamelCase(updated[0]));
@@ -221,13 +217,8 @@ router.post(
         if (cycle.status !== from) {
           return res.status(400).json({ error: `Invalid transition: cycle is ${cycle.status}, expected ${from}` });
         }
-        await pool.execute(
-          `UPDATE supermercado_cycles
-           SET stage_id = (SELECT id FROM supermercado_stages WHERE name = ? AND organization_id = ? LIMIT 1),
-               status_changed_at = UTC_TIMESTAMP(), last_reminder_at = NULL
-           WHERE id = ? AND organization_id = ?`,
-          [to, organizationId, cycleId, organizationId]
-        );
+        const moved = await transitionCycleStage(pool, organizationId, cycleId, [from], to, 'last_reminder_at = NULL');
+        if (!moved) return res.status(409).json({ error: 'El ciclo ya cambió de estado' });
         const [updated] = await pool.execute<RowDataPacket[]>(`${CYCLE_SELECT} WHERE c.id = ? AND c.organization_id = ?`, [cycleId, organizationId]);
         // Fire WhatsApp notification (non-blocking)
         notifyStateChange(to, organizationId, cycleId).catch(err => logger.error('[WaliChat] notify error:', err));
@@ -245,14 +236,15 @@ router.post(
       try {
         await conn.beginTransaction();
 
-        // 1. Close cycle
-        await conn.execute(
-          `UPDATE supermercado_cycles
-           SET stage_id = (SELECT id FROM supermercado_stages WHERE name = 'CLOSED' AND organization_id = ? LIMIT 1),
-               closed_at = UTC_TIMESTAMP(), status_changed_at = UTC_TIMESTAMP(), last_reminder_at = NULL
-           WHERE id = ? AND organization_id = ?`,
-          [organizationId, cycleId, organizationId]
+        // 1. Close cycle (check-and-set: solo si sigue en RECEIVING)
+        const closed = await transitionCycleStage(
+          conn, organizationId, cycleId, ['RECEIVING'], 'CLOSED',
+          'closed_at = UTC_TIMESTAMP(), last_reminder_at = NULL'
         );
+        if (!closed) {
+          await conn.rollback();
+          return res.status(409).json({ error: 'El ciclo ya fue cerrado o cambió de estado' });
+        }
 
         // 2. Create receipt
         const [receiptResult] = await conn.execute<ResultSetHeader>(
@@ -303,7 +295,7 @@ router.post(
       }
 
       // 4. Create new DRAFT cycle
-      const newCycle = await createDraftCycle(organizationId);
+      const { cycle: newCycle } = await ensureActiveCycle(organizationId);
       // Fire WhatsApp notification for CLOSED (non-blocking)
       notifyStateChange('CLOSED', organizationId, cycleId).catch(err => logger.error('[WaliChat] notify error:', err));
       // If any items were not received, notify the group (non-blocking)

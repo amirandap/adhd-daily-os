@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { pool } from './database.js';
+import { TZ, localParts } from '../utils/tz.js';
 
 const identifier = z.string().trim().min(1).max(100).regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/);
 const referenceId = z.string().trim().min(1).max(50);
@@ -102,21 +103,6 @@ function databaseError(error: unknown): never {
   throw error;
 }
 
-const formatters = new Map<string, Intl.DateTimeFormat>();
-function localParts(now: Date, timeZone: string): { date: string; time: string } {
-  let formatter = formatters.get(timeZone);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat('en-CA', {
-      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-    });
-    formatters.set(timeZone, formatter);
-  }
-  const parts = formatter.formatToParts(now);
-  const part = (type: string) => parts.find(item => item.type === type)!.value;
-  return { date: `${part('year')}-${part('month')}-${part('day')}`, time: `${part('hour')}:${part('minute')}` };
-}
-
 const sqlTime = (now: Date) => now.toISOString().slice(0, 19).replace('T', ' ');
 
 /** Local midnight boundaries are found as instants, so DST days can be 23/25 hours. */
@@ -145,7 +131,7 @@ export function routineLocalDay(now: Date, timeZone: string) {
 export async function getRoutineDayWindow(
   childId: number, now: Date = new Date(), db: RoutineDatabase = pool,
 ) {
-  let timeZone = 'America/Santo_Domingo';
+  let timeZone = TZ;
   try {
     const [rows] = await db.execute(
       'SELECT time_zone FROM routine_schedules WHERE child_id=?', [childId],
@@ -207,7 +193,7 @@ export async function getRoutineState(
   childId: number, now: Date = new Date(), db: RoutineDatabase = pool,
 ): Promise<RoutineState> {
   const schedule = await readSchedule(childId, db);
-  const day = routineLocalDay(now, schedule?.timeZone ?? 'America/Santo_Domingo');
+  const day = routineLocalDay(now, schedule?.timeZone ?? TZ);
   if (!schedule) return { childId, schedule: null, date: day.date, completedTaskIds: [], completedBlockIds: [], shopAccess: [] };
   try {
     const [events] = await db.execute(

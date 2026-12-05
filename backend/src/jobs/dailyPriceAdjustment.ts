@@ -25,6 +25,7 @@ import {
 } from '../services/dynamicPricing.js';
 
 import { logger } from '../utils/logger.js';
+import { TZ } from '../utils/tz.js';
 // ─────────────────────────────────────────────────────────────
 // Types
 // ─────────────────────────────────────────────────────────────
@@ -294,7 +295,25 @@ async function pruneRewardPriceHistory(childId: number): Promise<number> {
 // Núcleo: ejecutar el ajuste para un niño
 // ─────────────────────────────────────────────────────────────
 
+/** Niños con un ajuste en curso: evita corridas solapadas (cron duplicado + "ejecutar ahora"). */
+const runningChildren = new Set<number>();
+
 export async function runDailyAdjustmentForChild(
+  configRow: ChildConfigRow
+): Promise<{ processed: number; changed: number }> {
+  if (runningChildren.has(configRow.child_id)) {
+    logger.warn(`[DynamicPricing] child ${configRow.child_id}: ya hay un ajuste en curso, se omite`);
+    return { processed: 0, changed: 0 };
+  }
+  runningChildren.add(configRow.child_id);
+  try {
+    return await runDailyAdjustmentForChildUnguarded(configRow);
+  } finally {
+    runningChildren.delete(configRow.child_id);
+  }
+}
+
+async function runDailyAdjustmentForChildUnguarded(
   configRow: ChildConfigRow
 ): Promise<{ processed: number; changed: number }> {
   const config = configFromRow(configRow);
@@ -426,6 +445,15 @@ export async function runDailyAdjustmentForChild(
           continue;
         }
 
+        // Idempotencia: el ÷1.5 no se reaplica si el precio ya cambió en las
+        // últimas 20 h (corrida duplicada, "ejecutar ahora" tras el cron nocturno).
+        const [freshRows] = await pool.execute(
+          `SELECT COUNT(*) AS cnt FROM rewards
+           WHERE id = ? AND last_price_change >= NOW() - INTERVAL 20 HOUR`,
+          [reward.id]
+        );
+        if (Number((freshRows as any[])[0]?.cnt ?? 0) > 0) continue;
+
         // Apply ÷1.5 cooldown (same ratio as the spike, reversed)
         const COOLDOWN_DIVISOR = 1.5;
         const newCost = Math.max(baseCost, Math.round(currentCost / COOLDOWN_DIVISOR));
@@ -503,6 +531,15 @@ export async function runDailyAdjustmentForChild(
   };
 }
 
+/** Ejecución manual acotada a un solo niño (scope del request). */
+export async function runDailyAdjustmentForOneChild(childId: number): Promise<void> {
+  const configs = await loadConfigs();
+  const cfg = configs.find(c => Number(c.child_id) === Number(childId));
+  if (!cfg) return;
+  const { processed, changed } = await runDailyAdjustmentForChild(cfg);
+  logger.info(`[DynamicPricing] child ${cfg.child_id}: ${changed}/${processed} elementos ajustados (manual)`);
+}
+
 /** Punto de entrada manual (botón "ejecutar ahora" en el dashboard parental). */
 export async function runDailyAdjustmentForAllChildren(): Promise<void> {
   const configs = await loadConfigs();
@@ -531,33 +568,7 @@ const scheduledTasks = new Map<number, ScheduledTask>();
  * dashboard), `reloadDynamicPricingScheduler()` puede invocarse para
  * re-registrar los jobs.
  */
-export async function startDynamicPricingScheduler(): Promise<void> {
-  // Ensure reward_price_history table exists (may not exist on older deployments)
-  try {
-    await pool.execute(`
-      CREATE TABLE IF NOT EXISTS reward_price_history (
-        id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
-        reward_id VARCHAR(50) NOT NULL,
-        child_id BIGINT UNSIGNED NOT NULL,
-        old_cost SMALLINT UNSIGNED NOT NULL,
-        new_cost SMALLINT UNSIGNED NOT NULL,
-        reason ENUM(
-          'low_completion','high_completion','difficult_feedback','easy_feedback',
-          'high_redemption','low_redemption','idle_boost','cooldown_to_base',
-          'combined','no_change'
-        ) NOT NULL,
-        redemption_rate_7d DECIMAL(5,2) NULL,
-        delta DECIMAL(5,2) NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        INDEX idx_reward_history (reward_id, created_at DESC),
-        INDEX idx_child_history  (child_id, applied_at DESC),
-        FOREIGN KEY (reward_id) REFERENCES rewards(id) ON DELETE CASCADE ON UPDATE CASCADE
-      )
-    `);
-  } catch (err) {
-    logger.warn('[DynamicPricing] Could not ensure reward_price_history table:', err);
-  }
-
+async function startDynamicPricingSchedulerInner(): Promise<void> {
   let configs: ChildConfigRow[];
   try {
     configs = await loadConfigs();
@@ -576,8 +587,9 @@ export async function startDynamicPricingScheduler(): Promise<void> {
           logger.error('[DynamicPricing] Default job error:', err)
         );
       },
-      { timezone: 'America/Santo_Domingo' }
+      { timezone: TZ }
     );
+    scheduledTasks.get(-1)?.stop();
     scheduledTasks.set(-1, job);
     logger.info(
       `[DynamicPricing] Cron registrado (default 0 0 * * * America/Santo_Domingo). ` +
@@ -607,9 +619,10 @@ export async function startDynamicPricingScheduler(): Promise<void> {
             logger.error(`[DynamicPricing] child ${cfg.child_id} job error:`, err)
           );
       },
-      { timezone: cfg.cron_timezone || 'America/Santo_Domingo' }
+      { timezone: cfg.cron_timezone || TZ }
     );
 
+    scheduledTasks.get(cfg.child_id)?.stop();
     scheduledTasks.set(cfg.child_id, job);
     logger.info(
       `[DynamicPricing] child ${cfg.child_id}: cron "${cfg.cron_expression}" (${cfg.cron_timezone})`
@@ -617,11 +630,24 @@ export async function startDynamicPricingScheduler(): Promise<void> {
   }
 }
 
-/** Detiene los jobs y los vuelve a registrar leyendo la configuración fresca. */
-export async function reloadDynamicPricingScheduler(): Promise<void> {
-  for (const job of scheduledTasks.values()) {
-    job.stop();
-  }
+/** Cadena de promesas: serializa arranques/recargas para que nunca se solapen. */
+let schedulerChain: Promise<void> = Promise.resolve();
+
+function stopAllJobs(): void {
+  for (const job of scheduledTasks.values()) job.stop();
   scheduledTasks.clear();
-  await startDynamicPricingScheduler();
+}
+
+export function startDynamicPricingScheduler(): Promise<void> {
+  const next = schedulerChain.then(async () => {
+    stopAllJobs();
+    await startDynamicPricingSchedulerInner();
+  });
+  schedulerChain = next.catch(() => undefined);
+  return next;
+}
+
+/** Detiene los jobs y los vuelve a registrar leyendo la configuración fresca. */
+export function reloadDynamicPricingScheduler(): Promise<void> {
+  return startDynamicPricingScheduler();
 }

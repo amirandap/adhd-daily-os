@@ -28,19 +28,3 @@ export function useUserStats() {
     placeholderData: (previousData) => previousData,
   });
 }
-
-/**
- * Hook para obtener solo las monedas disponibles
- */
-export function useAvailableCoins(): number {
-  const { data: stats } = useUserStats();
-  return stats?.availableCoins ?? 0;
-}
-
-/**
- * Hook para verificar si el usuario tiene suficientes monedas
- */
-export function useHasEnoughCoins(cost: number): boolean {
-  const availableCoins = useAvailableCoins();
-  return availableCoins >= cost;
-}

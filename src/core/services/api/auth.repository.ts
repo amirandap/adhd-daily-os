@@ -126,9 +126,6 @@ export const ProfileRepository = {
 
 // Registro de incidentes — behavioral incident log (child-scoped)
 export const IncidentRepository = {
-  getAll: async (): Promise<Array<IncidentReport & { id: string }>> => {
-    return ApiClient.get<Array<IncidentReport & { id: string }>>('/api/incidentes');
-  },
   create: async (report: IncidentReport): Promise<{ id: string; message: string }> => {
     return ApiClient.post<{ id: string; message: string }, IncidentReport>('/api/incidentes', report);
   },

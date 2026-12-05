@@ -47,14 +47,14 @@ export function useBrowserSession() {
   const sent = useRef(false);
 
   useEffect(() => {
-    if (sent.current) return;
-    sent.current = true;
-
-    const data = collectSessionData();
-
-    ApiClient.post('/api/browser-sessions', data).catch((err: unknown) => {
-      Logger.warn('Failed to report browser session:', err);
-    });
+    // El reporte inicial se envía una sola vez; los listeners se re-adjuntan en
+    // cada montaje (StrictMode ejecuta cleanup y vuelve a montar el efecto).
+    if (!sent.current) {
+      sent.current = true;
+      ApiClient.post('/api/browser-sessions', collectSessionData()).catch((err: unknown) => {
+        Logger.warn('Failed to report browser session:', err);
+      });
+    }
 
     // Also report on resize/orientation change (debounced)
     let timeout: ReturnType<typeof setTimeout>;

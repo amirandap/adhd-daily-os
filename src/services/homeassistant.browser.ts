@@ -119,14 +119,6 @@ export async function testHAConnection(): Promise<{ ok: boolean; message: string
   }
 }
 
-// ─── Get all states (para descubrir entity_ids) ───────────────────────────
-
-export async function getHAStates(): Promise<Array<{ entity_id: string; state: string; attributes: Record<string, unknown> }>> {
-  const res = await haFetch('/api/states');
-  if (!res.ok) throw new Error(`Error ${res.status}`);
-  return res.json();
-}
-
 // ─── Execute action ────────────────────────────────────────────────────────
 
 export async function executeHAAction(action: HAAction, force = false): Promise<boolean> {

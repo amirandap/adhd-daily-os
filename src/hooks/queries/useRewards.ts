@@ -41,27 +41,3 @@ export function useIncentiveCategories() {
     staleTime: 1000 * 60 * 10,
   });
 }
-
-/**
- * Hook auxiliar para obtener una recompensa desde el cache
- */
-export function useRewardFromCache(rewardId: string) {
-  const { data: rewards } = useRewards();
-  return rewards?.find(reward => reward.id === rewardId);
-}
-
-/**
- * Hook para obtener recompensas filtradas por categoría
- */
-export function useRewardsByCategory(category?: string) {
-  const { data: rewards, ...rest } = useRewards();
-  
-  const filteredRewards = rewards?.filter(reward => 
-    !category || category === 'todas' || reward.rewardTypeId === category
-  );
-  
-  return {
-    data: filteredRewards,
-    ...rest,
-  };
-}

@@ -6,13 +6,13 @@ import {
   createRecord,
   updateRecord,
   deleteRecord,
-  sumField,
-  type ActivityLog,
 } from '../services/database.js';
 import { getNowUTC } from '../utils/dateUtils.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
 import { toSnakeCase } from '../utils/mappers.js';
 import { isDuplicateKeyError } from '../utils/dbErrors.js';
+import { withChildLock, getBalance, toSqlUtc } from '../services/childBalance.js';
+import { invalidateTableCache } from '../utils/cache.js';
 import { strictLimiter } from '../middleware/rateLimiters.js';
 import { ERROR_CODES, apiError, internalError } from '../errors.js';
 
@@ -165,33 +165,35 @@ router.post('/:id/apply', strictLimiter, validateParams(schemas.idParam), async 
     if (!rec) return apiError(res, 404, ERROR_CODES.PUNISHMENT_NOT_FOUND, 'Ese castigo no existe.');
 
     const { name: punishmentName, cost } = rec.fields;
-    const now = getNowUTC();
+    const now = toSqlUtc(new Date());
 
-    const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: childId });
-
-    if (availableCoins < cost) {
-      return apiError(
-        res, 400, ERROR_CODES.NOT_ENOUGH_COINS,
-        `Faltan ${cost - availableCoins} monedas para aplicar este castigo.`,
-        { required: cost, available: availableCoins }
+    // Chequeo de saldo + débito bajo el lock por niño (el mismo de canjes,
+    // ruleta y tareas): sin él, un castigo y un canje podían pasar ambos con el
+    // mismo saldo y dejarlo en negativo.
+    const outcome = await withChildLock(childId, async connection => {
+      const availableCoins = await getBalance(connection, childId);
+      if (availableCoins < cost) return { ok: false as const, availableCoins };
+      await connection.execute(
+        `INSERT INTO activity_log
+           (child_id, type, action, punishment_id, punishment_name, coins_change, timestamp, created_at)
+         VALUES (?, 'punishment', 'apply', ?, ?, ?, ?, ?)`,
+        [childId, punishmentId, punishmentName, -cost, now, now]
       );
-    }
-
-    const activityData = toSnakeCase({
-      type: 'punishment',
-      action: 'apply',
-      punishmentId,
-      punishmentName,
-      coinsChange: -cost,
-      timestamp: now,
-      createdAt: now,
+      return { ok: true as const, availableCoins };
     });
 
-    await createRecord<ActivityLog>(TABLES.ACTIVITY_LOG, activityData, childId);
+    if (!outcome.ok) {
+      return apiError(
+        res, 400, ERROR_CODES.NOT_ENOUGH_COINS,
+        `Faltan ${cost - outcome.availableCoins} monedas para aplicar este castigo.`,
+        { required: cost, available: outcome.availableCoins }
+      );
+    }
+    invalidateTableCache(TABLES.ACTIVITY_LOG);
 
     res.json({
       coinsSpent: cost,
-      coinsRemaining: availableCoins - cost,
+      coinsRemaining: outcome.availableCoins - cost,
     });
   } catch (err) {
     internalError(res, 'Error applying punishment', err);

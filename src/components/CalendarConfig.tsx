@@ -7,16 +7,16 @@ import { MAX_ICS_BYTES } from '../services/icsCalendar.service';
 interface CalendarConfigProps { isOpen: boolean; onClose: () => void }
 
 export function CalendarConfig({ isOpen, onClose }: CalendarConfigProps) {
-  const { setFeedUrl, disconnectCalendar, importCalendar, feedUrl, sourceMode, isConfigured } = useICSCalendar();
-  const [inputUrl, setInputUrl] = useState(feedUrl || '');
+  const { setFeedUrl, disconnectCalendar, importCalendar, sourceMode, isConfigured } = useICSCalendar();
+  const [inputUrl, setInputUrl] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (isOpen) setInputUrl(feedUrl || '');
-  }, [isOpen, feedUrl]);
+    if (isOpen) setInputUrl('');
+  }, [isOpen]);
   useEffect(() => {
     setError(null); setSuccess(null);
   }, [isOpen]);
@@ -44,7 +44,7 @@ export function CalendarConfig({ isOpen, onClose }: CalendarConfigProps) {
     className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
     <motion.div role="dialog" aria-modal="true" aria-labelledby="calendar-config-title"
       initial={{ scale: 0.95 }} animate={{ scale: 1 }}
-      className="bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6">
+      className="bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-6">
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-3">
           <Calendar size={26} className="text-purple-600" />
@@ -71,7 +71,7 @@ export function CalendarConfig({ isOpen, onClose }: CalendarConfigProps) {
       <button onClick={() => fileInput.current?.click()} disabled={saving} className="mt-3 w-full px-4 py-3 border border-purple-200 text-purple-700 rounded-xl font-medium flex justify-center items-center gap-2 disabled:opacity-50">
         <Upload size={18} /> Importar archivo .ics
       </button>
-      {isConfigured && !success && <p className="mt-4 text-sm text-gray-600">Fuente actual: {sourceMode === 'file' ? 'archivo importado' : sourceMode === 'server' ? 'URL conectada en el servidor' : 'URL del calendario'}. Se conserva si una nueva conexión falla.</p>}
+      {isConfigured && !success && <p className="mt-4 text-sm text-gray-600">Fuente actual: {sourceMode === 'file' ? 'archivo importado' : 'URL conectada en el servidor'}. Se conserva si una nueva conexión falla.</p>}
       {sourceMode === 'server' && <button onClick={() => void connect(disconnectCalendar, 'Calendario desconectado.')} disabled={saving} className="mt-3 w-full px-4 py-3 border border-red-200 text-red-700 rounded-xl font-medium disabled:opacity-50">Desconectar calendario</button>}
       {error && <div role="alert" className="mt-4 flex items-start gap-2 p-3 bg-red-50 text-red-800 rounded-xl text-sm"><AlertCircle size={18} className="shrink-0" />{error}</div>}
       {success && <div role="status" className="mt-4 flex items-start gap-2 p-3 bg-green-50 text-green-800 rounded-xl text-sm"><CheckCircle size={18} className="shrink-0" />{success}</div>}

@@ -5,7 +5,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ApiService } from '../../core/services/api.service';
 import { queryKeys } from '../../config/queryClient';
-import { getTodayLocal } from '../../utils/dateUtils';
 
 /**
  * Hook para obtener el timeline de una fecha específica
@@ -17,12 +16,4 @@ export function useTimelineByDate(date: string) {
     enabled: !!date,
     staleTime: 1000 * 60, // 1 minuto
   });
-}
-
-/**
- * Hook para obtener el timeline de hoy
- */
-export function useTodayTimeline() {
-  const today = getTodayLocal();
-  return useTimelineByDate(today);
 }

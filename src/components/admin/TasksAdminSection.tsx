@@ -5,7 +5,7 @@ import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import CreateTaskModal from '../CreateTaskModal';
 import { useTasks, useTaskCategories } from '../../hooks/reactQuery';
 import { useCreateTask, useUpdateTask, useUpdateTaskCategory, useDeleteTask } from '../../hooks/reactQuery';
-import type { Task as APITask } from '../../models/interfaces';
+import type { Task as APITask, NewTaskForm } from '../../models/interfaces';
 import type { EditFormState } from './types';
 import { TasksAgendaView } from './TasksAgendaView';
 import { TasksSimpleView } from './TasksSimpleView';
@@ -16,18 +16,6 @@ import type { TasksView } from './adminTabs';
 // Tipos locales basados en la API (extended from API Task)
 // AdminPanel uses skillId and categoryId for legacy compatibility
 type Task = APITask;
-
-interface NewTask {
-  id: string;
-  name: string;
-  description: string;
-  skill: string;
-  coins: number;
-  emoji: string;
-  startTime: string;
-  endTime: string;
-  bonusTime: number;
-}
 
 function getSkillColor(skill: string): string {
   const normalized = skill.toLowerCase();
@@ -130,9 +118,8 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
     }
   };
 
-  const handleCreateTask = async (task: NewTask) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await createTaskMutation.mutateAsync(task as any);
+  const handleCreateTask = async (task: NewTaskForm) => {
+    await createTaskMutation.mutateAsync(task);
   };
 
   // Filtrar tareas por tipo (rutinas/incentivos)

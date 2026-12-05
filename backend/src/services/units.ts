@@ -195,14 +195,3 @@ export function formatBaseValue(value: number, baseUnit: 'g' | 'ml'): string {
     return `${value} ${baseUnit}`;
   }
 }
-
-/**
- * Retorna todas las unidades soportadas de masa y volumen.
- * Útil para validación en API endpoints.
- */
-export function getSupportedUnits(): { mass: MassUnit[]; volume: VolumeUnit[] } {
-  return {
-    mass:   ['mcg', 'mg', 'g', 'kg', 'oz', 'lb', 'mt', 't'],
-    volume: ['mm3', 'cm3', 'ml', 'cl', 'dl', 'l', 'kl', 'tsp', 'Tbs', 'fl-oz', 'cup', 'pnt', 'qt', 'gal'],
-  };
-}

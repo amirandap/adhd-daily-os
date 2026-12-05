@@ -177,7 +177,7 @@ export function LandingView() {
 
   return (
     <div
-      className="min-h-screen overflow-x-hidden"
+      className="min-h-dvh overflow-x-hidden"
       style={{
         background: 'linear-gradient(160deg, #EEF2FF 0%, #FDF2F8 40%, #FFF7ED 100%)',
         fontFamily: "'Nunito', sans-serif",

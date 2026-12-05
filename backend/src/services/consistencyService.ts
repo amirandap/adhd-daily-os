@@ -19,6 +19,8 @@
 import type { RowDataPacket } from 'mysql2';
 import { getInapplicableTaskIds } from './taskApplicability.js';
 import { pool } from './database.js';
+import { routineLocalDay } from './routine.js';
+import { TZ, localDate } from '../utils/tz.js';
 import {
   CONSISTENCY_WINDOW_DAYS,
   consistencyBonus,
@@ -80,44 +82,70 @@ export async function loadConsistencySettings(childId: number): Promise<Consiste
   }
 }
 
+/** Zona horaria del niño (horario de rutina); Santo Domingo si no hay horario. */
+async function loadTimeZone(childId: number): Promise<string> {
+  try {
+    const [rows] = await pool.execute<RowDataPacket[]>(
+      'SELECT time_zone FROM routine_schedules WHERE child_id = ?',
+      [childId]
+    );
+    return rows[0]?.time_zone ? String(rows[0].time_zone) : TZ;
+  } catch {
+    return TZ; // tabla ausente (migración 012) u otro fallo: zona por defecto
+  }
+}
+
+/** 'YYYY-MM-DD HH:MM:SS' (UTC, como se guarda en la BD) → Date. */
+const fromSqlUtc = (value: unknown): Date =>
+  value instanceof Date ? value : new Date(`${String(value).replace(' ', 'T')}Z`);
+
 /**
- * Días DISTINTOS, anteriores a hoy, en que la tarea se completó dentro de la
- * ventana.
+ * Días LOCALES DISTINTOS, anteriores a hoy, en que la tarea se completó dentro
+ * de la ventana.
  *
- * Excluye hoy a propósito: la fila de `complete` la escribe `batchQueue` de
- * forma asíncrona y puede no estar en la DB todavía. El caller suma 1 por el
- * día de hoy, que acaba de completarse — así el conteo no depende del flush.
+ * Excluye hoy a propósito: el caller suma 1 por el día de hoy, que acaba de
+ * completarse — así el conteo no depende de que la fila ya esté visible.
+ *
+ * "Día" = día local del niño (ventana `[startUtc, endUtc)` de `routineLocalDay`),
+ * no `DATE(timestamp)`/`CURDATE()` de la BD: en UTC éstos ruedan a las 20:00
+ * hora de Santo Domingo, y una completación nocturna se contaba en el día
+ * equivocado (y el bonus se perdía).
  */
 async function countPriorCompletedDays(
   childId: number,
   taskId: string,
-  windowDays: number
+  windowDays: number,
+  timeZone: string,
+  now: Date
 ): Promise<number> {
+  const today = routineLocalDay(now, timeZone);
+  // La ventana son `windowDays` días locales terminando hoy: hoy + (windowDays - 1) previos.
+  const firstDay = routineLocalDay(new Date(now.getTime() - (windowDays - 1) * 86_400_000), timeZone);
   const [rows] = await pool.execute<RowDataPacket[]>(
-    `SELECT COUNT(DISTINCT DATE(timestamp)) AS dias
+    `SELECT DATE_FORMAT(timestamp, '%Y-%m-%d %H:%i:%s') AS ts
        FROM activity_log
       WHERE child_id = ?
         AND task_id = ?
         AND type = 'task'
         AND action = 'complete'
-        AND timestamp >= (CURRENT_DATE - INTERVAL ? DAY)
-        AND DATE(timestamp) < CURDATE()`,
-    [childId, taskId, windowDays]
+        AND timestamp >= ?
+        AND timestamp < ?`,
+    [childId, taskId, firstDay.startUtc, today.startUtc]
   );
 
-  return Number(rows[0]?.dias ?? 0);
+  return new Set(rows.map(row => localDate(fromSqlUtc(row.ts), timeZone))).size;
 }
 
-/** ¿Ya se pagó el bonus de esta tarea hoy? Evita cobrar dos veces al recompletar. */
-async function bonusAlreadyPaidToday(childId: number, taskId: string): Promise<boolean> {
+/** ¿Ya se pagó el bonus de esta tarea hoy (día local)? Evita cobrar dos veces al recompletar. */
+async function bonusAlreadyPaidToday(childId: number, taskId: string, day: { startUtc: string; endUtc: string }): Promise<boolean> {
   const [rows] = await pool.execute<RowDataPacket[]>(
     `SELECT COUNT(*) AS ya_pagado
        FROM activity_log
       WHERE child_id = ?
         AND task_id = ?
         AND action = 'consistency_bonus'
-        AND DATE(timestamp) = CURDATE()`,
-    [childId, taskId]
+        AND timestamp >= ? AND timestamp < ?`,
+    [childId, taskId, day.startUtc, day.endUtc]
   );
 
   return Number(rows[0]?.ya_pagado ?? 0) > 0;
@@ -148,9 +176,13 @@ export async function awardConsistencyBonus(params: {
     const settings = await loadConsistencySettings(childId);
     if (!settings.enabled) return vacio;
 
-    if (await bonusAlreadyPaidToday(childId, taskId)) return vacio;
+    const now = new Date();
+    const timeZone = await loadTimeZone(childId);
+    const today = routineLocalDay(now, timeZone);
 
-    const priorDays = await countPriorCompletedDays(childId, taskId, settings.windowDays);
+    if (await bonusAlreadyPaidToday(childId, taskId, today)) return vacio;
+
+    const priorDays = await countPriorCompletedDays(childId, taskId, settings.windowDays, timeZone, now);
     // La misma regla que oculta tareas/autoriza canjes también define los
     // días válidos para premios de constancia: un feriado no resta cumplimiento.
     const windows = windowDates(settings.windowDays, new Date());
@@ -170,11 +202,13 @@ export async function awardConsistencyBonus(params: {
       return { bonusCoins: 0, ratio: resultado.ratio, label: null };
     }
 
+    // Hora JS (UTC) como el resto del ledger, no NOW() (zona de sesión de la BD).
+    const sqlNow = now.toISOString().slice(0, 19).replace('T', ' ');
     await pool.execute(
       `INSERT INTO activity_log
          (child_id, type, action, task_id, task_name, coins_change, timestamp, created_at)
-       VALUES (?, 'task', 'consistency_bonus', ?, ?, ?, NOW(), NOW())`,
-      [childId, taskId, `Constancia: ${taskName}`, resultado.bonusCoins]
+       VALUES (?, 'task', 'consistency_bonus', ?, ?, ?, ?, ?)`,
+      [childId, taskId, `Constancia: ${taskName}`, resultado.bonusCoins, sqlNow, sqlNow]
     );
 
     return {
@@ -191,14 +225,15 @@ export async function awardConsistencyBonus(params: {
 /** Monedas de bonus ya pagadas hoy por esta tarea. 0 si no hay o si falla. */
 export async function getTodayBonusTotal(childId: number, taskId: string): Promise<number> {
   try {
+    const day = routineLocalDay(new Date(), await loadTimeZone(childId));
     const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT COALESCE(SUM(coins_change), 0) AS total
          FROM activity_log
         WHERE child_id = ?
           AND task_id = ?
           AND action = 'consistency_bonus'
-          AND DATE(timestamp) = CURDATE()`,
-      [childId, taskId]
+          AND timestamp >= ? AND timestamp < ?`,
+      [childId, taskId, day.startUtc, day.endUtc]
     );
 
     return Math.max(0, Number(rows[0]?.total ?? 0));
@@ -227,13 +262,14 @@ export async function reverseTodayBonus(childId: number, taskId: string): Promis
   if (total <= 0) return 0;
 
   try {
+    const day = routineLocalDay(new Date(), await loadTimeZone(childId));
     await pool.execute(
       `DELETE FROM activity_log
         WHERE child_id = ?
           AND task_id = ?
           AND action = 'consistency_bonus'
-          AND DATE(timestamp) = CURDATE()`,
-      [childId, taskId]
+          AND timestamp >= ? AND timestamp < ?`,
+      [childId, taskId, day.startUtc, day.endUtc]
     );
     return total;
   } catch (err) {
@@ -294,29 +330,32 @@ export async function getConsistencyOverview(
     [childId]
   );
 
+  const timeZone = await loadTimeZone(childId);
+  // Primer día local de la ventana: el límite inferior es su medianoche LOCAL, no
+  // `CURRENT_DATE` de la BD (rueda a las 20:00 hora de Santo Domingo).
+  const firstDay = routineLocalDay(new Date(today.getTime() - (windowDays - 1) * 86_400_000), timeZone);
   const [logRows] = await pool.execute<RowDataPacket[]>(
-    // DATE_FORMAT y no DATE(): mysql2 entrega un DATE como objeto Date (medianoche
-    // UTC) y toISODate lo lee en hora LOCAL del servidor, así que en UTC-4 el
-    // lunes se convertía en domingo y la tarea de ayer salía como día fallado.
-    `SELECT task_id, DATE_FORMAT(timestamp, '%Y-%m-%d') AS dia
+    // DATE_FORMAT: un DATETIME como objeto Date depende de la zona del servidor;
+    // el texto UTC se convierte a día LOCAL abajo.
+    `SELECT task_id, DATE_FORMAT(timestamp, '%Y-%m-%d %H:%i:%s') AS ts
        FROM activity_log
       WHERE child_id = ?
         AND type = 'task'
         AND action = 'complete'
-        AND timestamp >= (CURRENT_DATE - INTERVAL ? DAY)
-      GROUP BY task_id, DATE(timestamp)`,
-    [childId, windowDays]
+        AND timestamp >= ?`,
+    [childId, firstDay.startUtc]
   );
 
-  // task_id → set de fechas YYYY-MM-DD completadas
+  // task_id → set de fechas YYYY-MM-DD (día local) completadas
   const completedByTask = logRows.reduce<Map<string, Set<string>>>((acc, row) => {
-    const fecha = row.dia instanceof Date ? toISODate(row.dia) : String(row.dia).slice(0, 10);
+    const fecha = localDate(fromSqlUtc(row.ts), timeZone);
     const actual = acc.get(row.task_id) ?? new Set<string>();
     actual.add(fecha);
     return acc.set(row.task_id, actual);
   }, new Map());
 
-  const fechas = windowDates(windowDays, today);
+  // `windowDates` lee el calendario del servidor: se le pasa el mediodía del día LOCAL.
+  const fechas = windowDates(windowDays, new Date(`${localDate(today, timeZone)}T12:00:00`));
   const excludedByDate = new Map<string, Set<string>>();
   for (const fecha of fechas) {
     const iso = toISODate(fecha);

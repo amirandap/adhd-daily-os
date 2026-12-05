@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { X, Save, AlertCircle, CheckCircle2, FileText, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { IncidentRepository } from '../core/services/api.service';
@@ -22,35 +22,41 @@ export const IncidentReportForm: React.FC = () => {
   // Cargar borradores guardados y último borrador al iniciar
   useEffect(() => {
     // Cargar lista de borradores
-    const draftsJson = localStorage.getItem('incident_drafts_list');
-    if (draftsJson) {
-      setSavedDrafts(JSON.parse(draftsJson));
+    // (un borrador corrupto en localStorage no debe tumbar el formulario)
+    try {
+      const draftsJson = localStorage.getItem('incident_drafts_list');
+      if (draftsJson) {
+        setSavedDrafts(JSON.parse(draftsJson));
+      }
+    } catch {
+      localStorage.removeItem('incident_drafts_list');
     }
 
     // Cargar último borrador si existe
-    const lastDraft = localStorage.getItem('incident_current_draft');
-    if (lastDraft) {
-      setFormData(JSON.parse(lastDraft));
+    try {
+      const lastDraft = localStorage.getItem('incident_current_draft');
+      if (lastDraft) {
+        setFormData(JSON.parse(lastDraft));
+      }
+    } catch {
+      localStorage.removeItem('incident_current_draft');
     }
   }, []);
+
+  // Último estado del formulario para el autoguardado (el intervalo es estable)
+  const formDataRef = useRef(formData);
+  useEffect(() => { formDataRef.current = formData; }, [formData]);
 
   // Auto-guardar borrador cada 30 segundos
   useEffect(() => {
     const autoSaveInterval = setInterval(() => {
-      if (formData.descripcionComportamiento || formData.fecha !== INITIAL_FORM_DATA.fecha) {
-        localStorage.setItem('incident_current_draft', JSON.stringify(formData));
+      const current = formDataRef.current;
+      if (current.descripcionComportamiento || current.fecha !== INITIAL_FORM_DATA.fecha) {
+        localStorage.setItem('incident_current_draft', JSON.stringify(current));
       }
     }, 30000); // 30 segundos
 
     return () => clearInterval(autoSaveInterval);
-  }, [formData]);
-
-  // Permitir scroll en esta vista
-  useEffect(() => {
-    document.body.style.overflow = 'auto';
-    return () => {
-      document.body.style.overflow = 'hidden';
-    };
   }, []);
 
   const handleInputChange = (field: keyof IncidentFormData, value: string | number | string[]) => {
@@ -191,7 +197,7 @@ export const IncidentReportForm: React.FC = () => {
   };
 
   return (
-    <div className="w-full min-h-screen bg-gradient-to-br from-purple-50 via-blue-50 to-pink-50 p-4 md:p-8">
+    <div className="w-full min-h-dvh bg-gradient-to-br from-purple-50 via-blue-50 to-pink-50 p-4 md:p-8">
       <div className="max-w-4xl mx-auto pb-20">
         {/* Header con navegación */}
         <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
@@ -302,10 +308,10 @@ export const IncidentReportForm: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-f-1" className="block text-sm font-semibold text-gray-700 mb-2">
                   Fecha *
                 </label>
-                <input
+                <input id="inc-f-1"
                   type="date"
                   value={formData.fecha}
                   onChange={(e) => handleInputChange('fecha', e.target.value)}
@@ -315,10 +321,10 @@ export const IncidentReportForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-f-2" className="block text-sm font-semibold text-gray-700 mb-2">
                   Hora de inicio *
                 </label>
-                <input
+                <input id="inc-f-2"
                   type="time"
                   value={formData.horaInicio}
                   onChange={(e) => handleInputChange('horaInicio', e.target.value)}
@@ -328,10 +334,10 @@ export const IncidentReportForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-f-3" className="block text-sm font-semibold text-gray-700 mb-2">
                   Duración aproximada (minutos)
                 </label>
-                <input
+                <input id="inc-f-3"
                   type="number"
                   value={formData.duracion}
                   onChange={(e) => handleInputChange('duracion', e.target.value ? parseInt(e.target.value) : '')}
@@ -342,10 +348,10 @@ export const IncidentReportForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-f-4" className="block text-sm font-semibold text-gray-700 mb-2">
                   Lugar *
                 </label>
-                <select
+                <select id="inc-f-4"
                   value={formData.lugar}
                   onChange={(e) => handleInputChange('lugar', e.target.value)}
                   required
@@ -359,10 +365,10 @@ export const IncidentReportForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-f-5" className="block text-sm font-semibold text-gray-700 mb-2">
                   Responsable del registro *
                 </label>
-                <input
+                <input id="inc-f-5"
                   type="text"
                   value={formData.responsable}
                   onChange={(e) => handleInputChange('responsable', e.target.value)}
@@ -374,10 +380,10 @@ export const IncidentReportForm: React.FC = () => {
             </div>
 
             <div className="mt-4">
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
+              <label id="inc-f-6" className="block text-sm font-semibold text-gray-700 mb-2">
                 Personas presentes
               </label>
-              <div className="flex flex-wrap gap-2">
+              <div role="group" aria-labelledby="inc-f-6" className="flex flex-wrap gap-2">
                 {PERSONAS.map(persona => (
                   <label key={persona} className="inline-flex items-center px-4 py-2 bg-gray-50 rounded-lg cursor-pointer hover:bg-purple-50 transition-colors">
                     <input
@@ -401,10 +407,10 @@ export const IncidentReportForm: React.FC = () => {
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-f-7" className="block text-sm font-semibold text-gray-700 mb-2">
                   Descripción objetiva del comportamiento *
                 </label>
-                <textarea
+                <textarea id="inc-f-7"
                   value={formData.descripcionComportamiento}
                   onChange={(e) => handleInputChange('descripcionComportamiento', e.target.value)}
                   required
@@ -415,10 +421,10 @@ export const IncidentReportForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-f-8" className="block text-sm font-semibold text-gray-700 mb-2">
                   Intensidad (1-10)
                 </label>
-                <input
+                <input id="inc-f-8"
                   type="number"
                   value={formData.intensidad}
                   onChange={(e) => handleInputChange('intensidad', e.target.value ? parseInt(e.target.value) : '')}

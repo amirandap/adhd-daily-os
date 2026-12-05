@@ -222,23 +222,22 @@ export function ShopModalKid({
           }}
         >
           {/* HEADER - Estilo HUD/Game */}
-          <div data-section="shop-header" className="flex items-center justify-between p-3 sm:p-4 gap-2">
+          <div data-section="shop-header" className="flex items-center justify-between p-3 sm:p-4 gap-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
             {/* Título tipo cartoon */}
-            <div className="flex items-center gap-3 flex-shrink-0">
-              <span className="text-5xl sm:text-6xl">🏪</span>
-              <h2 id="kid-shop-title" className="text-2xl sm:text-4xl font-black text-white drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]"
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <span aria-hidden="true" className="hidden sm:inline text-5xl sm:text-6xl">🏪</span>
+              <h2 id="kid-shop-title" className="min-w-0 truncate font-display text-2xl sm:text-4xl font-black text-white drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]"
                   style={{ 
-                    textShadow: '3px 3px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000',
-                    fontFamily: 'Comic Sans MS, cursive'
+                    textShadow: '3px 3px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000'
                   }}>
                 {title}
               </h2>
             </div>
 
             {/* Saldo en cápsula brillante */}
-            <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full px-4 py-2 sm:px-6 sm:py-3 border-4 border-yellow-600 shadow-lg min-w-0 shrink">
-              <span className="text-3xl sm:text-4xl">🪙</span>
-              <span className="text-3xl sm:text-4xl font-black text-white tabular-nums drop-shadow-md">
+            <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full px-3 py-1.5 sm:px-6 sm:py-3 border-2 sm:border-4 border-yellow-600 shadow-lg shrink-0">
+              <span aria-hidden="true" className="text-2xl sm:text-4xl">🪙</span>
+              <span className="text-2xl sm:text-4xl font-black text-amber-950 tabular-nums">
                 {balance}
               </span>
             </div>
@@ -248,9 +247,8 @@ export function ShopModalKid({
               ref={closeButtonRef}
               onClick={onClose}
               disabled={closing}
-              whileHover={{ scale: 1.1, rotate: 90 }}
               whileTap={{ scale: 0.9 }}
-              className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center rounded-full bg-red-500 border-4 border-red-700 shadow-lg text-white text-2xl sm:text-3xl hover:bg-red-400 transition-colors"
+              className="flex-shrink-0 w-11 h-11 sm:w-14 sm:h-14 flex items-center justify-center rounded-full bg-red-500 border-4 border-red-700 shadow-lg text-white text-2xl sm:text-3xl hover:bg-red-400 transition-colors"
               aria-label={closeLabel || 'Cerrar tienda'}
             >
               ✕
@@ -259,11 +257,17 @@ export function ShopModalKid({
 
           {/* FILTROS POR CATEGORÍA */}
           {timeSlotCategories.length > 1 && <div data-section="shop-filters" className="px-4 sm:px-8 mb-3">
-            <div className="flex gap-2 sm:gap-3 overflow-x-auto pb-2" style={{ scrollbarWidth: 'none' }}>
+            <div
+              className="flex gap-2 sm:gap-3 overflow-x-auto pb-2 pr-8"
+              style={{
+                scrollbarWidth: 'none',
+                maskImage: 'linear-gradient(to right, black calc(100% - 32px), transparent)',
+                WebkitMaskImage: 'linear-gradient(to right, black calc(100% - 32px), transparent)',
+              }}
+            >
               {/* Botón "Todos" */}
               <motion.button
                 onClick={() => setSelectedCategory(null)}
-                whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 className={`
                   flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-3 rounded-2xl font-black text-lg sm:text-xl
@@ -286,8 +290,7 @@ export function ShopModalKid({
                 <motion.button
                   key={category.id}
                   onClick={() => setSelectedCategory(category.id)}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
+                    whileTap={{ scale: 0.95 }}
                   className={`
                     relative flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-3 rounded-2xl font-black text-lg sm:text-xl
                     border-4 transition-all whitespace-nowrap

@@ -7,4 +7,4 @@ export { TaskProvider } from './TaskProvider';
 export { useTaskContext } from './useTaskContext';
 
 // Re-exportar tipos
-export type { TaskState, TaskContextType, TaskAction } from './taskTypes';
+export type { TaskState, TaskContextType } from './taskTypes';

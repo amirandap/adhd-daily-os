@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { ApiClient, RewardRepository } from '../../core/services/api.service';
 import { formatClock12h } from '../../utils/timeHelpers';
 import { Logger } from '../../utils/logger';
@@ -39,7 +39,10 @@ export function ActivityHistoryPanel() {
   const [unclaimError, setUnclaimError] = useState<string | null>(null);
   const limit = 50;
 
+  // Contador de peticiones: una respuesta de un filtro/página anterior no pisa la actual.
+  const fetchSeqRef = useRef(0);
   const fetchHistory = useCallback(() => {
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     setError(null);
     const params = new URLSearchParams({
@@ -51,12 +54,13 @@ export function ActivityHistoryPanel() {
     if (to) params.set('to', to);
 
     return ApiClient.get<HistoryResponse>(`/api/timeline/activity?${params}`)
-      .then(d => setData(d))
+      .then(d => { if (seq === fetchSeqRef.current) setData(d); })
       .catch((err) => {
+        if (seq !== fetchSeqRef.current) return;
         Logger.error('Failed to load activity history', err);
         setError('No se pudo cargar el historial. Revisa la conexión e inténtalo de nuevo.');
       })
-      .finally(() => setLoading(false));
+      .finally(() => { if (seq === fetchSeqRef.current) setLoading(false); });
   }, [filter, from, to, page]);
 
   useEffect(() => {

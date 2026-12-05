@@ -7,7 +7,6 @@
 export { 
   useCompleteTask, 
   useUncompleteTask, 
-  useToggleTask,
   useReorderTasks,
   useUpdateTaskCategory,
   useCreateTask,
@@ -19,7 +18,6 @@ export {
 export { 
   useRedeemReward,
   useUndoRedemption,
-  useCanRedeemReward,
   useCreateReward,
   useCreateRewardCategory,
   useUpdateReward,

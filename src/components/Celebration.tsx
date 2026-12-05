@@ -85,6 +85,13 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
     };
   }, [instanceId]);
 
+  // Callback y frase en refs: el efecto de timers depende sólo de `isVisible`,
+  // así un re-render del padre no reinicia los timers ni cambia la frase.
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+  const customPhraseRef = useRef(customPhrase);
+  customPhraseRef.current = customPhrase;
+
   useEffect(() => {
     if (isVisible) {
       // Registrar en el manager si no está ya registrado
@@ -97,7 +104,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
       }
 
       // Seleccionar frase motivacional
-      const phrase = customPhrase || getRandomMotivationalPhrase();
+      const phrase = customPhraseRef.current || getRandomMotivationalPhrase();
       setMotivationalPhrase(phrase);
       
       setShowConfetti(true);
@@ -116,8 +123,8 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
       // Complete celebration after 4 seconds (más tiempo para leer la frase)
       const completeTimer = setTimeout(() => {
         setMotivationalPhrase(null);
-        onComplete();
-        
+        onCompleteRef.current();
+
         // Desregistrar después de completar
         if (isRegisteredRef.current) {
           confettiManager.unregister(`celebration-${instanceId}`);
@@ -139,7 +146,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
         }
       };
     }
-  }, [isVisible, onComplete, customPhrase, instanceId]);
+  }, [isVisible, instanceId]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -163,7 +170,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
             <Confetti
               width={windowDimensions.width}
               height={windowDimensions.height}
-              numberOfPieces={100}
+              numberOfPieces={60}
               recycle={false}
               gravity={0.3}
               colors={CONFETTI_COLORS}
@@ -194,7 +201,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
                 ease: "easeOut",
                 times: [0, 0.3, 0.5, 0.7, 1]
               }}
-              className="text-9xl mb-8"
+              className="text-7xl sm:text-9xl mb-8"
             >
               🎉
             </motion.div>
@@ -243,7 +250,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0, y: -100 }}
               transition={{ delay: 0.5, duration: 1, type: "spring", bounce: 0.4 }}
-              className="absolute bottom-1/3 text-center"
+              className="absolute bottom-1/3 w-full max-w-[92vw] text-center"
             >
               <div className="text-6xl mb-4" aria-hidden="true">🏆</div>
               <motion.div
@@ -262,12 +269,12 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
                   <>
                     {/* Motivational phrase text with background */}
                     <motion.div
-                      className="px-8 py-4 bg-gradient-to-r from-yellow-400 via-orange-400 to-red-400 rounded-2xl border-4 border-white shadow-2xl mb-4"
+                      className="px-4 py-3 sm:px-8 sm:py-4 bg-gradient-to-r from-yellow-300 via-amber-300 to-orange-300 rounded-2xl border-4 border-white shadow-2xl mb-4"
                       initial={{ opacity: 0, y: 20, scale: 0.5 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       transition={{ delay: 1.5, duration: 0.8, type: "spring", bounce: 0.4 }}
                     >
-                      <div className="text-6xl font-black text-white drop-shadow-2xl text-center">
+                      <div className="font-black text-amber-950 text-center break-words" style={{ fontSize: 'clamp(1.75rem, 9vw, 3.75rem)' }}>
                         {motivationalPhrase.text}
                       </div>
                     </motion.div>
@@ -275,7 +282,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
                     {/* Phrase emoji - bigger */}
                     <motion.div
                       aria-hidden="true"
-                      className="text-8xl mb-4"
+                      className="text-6xl sm:text-8xl mb-4"
                       initial={{ scale: 0 }}
                       animate={{ scale: [0, 1.5, 1] }}
                       transition={{ delay: 2.2, duration: 0.6, type: "tween", ease: "backOut" }}
@@ -285,7 +292,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
                     
                     {/* Sound effect visual with background */}
                     <motion.div
-                      className="px-4 py-2 bg-orange-500 rounded-xl border-2 border-yellow-300"
+                      className="px-4 py-2 bg-orange-700 rounded-xl border-2 border-yellow-300"
                       initial={{ opacity: 0, scale: 0.5 }}
                       animate={{ 
                         opacity: [0, 1, 1, 0],
@@ -300,7 +307,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
                         times: [0, 0.3, 0.7, 1]
                       }}
                     >
-                      <div className="text-3xl font-black text-white drop-shadow-lg">
+                      <div className="text-2xl sm:text-3xl font-black text-white drop-shadow-lg">
                         {motivationalPhrase.soundEffect}
                       </div>
                     </motion.div>

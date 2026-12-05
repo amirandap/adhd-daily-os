@@ -1,10 +1,11 @@
 import { Router, Request, Response } from 'express';
-import type { RowDataPacket } from 'mysql2';
+import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { pool } from '../services/database.js';
 import { validateBody, schemas } from '../middleware/validation.js';
+import { getLoginLockSeconds, recordLoginFailure, recordLoginSuccess } from '../services/loginThrottle.js';
 
 import { logger } from '../utils/logger.js';
 const router = Router();
@@ -78,28 +79,51 @@ router.post('/login', validateBody(schemas.loginData), async (req: Request, res:
   try {
     const { userId, pin } = req.body;
 
+    const ip = (req.headers['x-forwarded-for'] as string || req.ip || '').split(',')[0].trim() || 'unknown';
+
+    // Brute-force throttle (per user + per IP), checked BEFORE touching bcrypt.
+    const lockSeconds = getLoginLockSeconds(userId, ip);
+    if (lockSeconds > 0) {
+      res.setHeader('Retry-After', String(lockSeconds));
+      return res.status(429).json({
+        error: 'Demasiados intentos fallidos. Espera un momento e intenta de nuevo.',
+        retryAfterSeconds: lockSeconds,
+      });
+    }
+
     const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT id, name, role, avatar_emoji, avatar_url, child_id, organization_id, pin_hash FROM users WHERE id = ? AND active = TRUE`,
       [userId]
     );
 
     const user = rows[0];
-    if (!user) return res.status(401).json({ error: 'Usuario no encontrado' });
-
-    const pinMatch = await bcrypt.compare(String(pin), user.pin_hash);
-    if (!pinMatch) return res.status(401).json({ error: 'PIN incorrecto' });
+    // Same response for unknown user, NULL pin_hash and wrong PIN so the
+    // endpoint doesn't reveal which accounts exist/have a PIN. All count as failures.
+    const pinMatch = user && typeof user.pin_hash === 'string' && user.pin_hash.length > 0
+      ? await bcrypt.compare(String(pin), user.pin_hash)
+      : false;
+    if (!pinMatch) {
+      recordLoginFailure(userId, ip);
+      return res.status(401).json({ error: 'PIN incorrecto' });
+    }
+    recordLoginSuccess(userId);
 
     // Server-side session so this (non-expiring) token can be revoked later
     // from the parent panel. The session id travels in the JWT as `sid` and
     // is checked by requireChild on every child-scoped request.
+    // The insert is conditional on pin_hash still being the one we verified:
+    // if a parent changed the PIN mid-login (child-auth-manage revokes
+    // sessions in a transaction), no session is created for the old PIN.
     const sessionId = crypto.randomUUID();
-    const ipAddress = (req.headers['x-forwarded-for'] as string || req.ip || '').split(',')[0].trim() || null;
     const userAgent = (req.headers['user-agent'] as string) || null;
-    await pool.execute(
+    const [insertResult] = await pool.execute<ResultSetHeader>(
       `INSERT INTO child_sessions (id, user_id, child_id, organization_id, ip_address, user_agent)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [sessionId, user.id, user.child_id ?? null, user.organization_id ?? null, ipAddress, userAgent]
+       SELECT ?, id, child_id, organization_id, ?, ? FROM users WHERE id = ? AND pin_hash = ? AND active = TRUE`,
+      [sessionId, ip === 'unknown' ? null : ip, userAgent, user.id, user.pin_hash]
     );
+    if (!insertResult.affectedRows) {
+      return res.status(401).json({ error: 'PIN incorrecto' });
+    }
 
     const payload = {
       userId: user.id,

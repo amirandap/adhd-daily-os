@@ -6,19 +6,6 @@
  */
 
 /**
- * Get current date in LOCAL timezone as YYYY-MM-DD string
- * This should be used for filtering tasks/progress by "today"
- * @returns Local date string in YYYY-MM-DD format
- */
-export function getTodayLocal(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-/**
  * Get current date in UTC as YYYY-MM-DD string
  * @returns UTC date string in YYYY-MM-DD format
  */
@@ -39,20 +26,6 @@ export function getNowUTC(): string {
 }
 
 /**
- * Convert UTC timestamp to LOCAL date string (YYYY-MM-DD)
- * This is used to determine which local day a UTC timestamp belongs to
- * @param utcIsoString - UTC ISO 8601 timestamp
- * @returns Local date string in YYYY-MM-DD format
- */
-export function utcToLocalDate(utcIsoString: string): string {
-  const date = new Date(utcIsoString);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-/**
  * Convert any date to UTC YYYY-MM-DD string
  * @param date - Date object or ISO string
  * @returns UTC date string in YYYY-MM-DD format
@@ -63,16 +36,6 @@ export function toUTCDateString(date: Date | string): string {
   const month = String(d.getUTCMonth() + 1).padStart(2, '0');
   const day = String(d.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
-}
-
-/**
- * Check if two dates are the same day in UTC
- * @param date1 - First date (Date object or ISO string)
- * @param date2 - Second date (Date object or ISO string)
- * @returns True if both dates are the same UTC day
- */
-export function isSameDayUTC(date1: Date | string, date2: Date | string): boolean {
-  return toUTCDateString(date1) === toUTCDateString(date2);
 }
 
 /**

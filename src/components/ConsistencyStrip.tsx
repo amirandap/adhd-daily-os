@@ -25,8 +25,8 @@ const DAY_INITIALS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
 const SIZES = {
   sm: { dot: 'w-2 h-2', gap: 'gap-0.5', text: 'text-[0px]', label: 'text-[0px]' },
-  md: { dot: 'w-5 h-5', gap: 'gap-1', text: 'text-[9px]', label: 'text-[9px]' },
-  lg: { dot: 'w-7 h-7', gap: 'gap-1', text: 'text-sm', label: 'text-[11px]' },
+  md: { dot: 'w-6 h-6', gap: 'gap-1', text: 'text-xs', label: 'text-xs' },
+  lg: { dot: 'w-7 h-7', gap: 'gap-1', text: 'text-sm', label: 'text-xs' },
 } as const;
 
 /**

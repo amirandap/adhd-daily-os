@@ -9,17 +9,17 @@ import {
 import { calendarDate, normalizeCalendarUrl } from '../services/icsCalendar.service';
 import type { ChichiCalendarEvent, CalendarState } from '../types/icsCalendar';
 
-interface ICSCalendarProviderProps { children: ReactNode; defaultFeedUrl?: string }
+interface ICSCalendarProviderProps { children: ReactNode }
 
-export function ICSCalendarProvider({ children, defaultFeedUrl }: ICSCalendarProviderProps) {
-  const source = useCalendarSource(defaultFeedUrl);
+export function ICSCalendarProvider({ children }: ICSCalendarProviderProps) {
+  const source = useCalendarSource();
   const client = useQueryClient();
   const { data: events = [], isLoading: loading, error, refetch, dataUpdatedAt } = useCalendarEvents(source);
   const isConfigured = source.mode !== 'none';
   const state: CalendarState = useMemo(() => ({
-    events, loading, error: error?.message || null, feedUrl: source.feedUrl,
+    events, loading, error: error?.message || null,
     lastFetchTime: dataUpdatedAt ? new Date(dataUpdatedAt) : undefined,
-  }), [events, loading, error, source.feedUrl, dataUpdatedAt]);
+  }), [events, loading, error, dataUpdatedAt]);
 
   // Validate and load before replacing the last valid source. A failed connection
   // must not claim success or erase a working calendar.
@@ -71,6 +71,6 @@ export function ICSCalendarProvider({ children, defaultFeedUrl }: ICSCalendarPro
 
   return <ICSCalendarContext.Provider value={{
     state, setFeedUrl, disconnectCalendar, importCalendar, refreshEvents, getTodayEvents, getEventsForDate,
-    markEventCompleted, markEventIncomplete, isConfigured, feedUrl: source.feedUrl, sourceMode: source.mode,
+    markEventCompleted, markEventIncomplete, isConfigured, sourceMode: source.mode,
   }}>{children}</ICSCalendarContext.Provider>;
 }

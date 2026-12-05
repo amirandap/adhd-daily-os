@@ -16,7 +16,8 @@ import { useRoutine } from '../hooks/queries/useRoutine';
 import { useNow } from '../hooks/useNow';
 import { describeRedeemError } from '../hooks/mvp/usePurchaseFlow';
 import { ApiError } from '../core/services/api.service';
-import { SoundService, TaskActivationService } from '../services';
+import { TaskActivationService } from '../services';
+import { soundPlayer } from '../utils/sounds';
 import { getTaskCompletionPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
 import { rewardAvailability } from '../utils/rewardAvailability';
 import { Logger } from '../utils/logger';
@@ -194,7 +195,7 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
     try {
       const outcome = await redeemReward(item.id);
       if (outcome) {
-        SoundService.playPurchase();
+        soundPlayer.playPurchase();
         setToastReward({ name: item.tile.name, emoji: item.tile.emoji || '🎁', undo: outcome.undo });
         setMessage({ itemId: item.id, tone: 'ok', text: '¡Canjeado!' });
       }
@@ -232,7 +233,7 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
     try {
       await completeTask(taskId, feedback);
       setBlockedReward(current => current ? { ...current, tasks: current.tasks.filter(task => task.taskId !== taskId) } : null);
-      SoundService.playTaskComplete();
+      soundPlayer.playTaskComplete();
       setCelebration(getTaskCompletionPhrase());
     } catch (error) {
       Logger.error('❌ Error completing task:', error);

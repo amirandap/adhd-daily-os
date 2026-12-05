@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import useEmblaCarousel from 'embla-carousel-react';
-import type { EmblaOptionsType } from 'embla-carousel';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+
+type EmblaOptionsType = NonNullable<Parameters<typeof useEmblaCarousel>[0]>;
 
 interface EmblaCarouselProps {
   children: ReactNode;
@@ -72,7 +73,7 @@ export function EmblaCarousel({
   const scrollNext = useCallback(() => emblaApi?.scrollNext(), [emblaApi]);
 
   const arrowSizeMap = {
-    sm: { icon: 20, btn: 'w-11 h-6' },
+    sm: { icon: 20, btn: 'w-11 h-11' },
     md: { icon: 24, btn: 'w-10 h-10' },
     lg: { icon: 32, btn: 'w-14 h-14' },
   };

@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { ProfileRepository, type ProfilesResponse } from '../../core/services/api.service';
+import { ProfileRepository, ApiError, type ProfilesResponse } from '../../core/services/api.service';
 import { queryKeys } from '../../config/queryClient';
 import { useAuth } from '../../context/AuthContext';
 import { Logger } from '../../utils/logger';
@@ -44,7 +44,7 @@ export function useProfileSwitcher() {
     placeholderData: (prev) => prev,
     // A 401 won't fix itself by retrying (AuthContext already handles it).
     retry: (count, err) =>
-      !(err instanceof Error && err.message === 'Unauthorized') && count < 1,
+      !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 1,
   });
 
   const [switchError, setSwitchError] = useState('');

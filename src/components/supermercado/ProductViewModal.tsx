@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { useModalA11y } from '../../hooks/useModalA11y';
 import { motion } from 'framer-motion';
 import {
   Edit2, RefreshCw, X,
@@ -29,6 +30,8 @@ export function ProductViewModal({
 }) {
   const [history, setHistory] = useState<OrderHistoryEntry[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const titleId = useId();
+  const dialogRef = useModalA11y<HTMLDivElement>({ isOpen: true, onClose });
 
   useEffect(() => {
     apiFetch(`/products/${product.id}/history`)
@@ -48,38 +51,47 @@ export function ProductViewModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
       <motion.div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         initial={{ y: 60, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 60, opacity: 0 }}
-        className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden"
+        className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col"
       >
         {/* Header */}
         <div className="flex items-center gap-3 px-5 py-4 border-b border-gray-100 bg-gray-50">
           <span className="text-2xl">📦</span>
           <div className="flex-1 min-w-0">
-            <h2 className="text-base font-bold text-gray-800 truncate">{product.name}</h2>
+            <h2 id={titleId} className="text-base font-bold text-gray-800 truncate">{product.name}</h2>
             {product.alias && (
               <p className="text-xs text-gray-400 italic truncate">{product.alias}</p>
             )}
           </div>
           <button
             onClick={onEdit}
-            className="flex items-center gap-1.5 bg-blue-500 hover:bg-blue-600 text-white px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors"
+            className="flex items-center gap-1.5 min-h-11 bg-indigo-600 hover:bg-indigo-700 text-white px-3 rounded-xl text-xs font-semibold transition-colors"
           >
             <Edit2 size={13} />
             Editar
           </button>
-          <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-200 transition-colors text-gray-500 ml-1">
-            <X size={18} />
+          <button
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="min-h-11 min-w-11 flex items-center justify-center rounded-full hover:bg-gray-200 transition-colors text-gray-500 ml-1"
+          >
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-5 space-y-5 max-h-[78vh] overflow-y-auto">
+        <div className="p-5 space-y-5 flex-1 overflow-y-auto">
 
           {/* Info chips */}
           <div className="flex flex-wrap gap-2">
@@ -200,13 +212,13 @@ export function ProductViewModal({
         <div className="flex gap-3 px-5 py-4 border-t border-gray-100 bg-gray-50">
           <button
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-semibold hover:bg-gray-100 transition-colors"
+            className="flex-1 min-h-11 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-semibold hover:bg-gray-100 transition-colors"
           >
             Cerrar
           </button>
           <button
             onClick={onEdit}
-            className="flex-1 py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white text-sm font-bold transition-colors flex items-center justify-center gap-2"
+            className="flex-1 min-h-11 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition-colors flex items-center justify-center gap-2"
           >
             <Edit2 size={16} />
             Editar producto

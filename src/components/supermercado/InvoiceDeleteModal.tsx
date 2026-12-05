@@ -1,4 +1,6 @@
+import { useId } from 'react';
 import { motion } from 'framer-motion';
+import { useModalA11y } from '../../hooks/useModalA11y';
 import { Trash2 } from 'lucide-react';
 
 interface InvoiceDeleteModalProps {
@@ -7,19 +9,26 @@ interface InvoiceDeleteModalProps {
 }
 
 export function InvoiceDeleteModal({ onCancel, onConfirm }: InvoiceDeleteModalProps) {
+  const titleId = useId();
+  const dialogRef = useModalA11y<HTMLDivElement>({ isOpen: true, onClose: onCancel });
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
       onClick={onCancel}
     >
       <motion.div
+        ref={dialogRef}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.9, opacity: 0 }}
-        className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm"
+        className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm max-h-[90dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="text-center space-y-4">
@@ -27,7 +36,7 @@ export function InvoiceDeleteModal({ onCancel, onConfirm }: InvoiceDeleteModalPr
             <Trash2 size={24} className="text-red-600" />
           </div>
           <div>
-            <h3 className="font-bold text-gray-900">¿Eliminar factura?</h3>
+            <h3 id={titleId} className="font-bold text-gray-900">¿Eliminar factura?</h3>
             <p className="text-sm text-gray-500 mt-1">
               Se eliminará el PDF y todos los ítems parseados. Esta acción no se puede deshacer.
             </p>
@@ -35,13 +44,13 @@ export function InvoiceDeleteModal({ onCancel, onConfirm }: InvoiceDeleteModalPr
           <div className="flex gap-3">
             <button
               onClick={onCancel}
-              className="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-medium text-sm hover:bg-gray-50 transition-colors"
+              className="flex-1 min-h-11 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-medium text-sm hover:bg-gray-50 transition-colors"
             >
               Cancelar
             </button>
             <button
               onClick={onConfirm}
-              className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm transition-colors"
+              className="flex-1 min-h-11 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm transition-colors"
             >
               Eliminar
             </button>

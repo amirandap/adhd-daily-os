@@ -1,18 +1,18 @@
 # Migraciones SQL
 
-Estas migraciones NO las aplica ningún runner automático. Ni el deploy (GitHub Actions) ni `npm run mysql:migrate`
-(`backend/scripts/mysql-commands.sh migrate` ejecuta `migrate-airtable-to-mysql.ts`, que es una migración de
-datos Airtable -> MySQL, no estas SQL). Se ejecutan a mano contra la base (cliente `mysql`, DBeaver o el MCP `db-chichirutinas`),
+Estas migraciones NO las aplica ningún runner automático. Ni el deploy (GitHub Actions) ni ningún script npm. Se ejecutan a mano contra la base (cliente `mysql`, DBeaver o el MCP `db-chichirutinas`),
 en el orden de abajo, y conviene hacer backup antes (`npm run mysql:backup`).
 
 ## Orden
 
-1. **Numeradas `001`–`017`**: aplicar en orden numérico. Cada archivo indica en su cabecera "Run AFTER: ...".
+1. **Numeradas `001`–`018`**: aplicar en orden numérico. Cada archivo indica en su cabecera "Run AFTER: ...".
    - Los números `008` (`consistency_model`, `user_avatar_url`) y `012` (`routine_schedule`, `task_time_slot`) están
      repetidos; son independientes entre sí, el orden entre los duplicados no importa.
    - `017_activity_log_undo_redeem.sql` agrega `'undo_redeem'` al ENUM `activity_log.action` (feature "Deshacer
      compra"). Aplicarla ANTES de desplegar el backend con `POST /api/rewards/redemptions/:id/undo`; sin ella el
      deshacer falla (500 en modo estricto) o guarda `action=''` (no estricto). El canje normal no depende de ella.
+   - `018_reward_price_history_created_at.sql` crea/normaliza `reward_price_history` (columna `created_at`); reemplaza el
+     `CREATE TABLE` que corría al arrancar el scheduler de precios.
    - `002_better_auth.sql` debe correr antes de `backend/scripts/seed-better-auth.mjs`.
 2. **Sin número** (feature por feature, de antes de la numeración): son en su mayoría `CREATE TABLE IF NOT EXISTS` /
    `ADD COLUMN`, y se aplicaron en producción en su momento. No hay orden formal; en una base nueva el orden

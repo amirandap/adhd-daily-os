@@ -61,13 +61,13 @@ export function ProfileTile({
 
           {isBusy && (
             <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-              <span className="text-2xl animate-pulse">⏳</span>
+              <span className="text-2xl motion-safe:animate-pulse">⏳</span>
             </div>
           )}
         </motion.button>
 
         {isCurrent && (
-          <span className="absolute -top-2 -right-2 bg-yellow-400 text-yellow-900 text-[10px] font-black px-2 py-0.5 rounded-full shadow">
+          <span className="absolute -top-2 -right-2 bg-yellow-400 text-yellow-900 text-xs font-black px-2 py-0.5 rounded-full shadow">
             TÚ
           </span>
         )}
@@ -76,11 +76,11 @@ export function ProfileTile({
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onEdit(); }}
-            className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-white shadow-md flex items-center justify-center hover:bg-gray-100 transition-colors"
+            className="group absolute -bottom-3 -right-3 w-11 h-11 min-h-11 min-w-11 flex items-center justify-center"
             aria-label={`Cambiar foto de ${name}`}
             title="Cambiar foto"
           >
-            <Pencil size={14} className="text-gray-600" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md group-hover:bg-gray-100 group-active:bg-gray-200 transition-colors"><Pencil size={14} className="text-gray-700" /></span>
           </button>
         )}
       </div>

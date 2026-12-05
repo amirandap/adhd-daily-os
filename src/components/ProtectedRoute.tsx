@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { LoadingState } from './ui';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -8,8 +9,8 @@ interface ProtectedRouteProps {
 }
 
 const Spinner = () => (
-  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', fontSize: '2rem' }}>
-    ⏳
+  <div className="h-dvh flex items-center justify-center bg-slate-50">
+    <LoadingState message="Cargando..." />
   </div>
 );
 

@@ -12,6 +12,7 @@ import { mapFields } from '../utils/mappers.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { buildUpdateSet } from '../utils/sqlUpdateBuilder.js';
 import { requireChild } from '../middleware/auth.js';
+import { validateParams, schemas } from '../middleware/validation.js';
 import { ERROR_CODES, apiError } from '../errors.js';
 
 const router = Router();
@@ -110,7 +111,7 @@ router.get('/type/:type', asyncHandler(async (req: Request, res: Response) => {
 }));
 
 // GET /api/categories/:id - Get category by ID
-router.get('/:id', asyncHandler(async (req: Request, res: Response) => {
+router.get('/:id', validateParams(schemas.idParam), asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
   const records = await findRecordsByField<Category>(TABLES.CATEGORIES, 'id', id);
 
@@ -180,7 +181,7 @@ router.post('/', requireChild, asyncHandler(async (req: Request, res: Response) 
 // PATCH /api/categories/:id - Update category (partial update; was PUT — only
 // whatever fields are present in the body get updated, which is PATCH
 // semantics, not full-resource-replacement PUT semantics)
-router.patch('/:id', requireChild, asyncHandler(async (req: Request, res: Response) => {
+router.patch('/:id', validateParams(schemas.idParam), requireChild, asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
 
   // Buscar el record existente
@@ -228,7 +229,7 @@ router.patch('/:id', requireChild, asyncHandler(async (req: Request, res: Respon
 }));
 
 // DELETE /api/categories/:id - Delete category
-router.delete('/:id', requireChild, asyncHandler(async (req: Request, res: Response) => {
+router.delete('/:id', validateParams(schemas.idParam), requireChild, asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
 
   // Buscar el record existente

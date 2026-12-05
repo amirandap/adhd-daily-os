@@ -4,32 +4,6 @@
  */
 
 // ============================================
-// TIMING CONSTANTS
-// ============================================
-
-export const TIMING = {
-  // Task completion delays
-  TASK_COMPLETE_DELAY: 500,
-  TASK_ANIMATION_DURATION: 300,
-  
-  // Long press detection
-  LONG_PRESS_DURATION: 1000,
-  
-  // Polling intervals
-  STATS_POLL_INTERVAL: 60000, // 1 minute
-  TASK_REFRESH_INTERVAL: 30000, // 30 seconds
-  
-  // Debounce timers
-  SEARCH_DEBOUNCE: 300,
-  RESIZE_DEBOUNCE: 150,
-  
-  // Animation durations
-  MODAL_ANIMATION: 200,
-  TOAST_DURATION: 3000,
-  CELEBRATION_DURATION: 2000,
-} as const;
-
-// ============================================
 // CATEGORY IDS (MySQL)
 // ============================================
 
@@ -72,20 +46,7 @@ export const CATEGORY_IDS = {
 } as const;
 
 // ============================================
-// STORAGE KEYS
-// ============================================
-
-export const STORAGE_KEYS = {
-  USER_STATS: 'chichirutinas_user_stats',
-  LAST_TASK_DATE: 'chichirutinas_last_task_date',
-  THEME_PREFERENCE: 'chichirutinas_theme',
-  SOUND_ENABLED: 'chichirutinas_sound_enabled',
-} as const;
-
-// ============================================
 // TYPE EXPORTS
 // ============================================
 
-export type TimingKey = keyof typeof TIMING;
 export type CategoryId = typeof CATEGORY_IDS[keyof typeof CATEGORY_IDS];
-export type StorageKey = typeof STORAGE_KEYS[keyof typeof STORAGE_KEYS];

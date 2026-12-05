@@ -16,7 +16,7 @@ export function WaitingScreen({
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
-      className="flex flex-col items-center justify-center h-full min-h-[60vh] p-8 text-center gap-5"
+      className="flex flex-col items-center justify-center h-full min-h-[60dvh] p-8 text-center gap-5"
     >
       <span className="text-7xl">{emoji}</span>
       <h2 className={`text-2xl font-bold ${color}`}>{title}</h2>

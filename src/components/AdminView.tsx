@@ -33,7 +33,7 @@ export function AdminView() {
     navigate(`/admin/${ADMIN_TAB_SLUGS.tasks}/${TASKS_VIEW_SLUGS[next]}`);
 
   return (
-    <div data-section="admin-view" className="h-screen flex flex-col">
+    <div data-section="admin-view" className="h-dvh flex flex-col">
       <AdminPanel
         tab={tab ?? DEFAULT_ADMIN_TAB}
         onTabChange={handleTabChange}

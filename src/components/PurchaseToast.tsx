@@ -1,8 +1,9 @@
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useState, useRef, useId } from "react";
 import Confetti from "react-confetti";
 import { IconDisplay } from "./IconDisplay";
 import { confettiManager } from "../utils/confettiManager";
+import { useModalA11y } from "../hooks/useModalA11y";
 import { UndoPurchaseBar } from "./UndoPurchaseBar";
 import type { ActiveUndo } from "../utils/purchaseUndo";
 
@@ -106,6 +107,15 @@ export function PurchaseToast({
     }
   }, [isVisible, reward, instanceId]);
 
+  const reduceMotion = useReducedMotion();
+  const titleId = useId();
+  const dismiss = useCallback(() => {
+    setShow(false);
+    setShowConfetti(false);
+    setTimeout(() => setCelebrationDone(true), 300);
+  }, []);
+  const dialogRef = useModalA11y<HTMLDivElement>({ isOpen: show, onClose: dismiss });
+
   if (!reward) return null;
 
   return (
@@ -121,12 +131,12 @@ export function PurchaseToast({
       {show && (
         <>
           {/* Confetti de celebración */}
-          {showConfetti && (
+          {showConfetti && !reduceMotion && (
             <Confetti
               width={window.innerWidth}
               height={window.innerHeight}
               recycle={false}
-              numberOfPieces={100}
+              numberOfPieces={60}
               gravity={0.3}
             />
           )}
@@ -137,27 +147,25 @@ export function PurchaseToast({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/40"
-            onClick={() => {
-              setShow(false);
-              setShowConfetti(false);
-              setTimeout(() => setCelebrationDone(true), 300);
-            }}
+            onClick={dismiss}
           >
             <motion.div
-              initial={{ scale: 0, rotate: -180 }}
-              animate={{ 
-                scale: 1,
-                rotate: 0
-              }}
-              exit={{ scale: 0, rotate: 180 }}
+              ref={dialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={titleId}
+              tabIndex={-1}
+              initial={{ scale: 0.6, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.8, opacity: 0 }}
               transition={{ 
                 type: "spring", 
                 damping: 15,
                 duration: 0.6
               }}
               className="bg-gradient-to-br from-yellow-400 via-amber-500 to-orange-500 
-                         rounded-3xl p-12 max-w-2xl w-full shadow-2xl 
-                         border-8 border-yellow-600"
+                         rounded-3xl p-4 sm:p-8 max-w-2xl w-full shadow-2xl 
+                         border-4 sm:border-8 border-yellow-600 max-h-[90dvh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Emoji gigante con animación */}
@@ -167,13 +175,13 @@ export function PurchaseToast({
                   rotate: [0, 5, -5, 0]
                 }}
                 transition={{ 
-                  repeat: Infinity, 
+                  repeat: 2, 
                   duration: 0.8 
                 }}
-                className="text-center mb-6"
+                className="text-center mb-3 sm:mb-6"
               >
-                <div className="text-[12rem] flex justify-center drop-shadow-2xl">
-                  <IconDisplay icon={reward.emoji} size={192} category="recompensa" entityType="reward" />
+                <div className="flex justify-center drop-shadow-2xl">
+                  <IconDisplay icon={reward.emoji} size={96} category="recompensa" entityType="reward" />
                 </div>
               </motion.div>
 
@@ -182,11 +190,9 @@ export function PurchaseToast({
                 initial={{ opacity: 0, y: 30 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.3 }}
-                className="text-6xl font-black text-center text-white mb-4 uppercase"
-                style={{ 
-                  textShadow: '4px 4px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000',
-                  fontFamily: 'Comic Sans MS, cursive'
-                }}
+                id={titleId}
+                className="font-black text-center text-amber-950 mb-2 sm:mb-4 uppercase break-words"
+                style={{ fontSize: 'clamp(1.75rem, 8vw, 3.75rem)' }}
               >
                 ¡GANASTE!
               </motion.h2>
@@ -196,7 +202,8 @@ export function PurchaseToast({
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: 0.5 }}
-                className="text-4xl font-bold text-center text-white mb-6 uppercase"
+                className="font-bold text-center text-amber-950 mb-3 sm:mb-6 uppercase break-words"
+                style={{ fontSize: 'clamp(1.25rem, 5vw, 2.25rem)' }}
               >
                 {reward.name}
               </motion.p>
@@ -206,23 +213,23 @@ export function PurchaseToast({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.7 }}
-                className="flex justify-center gap-4 text-6xl"
+                className="flex justify-center gap-4 text-4xl sm:text-6xl" aria-hidden="true"
               >
                 <motion.span
                   animate={{ rotate: [0, 15, -15, 0] }}
-                  transition={{ repeat: Infinity, duration: 0.5 }}
+                  transition={{ repeat: 2, duration: 0.5 }}
                 >
                   🎉
                 </motion.span>
                 <motion.span
                   animate={{ scale: [1, 1.3, 1] }}
-                  transition={{ repeat: Infinity, duration: 0.6 }}
+                  transition={{ repeat: 2, duration: 0.6 }}
                 >
                   🎊
                 </motion.span>
                 <motion.span
                   animate={{ rotate: [0, -15, 15, 0] }}
-                  transition={{ repeat: Infinity, duration: 0.5 }}
+                  transition={{ repeat: 2, duration: 0.5 }}
                 >
                   🎉
                 </motion.span>
@@ -233,7 +240,7 @@ export function PurchaseToast({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 1 }}
-                className="text-2xl text-center text-white/90 mt-6 font-bold"
+                className="text-lg sm:text-2xl text-center text-amber-950 mt-3 sm:mt-6 font-bold"
               >
                 ¡Pídele a papá o mamá! 👨‍👩‍👧
               </motion.p>

@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ICSCalendarService, MAX_ICS_BYTES, normalizeCalendarUrl } from '../src/services/icsCalendar.service';
 
 function calendar(...events: string[]) {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Chichi//Calendar tests//ES', ...events, 'END:VCALENDAR'].join('\r\n');
 }
 function event(...lines: string[]) { return ['BEGIN:VEVENT', ...lines, 'END:VEVENT'].join('\r\n'); }
-function parser(timezone = 'America/Santo_Domingo') { return new ICSCalendarService({ feedUrl: '', timezone }); }
+function parser(timezone = 'America/Santo_Domingo') { return new ICSCalendarService({ timezone }); }
 
 describe('iCalendar integration', () => {
   it('expands recurrence, exclusions, moved instances and cancellations while preserving UID', () => {
@@ -87,12 +87,5 @@ describe('iCalendar integration', () => {
     expect(normalizeCalendarUrl('webcal://example.test/private.ics')).toBe('https://example.test/private.ics');
     expect(() => normalizeCalendarUrl('http://example.test/private.ics')).toThrow('HTTPS');
     expect(() => normalizeCalendarUrl('https://user:pass@example.test/private.ics')).toThrow('contraseña');
-  });
-
-  it('fetches directly without leaking subscription URLs to a proxy and explains CORS failures', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
-    await expect(new ICSCalendarService({ feedUrl: 'https://example.test/secret.ics' }).fetchEvents()).rejects.toThrow('CORS');
-    expect(fetchMock).toHaveBeenCalledWith('https://example.test/secret.ics', expect.objectContaining({ credentials: 'omit', referrerPolicy: 'no-referrer' }));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

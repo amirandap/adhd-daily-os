@@ -11,6 +11,7 @@ import {
   type ProfileChild,
   type ProfileParent,
 } from '../../core/services/api.service';
+import { useModalA11y } from '../../hooks/useModalA11y';
 import { useProfileSwitcher } from './useProfileSwitcher';
 import { ProfileTile } from './ProfileTile';
 import { AvatarUploadModal } from './AvatarUploadModal';
@@ -38,6 +39,7 @@ export function ProfileSwitcherOverlay({ onClose }: Props) {
     load, switchToChild, currentChildId, currentParentId,
   } = useProfileSwitcher();
   const [view, setView] = useState<View>({ type: 'grid' });
+  const dialogRef = useModalA11y<HTMLDivElement>({ isOpen: true, onClose, closeOnEscape: view.type === 'grid' });
   // No manual fetch on mount: useProfileSwitcher's useQuery loads (and caches)
   // the roster automatically, and the button prefetches it — so the grid is
   // usually already populated when this opens. `load` is still used to refresh
@@ -80,12 +82,16 @@ export function ProfileSwitcherOverlay({ onClose }: Props) {
 
   return createPortal(
     <motion.div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Elegir perfil"
+      tabIndex={-1}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gradient-to-br from-purple-900/95 via-indigo-900/95 to-slate-900/95 backdrop-blur-md"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gradient-to-br from-purple-900/95 via-indigo-900/95 to-slate-900/95 backdrop-blur-md font-display"
       onClick={onClose}
-      style={{ fontFamily: 'Comic Sans MS, Poppins, cursive' }}
     >
       <button
         type="button"

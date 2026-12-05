@@ -177,7 +177,7 @@ export const schemas = {
 
   // ID parameter
   idParam: z.object({
-    id: z.string().min(1)
+    id: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/, 'ID inválido')
   }),
 
   // Numeric activity_log row id (reward redemption unclaim)

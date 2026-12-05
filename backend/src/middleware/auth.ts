@@ -134,7 +134,9 @@ export const requireParentOrg = async (req: Request, res: Response, next: NextFu
   }
 
   if (req.userRole === 'parent' && req.organizationId) {
-    if (req.childSessionId && !(await validateChildSession(req.childSessionId))) {
+    // Legacy parent JWTs minted before child_sessions carry no `sid` and so
+    // could never be revoked — reject them (same policy as requireChild).
+    if (!req.childSessionId || !(await validateChildSession(req.childSessionId))) {
       return res.status(401).json({
         error: 'session_revoked',
         message: 'Tu sesión fue cerrada. Vuelve a iniciar sesión.',

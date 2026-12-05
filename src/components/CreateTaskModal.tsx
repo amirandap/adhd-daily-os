@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
+import { useModalA11y } from '../hooks/useModalA11y';
 import { X, Save } from 'lucide-react';
+import type { NewTaskForm } from '../models/interfaces';
 
 interface CreateTaskModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (task: NewTask) => Promise<void>;
+  onSave: (task: NewTaskForm) => Promise<void>;
   taskCategories?: TaskCategory[];
 }
 
@@ -16,21 +18,8 @@ interface TaskCategory {
   orderIndex?: number;
 }
 
-interface NewTask {
-  id: string;
-  name: string;
-  description: string;
-  skill: string;
-  coins: number;
-  emoji: string;
-  startTime: string;
-  endTime: string;
-  bonusTime: number;
-  categoryId?: string;
-}
-
 const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClose, onSave, taskCategories = [] }) => {
-  const [formData, setFormData] = useState<NewTask>({
+  const [formData, setFormData] = useState<NewTaskForm>({
     id: '',
     name: '',
     description: '',
@@ -44,6 +33,9 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClose, onSa
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const uid = useId();
+  const titleId = `${uid}-title`;
+  const dialogRef = useModalA11y<HTMLDivElement>({ isOpen, onClose: saving ? undefined : onClose });
 
   const generateId = () => {
     const timestamp = Date.now();
@@ -103,35 +95,43 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClose, onSa
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-50 p-4">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90dvh] overflow-y-auto"
+      >
         {/* Header */}
         <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center">
-          <h2 className="text-2xl font-bold text-gray-800">➕ Crear Nueva Tarea</h2>
+          <h2 id={titleId} className="text-2xl font-bold text-gray-800">➕ Crear Nueva Tarea</h2>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+            className="min-h-11 min-w-11 flex items-center justify-center hover:bg-gray-100 rounded-full transition-colors"
             disabled={saving}
+            aria-label="Cerrar"
           >
-            <X size={24} />
+            <X size={24} aria-hidden="true" />
           </button>
         </div>
 
         {/* Content */}
         <div className="p-6 space-y-4">
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded">
+            <div role="alert" className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded">
               {error}
             </div>
           )}
 
           {/* Emoji, Tipo de Tarea y Habilidad */}
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor={`${uid}-emoji`} className="block text-sm font-medium text-gray-700 mb-2">
                 Emoji <span className="text-red-500">*</span>
               </label>
-              <input
+              <input id={`${uid}-emoji`}
                 type="text"
                 value={formData.emoji}
                 onChange={(e) => setFormData({ ...formData, emoji: e.target.value })}
@@ -142,10 +142,10 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClose, onSa
               <p className="text-xs text-gray-500 mt-1">Emoji representativo</p>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor={`${uid}-type`} className="block text-sm font-medium text-gray-700 mb-2">
                 Tipo de Tarea <span className="text-red-500">*</span>
               </label>
-              <select
+              <select id={`${uid}-type`}
                 value={formData.categoryId || 'rutinas'}
                 onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
                 className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
@@ -159,10 +159,10 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClose, onSa
               <p className="text-xs text-gray-500 mt-1">Rutina o Incentivo</p>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor={`${uid}-skill`} className="block text-sm font-medium text-gray-700 mb-2">
                 Habilidad <span className="text-red-500">*</span>
               </label>
-              <select
+              <select id={`${uid}-skill`}
                 value={formData.skill}
                 onChange={(e) => setFormData({ ...formData, skill: e.target.value })}
                 className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
@@ -184,10 +184,10 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClose, onSa
 
           {/* Nombre */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor={`${uid}-name`} className="block text-sm font-medium text-gray-700 mb-2">
               Nombre de la Tarea <span className="text-red-500">*</span>
             </label>
-            <input
+            <input id={`${uid}-name`}
               type="text"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -198,10 +198,10 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClose, onSa
 
           {/* Descripción */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor={`${uid}-desc`} className="block text-sm font-medium text-gray-700 mb-2">
               Descripción <span className="text-red-500">*</span>
             </label>
-            <textarea
+            <textarea id={`${uid}-desc`}
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
@@ -212,11 +212,13 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClose, onSa
 
           {/* Monedas */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor={`${uid}-coins`} className="block text-sm font-medium text-gray-700 mb-2">
               Monedas 🪙 <span className="text-red-500">*</span>
             </label>
             <div className="flex items-center gap-4">
               <input
+                id={`${uid}-coins`}
+                aria-label="Monedas (control deslizante)"
                 type="range"
                 min="1"
                 max="50"
@@ -225,6 +227,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClose, onSa
                 className="flex-1"
               />
               <input
+                aria-label="Monedas (número)"
                 type="number"
                 min="1"
                 max="50"
@@ -241,12 +244,12 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClose, onSa
           </div>
 
           {/* Horarios */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor={`${uid}-start`} className="block text-sm font-medium text-gray-700 mb-2">
                 Hora de Inicio
               </label>
-              <input
+              <input id={`${uid}-start`}
                 type="time"
                 value={formData.startTime}
                 onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
@@ -255,10 +258,10 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClose, onSa
               <p className="text-xs text-gray-500 mt-1">Opcional: cuándo está disponible</p>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor={`${uid}-end`} className="block text-sm font-medium text-gray-700 mb-2">
                 Hora de Fin
               </label>
-              <input
+              <input id={`${uid}-end`}
                 type="time"
                 value={formData.endTime}
                 onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
@@ -270,10 +273,10 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClose, onSa
 
           {/* Tiempo Bonus */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor={`${uid}-bonus`} className="block text-sm font-medium text-gray-700 mb-2">
               Tiempo Extra (minutos)
             </label>
-            <input
+            <input id={`${uid}-bonus`}
               type="number"
               min="0"
               max="120"
@@ -291,18 +294,18 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClose, onSa
           <button
             onClick={onClose}
             disabled={saving}
-            className="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors disabled:opacity-50"
+            className="min-h-11 px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors disabled:opacity-50"
           >
             Cancelar
           </button>
           <button
             onClick={handleSave}
             disabled={saving}
-            className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+            className="min-h-11 px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 flex items-center gap-2"
           >
             {saving ? (
               <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                <div role="status" aria-label="Guardando" className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
                 Guardando...
               </>
             ) : (

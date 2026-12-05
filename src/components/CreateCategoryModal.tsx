@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
+import { useModalA11y } from '../hooks/useModalA11y';
 import { X, Save } from 'lucide-react';
 
 interface CreateCategoryModalProps {
@@ -39,6 +40,9 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const uid = useId();
+  const titleId = `${uid}-title`;
+  const dialogRef = useModalA11y<HTMLDivElement>({ isOpen, onClose: saving ? undefined : onClose });
 
   const generateId = () => {
     const name = formData.name.toLowerCase().trim();
@@ -91,36 +95,47 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-50 p-4">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90dvh] overflow-y-auto"
+      >
         {/* Header */}
         <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center">
-          <h2 className="text-2xl font-bold text-gray-800">🏷️ Crear Nueva Categoría</h2>
+          <h2 id={titleId} className="text-2xl font-bold text-gray-800">🏷️ Crear Nueva Categoría</h2>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+            className="min-h-11 min-w-11 flex items-center justify-center hover:bg-gray-100 rounded-full transition-colors"
             disabled={saving}
+            aria-label="Cerrar"
           >
-            <X size={24} />
+            <X size={24} aria-hidden="true" />
           </button>
         </div>
 
         {/* Content */}
         <div className="p-6 space-y-4">
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded">
+            <div role="alert" className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded">
               {error}
             </div>
           )}
 
           {/* Emoji Picker */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor={`${uid}-emoji`} className="block text-sm font-medium text-gray-700 mb-2">
               Emoji Representativo <span className="text-red-500">*</span>
             </label>
             <div className="flex items-center gap-4">
               <button
+                id={`${uid}-emoji`}
                 type="button"
+                aria-expanded={showEmojiPicker}
+                aria-label="Abrir selector de emoji"
                 onClick={() => setShowEmojiPicker(!showEmojiPicker)}
                 className="w-24 h-24 border-2 border-gray-300 rounded-lg flex items-center justify-center text-5xl hover:border-indigo-500 transition-colors"
               >
@@ -133,6 +148,7 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
                 <p className="text-xs text-gray-500 mt-1">
                   O escribe directamente: 
                   <input
+                    aria-label="Emoji (escribir)"
                     type="text"
                     value={formData.emoji}
                     onChange={(e) => setFormData({ ...formData, emoji: e.target.value })}
@@ -149,13 +165,14 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
                 {Object.entries(EMOJI_CATEGORIES).map(([category, emojis]) => (
                   <div key={category} className="mb-4">
                     <h4 className="text-xs font-semibold text-gray-600 mb-2">{category}</h4>
-                    <div className="grid grid-cols-10 gap-2">
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-2">
                       {emojis.map((emoji) => (
                         <button
                           key={emoji}
                           type="button"
                           onClick={() => selectEmoji(emoji)}
-                          className="text-3xl hover:bg-white rounded p-2 transition-colors"
+                          className="text-3xl min-h-11 hover:bg-white rounded p-1 transition-colors"
+                          aria-label={`Elegir emoji ${emoji}`}
                         >
                           {emoji}
                         </button>
@@ -169,10 +186,10 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
 
           {/* Nombre */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor={`${uid}-name`} className="block text-sm font-medium text-gray-700 mb-2">
               Nombre de la Categoría <span className="text-red-500">*</span>
             </label>
-            <input
+            <input id={`${uid}-name`}
               type="text"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -186,10 +203,10 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
 
           {/* Orden */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor={`${uid}-order`} className="block text-sm font-medium text-gray-700 mb-2">
               Orden de Visualización
             </label>
-            <input
+            <input id={`${uid}-order`}
               type="number"
               min="0"
               max="100"
@@ -206,12 +223,12 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
             <p className="text-sm text-gray-600 mb-3">
               Define si las recompensas de esta categoría solo están disponibles en ciertos horarios
             </p>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor={`${uid}-start`} className="block text-sm font-medium text-gray-700 mb-2">
                   Hora de Inicio
                 </label>
-                <input
+                <input id={`${uid}-start`}
                   type="time"
                   value={formData.startHour || ''}
                   onChange={(e) => setFormData({ ...formData, startHour: e.target.value || null })}
@@ -219,10 +236,10 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor={`${uid}-end`} className="block text-sm font-medium text-gray-700 mb-2">
                   Hora de Fin
                 </label>
-                <input
+                <input id={`${uid}-end`}
                   type="time"
                   value={formData.endHour || ''}
                   onChange={(e) => setFormData({ ...formData, endHour: e.target.value || null })}
@@ -257,18 +274,18 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
           <button
             onClick={onClose}
             disabled={saving}
-            className="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors disabled:opacity-50"
+            className="min-h-11 px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors disabled:opacity-50"
           >
             Cancelar
           </button>
           <button
             onClick={handleSave}
             disabled={saving}
-            className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+            className="min-h-11 px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 flex items-center gap-2"
           >
             {saving ? (
               <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                <div role="status" aria-label="Guardando" className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
                 Guardando...
               </>
             ) : (

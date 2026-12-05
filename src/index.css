@@ -4,9 +4,16 @@
 
 @layer base {
   body {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    /* Prevenir scroll en el body cuando usamos h-screen */
-    overflow: hidden;
+    font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    /* El documento scrollea normalmente (las vistas con min-h-screen alcanzan su
+       contenido); solo se evita el rebote/pull-to-refresh en tablets kiosk. */
+    overscroll-behavior-y: none;
+  }
+
+  /* Anillo de foco global visible solo con teclado / lector */
+  :focus-visible {
+    outline: 3px solid #7c3aed;
+    outline-offset: 2px;
   }
   
   /* Asegurar que el root también use toda la altura */
@@ -24,6 +31,12 @@
     animation: wiggle 1s ease-in-out infinite;
   }
   
+  /* Safe-area (notch / barra de gestos) para barras fijas */
+  .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .pl-safe { padding-left: env(safe-area-inset-left, 0px); }
+  .pr-safe { padding-right: env(safe-area-inset-right, 0px); }
+
   /* Altura fija para viewport en todos los dispositivos */
   .fixed-viewport {
     height: 100vh;
@@ -34,8 +47,9 @@
   .smooth-scroll {
     scroll-behavior: smooth;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
   }
-  
+
   /* Ocultar scrollbar pero mantener funcionalidad */
   .scrollbar-hide {
     -ms-overflow-style: none;  /* IE and Edge */
@@ -90,5 +104,15 @@
   /* Pantallas muy bajas - compactar header */
   .compact-header {
     padding: 0.5rem;
+  }
+}
+
+/* Movimiento reducido: neutraliza animaciones/transiciones decorativas */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

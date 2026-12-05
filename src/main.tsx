@@ -1,10 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { MotionConfig } from 'framer-motion'
 import './index.css'
 import App from './App.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Logger } from './utils/logger'
-import './utils/strictMode' // Import para logging de StrictMode
 
 // Global error handler for unhandled promise rejections
 window.addEventListener('unhandledrejection', (event) => {
@@ -22,7 +22,9 @@ const AppWrapper = import.meta.env.DEV
 createRoot(document.getElementById('root')!).render(
   <AppWrapper>
     <ErrorBoundary>
-      <App />
+      <MotionConfig reducedMotion="user">
+        <App />
+      </MotionConfig>
     </ErrorBoundary>
   </AppWrapper>,
 )

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { useModalA11y } from '../hooks/useModalA11y';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PunishmentRepository } from '../core/services/api.service';
 import type { Punishment } from '../models/interfaces';
@@ -11,6 +12,11 @@ export function PunishmentModal({ onClose }: PunishmentModalProps) {
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState<Punishment | null>(null);
   const [appliedMessage, setAppliedMessage] = useState('');
+  const uid = useId();
+  const dialogRef = useModalA11y<HTMLDivElement>({
+    isOpen: true,
+    onClose: () => (confirming ? setConfirming(null) : onClose()),
+  });
 
   const { data: punishments = [], isLoading } = useQuery({
     queryKey: ['punishments'],
@@ -30,19 +36,32 @@ export function PunishmentModal({ onClose }: PunishmentModalProps) {
   });
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-end sm:items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-3xl w-full max-w-sm max-h-[80vh] flex flex-col shadow-2xl">
+    <div className="fixed inset-0 bg-slate-900/50 flex items-end sm:items-center justify-center z-50 p-4">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${uid}-title`}
+        tabIndex={-1}
+        className="bg-white rounded-3xl w-full max-w-sm max-h-[90dvh] flex flex-col shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-gray-100">
           <div>
-            <h2 className="text-xl font-bold text-gray-800">⚡ Castigos</h2>
+            <h2 id={`${uid}-title`} className="text-xl font-bold text-gray-800">⚡ Castigos</h2>
             <p className="text-sm text-gray-500">Selecciona el comportamiento</p>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
+          <button
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="min-h-11 min-w-11 flex items-center justify-center text-gray-500 hover:text-gray-700 text-2xl leading-none"
+          >
+            <span aria-hidden="true">×</span>
+          </button>
         </div>
 
         {appliedMessage && (
-          <div className="mx-5 mt-4 bg-green-50 text-green-700 rounded-xl py-2 px-4 text-center text-sm font-medium">
+          <div role="status" className="mx-5 mt-4 bg-green-50 text-green-700 rounded-xl py-2 px-4 text-center text-sm font-medium">
             {appliedMessage}
           </div>
         )}
@@ -50,9 +69,9 @@ export function PunishmentModal({ onClose }: PunishmentModalProps) {
         {/* Punishment list */}
         <div className="overflow-y-auto flex-1 p-4 space-y-3">
           {isLoading ? (
-            <div className="text-center py-8 text-gray-400">Cargando...</div>
+            <div role="status" className="text-center py-8 text-gray-500">Cargando...</div>
           ) : punishments.length === 0 ? (
-            <div className="text-center py-8 text-gray-400">No hay castigos configurados</div>
+            <div className="text-center py-8 text-gray-500">No hay castigos configurados</div>
           ) : (
             punishments.filter(p => p.active !== false).map(punishment => (
               <div key={punishment.id} className="flex items-center gap-3 bg-red-50 rounded-2xl p-4 border border-red-100">
@@ -67,7 +86,7 @@ export function PunishmentModal({ onClose }: PunishmentModalProps) {
                   <div className="text-red-600 font-bold text-sm">-{punishment.cost} 🪙</div>
                   <button
                     onClick={() => setConfirming(punishment)}
-                    className="mt-1 bg-red-500 hover:bg-red-600 text-white text-xs font-bold px-3 py-1.5 rounded-xl transition-all active:scale-95"
+                    className="mt-1 bg-red-500 hover:bg-red-600 text-white text-xs font-bold px-4 min-h-11 rounded-xl transition-all active:scale-95"
                   >
                     Aplicar
                   </button>
@@ -80,8 +99,8 @@ export function PunishmentModal({ onClose }: PunishmentModalProps) {
 
       {/* Confirmation overlay */}
       {confirming && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[60] p-6">
-          <div className="bg-white rounded-3xl p-6 w-full max-w-xs text-center shadow-2xl">
+        <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-[60] p-6">
+          <div role="alertdialog" aria-modal="true" aria-label={`Confirmar castigo ${confirming.name}`} className="bg-white rounded-3xl p-6 w-full max-w-xs text-center shadow-2xl">
             <div className="text-5xl mb-3">{confirming.emoji}</div>
             <h3 className="text-lg font-bold text-gray-800 mb-1">{confirming.name}</h3>
             <p className="text-gray-500 text-sm mb-4">

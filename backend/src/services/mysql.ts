@@ -7,7 +7,6 @@
 import mysql from 'mysql2/promise';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { cache, getCacheKey, invalidateTableCache } from '../utils/cache.js';
-import { debounceAsync } from '../utils/debounce.js';
 import { logger } from '../utils/logger.js';
 
 /** Parámetro posicional válido para un prepared statement de mysql2. */
@@ -17,9 +16,17 @@ export type SqlParam = string | number | boolean | null;
 // `any` deliberado: FieldSet es la base de tipos de todas las tablas; con `unknown` cada acceso a campos exigiría narrowing.
 export type FieldSet = Record<string, unknown>;
 
+/** Fragmento WHERE estático con placeholders `?` y sus valores. */
+export interface WhereClause {
+  sql: string;
+  params?: SqlParam[];
+}
+
 // =====================================================
 // CONFIGURACIÓN DE CONEXIÓN Y MULTI-TENANT
 // =====================================================
+
+const POOL_LIMIT = Math.max(1, parseInt(process.env.MYSQL_POOL_LIMIT || '10', 10) || 10);
 
 export const pool = mysql.createPool({
   host: process.env.MYSQL_HOST || 'localhost',
@@ -28,10 +35,10 @@ export const pool = mysql.createPool({
   password: process.env.MYSQL_PASSWORD || '',
   database: process.env.MYSQL_DATABASE || 'chichirutinas_db',
   waitForConnections: true,
-  // App pequeña: la BD remota (cPanel) limita conexiones nuevas por IP, así que
-  // se mantiene un pool mínimo y se reutilizan las conexiones el mayor tiempo posible.
-  connectionLimit: 2,
-  maxIdle: 2,
+  // Configurable con MYSQL_POOL_LIMIT (default 10). Ningún helper de este archivo
+  // adquiere una segunda conexión mientras retiene una.
+  connectionLimit: POOL_LIMIT,
+  maxIdle: POOL_LIMIT,
   idleTimeout: 300000,
   connectTimeout: 20000,
   queueLimit: 0,
@@ -216,53 +223,30 @@ export interface ActivityLog extends FieldSet {
 // =====================================================
 
 /**
- * Converts database filter a WHERE clause SQL
- * CON SOPORTE MULTI-TENANT: Inyecta child_id automáticamente
- * 
- * Ejemplos:
- *   {field}="value" → field = "value"
- *   {field}=123 → field = 123
- *   AND({a}="x",{b}="y") → a="x" AND b="y"
+ * Construye el WHERE parametrizado. `child_id = ?` SIEMPRE se agrega para tablas
+ * multi-tenant a partir de la opción `childId` (nunca se detecta en texto).
+ * `where.sql` debe ser un fragmento estático (sin valores de usuario);
+ * los valores van en `where.params`.
  */
-function convertFormulaToWhere(
-  formula: string,
-  tableName?: string,
-  childId?: number
-): string {
-  const isMultiTenant = !!tableName && isMultiTenantTable(tableName);
-
-  if (!formula) {
-    // Si no hay formula pero la tabla es multi-tenant, agregar child_id
-    if (isMultiTenant) {
-      if (childId === undefined) {
-        throw new Error(`childId is required for multi-tenant table "${tableName}"`);
-      }
-      return `child_id = ${childId}`;
+function buildWhere(
+  tableName: string,
+  childId: number | undefined,
+  where?: WhereClause
+): { sql: string; params: SqlParam[] } {
+  const parts: string[] = [];
+  const params: SqlParam[] = [];
+  if (isMultiTenantTable(tableName)) {
+    if (childId === undefined) {
+      throw new Error(`childId is required for multi-tenant table "${tableName}"`);
     }
-    return '';
+    parts.push('child_id = ?');
+    params.push(childId);
   }
-
-  let whereClause = formula
-    .replace(/{([^}]+)}/g, '$1') // Quitar llaves
-    .replace(/AND\(([^)]+)\)/gi, (_, inner) => {
-      return inner.split(',').map((s: string) => s.trim()).join(' AND ');
-    })
-    .replace(/OR\(([^)]+)\)/gi, (_, inner) => {
-      return inner.split(',').map((s: string) => s.trim()).join(' OR ');
-    });
-
-  // Inyectar child_id si la tabla es multi-tenant
-  if (isMultiTenant) {
-    // Si ya tiene child_id en la formula, no agregar
-    if (!/child_id\s*[=<>]/i.test(whereClause)) {
-      if (childId === undefined) {
-        throw new Error(`childId is required for multi-tenant table "${tableName}"`);
-      }
-      whereClause = `child_id = ${childId} AND (${whereClause})`;
-    }
+  if (where?.sql) {
+    parts.push(`(${where.sql})`);
+    params.push(...(where.params ?? []));
   }
-
-  return whereClause;
+  return { sql: parts.length ? ` WHERE ${parts.join(' AND ')}` : '', params };
 }
 
 /**
@@ -295,16 +279,6 @@ function escapeTableName(tableName: string): string {
   return tableName;
 }
 
-/**
- * Escapes a string value for safe insertion into SQL queries.
- * Only simple quoting is required since we never interpolate untrusted
- * values directly into table/column names; the strings themselves
- * go inside single quotes.
- */
-export function escapeSqlString(value: string): string {
-  return "'" + value.replace(/'/g, "''") + "'";
-}
-
 // =====================================================
 // FUNCIONES PÚBLICAS - COMPATIBLE WITH DATABASE INTERFACE
 // =====================================================
@@ -322,7 +296,7 @@ export function escapeSqlString(value: string): string {
 export async function getAllRecords<T extends FieldSet>(
   tableName: string,
   options?: {
-    filterByFormula?: string;
+    where?: WhereClause;
     sort?: Array<{ field: string; direction: 'asc' | 'desc' }>;
     maxRecords?: number;
     view?: string;
@@ -348,16 +322,9 @@ export async function getAllRecords<T extends FieldSet>(
     let query = `SELECT * FROM ${safeTableName}`;
     const params: SqlParam[] = [];
 
-    // Convertir filterByFormula a WHERE (con child_id inyectado)
-    const whereClause = convertFormulaToWhere(
-      options?.filterByFormula || '',
-      tableName,
-      childId
-    );
-    
-    if (whereClause) {
-      query += ` WHERE ${whereClause}`;
-    }
+    const where = buildWhere(tableName, childId, options?.where);
+    query += where.sql;
+    params.push(...where.params);
 
     // Sort
     if (options?.sort && options.sort.length > 0) {
@@ -389,15 +356,8 @@ export async function getAllRecords<T extends FieldSet>(
 }
 
 /**
- * Find records by field value
- * WITH CACHE from getAllRecords
- *
- * SECURITY: `value` is untrusted in most call sites (often a raw req.params.id).
- * It is always emitted as a single-quoted, escaped SQL string literal via
- * escapeSqlString — never interpolated raw — even for numeric values, since
- * `col = '123'` is valid SQL and safe regardless of the column's real type.
- * `fieldName` is restricted to identifier characters as defense-in-depth
- * (every current call site passes a hardcoded literal, never user input).
+ * Find records by field value (parametrizado; `child_id = ?` siempre se añade
+ * en tablas multi-tenant). `fieldName` se restringe a caracteres de identificador.
  */
 export async function findRecordsByField<T extends FieldSet>(
   tableName: string,
@@ -409,10 +369,11 @@ export async function findRecordsByField<T extends FieldSet>(
   if (!/^[a-zA-Z0-9_]+$/.test(fieldName)) {
     throw new Error(`Invalid field name: ${fieldName}`);
   }
-  const valueStr = escapeSqlString(String(value));
-  const formula = `{${fieldName}}=${valueStr}`;
-
-  return await getAllRecords<T>(tableName, { filterByFormula: formula, useCache, childId });
+  return await getAllRecords<T>(tableName, {
+    where: { sql: `${fieldName} = ?`, params: [String(value)] },
+    useCache,
+    childId,
+  });
 }
 
 /**
@@ -528,12 +489,6 @@ export async function updateRecord<T extends FieldSet>(
 }
 
 /**
- * Update a single record with debouncing (1s)
- * Avoids multiple rapid updates to the same record
- */
-export const updateRecordDebounced = debounceAsync(updateRecord, 1000);
-
-/**
  * Delete a single record
  * WITH CACHE INVALIDATION and MULTI-TENANT security check
  */
@@ -639,46 +594,6 @@ export async function createRecords<T extends FieldSet>(
   } catch (error) {
     await connection.rollback();
     throw error;
-  } finally {
-    connection.release();
-  }
-}
-
-/**
- * Atomically increment/decrement numeric fields using SQL arithmetic.
- * Avoids read-modify-write race conditions.
- * @param tableName - Table to update
- * @param recordId  - Row ID, or null to update all rows (safe for single-row tables)
- * @param deltas    - Map of columnName → numeric delta (can be negative)
- */
-export async function atomicIncrementFields(
-  tableName: string,
-  recordId: string | null,
-  deltas: Record<string, number>
-): Promise<void> {
-  if (Object.keys(deltas).length === 0) return;
-
-  const connection = await pool.getConnection();
-  try {
-    const safeTableName = escapeTableName(tableName);
-    const setClauses = Object.keys(deltas)
-      .map(field => `${field} = ${field} + ?`)
-      .join(', ');
-
-    let sql: string;
-    let values: SqlParam[];
-
-    if (recordId !== null) {
-      sql = `UPDATE ${safeTableName} SET ${setClauses} WHERE id = ?`;
-      values = [...Object.values(deltas), recordId];
-    } else {
-      // No WHERE: safe only for guaranteed single-row tables (e.g. user_stats)
-      sql = `UPDATE ${safeTableName} SET ${setClauses} LIMIT 1`;
-      values = Object.values(deltas);
-    }
-
-    await connection.execute(sql, values);
-    invalidateTableCache(tableName);
   } finally {
     connection.release();
   }

@@ -67,7 +67,7 @@ export function RewardInfoModal({
               initial={{ scale: 0.8, opacity: 0, y: 20 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.8, opacity: 0, y: 20 }}
-              className="bg-white rounded-3xl max-w-sm w-full shadow-2xl overflow-hidden max-h-[90vh] flex flex-col relative"
+              className="bg-white rounded-3xl max-w-sm w-full shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col relative"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Loading overlay — shown while the redeem request is in flight */}

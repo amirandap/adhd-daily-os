@@ -40,12 +40,9 @@ print_warning() {
 if [ "$1" = "help" ] || [ -z "$1" ]; then
     print_header "COMANDOS DISPONIBLES"
     echo "  npm run mysql:test         - Verificar conexión MySQL"
-    echo "  npm run mysql:migrate      - Migrar datos de Airtable a MySQL"
     echo "  npm run mysql:backup       - Crear backup de MySQL"
     echo "  npm run mysql:restore      - Restaurar backup de MySQL"
     echo "  npm run mysql:stats        - Ver estadísticas de datos"
-    echo "  npm run mysql:switch-on    - Activar MySQL (USE_MYSQL=true)"
-    echo "  npm run mysql:switch-off   - Desactivar MySQL (USE_MYSQL=false)"
     echo ""
     exit 0
 fi
@@ -54,14 +51,6 @@ fi
 if [ "$1" = "test" ]; then
     print_header "VERIFICACIÓN DE CONEXIÓN MYSQL"
     tsx backend/scripts/test-mysql-connection.ts
-    exit $?
-fi
-
-# Comando: migrate
-if [ "$1" = "migrate" ]; then
-    print_header "MIGRACIÓN DE DATOS: AIRTABLE → MYSQL"
-    print_warning "Este proceso puede tomar varios minutos..."
-    tsx backend/scripts/migrate-airtable-to-mysql.ts
     exit $?
 fi
 
@@ -208,47 +197,6 @@ FROM user_stats;
 EOF
     
     exit $?
-fi
-
-# Comando: switch-on
-if [ "$1" = "switch-on" ]; then
-    print_header "ACTIVAR MYSQL"
-    
-    # Actualizar .env
-    if grep -q "USE_MYSQL=false" backend/.env; then
-        sed -i.bak 's/USE_MYSQL=false/USE_MYSQL=true/' backend/.env
-        print_success "USE_MYSQL=true configurado en .env"
-        print_warning "Reinicia el servidor: npm run dev"
-    else
-        print_warning "USE_MYSQL ya está en true"
-    fi
-    
-    exit 0
-fi
-
-# Comando: switch-off
-if [ "$1" = "switch-off" ]; then
-    print_header "DESACTIVAR MYSQL (VOLVER A AIRTABLE)"
-    
-    print_warning "Esto volverá a usar Airtable como base de datos"
-    echo -n "¿Continuar? (y/N): "
-    read CONFIRM
-    
-    if [ "$CONFIRM" != "y" ] && [ "$CONFIRM" != "Y" ]; then
-        echo "Cancelado."
-        exit 0
-    fi
-    
-    # Actualizar .env
-    if grep -q "USE_MYSQL=true" backend/.env; then
-        sed -i.bak 's/USE_MYSQL=true/USE_MYSQL=false/' backend/.env
-        print_success "USE_MYSQL=false configurado en .env"
-        print_warning "Reinicia el servidor: npm run dev"
-    else
-        print_warning "USE_MYSQL ya está en false"
-    fi
-    
-    exit 0
 fi
 
 # Comando no reconocido

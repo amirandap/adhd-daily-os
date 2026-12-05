@@ -9,6 +9,7 @@ import { useTaskOverride } from '../hooks/useTaskOverride';
 import { useTaskConsistency } from '../hooks/queries/useConsistency';
 import { PasswordModal } from './PasswordModal';
 import { IconDisplay } from './IconDisplay';
+import { CoinToken } from './CoinToken';
 import type { FC } from 'react';
 import type { Task } from '../models';
 import { Logger } from '../utils/logger';
@@ -57,18 +58,18 @@ const getCelebrationPhrase = (skill: string): string => {
   
   const phrases = {
     'higiene': [
-      "¡Excelente, Chichi! ✨",
-      "¡Papá vio tu esfuerzo! 🎯",
+      "¡Excelente! ✨",
+      "¡Se nota tu esfuerzo! 🎯",
       "¡Qué tranquilo lo hiciste! 🌟"
     ],
     'orden': [
       "¡Genial ordenando! ⭐",
-      "¡Perfecto, Chichi! 🏠",
+      "¡Perfecto! 🏠",
       "¡Qué bien organizas! 📦"
     ],
     'responsabilidad': [
       "¡Súper responsable! 👏",
-      "¡Papá está orgulloso! 💝",
+      "¡Qué orgullo! 💝",
       "¡Eres increíble! 🚀"
     ],
     'creatividad': [
@@ -139,15 +140,13 @@ const getVariantStyles = (variant: CardVariant) => {
   const styles = {
     routine: {
       iconDisplaySize: 52,
-      titleSize: 'clamp(0.8rem, 1.5vw, 0.95rem)',
+      titleSize: 'clamp(0.875rem, 1.5vw, 0.95rem)',
       buttonSize: 'clamp(2.5rem, 6vw, 3rem)',
-      coinTextSize: '40',
     },
     incentive: {
       iconDisplaySize: 36,
-      titleSize: '0.85rem',
+      titleSize: '0.875rem',
       buttonSize: 'clamp(2.5rem, 5.5vw, 2.8rem)',
-      coinTextSize: '38',
     }
   };
   return styles[variant];
@@ -227,8 +226,8 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
     priceTrend !== 'stable';
   const trendTooltip =
     priceTrend === 'up'
-      ? '¡Esta tarea vale más porque la has saltado!'
-      : '¡Esta tarea vale menos porque la haces siempre!';
+      ? 'Esta tarea vale más hoy'
+      : 'Esta tarea vale un poco menos hoy';
   
   // Versión simplificada sin ventanas de tiempo
   // En esta versión simplificada, todas las tareas están dentro de ventana de tiempo
@@ -250,21 +249,21 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
       return `bg-slate-50 border-slate-300 border-2 opacity-75`; // Fuera de ventana: gris suave
     }
     if (isOverdue) {
-      return `bg-red-50 border-red-400 border-2 animate-pulse`; // Vencido: rojo pulsante
+      return `bg-red-50 border-red-400 border-2`; // Vencido: rojo estático (sin pulso: calma sensorial)
     }
     if (!isAvailable || (!isInTimeWindow && !override.isOverridden)) {
       return `bg-gray-50 border-gray-300 opacity-75`; // No disponible: gris
     }
     if (isRouletteActive) {
-      // Bonus de la ruleta: borde dorado pulsante para destacar la misión del día
-      return `bg-gradient-to-br from-yellow-50 to-orange-50 border-yellow-400 border-4 animate-pulse hover:shadow-xl transition-all duration-200`;
+      // Bonus de la ruleta: borde dorado estático para destacar la misión del día
+      return `bg-gradient-to-br from-yellow-50 to-orange-50 border-yellow-400 border-4 hover:shadow-xl transition-all duration-200`;
     }
-    // Fondo tintado según tendencia de precio dinámico
+    // Fondo tintado según tendencia de precio dinámico (más valor = cálido/positivo, menos = suave)
     if (priceTrend === 'up') {
-      return `bg-gradient-to-br from-orange-50 to-red-50 border-orange-400 border-2 hover:shadow-lg transition-all duration-200`;
+      return `bg-gradient-to-br from-emerald-50 to-amber-50 border-emerald-400 border-2 hover:shadow-lg transition-all duration-200`;
     }
     if (priceTrend === 'down') {
-      return `bg-gradient-to-br from-blue-50 to-cyan-50 border-blue-300 border-2 hover:shadow-lg transition-all duration-200`;
+      return `bg-gradient-to-br from-slate-50 to-blue-50 border-slate-300 border-2 hover:shadow-lg transition-all duration-200`;
     }
     return `bg-white ${categoryColor} border-2 hover:shadow-lg transition-all duration-200`; // Disponible: color de categoría
   };
@@ -297,6 +296,16 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
     // Para otros casos, no hacer nada (el long press manejará el override)
   };
   
+  const canInteract = task.completed || (isAvailable && (isInTimeWindow || override.isOverridden));
+  const stateLabel = task.completed
+    ? 'hecha, toca para deshacer'
+    : isOverdue && !override.isOverridden
+      ? 'atrasada'
+      : canInteract
+        ? `vale ${task.coins} monedas`
+        : 'todavía no disponible';
+  const cardLabel = `${positiveName}, ${stateLabel}`;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -309,28 +318,30 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
       `}
       onClick={handleCardClick}
       role="button"
-      tabIndex={0}
+      aria-label={cardLabel}
+      aria-pressed={task.completed}
+      aria-disabled={!canInteract}
+      tabIndex={canInteract ? 0 : -1}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           if (e.key === ' ') e.preventDefault();
           handleCardClick();
         }
       }}
-      whileHover={(!task.completed && (isInTimeWindow || override.isOverridden) && isAvailable) || task.completed ? { scale: 1.02 } : {}}
       whileTap={(!task.completed && (isInTimeWindow || override.isOverridden) && isAvailable) || task.completed ? { scale: 0.98 } : {}}
     >
       {/* Badge de tendencia de precio dinámico */}
       {showTrendBadge && (
         <div
-          className={`absolute top-1 left-1 z-10 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full shadow text-[10px] font-bold pointer-events-auto ${
+          className={`absolute top-1 left-1 z-10 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full shadow text-xs font-bold pointer-events-auto ${
             priceTrend === 'up'
-              ? 'bg-red-500 text-white'
-              : 'bg-green-500 text-white'
+              ? 'bg-emerald-700 text-white'
+              : 'bg-slate-600 text-white'
           }`}
           title={trendTooltip}
-          aria-label={trendTooltip}
         >
-          <span>{priceTrend === 'up' ? '🔺' : '🔻'}</span>
+          <span aria-hidden="true">{priceTrend === 'up' ? '⬆️' : '⬇️'}</span>
+          <span className="sr-only">{trendTooltip}</span>
         </div>
       )}
 
@@ -341,7 +352,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
             initial={{ opacity: 0, scale: 0.8, y: -20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.8, y: -20 }}
-            className="absolute top-1 left-1/2 transform -translate-x-1/2 z-20 bg-purple-500 text-white px-3 py-1.5 rounded-xl shadow-lg"
+            className="absolute top-1 left-1/2 transform -translate-x-1/2 z-20 bg-purple-700 text-white px-3 py-1.5 rounded-xl shadow-lg"
           >
             <div className="text-sm font-bold text-center">
               {celebrationPhrase}
@@ -352,7 +363,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
 
       {consistencyExtra > 0 && !isRouletteActive && (
         <div
-          className="absolute bottom-1 left-1 z-20 rounded-full border border-amber-700 bg-gradient-to-r from-amber-400 to-yellow-300 px-1.5 py-0.5 text-[11px] font-black text-amber-950 shadow-md pointer-events-none"
+          className="absolute bottom-1 left-1 z-20 rounded-full border border-amber-700 bg-gradient-to-r from-amber-400 to-yellow-300 px-1.5 py-0.5 text-xs font-black text-amber-950 shadow-md pointer-events-none"
           aria-label={`Si completas esta tarea, puedes obtener ${consistencyExtra} monedas extra por constancia`}
           title={`Constancia: +${consistencyExtra} monedas adicionales`}
         >
@@ -365,11 +376,11 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
         <motion.div
           initial={{ scale: 0, rotate: -20 }}
           animate={{ scale: [1, 1.15, 1], rotate: 0 }}
-          transition={{ scale: { repeat: Infinity, duration: 1.6 }, rotate: { duration: 0.4 } }}
-          className="absolute bottom-1 left-1 z-20 bg-gradient-to-r from-yellow-400 to-orange-500 text-white px-1.5 py-0.5 rounded-full shadow-lg pointer-events-none"
+          transition={{ scale: { repeat: 2, duration: 1.6 }, rotate: { duration: 0.4 } }}
+          className="absolute bottom-1 left-1 z-20 bg-gradient-to-r from-yellow-300 to-amber-400 text-amber-950 px-1.5 py-0.5 rounded-full shadow-lg pointer-events-none"
           aria-label={`Bonus ${rouletteMultiplier}x de la ruleta`}
         >
-          <span className="text-[10px] font-extrabold whitespace-nowrap">
+          <span className="text-xs font-extrabold whitespace-nowrap">
             🎡 {rouletteMultiplier}×
           </span>
         </motion.div>
@@ -378,10 +389,10 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
       {/* Badge ruleta conseguida 🏆 — bonus ya reclamado */}
       {isRouletteWon && (
         <div
-          className="absolute bottom-1 left-1 z-20 bg-yellow-500 text-white px-1.5 py-0.5 rounded-full shadow-md pointer-events-none"
+          className="absolute bottom-1 left-1 z-20 bg-yellow-300 text-amber-950 px-1.5 py-0.5 rounded-full shadow-md pointer-events-none"
           aria-label="Bonus de la ruleta conseguido"
         >
-          <span className="text-[10px] font-extrabold whitespace-nowrap">🏆 ¡Bonus!</span>
+          <span className="text-xs font-extrabold whitespace-nowrap">🏆 ¡Bonus!</span>
         </div>
       )}
 
@@ -443,51 +454,10 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
             </div>
           ) : (
             <motion.div
-              whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.9 }}
               style={{ width: variantStyles.buttonSize, height: variantStyles.buttonSize }}
             >
-              <svg width="100%" height="100%" viewBox="0 0 100 100"
-                aria-label={`Ficha ${task.coins}`} role="img">
-                <defs>
-                  <radialGradient id={`sg-${task.id}`} cx="30%" cy="25%" r="80%">
-                    <stop offset="0%" stopColor="#f7f8fa"/>
-                    <stop offset="55%" stopColor="#d4d7dc"/>
-                    <stop offset="100%" stopColor="#9aa1a9"/>
-                  </radialGradient>
-                  <linearGradient id={`rg-${task.id}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="rgba(255,255,255,.85)"/>
-                    <stop offset="50%" stopColor="rgba(255,255,255,.25)"/>
-                    <stop offset="100%" stopColor="rgba(0,0,0,.35)"/>
-                  </linearGradient>
-                  <filter id={`ib-${task.id}`}>
-                    <feGaussianBlur in="SourceAlpha" stdDeviation="1.2" result="blur"/>
-                    <feOffset in="blur" dx="0.8" dy="0.8" result="off1"/>
-                    <feComposite in="off1" in2="SourceAlpha" operator="arithmetic" k2="-1" k3="1" result="is"/>
-                    <feMerge><feMergeNode in="is"/><feMergeNode in="SourceGraphic"/></feMerge>
-                  </filter>
-                  <filter id={`em-${task.id}`}>
-                    <feOffset dx="-0.8" dy="-0.8" in="SourceAlpha" result="h"/>
-                    <feGaussianBlur in="h" stdDeviation="0.6" result="hb"/>
-                    <feComponentTransfer in="hb" result="hi"><feFuncA type="table" tableValues="0 0.9"/></feComponentTransfer>
-                    <feOffset dx="0.9" dy="0.9" in="SourceAlpha" result="l"/>
-                    <feGaussianBlur in="l" stdDeviation="0.9" result="lb"/>
-                    <feComponentTransfer in="lb" result="lo"><feFuncA type="table" tableValues="0 0.6"/></feComponentTransfer>
-                    <feMerge><feMergeNode in="lo"/><feMergeNode in="hi"/><feMergeNode in="SourceGraphic"/></feMerge>
-                  </filter>
-                </defs>
-                <g filter={`url(#ib-${task.id})`}>
-                  <circle cx="50" cy="50" r="46" fill={`url(#sg-${task.id})`}/>
-                  <circle cx="50" cy="50" r="46" fill="none" stroke={`url(#rg-${task.id})`} strokeWidth="2.5"/>
-                  <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,.35)" strokeWidth="1.2"/>
-                </g>
-                <ellipse cx="33" cy="22" rx="16" ry="6" fill="white" opacity=".45"/>
-                <text x="50" y="66" textAnchor="middle" fontFamily="ui-sans-serif,system-ui"
-                  fontWeight="800" fontSize={variantStyles.coinTextSize} fill="#374151" opacity=".9">{task.coins}</text>
-                <text x="50" y="65" textAnchor="middle" fontFamily="ui-sans-serif,system-ui"
-                  fontWeight="900" fontSize={variantStyles.coinTextSize} fill="#ffffff"
-                  opacity=".4" filter={`url(#em-${task.id})`}>{task.coins}</text>
-              </svg>
+              <CoinToken value={task.coins} size={48} className="h-full w-full" />
             </motion.div>
           )}
         </div>
@@ -515,7 +485,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
         {/* Nombre de la tarea */}
         <h3
           className="font-bold text-gray-800 leading-tight text-center line-clamp-2 overflow-hidden w-full"
-          style={{ fontSize: 'clamp(0.65rem, 1.2vw, 0.875rem)' }}
+          style={{ fontSize: 'clamp(0.875rem, 1.2vw, 1rem)' }}
         >
           {positiveName}
         </h3>
@@ -543,51 +513,10 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
             </div>
           ) : (
             <motion.div
-              whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.9 }}
               style={{ width: '3rem', height: '3rem' }}
             >
-              <svg width="100%" height="100%" viewBox="0 0 100 100"
-                aria-label={`Ficha ${task.coins}`} role="img">
-                <defs>
-                  <radialGradient id={`sg-lg-${task.id}`} cx="30%" cy="25%" r="80%">
-                    <stop offset="0%" stopColor="#f7f8fa"/>
-                    <stop offset="55%" stopColor="#d4d7dc"/>
-                    <stop offset="100%" stopColor="#9aa1a9"/>
-                  </radialGradient>
-                  <linearGradient id={`rg-lg-${task.id}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="rgba(255,255,255,.85)"/>
-                    <stop offset="50%" stopColor="rgba(255,255,255,.25)"/>
-                    <stop offset="100%" stopColor="rgba(0,0,0,.35)"/>
-                  </linearGradient>
-                  <filter id={`ib-lg-${task.id}`}>
-                    <feGaussianBlur in="SourceAlpha" stdDeviation="1.2" result="blur"/>
-                    <feOffset in="blur" dx="0.8" dy="0.8" result="off1"/>
-                    <feComposite in="off1" in2="SourceAlpha" operator="arithmetic" k2="-1" k3="1" result="is"/>
-                    <feMerge><feMergeNode in="is"/><feMergeNode in="SourceGraphic"/></feMerge>
-                  </filter>
-                  <filter id={`em-lg-${task.id}`}>
-                    <feOffset dx="-0.8" dy="-0.8" in="SourceAlpha" result="h"/>
-                    <feGaussianBlur in="h" stdDeviation="0.6" result="hb"/>
-                    <feComponentTransfer in="hb" result="hi"><feFuncA type="table" tableValues="0 0.9"/></feComponentTransfer>
-                    <feOffset dx="0.9" dy="0.9" in="SourceAlpha" result="l"/>
-                    <feGaussianBlur in="l" stdDeviation="0.9" result="lb"/>
-                    <feComponentTransfer in="lb" result="lo"><feFuncA type="table" tableValues="0 0.6"/></feComponentTransfer>
-                    <feMerge><feMergeNode in="lo"/><feMergeNode in="hi"/><feMergeNode in="SourceGraphic"/></feMerge>
-                  </filter>
-                </defs>
-                <g filter={`url(#ib-lg-${task.id})`}>
-                  <circle cx="50" cy="50" r="46" fill={`url(#sg-lg-${task.id})`}/>
-                  <circle cx="50" cy="50" r="46" fill="none" stroke={`url(#rg-lg-${task.id})`} strokeWidth="2.5"/>
-                  <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,.35)" strokeWidth="1.2"/>
-                </g>
-                <ellipse cx="33" cy="22" rx="16" ry="6" fill="white" opacity=".45"/>
-                <text x="50" y="66" textAnchor="middle" fontFamily="ui-sans-serif,system-ui"
-                  fontWeight="800" fontSize={variantStyles.coinTextSize} fill="#374151" opacity=".9">{task.coins}</text>
-                <text x="50" y="65" textAnchor="middle" fontFamily="ui-sans-serif,system-ui"
-                  fontWeight="900" fontSize={variantStyles.coinTextSize} fill="#ffffff"
-                  opacity=".4" filter={`url(#em-lg-${task.id})`}>{task.coins}</text>
-              </svg>
+              <CoinToken value={task.coins} size={48} className="h-full w-full" />
             </motion.div>
           )}
         </div>

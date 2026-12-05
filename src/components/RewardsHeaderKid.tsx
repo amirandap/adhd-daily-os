@@ -30,7 +30,6 @@ export function RewardsHeaderKid({
       {onShopClick && (
         <motion.button
           onClick={onShopClick}
-          whileHover={{ scale: 1.15, y: -4, rotate: 5 }}
           whileTap={{ scale: 0.95 }}
           className={`
             relative flex flex-col items-center justify-center flex-shrink-0
@@ -38,24 +37,19 @@ export function RewardsHeaderKid({
             bg-gradient-to-br from-purple-500 to-pink-500
             border-2 border-white
             transition-all duration-300 cursor-pointer
-            shadow-lg
+            shadow-lg font-display
           `}
-          style={{ fontFamily: 'Comic Sans MS, cursive' }}
-          aria-label="Abrir tienda Chichi"
+          aria-label="Abrir tienda"
         >
-          <motion.div
-            className="absolute -top-1 -right-1 text-sm sm:text-lg"
-            animate={{ scale: [1, 1.4, 1], rotate: [0, 360] }}
-            transition={{ repeat: Infinity, duration: 2 }}
-          >
+          <div aria-hidden="true" className="absolute -top-1 -right-1 text-sm sm:text-lg">
             🎮
-          </motion.div>
+          </div>
 
           <div className="flex-1 flex items-center justify-center">
             <div className="text-xl sm:text-2xl">🏪</div>
           </div>
 
-          <div className="text-[10px] sm:text-xs font-black text-white tracking-wide">
+          <div className="text-xs font-black text-white tracking-wide">
             TIENDA
           </div>
         </motion.button>

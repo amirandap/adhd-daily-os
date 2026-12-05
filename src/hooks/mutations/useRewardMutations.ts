@@ -63,8 +63,12 @@ export function useRedeemReward() {
     onError: (err, _rewardId, context) => {
       Logger.error('❌ Error al redimir recompensa, revirtiendo:', err);
 
-      if (context?.previousStats) {
-        queryClient.setQueryData(queryKeys.userStats, context.previousStats);
+      // Rollback por delta (no por snapshot): no pisa otras mutaciones en vuelo.
+      if (context?.previousStats && context.rewardCost > 0) {
+        const cost = context.rewardCost;
+        queryClient.setQueryData<UserStats>(queryKeys.userStats, (old) =>
+          old ? { ...old, availableCoins: old.availableCoins + cost, totalCoins: old.totalCoins + cost } : old
+        );
       }
     },
 
@@ -142,21 +146,6 @@ export function useUndoRedemption() {
       queryClient.invalidateQueries({ queryKey: queryKeys.timeline });
     },
   });
-}
-
-/**
- * Hook para verificar si una recompensa se puede redimir
- */
-export function useCanRedeemReward(rewardId: string): boolean {
-  const queryClient = useQueryClient();
-  const stats = queryClient.getQueryData<UserStats>(queryKeys.userStats);
-  const rewards = queryClient.getQueryData<Reward[]>(queryKeys.rewards);
-  
-  const reward = rewards?.find(r => r.id === rewardId);
-  const rewardCost = reward?.cost || 0;
-  const availableCoins = stats?.availableCoins || 0;
-
-  return availableCoins >= rewardCost;
 }
 
 /**

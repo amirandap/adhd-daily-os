@@ -1,6 +1,38 @@
 import { environment } from '../core/config/environment';
-import { ApiError, AUTH_EXPIRED_EVENT } from '../core/services/api.service';
 import { Logger } from '../utils/logger';
+
+/**
+ * Evento global disparado cuando el backend responde 401 a una petición
+ * autenticada. `detail.token` es el token Bearer con el que se hizo la
+ * petición fallida: AuthContext lo ignora si ya no es el token vigente (un 401
+ * tardío de un token viejo no debe borrar un login nuevo).
+ */
+export const AUTH_EXPIRED_EVENT = 'chichi:auth-expired';
+
+/** Endpoints donde un 401 es "credenciales incorrectas", no "sesión vencida". */
+const NO_AUTH_EXPIRY_PATHS = ['/api/child-auth/login', '/api/monitoring/homeassistant/env-urls'];
+
+/**
+ * Un `error` snake_case del backend (`daily_limit_reached`) es un código para
+ * el cliente, NO un texto para Chichi. `ApiError` mantiene `message` legible,
+ * `code` para que la UI decida, `status` y `details` con los contadores.
+ */
+export class ApiError extends Error {
+  readonly code: string | null;
+  readonly status: number;
+  readonly details: Readonly<Record<string, unknown>>;
+
+  constructor(
+    message: string,
+    options: { code?: string | null; status: number; details?: Record<string, unknown> }
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = options.code ?? null;
+    this.status = options.status;
+    this.details = Object.freeze({ ...(options.details ?? {}) });
+  }
+}
 
 export const API_BASE_URL = environment.apiUrl;
 export const API_KEY = environment.apiKey;
@@ -46,8 +78,8 @@ export function buildApiHeaders(init: RequestInit = {}): Headers {
 }
 
 /**
- * Convierte una respuesta HTTP fallida en un `ApiError` (clase definida en
- * `core/services/api.service.ts`, no se duplica aquí).
+ * Convierte una respuesta HTTP fallida en un `ApiError`. Único parser de
+ * errores de la app (soporta JSON, texto plano y cuerpos vacíos).
  */
 export async function parseApiError(response: Response): Promise<ApiError> {
   const statusFallback = (() => {
@@ -120,10 +152,14 @@ export async function apiRequest(path: string, options: ApiFetchOptions = {}): P
   for (let attempt = 0; attempt < attempts; attempt++) {
     if (attempt > 0) await delay(retryDelayMs * attempt);
     try {
-      const response = await fetch(url, { ...init, headers: buildApiHeaders(init) });
+      const headers = buildApiHeaders(init);
+      const response = await fetch(url, { ...init, headers });
       if (response.ok) return response;
 
-      if (response.status === 401) window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+      if (response.status === 401 && !NO_AUTH_EXPIRY_PATHS.some(p => url.includes(p))) {
+        const sent = headers.get('Authorization')?.replace(/^Bearer /, '') ?? null;
+        window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT, { detail: { token: sent } }));
+      }
 
       const error = await parseApiError(response);
       if (attempt < attempts - 1 && RETRYABLE_STATUS.has(response.status)) {

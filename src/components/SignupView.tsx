@@ -109,8 +109,8 @@ export function SignupView() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-violet-500 via-purple-500 to-blue-500 flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl">
+    <div className="min-h-dvh bg-slate-100 flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-lg">
         {/* Header */}
         <div className="text-center mb-6">
           <div className="text-5xl mb-2">🌟</div>
@@ -126,14 +126,14 @@ export function SignupView() {
             <div
               key={s}
               className={`flex-1 h-1.5 rounded-full transition-all ${
-                (['account', 'family'] as const).indexOf(step) >= i ? 'bg-purple-500' : 'bg-gray-200'
+                (['account', 'family'] as const).indexOf(step) >= i ? 'bg-indigo-600' : 'bg-gray-200'
               }`}
             />
           ))}
         </div>
 
         {error && (
-          <div className="bg-red-50 text-red-600 rounded-xl py-2 px-4 mb-4 text-sm">
+          <div role="alert" className="bg-red-50 text-red-700 rounded-xl py-2 px-4 mb-4 text-sm">
             {error}
           </div>
         )}
@@ -141,38 +141,38 @@ export function SignupView() {
         {step === 'account' ? (
           <form onSubmit={handleAccountNext} className="space-y-4">
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">Nombre</label>
-              <input
+              <label htmlFor="su-name" className="text-sm font-medium text-gray-700 mb-1 block">Nombre</label>
+              <input id="su-name" autoComplete="name"
                 type="text"
                 value={form.name}
                 onChange={handleChange('name')}
                 placeholder="Tu nombre"
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">Email</label>
-              <input
+              <label htmlFor="su-email" className="text-sm font-medium text-gray-700 mb-1 block">Email</label>
+              <input id="su-email" autoComplete="email"
                 type="email"
                 value={form.email}
                 onChange={handleChange('email')}
                 placeholder="tu@email.com"
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">Contraseña</label>
-              <input
+              <label htmlFor="su-password" className="text-sm font-medium text-gray-700 mb-1 block">Contraseña</label>
+              <input id="su-password" autoComplete="new-password"
                 type="password"
                 value={form.password}
                 onChange={handleChange('password')}
                 placeholder="Mínimo 8 caracteres"
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
               />
             </div>
             <button
               type="submit"
-              className="w-full bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 rounded-2xl transition-all active:scale-95"
+              className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-2xl transition-all active:scale-95"
             >
               Continuar →
             </button>
@@ -180,54 +180,54 @@ export function SignupView() {
         ) : (
           <form onSubmit={handleFinalSubmit} className="space-y-4">
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">Nombre de la familia</label>
-              <input
+              <label htmlFor="su-family" className="text-sm font-medium text-gray-700 mb-1 block">Nombre de la familia</label>
+              <input id="su-family"
                 type="text"
                 value={form.familyName}
                 onChange={handleFamilyNameChange}
                 placeholder="Familia García"
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">URL de tu familia</label>
-              <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-purple-400">
-                <span className="px-3 py-3 text-sm text-gray-400 bg-gray-50 border-r border-gray-200">app.example.com/</span>
-                <input
+              <label htmlFor="su-slug" className="text-sm font-medium text-gray-700 mb-1 block">URL de tu familia</label>
+              <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-indigo-400">
+                <span className="px-2 py-3 text-xs sm:text-sm text-gray-600 bg-gray-50 shrink-0 border-r border-gray-200">app.example.com/</span>
+                <input id="su-slug"
                   type="text"
                   value={form.slug}
                   onChange={handleChange('slug')}
                   onBlur={handleSlugBlur}
                   placeholder="mi-familia"
                   pattern="[a-z0-9-]+"
-                  className="flex-1 px-3 py-3 text-sm focus:outline-none"
+                  className="flex-1 min-w-0 px-3 py-3 text-sm focus:outline-none"
                 />
-                {checkingSlug && <span className="px-3 text-gray-400 text-xs">...</span>}
-                {!checkingSlug && slugAvailable === true && <span className="px-3 text-green-500 text-sm">✓</span>}
-                {!checkingSlug && slugAvailable === false && <span className="px-3 text-red-500 text-sm">✗</span>}
+                {checkingSlug && <span className="px-3 text-gray-600 text-xs">...</span>}
+                {!checkingSlug && slugAvailable === true && <span className="px-3 text-green-700 text-sm" aria-label="Disponible">✓</span>}
+                {!checkingSlug && slugAvailable === false && <span className="px-3 text-red-600 text-sm" aria-label="No disponible">✗</span>}
               </div>
               {slugAvailable === false && (
-                <p className="text-xs text-red-500 mt-1">Ese slug ya está en uso, elige otro</p>
+                <p className="text-xs text-red-600 mt-1" role="alert">Ese slug ya está en uso, elige otro</p>
               )}
               {slugAvailable === true && (
                 <p className="text-xs text-green-600 mt-1">¡Disponible!</p>
               )}
-              <p className="text-xs text-gray-400 mt-1">Solo letras minúsculas, números y guiones</p>
+              <p className="text-xs text-gray-600 mt-1">Solo letras minúsculas, números y guiones</p>
             </div>
             <div className="flex gap-3">
               <button
                 type="button"
                 onClick={() => setStep('account')}
-                className="flex-1 border-2 border-gray-200 text-gray-600 font-semibold py-3 rounded-2xl hover:bg-gray-50 transition-all"
+                className="flex-1 min-h-11 border-2 border-gray-200 text-gray-600 font-semibold py-3 rounded-2xl hover:bg-gray-50 transition-all"
               >
                 ← Atrás
               </button>
               <button
                 type="submit"
                 disabled={isLoading || slugAvailable === false}
-                className="flex-1 bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 rounded-2xl transition-all active:scale-95 disabled:opacity-50"
+                className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-2xl transition-all active:scale-95 disabled:opacity-50"
               >
-                {isLoading ? '⏳' : '🎉 Crear'}
+                {isLoading ? 'Creando...' : '🎉 Crear'}
               </button>
             </div>
           </form>
@@ -235,7 +235,7 @@ export function SignupView() {
 
         <p className="text-center text-sm text-gray-500 mt-6">
           ¿Ya tienes cuenta?{' '}
-          <Link to="/login" className="text-purple-600 font-semibold hover:underline">
+          <Link to="/login" className="text-indigo-700 font-semibold hover:underline">
             Inicia sesión
           </Link>
         </p>

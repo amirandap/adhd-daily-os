@@ -163,26 +163,19 @@ export const DraggableTaskGrid: FC<DraggableTaskGridProps> = ({
 
     isReorderingRef.current = true;
 
-    setItems((items) => {
-      const oldIndex = items.findIndex((item) => item.id === active.id);
-      const newIndex = items.findIndex((item) => item.id === over.id);
+    // Efectos secundarios fuera del updater de setItems (StrictMode lo ejecuta dos veces).
+    const updatedItems = arrayMove(items, activeIndex, overIndex).map((item, index) => ({
+      ...item,
+      displayOrder: index + 1,
+    }));
+    setItems(updatedItems);
 
-      const reorderedItems = arrayMove(items, oldIndex, newIndex);
-      
-      const updatedItems = reorderedItems.map((item, index) => ({
-        ...item,
-        displayOrder: index + 1,
-      }));
-
+    setTimeout(() => {
+      onTaskReorder(updatedItems);
       setTimeout(() => {
-        onTaskReorder(updatedItems);
-        setTimeout(() => {
-          isReorderingRef.current = false;
-        }, 100);
-      }, 0);
-
-      return updatedItems;
-    });
+        isReorderingRef.current = false;
+      }, 100);
+    }, 0);
   };
 
   // Sync items when tasks change from parent (if not reordering or dragging).

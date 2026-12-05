@@ -3,11 +3,11 @@
  * Pantalla de administración de pedidos (ciclos de supermercado).
  * Permite ver todos los ciclos y hacer snooze/unsnooze de recordatorios.
  */
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, BellOff, Bell, RefreshCw, Clock, ShoppingCart, Package, CheckCircle, AlarmClock } from 'lucide-react';
-import { environment } from '../core/config/environment';
+import { apiFetch } from './supermercado/api';
 import { Logger } from '../utils/logger';
 import { mutationErrorToast } from '../services/mutationErrorToast.service';
 
@@ -26,21 +26,6 @@ interface Cycle {
 }
 
 // ─── API helpers ─────────────────────────────────────────────
-const API_BASE = `${environment.apiUrl}/api/supermercado`;
-const apiKey = import.meta.env.VITE_API_KEY || '';
-
-async function apiFetch(path: string, options: RequestInit = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-API-Key': apiKey,
-      ...(options.headers || {}),
-    },
-  });
-  if (!res.ok) throw new Error(`API error ${res.status}: ${await res.text()}`);
-  return res.json();
-}
 
 // ─── Status config ────────────────────────────────────────────
 const STATUS_INFO: Record<CycleStatus, { label: string; color: string; icon: React.ReactNode; bg: string }> = {
@@ -159,7 +144,7 @@ function SnoozeModal({ cycle, onClose, onSnoozed }: SnoozeModalProps) {
         </p>
 
         {/* Time inputs */}
-        <div className="grid grid-cols-3 gap-3 mb-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
           {[
             { label: 'Días', val: days, set: setDays, max: 30 },
             { label: 'Horas', val: hours, set: setHours, max: 23 },
@@ -366,19 +351,26 @@ export function SupermercadoAdminView() {
   // Filter: 'all' | 'active' | 'closed'
   const [filter, setFilter] = useState<'all' | 'active' | 'closed'>('active');
 
+  const loadSeqRef = useRef(0);
   const load = useCallback(async (quiet = false) => {
+    // Contador de peticiones: una respuesta vieja (otro filtro) no pisa la actual.
+    const seq = ++loadSeqRef.current;
     if (!quiet) setLoading(true);
     else setRefreshing(true);
     setError(null);
     try {
       const query = filter === 'all' ? '' : `?status=${filter === 'active' ? 'active' : 'CLOSED'}`;
       const data = await apiFetch(`/cycles${query}`);
+      if (seq !== loadSeqRef.current) return;
       setCycles(data);
     } catch (e: unknown) {
+      if (seq !== loadSeqRef.current) return;
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [filter]);
 
@@ -400,7 +392,7 @@ export function SupermercadoAdminView() {
   const activeSnoozedCount = cycles.filter(c => c.status !== 'CLOSED' && isSnoozed(c)).length;
 
   return (
-    <div className="min-h-screen bg-gray-100">
+    <div className="min-h-dvh bg-gray-100">
       {/* Header */}
       <div className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm">
         <div className="max-w-2xl mx-auto flex items-center gap-3 px-4 py-3">

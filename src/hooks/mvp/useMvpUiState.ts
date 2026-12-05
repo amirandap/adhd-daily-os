@@ -13,11 +13,6 @@ export type UIState = {
   pendingTaskId: string | null;
   showRewardAnimation: boolean;
   rewardAnimationData: { name: string; emoji: string; cost: number } | null;
-  showShop: boolean;
-  showConfirmation: boolean;
-  pendingReward: Reward | null;
-  showReceipt: boolean;
-  receiptData: { name: string; emoji: string; cost: number } | null;
   showShopKid: boolean;
   showConfirmationKid: boolean;
   pendingRewardKid: Reward | null;
@@ -47,11 +42,6 @@ const initialUIState: UIState = {
   pendingTaskId: null,
   showRewardAnimation: false,
   rewardAnimationData: null,
-  showShop: false,
-  showConfirmation: false,
-  pendingReward: null,
-  showReceipt: false,
-  receiptData: null,
   showShopKid: false,
   showConfirmationKid: false,
   pendingRewardKid: null,
@@ -76,11 +66,6 @@ export function useMvpUiState() {
     pendingTaskId,
     showRewardAnimation,
     rewardAnimationData,
-    showShop,
-    showConfirmation,
-    pendingReward,
-    showReceipt,
-    receiptData,
     showShopKid,
     showConfirmationKid,
     pendingRewardKid,
@@ -97,11 +82,6 @@ export function useMvpUiState() {
   const setPendingTaskId = (v: string | null) => dispatchUI({ type: 'SET', key: 'pendingTaskId', value: v });
   const setShowRewardAnimation = (v: boolean) => dispatchUI({ type: 'SET', key: 'showRewardAnimation', value: v });
   const setRewardAnimationData = (v: { name: string; emoji: string; cost: number } | null) => dispatchUI({ type: 'SET', key: 'rewardAnimationData', value: v });
-  const setShowShop = (v: boolean) => dispatchUI({ type: 'SET', key: 'showShop', value: v });
-  const setShowConfirmation = (v: boolean) => dispatchUI({ type: 'SET', key: 'showConfirmation', value: v });
-  const setPendingReward = (v: Reward | null) => dispatchUI({ type: 'SET', key: 'pendingReward', value: v });
-  const setShowReceipt = (v: boolean) => dispatchUI({ type: 'SET', key: 'showReceipt', value: v });
-  const setReceiptData = (v: { name: string; emoji: string; cost: number } | null) => dispatchUI({ type: 'SET', key: 'receiptData', value: v });
   const setShowShopKid = (v: boolean) => dispatchUI({ type: 'SET', key: 'showShopKid', value: v });
   const setShowConfirmationKid = (v: boolean) => dispatchUI({ type: 'SET', key: 'showConfirmationKid', value: v });
   const setPendingRewardKid = (v: Reward | null) => dispatchUI({ type: 'SET', key: 'pendingRewardKid', value: v });
@@ -118,11 +98,6 @@ export function useMvpUiState() {
     pendingTaskId,
     showRewardAnimation,
     rewardAnimationData,
-    showShop,
-    showConfirmation,
-    pendingReward,
-    showReceipt,
-    receiptData,
     showShopKid,
     showConfirmationKid,
     pendingRewardKid,
@@ -137,11 +112,6 @@ export function useMvpUiState() {
     setPendingTaskId,
     setShowRewardAnimation,
     setRewardAnimationData,
-    setShowShop,
-    setShowConfirmation,
-    setPendingReward,
-    setShowReceipt,
-    setReceiptData,
     setShowShopKid,
     setShowConfirmationKid,
     setPendingRewardKid,

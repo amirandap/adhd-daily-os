@@ -25,7 +25,7 @@ export function SupermercadoAnalyticsView() {
   const [tab, setTab] = useState<TabKey>('products');
 
   return (
-    <div className="h-screen overflow-y-auto bg-gray-50" style={{ fontFamily: 'Poppins, system-ui, sans-serif' }}>
+    <div className="h-dvh overflow-y-auto bg-gray-50 font-body">
 
       {/* Header */}
       <div className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm">

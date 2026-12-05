@@ -5,8 +5,6 @@ import type {
   CompleteTaskResponse,
   TaskPatchDTO,
   ApiResponse,
-  PriceHistoryEntry,
-  PricingConfigDTO,
   TaskConsistency
 } from '../../../models';
 import { ApiClient } from './client';
@@ -20,13 +18,6 @@ export const TaskRepository = {
     return ApiClient.get<Task[]>('/api/tasks');
   },
   
-  /**
-   * Obtiene una tarea por su ID
-   */
-  getById: async (id: string): Promise<Task> => {
-    return ApiClient.get<Task>(`/api/tasks/${id}`);
-  },
-
   /**
    * Constancia de cada tarea en la ventana móvil de 7 días.
    * Alimenta la tira de días y la lista de tareas en caída del panel de papá.
@@ -63,48 +54,6 @@ export const TaskRepository = {
     return ApiClient.delete<void>(`/api/tasks/${id}`);
   },
 
-  /**
-   * Historial de precios dinámicos (todos los cambios recientes)
-   */
-  getPriceHistory: async (limit: number = 50): Promise<PriceHistoryEntry[]> => {
-    return ApiClient.get<PriceHistoryEntry[]>(`/api/tasks/price-history?limit=${limit}`);
-  },
-
-  /**
-   * Historial de precios para una tarea específica
-   */
-  getPriceHistoryForTask: async (taskId: string, limit: number = 30): Promise<PriceHistoryEntry[]> => {
-    return ApiClient.get<PriceHistoryEntry[]>(`/api/tasks/${taskId}/price-history?limit=${limit}`);
-  },
-
-  /**
-   * Configuración del algoritmo de precios dinámicos (fine-tuning)
-   */
-  getPricingConfig: async (): Promise<PricingConfigDTO> => {
-    return ApiClient.get<PricingConfigDTO>('/api/tasks/pricing-config');
-  },
-  updatePricingConfig: async (updates: Partial<PricingConfigDTO>): Promise<{ message: string }> => {
-    return ApiClient.patch<{ message: string }, Partial<PricingConfigDTO>>('/api/tasks/pricing-config', updates);
-  },
-  /**
-   * Toggle de hora máxima (endTime) para completar tareas. Apagado por defecto.
-   */
-  getDeadlineEnforcement: async (): Promise<{ enforceTaskDeadline: boolean }> => {
-    return ApiClient.get<{ enforceTaskDeadline: boolean }>('/api/tasks/deadline-enforcement');
-  },
-  setDeadlineEnforcement: async (enforceTaskDeadline: boolean): Promise<{ enforceTaskDeadline: boolean }> => {
-    return ApiClient.put<{ enforceTaskDeadline: boolean }, { enforceTaskDeadline: boolean }>(
-      '/api/tasks/deadline-enforcement',
-      { enforceTaskDeadline }
-    );
-  },
-  /**
-   * Dispara el algoritmo manualmente (botón "ejecutar ahora")
-   */
-  runPricingNow: async (): Promise<{ message: string }> => {
-    return ApiClient.post<{ message: string }, Record<string, never>>('/api/tasks/pricing/run-now', {});
-  },
-  
   /**
    * Completa una tarea
    */
@@ -156,7 +105,4 @@ export const TaskRepository = {
     );
   },
 
-};
-
-export const ApiRepository = {
 };

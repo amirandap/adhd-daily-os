@@ -113,7 +113,7 @@ export function SupermercadoProductsView() {
   const inactiveCount = products.filter(p => !p.active).length;
 
   return (
-    <div className="h-screen overflow-y-auto bg-gray-50" style={{ fontFamily: 'Poppins, system-ui, sans-serif' }}>
+    <div className="h-dvh overflow-y-auto bg-gray-50 font-body">
       {/* Header */}
       <div className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm">
         <div className="max-w-2xl mx-auto flex items-center gap-3 px-4 py-3">

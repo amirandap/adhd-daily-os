@@ -137,19 +137,6 @@ export function batchToCamelCase<T = RecordLike>(items: unknown[]): T[] {
 }
 
 /**
- * Convierte múltiples objetos API (camelCase) a formato DB (snake_case)
- * 
- * @example
- * ```ts
- * const tasks = [{ taskTypeId: '1' }, { taskTypeId: '2' }];
- * const dbRecords = batchToSnakeCase(tasks);
- * ```
- */
-export function batchToSnakeCase<T = RecordLike>(items: unknown[]): T[] {
-  return items.map(item => toSnakeCase<T>(item));
-}
-
-/**
  * Mapea fields de un record de base de datos a un objeto tipado
  * Compatible con la estructura actual de { id, fields }
  * 
@@ -166,11 +153,4 @@ export function mapFields<T = RecordLike>(record: { id: string; fields: RecordLi
     id: record.id,
     ...mappedFields
   } as T;
-}
-
-/**
- * Mapea múltiples records con fields
- */
-export function batchMapFields<T = RecordLike>(records: Array<{ id: string; fields: RecordLike }>): T[] {
-  return records.map(record => mapFields<T>(record));
 }

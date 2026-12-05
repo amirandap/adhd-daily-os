@@ -10,6 +10,7 @@ import { TasksAdminSection } from './admin/TasksAdminSection';
 import { RewardsAdminSection } from './admin/RewardsAdminSection';
 import { CategoriesAdminSection } from './admin/CategoriesAdminSection';
 import { RoutineScheduleEditor } from './admin/RoutineScheduleEditor';
+import { LoadingState } from './ui';
 import { DEFAULT_ADMIN_TAB, type AdminTab, type TasksView } from './admin/adminTabs';
 
 interface AdminPanelProps {
@@ -38,120 +39,83 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, tab, onTabChange, task
   const { isLoading: loadingTaskCategories } = useTaskCategories();
   const loading = loadingTasks || loadingRewards || loadingCategories || loadingTaskCategories;
 
+  const tabs: { id: AdminTab; label: string }[] = [
+    { id: 'schedule', label: '🗓️ Horario' },
+    { id: 'tasks', label: `🎯 Tareas (${tasks.length})` },
+    { id: 'rewards', label: `🎁 Recompensas (${rewards.length})` },
+    { id: 'categories', label: `🏷️ Categorías (${categories.length})` },
+    { id: 'config', label: '⚙️ Configuración' },
+    { id: 'history', label: '📜 Historial' },
+    { id: 'consistency', label: '📈 Constancia' },
+    { id: 'castigos', label: '⚡ Castigos' },
+    { id: 'access', label: '🔐 Accesos' },
+  ];
+
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const index = tabs.findIndex((t) => t.id === activeTab);
+    let nextIndex = index;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+    if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+    if (event.key === 'Home') nextIndex = 0;
+    if (event.key === 'End') nextIndex = tabs.length - 1;
+    const next = tabs[nextIndex].id;
+    setActiveTab(next);
+    document.getElementById(`admin-tab-${next}`)?.focus();
+  };
+
   if (loading) {
     return (
-      <div className="h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
-          <div className="text-xl font-semibold text-indigo-800">Cargando panel admin...</div>
-        </div>
+      <div className="h-dvh bg-slate-50 flex items-center justify-center">
+        <LoadingState message="Cargando panel de administración..." />
       </div>
     );
   }
 
   return (
-    <div className="h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex flex-col overflow-hidden">
+    <div className="h-dvh bg-slate-50 flex flex-col overflow-hidden">
       {/* Tabs: son la cabecera del panel; perfil y Volver van a la derecha */}
       <div className="bg-white shadow-sm border-b border-gray-200 flex-shrink-0">
-        <div className="max-w-7xl mx-auto px-6 flex items-center justify-between gap-4">
-          <div className="flex gap-4 overflow-x-auto whitespace-nowrap min-w-0" role="tablist" aria-label="Panel de administración">
-            <button
-              onClick={() => setActiveTab('schedule')}
-              className={`px-4 py-3 font-medium border-b-2 transition-colors ${
-                activeTab === 'schedule'
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-800'
-              }`}
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 flex items-center justify-between gap-4">
+          <div className="relative min-w-0 flex-1">
+            <div
+              className="flex gap-1 overflow-x-auto whitespace-nowrap [mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-24px),transparent)]"
+              role="tablist"
+              aria-label="Panel de administración"
+              onKeyDown={handleTabKeyDown}
             >
-              🗓️ Horario
-            </button>
-            <button
-              onClick={() => setActiveTab('tasks')}
-              className={`px-4 py-3 font-medium border-b-2 transition-colors ${
-                activeTab === 'tasks'
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-800'
-              }`}
-            >
-              🎯 Tareas ({tasks.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('rewards')}
-              className={`px-4 py-3 font-medium border-b-2 transition-colors ${
-                activeTab === 'rewards'
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-800'
-              }`}
-            >
-              🎁 Recompensas ({rewards.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('categories')}
-              className={`px-4 py-3 font-medium border-b-2 transition-colors ${
-                activeTab === 'categories'
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-800'
-              }`}
-            >
-              🏷️ Categorías ({categories.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('config')}
-              className={`px-4 py-3 font-medium border-b-2 transition-colors ${
-                activeTab === 'config'
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-800'
-              }`}
-            >
-              ⚙️ Configuración
-            </button>
-            <button
-              onClick={() => setActiveTab('history')}
-              className={`px-4 py-3 font-medium border-b-2 transition-colors ${
-                activeTab === 'history'
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-800'
-              }`}
-            >
-              📜 Historial
-            </button>
-            <button
-              onClick={() => setActiveTab('consistency')}
-              className={`px-4 py-3 font-medium border-b-2 transition-colors ${
-                activeTab === 'consistency'
-                  ? 'border-emerald-600 text-emerald-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-800'
-              }`}
-            >
-              📈 Constancia
-            </button>
-            <button
-              onClick={() => setActiveTab('castigos')}
-              className={`px-4 py-3 font-medium border-b-2 transition-colors ${
-                activeTab === 'castigos'
-                  ? 'border-red-600 text-red-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-800'
-              }`}
-            >
-              ⚡ Castigos
-            </button>
-            <button
-              onClick={() => setActiveTab('access')}
-              className={`px-4 py-3 font-medium border-b-2 transition-colors ${
-                activeTab === 'access'
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-800'
-              }`}
-            >
-              🔐 Accesos
-            </button>
+              {tabs.map(({ id, label }) => {
+                const selected = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    id={`admin-tab-${id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    aria-controls={`admin-panel-${id}`}
+                    tabIndex={selected ? 0 : -1}
+                    onClick={() => setActiveTab(id)}
+                    className={`shrink-0 min-h-11 px-4 py-3 font-medium border-b-2 transition-colors ${
+                      selected
+                        ? 'border-indigo-600 text-indigo-700'
+                        : 'border-transparent text-gray-600 hover:text-gray-800'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <div className="flex items-center gap-3 flex-shrink-0">
             <ProfileSwitcherButton />
             {onClose && (
               <button
                 onClick={onClose}
-                className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
+                className="min-h-11 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
               >
                 Volver
               </button>
@@ -162,7 +126,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, tab, onTabChange, task
 
       {/* Content Area */}
       <div className="flex-1 overflow-y-auto">
-        <div className="max-w-7xl mx-auto px-6 py-6">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
           {/* The three CRUD tabs stay mounted (visibility toggled with `hidden`)
               so their filter/search/edit/modal state survives a tab switch —
               unmounting them on switch would reset that state. Their queries
@@ -172,29 +136,29 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, tab, onTabChange, task
               on mount (Historial, Accesos) and shouldn't do so eagerly, or
               have no filter state worth persisting. */}
           {/* TAREAS TAB */}
-          <div hidden={activeTab !== 'tasks'}><TasksAdminSection view={tasksView} onViewChange={onTasksViewChange} /></div>
+          <div role="tabpanel" id="admin-panel-tasks" aria-labelledby="admin-tab-tasks" hidden={activeTab !== 'tasks'}><TasksAdminSection view={tasksView} onViewChange={onTasksViewChange} /></div>
 
           {/* RECOMPENSAS TAB */}
-          <div hidden={activeTab !== 'rewards'}><RewardsAdminSection /></div>
+          <div role="tabpanel" id="admin-panel-rewards" aria-labelledby="admin-tab-rewards" hidden={activeTab !== 'rewards'}><RewardsAdminSection /></div>
 
           {/* CATEGORÍAS TAB */}
-          <div hidden={activeTab !== 'categories'}><CategoriesAdminSection /></div>
+          <div role="tabpanel" id="admin-panel-categories" aria-labelledby="admin-tab-categories" hidden={activeTab !== 'categories'}><CategoriesAdminSection /></div>
 
           {/* Keep the schedule draft when moving between admin tabs. */}
-          {scheduleOpened && <div hidden={activeTab !== 'schedule'}><RoutineScheduleEditor /></div>}
+          {scheduleOpened && <div role="tabpanel" id="admin-panel-schedule" aria-labelledby="admin-tab-schedule" hidden={activeTab !== 'schedule'}><RoutineScheduleEditor /></div>}
 
           {/* CONFIG TAB */}
-          {activeTab === 'config' && <HAConfigPanel />}
+          {activeTab === 'config' && <div role="tabpanel" id="admin-panel-config" aria-labelledby="admin-tab-config"><HAConfigPanel /></div>}
 
           {/* HISTORIAL TAB */}
-          {activeTab === 'history' && <ActivityHistoryPanel />}
+          {activeTab === 'history' && <div role="tabpanel" id="admin-panel-history" aria-labelledby="admin-tab-history"><ActivityHistoryPanel /></div>}
 
           {/* CASTIGOS TAB */}
-          {activeTab === 'consistency' && <ConsistencyTab />}
+          {activeTab === 'consistency' && <div role="tabpanel" id="admin-panel-consistency" aria-labelledby="admin-tab-consistency"><ConsistencyTab /></div>}
 
-          {activeTab === 'castigos' && <CastigosTab />}
+          {activeTab === 'castigos' && <div role="tabpanel" id="admin-panel-castigos" aria-labelledby="admin-tab-castigos"><CastigosTab /></div>}
 
-          {activeTab === 'access' && <AccessTab />}
+          {activeTab === 'access' && <div role="tabpanel" id="admin-panel-access" aria-labelledby="admin-tab-access"><AccessTab /></div>}
         </div>
       </div>
     </div>

@@ -43,7 +43,6 @@ export default defineConfig(({ mode }) => {
           if (id.includes('embla-carousel')) return 'carousel-vendor';
           if (id.includes('@zxing')) return 'scanner-vendor';
           if (id.includes('ical.js')) return 'ical-vendor';
-          if (id.includes('date-fns')) return 'date-fns-vendor';
 
           return undefined;
         }

@@ -1,5 +1,5 @@
 import { getRewardDisplayIcon } from '../../../utils/iconHelpers';
-import type { Reward, RewardCategory, ApiResponse, RedeemRewardDTO, RewardPriceHistoryEntry } from '../../../models';
+import type { Reward, RewardCategory, ApiResponse, RedeemRewardDTO } from '../../../models';
 import { ApiClient } from './client';
 
 // Repositorio de recompensas
@@ -45,13 +45,6 @@ export const RewardRepository = {
     return rewards.map(reward => ({ ...reward, emoji: getRewardDisplayIcon(reward) }));
   },
   
-  /**
-   * Obtiene una recompensa por su ID
-   */
-  getById: async (id: string): Promise<Reward> => {
-    const reward = await ApiClient.get<Reward>(`/api/rewards/${id}`);
-    return { ...reward, emoji: getRewardDisplayIcon(reward) };
-  },
   
   /**
    * Crea una nueva recompensa
@@ -111,18 +104,6 @@ export const RewardRepository = {
     );
   },
 
-  /**
-   * Historial de precios dinámicos de rewards (todos los cambios recientes)
-   */
-  getPriceHistory: async (limit: number = 50): Promise<RewardPriceHistoryEntry[]> => {
-    return ApiClient.get<RewardPriceHistoryEntry[]>(`/api/rewards/price-history?limit=${limit}`);
-  },
-  /**
-   * Historial de precios para un reward específico
-   */
-  getPriceHistoryForReward: async (rewardId: string, limit: number = 30): Promise<RewardPriceHistoryEntry[]> => {
-    return ApiClient.get<RewardPriceHistoryEntry[]>(`/api/rewards/${rewardId}/price-history?limit=${limit}`);
-  },
 };
 
 // Nuevo: Repositorio de categorías de recompensas

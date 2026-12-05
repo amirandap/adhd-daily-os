@@ -4,51 +4,32 @@
  */
 
 // Tasks
-export { useTasks, useTaskFromCache } from './useTasks';
+export { useTasks } from './useTasks';
 export { useTaskDeadlineEnforcement, useSetTaskDeadlineEnforcement } from './useTaskDeadlineEnforcement';
-export { useTaskConsistency, useConsistencyDays } from './useConsistency';
+export { useTaskConsistency } from './useConsistency';
 export { useTimelineRescroll, useSetTimelineRescroll } from './useTimelineRescroll';
 
 // Progress
-export { 
-  useProgress, 
-  useTodayProgress, 
-  useIsTaskCompleted, 
-  useProgressByDate 
-} from './useProgress';
+export { useTodayProgress } from './useProgress';
 
 // Rewards
 export {
   useRewards,
   useRewardCategories,
   useIncentiveCategories,
-  useRewardFromCache, 
-  useRewardsByCategory 
 } from './useRewards';
 
 // User Stats
-export { 
-  useUserStats, 
-  useAvailableCoins, 
-  useHasEnoughCoins 
-} from './useUserStats';
+export { useUserStats } from './useUserStats';
 
 // Timeline
-export {
-  useTimelineByDate,
-  useTodayTimeline
-} from './useTimeline';
+export { useTimelineByDate } from './useTimeline';
 
 // Categories
 export { useTaskCategories } from './useCategories';
 
 // Calendar
-export { 
-  useCalendarEvents, 
-  useTodayCalendarEvents, 
-  useCalendarEventsByDate,
-  useIsCalendarConfigured 
-} from './useCalendar';
+export { useCalendarEvents } from './useCalendar';
 
 // Daily Roulette
 export {

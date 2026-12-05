@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { AuthUser } from '../models/interfaces';
 import { authClient } from '../core/services/auth-client';
 import { AUTH_EXPIRED_EVENT } from '../core/services/api.service';
@@ -77,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const login = (userData: AuthUser, token: string) => {
+  const login = useCallback((userData: AuthUser, token: string) => {
     localStorage.setItem('authUser', JSON.stringify(userData));
     localStorage.setItem('authToken', token);
     setUser(userData);
@@ -87,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // shows empty until a manual reload; and switching child would leak the old
     // child's cache. Mounted observers refetch fresh against the new token.
     queryClient.clear();
-  };
+  }, []);
 
   // 401 handler. Always drops the legacy PIN token. It ALSO revalidates the
   // better-auth (parent) session against the server: a stale/expired parent
@@ -121,18 +121,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const handler = () => { void clearLegacyAuth(); };
+    const handler = (event: Event) => {
+      // Un 401 tardío de un token viejo no debe borrar un login más nuevo:
+      // solo actuamos si el token que falló sigue siendo el vigente.
+      const failedToken = (event as CustomEvent<{ token?: string | null }>).detail?.token ?? null;
+      if (failedToken !== (localStorage.getItem('authToken') ?? null)) return;
+      void clearLegacyAuth();
+    };
     window.addEventListener(AUTH_EXPIRED_EVENT, handler);
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handler);
   }, [clearLegacyAuth]);
 
-  const logout = async () => {
+  // Otra pestaña cambió de perfil / cerró sesión: el token se lee por request
+  // desde localStorage, así que esta pestaña seguiría pidiendo como el nuevo
+  // niño con la UI cacheada del anterior. Re-leemos la identidad y limpiamos caché.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== 'authToken' && e.key !== 'authUser' && e.key !== null) return;
+      setUser(readStoredLegacyUser());
+      queryClient.clear();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const logout = useCallback(async () => {
     // Explicit user action: unconditionally clear both auth mechanisms.
     localStorage.removeItem('authUser');
     localStorage.removeItem('authToken');
     setUser(null);
+    queryClient.clear();
     await authClient.signOut();
-  };
+  }, []);
 
   const isAuthenticated = !!(user || session?.user);
   // `sessionLoading` es el GET /api/auth/get-session de better-auth, o sea el
@@ -142,19 +162,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // padre sigue cargando en background y actualiza cuando llega).
   const isLoading = sessionLoading && !user;
 
-  return (
-    <AuthContext.Provider value={{
-      user,
-      betterAuthSession: session,
-      isAuthenticated,
-      isLoading,
-      isSessionLoading: sessionLoading,
-      login,
-      logout,
-    }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  const value = useMemo<AuthContextValue>(() => ({
+    user,
+    betterAuthSession: session,
+    isAuthenticated,
+    isLoading,
+    isSessionLoading: sessionLoading,
+    login,
+    logout,
+  }), [user, session, isAuthenticated, isLoading, sessionLoading, login, logout]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

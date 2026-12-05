@@ -10,6 +10,7 @@
 
 import cron from 'node-cron';
 import { pool } from '../services/database.js';
+import { TZ } from '../utils/tz.js';
 
 import { logger } from '../utils/logger.js';
 const PRUNE_AFTER_DAYS = 90;
@@ -30,12 +31,12 @@ async function pruneOldRouletteEntries(): Promise<void> {
 }
 
 export function startDailyRouletteReset(): void {
-  // Run once at midnight UTC
+  // Medianoche hora de Santo Domingo (la poda usa UTC_DATE(), margen de 90 días: la diferencia es irrelevante)
   cron.schedule('0 0 * * *', () => {
     pruneOldRouletteEntries().catch((err) =>
       logger.error('[DailyRoulette] Reset job error:', err)
     );
-  });
+  }, { timezone: TZ });
 
-  logger.warn('[DailyRoulette] Daily reset job scheduled (00:00 UTC).');
+  logger.warn('[DailyRoulette] Daily reset job scheduled (00:00 America/Santo_Domingo).');
 }

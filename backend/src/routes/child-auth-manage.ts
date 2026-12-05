@@ -61,17 +61,30 @@ router.put('/children/:userId/pin', validateBody(schemas.changePin), async (req:
     }
 
     const pinHash = await bcrypt.hash(pin, 10);
-    await pool.execute(
-      `UPDATE users SET pin_hash = ?, updated_at = NOW() WHERE id = ?`,
-      [pinHash, userId]
-    );
 
-    // Changing the PIN invalidates every active session for that child.
-    const [result] = await pool.execute<ResultSetHeader>(
-      `UPDATE child_sessions SET revoked_at = NOW()
-       WHERE user_id = ? AND revoked_at IS NULL`,
-      [userId]
-    );
+    // PIN change + session revocation must be atomic: otherwise a crash (or a
+    // concurrent login) between the two statements leaves old-PIN sessions alive.
+    const conn = await pool.getConnection();
+    let result: ResultSetHeader;
+    try {
+      await conn.beginTransaction();
+      await conn.execute(
+        `UPDATE users SET pin_hash = ?, updated_at = NOW() WHERE id = ?`,
+        [pinHash, userId]
+      );
+      // Changing the PIN invalidates every active session for that child.
+      [result] = await conn.execute<ResultSetHeader>(
+        `UPDATE child_sessions SET revoked_at = NOW()
+         WHERE user_id = ? AND revoked_at IS NULL`,
+        [userId]
+      );
+      await conn.commit();
+    } catch (txErr) {
+      await conn.rollback().catch(() => { /* connection may be gone */ });
+      throw txErr;
+    } finally {
+      conn.release();
+    }
 
     res.json({
       message: 'PIN actualizado',

@@ -131,7 +131,7 @@ export function SupermercadoInvoicesView() {
 
   // ──────────────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-gray-50 font-sans">
+    <div className="min-h-dvh bg-gray-50 font-sans">
       {/* Header */}
       <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
@@ -186,7 +186,7 @@ export function SupermercadoInvoicesView() {
 
       {/* ── REVIEW MODE ── */}
       {mode === 'review' && invoice && (
-        <div className="flex flex-col px-4 pt-4 pb-2 gap-3" style={{ height: 'calc(100vh - 56px)' }}>
+        <div className="flex flex-col px-4 pt-4 pb-2 gap-3" style={{ height: 'calc(100dvh - 56px)' }}>
 
           {/* Import success banner */}
           <AnimatePresence>

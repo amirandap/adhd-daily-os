@@ -20,9 +20,9 @@ export type RewardTileSize = 'compact' | 'full' | 'grid';
 const SIZES: Record<RewardTileSize, {
   box: string; iconSize: number; iconBox: string; text: string; priceIcon: number; priceText: string; lockText: string; sparkText: string; badges: string;
 }> = {
-  compact: { box: 'flex-shrink-0 w-16 sm:w-[4.5rem] h-20 sm:h-[5.5rem] rounded-2xl p-1.5 sm:p-2', iconSize: 24, iconBox: 'text-xl sm:text-2xl', text: 'text-[10px] sm:text-xs', priceIcon: 14, priceText: 'text-xs sm:text-sm', lockText: 'text-sm sm:text-lg', sparkText: 'text-sm sm:text-lg', badges: '-top-1 -right-1' },
+  compact: { box: 'flex-shrink-0 w-16 sm:w-[4.5rem] h-20 sm:h-[5.5rem] rounded-2xl p-1.5 sm:p-2', iconSize: 24, iconBox: 'text-xl sm:text-2xl', text: 'text-xs', priceIcon: 14, priceText: 'text-xs sm:text-sm', lockText: 'text-sm sm:text-lg', sparkText: 'text-sm sm:text-lg', badges: '-top-1 -right-1' },
   full: { box: 'min-w-0 h-[13rem] overflow-hidden rounded-3xl p-3', iconSize: 56, iconBox: 'text-5xl mb-1', text: 'text-base', priceIcon: 24, priceText: 'text-xl', lockText: 'text-4xl', sparkText: 'text-3xl', badges: '-top-1 -right-1' },
-  grid: { box: 'h-full w-full rounded-2xl px-1.5 pb-1.5 pt-4', iconSize: 30, iconBox: '', text: 'text-[11px]', priceIcon: 14, priceText: 'text-xs', lockText: 'text-base', sparkText: 'text-base', badges: 'top-1 right-1.5' },
+  grid: { box: 'h-full w-full rounded-2xl px-1.5 pb-1.5 pt-4', iconSize: 30, iconBox: '', text: 'text-xs', priceIcon: 14, priceText: 'text-xs', lockText: 'text-base', sparkText: 'text-base', badges: 'top-1 right-1.5' },
 };
 
 /** Lo mínimo que la ficha necesita de un premio; las tareas de incentivo se adaptan a esta forma (`cost` = monedas que gana). */
@@ -76,8 +76,7 @@ export const RewardTile: FC<RewardTileProps> = ({
       type="button"
       disabled={!onSelect}
       onClick={onSelect}
-      whileHover={onSelect && size !== 'grid' ? { scale: size === 'full' ? 1.05 : 1.12, y: -3 } : undefined}
-      whileTap={onSelect ? { scale: 0.95 } : undefined}
+            whileTap={onSelect ? { scale: 0.95 } : undefined}
       className={[
         'relative flex flex-col items-center justify-between',
         token.box,
@@ -104,19 +103,14 @@ export const RewardTile: FC<RewardTileProps> = ({
           aria-hidden="true"
           className={`absolute ${token.badges} ${token.sparkText} z-10 leading-none`}
           animate={{ scale: [1, 1.3, 1], rotate: [0, 20, 0] }}
-          transition={{ repeat: Infinity, duration: 1.5 }}
+          transition={{ repeat: 2, duration: 1.5 }}
         >
           ✨
         </motion.div>
       ) : (
-        <motion.div
-          aria-hidden="true"
-          className={`absolute ${token.badges} ${token.lockText} z-10 leading-none`}
-          animate={{ rotate: [0, -10, 10, -10, 0] }}
-          transition={{ repeat: Infinity, duration: 2 }}
-        >
+        <div aria-hidden="true" className={`absolute ${token.badges} ${token.lockText} z-10 leading-none`}>
           🔒
-        </motion.div>
+        </div>
       )}
 
       {showIcon && (
@@ -128,7 +122,7 @@ export const RewardTile: FC<RewardTileProps> = ({
       )}
 
       {showText && (
-        <div className={`${token.text} mb-0.5 line-clamp-2 max-w-full break-words text-center font-black uppercase leading-tight text-white drop-shadow-md`}>
+        <div className={`${token.text} mb-0.5 line-clamp-2 max-w-full break-words rounded-lg bg-slate-900/60 px-1.5 py-0.5 text-center font-extrabold leading-tight text-white`}>
           {reward.name}
         </div>
       )}

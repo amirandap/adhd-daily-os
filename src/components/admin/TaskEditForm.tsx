@@ -175,7 +175,7 @@ export function TaskEditForm({ task, categories, form, isSaving, onChange, onSav
         <h3 id="task-edit-window" className="mb-2 text-sm font-semibold text-blue-700">
           Ventana horaria <span className="font-normal">(cuándo aparece y hasta cuándo se puede hacer)</span>
         </h3>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="task-edit-start" className="mb-1 block text-xs text-gray-600">Hora de inicio</label>
             <input

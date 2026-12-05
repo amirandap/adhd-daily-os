@@ -1,4 +1,5 @@
-import { useEffect, useState, type FC } from 'react';
+import { useEffect, useId, useState, type FC } from 'react';
+import { useModalA11y } from '../hooks/useModalA11y';
 import { apiFetch } from '../services/apiFetch';
 import type { PriceHistoryEntry, PricingConfigDTO, RewardPriceHistoryEntry } from '../models';
 import { Logger } from '../utils/logger';
@@ -46,6 +47,8 @@ export const PriceHistoryModal: FC<PriceHistoryModalProps> = ({ isOpen, onClose 
   const [running, setRunning] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<'tasks' | 'rewards'>('tasks');
+  const titleId = useId();
+  const dialogRef = useModalA11y<HTMLDivElement>({ isOpen, onClose });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -117,16 +120,23 @@ export const PriceHistoryModal: FC<PriceHistoryModalProps> = ({ isOpen, onClose 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[10000] bg-black/60 flex items-center justify-center p-4 overflow-auto">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-gradient-to-r from-purple-600 to-pink-500 text-white p-5 flex items-center justify-between rounded-t-3xl">
+    <div className="fixed inset-0 z-[10000] bg-slate-900/50 flex items-center justify-center p-4 overflow-auto">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="bg-white rounded-3xl shadow-2xl max-w-4xl w-full max-h-[90dvh] overflow-y-auto"
+      >
+        <div className="sticky top-0 bg-indigo-600 text-white p-5 flex items-center justify-between rounded-t-3xl">
           <div>
-            <h2 className="text-xl font-bold">🪙 Precios dinámicos</h2>
-            <p className="text-sm text-white/80">Historial y configuración del algoritmo</p>
+            <h2 id={titleId} className="text-xl font-bold">🪙 Precios dinámicos</h2>
+            <p className="text-sm text-indigo-100">Historial y configuración del algoritmo</p>
           </div>
           <button
             onClick={onClose}
-            className="bg-white/20 hover:bg-white/30 rounded-full px-3 py-1 text-sm font-bold"
+            className="bg-white/20 hover:bg-white/30 rounded-full px-4 min-h-11 text-sm font-bold"
           >
             Cerrar ✕
           </button>

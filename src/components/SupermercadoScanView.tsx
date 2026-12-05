@@ -10,7 +10,7 @@ import { BrowserMultiFormatReader } from '@zxing/browser';
 import type { IScannerControls } from '@zxing/browser';
 import { NotFoundException } from '@zxing/library';
 import { ArrowLeft, Camera, RefreshCw, Package, Link2, Check, X, Search } from 'lucide-react';
-import { environment } from '../core/config/environment';
+import { apiFetch } from './supermercado/api';
 import { Logger } from '../utils/logger';
 import { mutationErrorToast } from '../services/mutationErrorToast.service';
 
@@ -30,17 +30,6 @@ interface MatchedProduct {
   barcodes: { code: string; brand: string }[] | null;
 }
 
-const API_BASE = `${environment.apiUrl}/api/supermercado`;
-const apiKey = import.meta.env.VITE_API_KEY || '';
-
-async function apiFetch(path: string, options: RequestInit = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey, ...(options.headers ?? {}) },
-  });
-  if (!res.ok) throw new Error(`API ${res.status}`);
-  return res.json();
-}
 
 // ─── Component ───────────────────────────────────────────────
 export function SupermercadoScanView() {
@@ -69,7 +58,14 @@ export function SupermercadoScanView() {
   const [associating, setAssociating] = useState(false);
   const [associateOk, setAssociateOk] = useState(false);
 
+  // Guards contra carreras: id de la última búsqueda, último código escaneado y
+  // sesión de cámara vigente (para detener controles que llegan tarde).
+  const lookupSeqRef = useRef(0);
+  const lastScanRef = useRef<{ code: string; at: number } | null>(null);
+  const scanSessionRef = useRef(0);
+
   const lookupProduct = useCallback(async (code: string) => {
+    const seq = ++lookupSeqRef.current;
     setLookupLoading(true);
     setMatchedProduct(null);
     setAssociateOk(false);
@@ -77,13 +73,15 @@ export function SupermercadoScanView() {
       const variants: MatchedProduct[] = await apiFetch(
         `/variants?barcode=${encodeURIComponent(code)}`
       );
+      if (seq !== lookupSeqRef.current) return;
       setMatchedProduct(variants.length > 0 ? variants[0] : 'not-found');
     } catch (error) {
+      if (seq !== lookupSeqRef.current) return;
       Logger.error('Barcode lookup failed', error);
       mutationErrorToast.notify('No se pudo buscar el código de barras. Revisa la conexión e inténtalo de nuevo.');
       setMatchedProduct(null);
     } finally {
-      setLookupLoading(false);
+      if (seq === lookupSeqRef.current) setLookupLoading(false);
     }
   }, []);
 
@@ -149,6 +147,7 @@ export function SupermercadoScanView() {
     if (controlsRef.current) { controlsRef.current.stop(); controlsRef.current = null; }
     setError(null);
     setScanning(true);
+    const session = ++scanSessionRef.current;
     const reader = new BrowserMultiFormatReader();
     readerRef.current = reader;
     try {
@@ -157,6 +156,12 @@ export function SupermercadoScanView() {
         videoRef.current,
         (res, err) => {
           if (res) {
+            // ZXing dispara el callback en cada frame: ignorar el mismo código por 4s.
+            const code = res.getText();
+            const now = Date.now();
+            const last = lastScanRef.current;
+            if (last && last.code === code && now - last.at < 4000) return;
+            lastScanRef.current = { code, at: now };
             const scan: ScanResult = {
               text: res.getText(),
               format: res.getBarcodeFormat().toString(),
@@ -171,21 +176,30 @@ export function SupermercadoScanView() {
           }
         }
       );
+      // Si la vista se desmontó o se cambió de cámara mientras esperábamos,
+      // esta sesión ya no es la vigente: apagar la cámara en vez de dejarla viva.
+      if (session !== scanSessionRef.current) { controls.stop(); return; }
       controlsRef.current = controls;
     } catch (e: unknown) {
+      if (session !== scanSessionRef.current) return;
       setError(`Error al iniciar cámara: ${e instanceof Error ? e.message : String(e)}`);
       setScanning(false);
     }
   }, [selectedCamera, lookupProduct]);
 
   const stopScanning = useCallback(() => {
+    scanSessionRef.current++;
     if (controlsRef.current) { controlsRef.current.stop(); controlsRef.current = null; }
     setScanning(false);
   }, []);
 
   useEffect(() => {
     if (selectedCamera) startScanning();
-    return () => { if (controlsRef.current) controlsRef.current.stop(); };
+    return () => {
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- contador, no un nodo DOM
+      scanSessionRef.current++;
+      if (controlsRef.current) { controlsRef.current.stop(); controlsRef.current = null; }
+    };
   }, [selectedCamera]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleCameraChange = (deviceId: string) => { stopScanning(); setSelectedCamera(deviceId); };
@@ -197,7 +211,7 @@ export function SupermercadoScanView() {
   });
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white flex flex-col">
+    <div className="min-h-dvh bg-gray-950 text-white flex flex-col">
       {/* Header */}
       <header className="flex items-center gap-3 px-4 py-3 bg-gray-900 border-b border-gray-800">
         <button

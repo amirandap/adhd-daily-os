@@ -98,7 +98,7 @@ export function RewardEditForm({ reward, categories, form, isSaving, onChange, o
             />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="reward-edit-cost" className="mb-1 block text-sm font-medium text-gray-700">Costo 🪙</label>
             <input
@@ -131,7 +131,7 @@ export function RewardEditForm({ reward, categories, form, isSaving, onChange, o
         <h3 id="reward-edit-limits" className="mb-2 text-sm font-semibold text-orange-700">
           Límites de canje <span className="font-normal">(vacío = sin límite)</span>
         </h3>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {LIMIT_FIELDS.map(({ key, label }) => (
             <div key={key}>
               <label htmlFor={`reward-edit-${key}`} className="mb-1 block text-xs text-gray-600">{label}</label>

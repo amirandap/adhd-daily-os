@@ -3,7 +3,7 @@
  * Servicio para manejar la lógica de las tareas
  */
 
-import { isTaskInTimeWindow, isTaskOverdue, getTaskActivationState, handleTaskCardClick, activateTaskAfterOverride } from '../utils/taskActivation';
+import { isTaskInTimeWindow } from '../utils/taskActivation';
 import type { Task } from '../models';
 
 /**
@@ -11,60 +11,12 @@ import type { Task } from '../models';
  */
 export const TaskActivationService = {
   /**
-   * Verifica si una tarea está dentro de su ventana de tiempo
-   */
-  isTaskInTimeWindow,
-
-  /**
-   * Verifica si una tarea está vencida por tiempo
-   */
-  isTaskOverdue,
-
-  /**
-   * Determina el estado de activación de una tarea
-   */
-  getTaskActivationState,
-
-  /**
-   * Maneja el click en una tarjeta de tarea con lógica centralizada
-   */
-  handleTaskCardClick,
-
-  /**
-   * Activa una tarea después de un override exitoso
-   */
-  activateTaskAfterOverride,
-  
-  /**
    * Determina si una tarea se puede completar basado en su estado
    * y ventana de tiempo
    */
   canCompleteTask(task: Task, isOverridden: boolean = false): boolean {
     if (isOverridden) return true;
-    return this.isTaskInTimeWindow(task);
-  },
-  
-  /**
-   * Formatea el rango de tiempo de una tarea para mostrar
-   */
-  formatTaskTimeRange(task: Task): string {
-    if (!task.startTime && !task.endTime) {
-      return 'Todo el día';
-    }
-    
-    if (task.startTime && task.endTime) {
-      return `${task.startTime} - ${task.endTime}`;
-    }
-    
-    if (task.startTime) {
-      return `Después de ${task.startTime}`;
-    }
-    
-    if (task.endTime) {
-      return `Antes de ${task.endTime}`;
-    }
-    
-    return '';
+    return isTaskInTimeWindow(task);
   },
   
   /**

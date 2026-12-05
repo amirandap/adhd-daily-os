@@ -61,20 +61,6 @@ export function normalizeIcon(
 }
 
 /**
- * Verifica si un valor es un emoji válido
- * @param value El valor a verificar
- * @returns true si es un emoji único, false en caso contrario
- */
-export function isValidEmoji(value?: string): boolean {
-  if (!value || value.trim() === '') return false;
-  
-  // Patrón para verificar si es un emoji único
-  const emojiPattern = /^\p{Emoji}$/u;
-  
-  return emojiPattern.test(value.trim());
-}
-
-/**
  * Legacy cinema rewards shared the 🎬 placeholder. Distinguish them even when
  * the DB icon migration has not run yet. A parent's custom icon always wins.
  */

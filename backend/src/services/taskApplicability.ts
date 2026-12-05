@@ -9,6 +9,7 @@ import ICAL from 'ical.js';
 import { pool } from './database.js';
 import { getFeedIcs, getFeedStatus } from './calendarFeed.js';
 import { logger } from '../utils/logger.js';
+import { localDate } from '../utils/tz.js';
 
 interface CalendarLink { uid: string; title: string; onMissing?: 'fallback' | 'skip' }
 interface CalendarBlock {
@@ -23,13 +24,7 @@ export function clearApplicabilityCache(): void {
   cache.clear();
 }
 
-function localDay(date: Date): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Santo_Domingo', year: 'numeric', month: '2-digit', day: '2-digit'
-  }).formatToParts(date);
-  const get = (key: string) => parts.find(part => part.type === key)?.value || '';
-  return `${get('year')}-${get('month')}-${get('day')}`;
-}
+const localDay = (date: Date): string => localDate(date);
 
 const normalized = (value: string) => value.normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -46,13 +41,7 @@ export function parseCalendarDay(text: string, day: string): EventOccurrence[] {
   const add = (event: ICAL.Event, at: ICAL.Time) => {
     if (cancelled(event)) return;
     // Calendar is in America/Santo_Domingo; local date is preserved in iCal wall time.
-    const date = at.isDate ? at.toString().slice(0, 10) : (() => {
-      const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'America/Santo_Domingo', year: 'numeric', month: '2-digit', day: '2-digit'
-      }).formatToParts(at.toJSDate());
-      const value = (kind: string) => parts.find(part => part.type === kind)?.value || '';
-      return `${value('year')}-${value('month')}-${value('day')}`;
-    })();
+    const date = at.isDate ? at.toString().slice(0, 10) : localDate(at.toJSDate());
     if (date === day) result.push({ uid: event.uid, title: event.summary || '', date });
   };
   for (const event of events) {

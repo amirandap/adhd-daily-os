@@ -38,6 +38,7 @@ import { AVATARS_DIR } from './middleware/upload.js';
 import punishmentsRouter from './routes/punishments.js';
 import incidentesRouter from './routes/incidentes.js';
 import { extractChildId, requireOrganization, requireChild, requireParentOrg } from './middleware/auth.js';
+import { parentWritesOnly } from './middleware/parentWritesOnly.js';
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './services/better-auth.js';
 import familyRouter from './routes/family.js';
@@ -127,7 +128,8 @@ app.use(express.json({ limit: '1mb' })); // Limit payload size
 app.use(cookieParser());
 
 // 5b. HTTP Parameter Pollution protection
-// Note: XSS sanitization is handled by input validation using DOMPurify and express-validator
+// Note: no HTML/XSS sanitization happens server-side; request bodies are validated
+// against zod schemas (middleware/validation.ts) and the frontend (React) escapes output.
 app.use(hpp());
 
 // 6. HTTPS redirect in production
@@ -208,11 +210,20 @@ app.use('/api/progress', strictLimiter);
 // These are child-scoped resources (tasks/rewards/progress/stats/timeline/
 // punishments/roulette) — require a resolved childId (legacy JWT or
 // the better-auth session's organization), no default-child fallback.
-app.use('/api/tasks', requireChild, tasksRouter);
-app.use('/api/rewards', requireChild, rewardsRouter);
+// Writes are parent-only (parentWritesOnly) except what the kid UI does itself:
+// reordering the task grid and redeeming/undoing a reward.
+app.use('/api/tasks', requireChild, parentWritesOnly({
+  allow: [{ method: 'PATCH', path: /^\/reorder\/?$/ }],
+}), tasksRouter);
+app.use('/api/rewards', requireChild, parentWritesOnly({
+  allow: [
+    { method: 'POST', path: /^\/[^/]+\/redeem\/?$/ },
+    { method: 'POST', path: /^\/redemptions\/[^/]+\/undo\/?$/ },
+  ],
+}), rewardsRouter);
 app.use('/api/routine', requireChild, routineRouter);
-app.use('/api/calendar', requireChild, calendarRouter);
-app.use('/api/categories', categoriesRouter);
+app.use('/api/calendar', requireChild, parentWritesOnly(), calendarRouter);
+app.use('/api/categories', parentWritesOnly(), categoriesRouter);
 app.use('/api/progress', requireChild, progressRouter);
 app.use('/api/stats', requireChild, statsRouter);
 app.use('/api/timeline', requireChild, timelineRouter);
@@ -234,7 +245,7 @@ app.use('/api/supermercado', requireOrganization, supermercadoRouter);
 // any login exists) — its own router gates only the admin-facing GET/PATCH.
 app.use('/api/browser-sessions', browserSessionsRouter);
 app.use('/api/roulette', requireChild, rouletteRouter);
-app.use('/api/punishments', requireChild, punishmentsRouter);
+app.use('/api/punishments', requireChild, parentWritesOnly(), punishmentsRouter);
 app.use('/api/incidentes', requireChild, incidentesRouter);
 
 // ============================================

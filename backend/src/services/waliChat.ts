@@ -12,6 +12,7 @@
 import { pool } from './mysql.js';
 
 import { logger } from '../utils/logger.js';
+import { TZ } from '../utils/tz.js';
 const WALI_API_URL = 'https://api.wali.chat/v1/messages';
 
 // ─────────────────────────────────────────────────────────────
@@ -47,6 +48,7 @@ export async function sendWaliMessage(payload: SendMessagePayload): Promise<bool
         'Token': apiKey,
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15_000),
     });
 
     if (!response.ok) {
@@ -210,7 +212,7 @@ export async function notifySnooze(
     if (!stage || !stage.whatsapp_group_id) return;
 
     const localTime = snoozedUntil.toLocaleString('es-DO', {
-      timeZone: 'America/Santo_Domingo',
+      timeZone: TZ,
       weekday: 'long',
       day: '2-digit',
       month: 'long',

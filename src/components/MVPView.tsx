@@ -9,9 +9,6 @@ import { Celebration } from './Celebration';
 import { RewardAnimation } from './RewardAnimation';
 import { DraggableTaskGrid } from './DraggableTaskGrid';
 import { UniversalTaskCard } from './UniversalTaskCard';
-import { ShopModal } from './ShopModal';
-import { ConfirmationSheet } from './ConfirmationSheet';
-import { RedemptionReceipt } from './RedemptionReceipt';
 import { ShopModalKid } from './ShopModalKid';
 import { ConfirmationModalKid } from './ConfirmationModalKid';
 import { PurchaseToast } from './PurchaseToast';
@@ -104,11 +101,6 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
     selectedReward,
     redeemError,
     showFeedbackModal,
-    showShop,
-    showConfirmation,
-    pendingReward,
-    showReceipt,
-    receiptData,
     showShopKid,
     showConfirmationKid,
     pendingRewardKid,
@@ -117,7 +109,6 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
     setSelectedReward,
     setShowCelebration,
     setCelebrationPhrase,
-    setShowShop,
     setShowShopKid,
     setShowConfirmationKid,
     setPendingRewardKid,
@@ -146,14 +137,14 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
     if (path === '/tienda' || path.startsWith('/tienda/')) {
       if (routineQuery.isPending || showToast) return;
       // A bookmarked shop URL cannot open a restricted routine window.
-      if (routineQuery.isError || (routineEnabled && !routineShopAccess)) {
+      if ((routineQuery.isError && !routineQuery.data) || (routineEnabled && !routineShopAccess)) {
         if (showShopKid) setShowShopKid(false);
         navigate(homePath, { replace: true });
       } else if (!showShopKid) {
         setShowShopKid(true);
       }
     }
-  }, [location.pathname, routineQuery.isPending, routineQuery.isError, routineEnabled, routineShopAccess, navigate, homePath, showShopKid, showToast, setShowShopKid]);
+  }, [location.pathname, routineQuery.isPending, routineQuery.isError, routineQuery.data, routineEnabled, routineShopAccess, navigate, homePath, showShopKid, showToast, setShowShopKid]);
 
   useEffect(() => {
     if (routineEnabled && routineShopBlockId && !routineShopAccess) {
@@ -246,10 +237,8 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
         return a.displayOrder - b.displayOrder;
       }
       // Fallback: ordenar por hora de inicio
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const timeA = (a as any).start_time || a.startTime || '23:59';
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const timeB = (b as any).start_time || b.startTime || '23:59';
+      const timeA = a.startTime || '23:59';
+      const timeB = b.startTime || '23:59';
       return timeA.localeCompare(timeB);
     });
   }, [tasksWithCompletionStatus]);
@@ -310,10 +299,6 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
   const {
     redeemReward,
     handleRewardAnimationComplete,
-    handleShopRedeemRequest,
-    handleConfirmPurchase,
-    handleCancelPurchase,
-    handleReceiptComplete,
     handleShopKidRedeemRequest,
     handleConfirmPurchaseKid,
     handleCancelPurchaseKid,
@@ -338,7 +323,7 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
 
   if (loading || routineQuery.isPending) {
     return (
-      <div className="h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-4 flex items-center justify-center">
+      <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-4 flex items-center justify-center">
         <div className="text-center">
           <div className="text-6xl mb-4">⏳</div>
           <div className="text-xl text-gray-600">Cargando rutinas...</div>
@@ -347,8 +332,8 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
     );
   }
 
-  if (routineQuery.isError) {
-    return <div className="flex min-h-screen items-center justify-center bg-purple-50 p-6">
+  if (routineQuery.isError && !routineQuery.data) {
+    return <div className="flex min-h-dvh items-center justify-center bg-purple-50 p-6">
       <div role="alert" className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-lg">
         <p aria-hidden="true" className="mb-4 text-5xl">☁️</p>
         <h1 className="text-2xl font-bold text-slate-800">No pudimos cargar tu rutina</h1>
@@ -365,7 +350,7 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
   };
 
   return (
-    <div data-section="mvp-root" className="fixed-viewport bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-2 sm:p-3 flex flex-col overflow-hidden">
+    <div data-section="mvp-root" className="fixed-viewport bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-2 sm:p-3 flex flex-col overflow-hidden pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       {routineEnabled && routineSchedule && routineQuery.data ? <>
         <header className="mx-auto mb-3 flex w-full max-w-3xl shrink-0 items-center justify-between gap-4 px-2 py-2 sm:py-3">
           <div className="flex items-center gap-3 rounded-2xl bg-amber-100 px-4 py-3 text-amber-900" aria-label={`${totalCoins} monedas disponibles`}>
@@ -392,7 +377,7 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
         data-section="mvp-header"
         initial={{ opacity: 0, y: -30 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-gradient-to-r from-yellow-400 to-amber-500 rounded-2xl p-2 sm:p-3 text-white shadow-xl mb-2 flex-shrink-0"
+        className="bg-gradient-to-r from-yellow-400 to-amber-500 rounded-2xl p-2 sm:p-3 text-amber-950 shadow-xl mb-2 flex-shrink-0"
       >
         <div className="flex items-center justify-between gap-2 sm:gap-4">
           {/* Balance stacked vertically: coin emoji + amount — 50% bigger */}
@@ -402,11 +387,10 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
               onTapStart={handleSparklesLongPressStart}
               onTap={handleSparklesLongPressEnd}
               onTapCancel={handleSparklesLongPressEnd}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+                            whileTap={{ scale: 0.95 }}
             >
               <div className="text-2xl sm:text-3xl leading-none">🪙</div>
-              <div className="text-xl sm:text-3xl font-black leading-tight tabular-nums">{totalCoins}</div>
+              <div className="text-xl sm:text-3xl font-black leading-tight tabular-nums text-amber-950">{totalCoins}</div>
             </motion.div>
           </div>
 
@@ -452,13 +436,12 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
                 // 3. Standard browser history fallback
                 window.history.back();
               }}
-              whileHover={{ scale: 1.15 }}
-              whileTap={{ scale: 0.9 }}
+                            whileTap={{ scale: 0.9 }}
               className="flex items-center justify-center w-11 h-11 rounded-xl bg-white/25 hover:bg-white/40 backdrop-blur-sm border border-white/40 shadow-md flex-shrink-0"
               title="Volver a Home Assistant"
               aria-label="Volver a Home Assistant"
             >
-              <Home size={20} className="text-white drop-shadow" />
+              <Home size={20} className="text-amber-950" />
             </motion.button>
           </div>
         </div>
@@ -500,17 +483,15 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
                     <motion.button
                       type="button"
                       onClick={() => setShowRouletteModal(true)}
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.97 }}
-                      className="rounded-2xl shadow-lg border-4 border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 hover:shadow-xl transition-all duration-200 p-1.5 cursor-pointer animate-pulse"
-                      style={{ fontFamily: '"Comic Sans MS", "Fredoka", sans-serif' }}
+                                            whileTap={{ scale: 0.97 }}
+                      className="rounded-2xl shadow-lg border-4 border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 hover:shadow-xl transition-all duration-200 p-1.5 cursor-pointer motion-safe:animate-[wiggle_0.8s_ease-in-out_3] font-display"
                     >
                       <div className="grid gap-0.5" style={{ gridTemplateColumns: '1fr 1fr', gridTemplateRows: 'auto auto' }}>
                         <div className="flex items-center justify-center" style={{ fontSize: '36px' }}>🎡</div>
                         <div className="flex items-center justify-center">
-                          <span className="text-xs font-extrabold bg-gradient-to-r from-yellow-400 to-orange-500 text-white px-2 py-0.5 rounded-full shadow">3× 🪙</span>
+                          <span className="text-sm font-extrabold bg-gradient-to-r from-yellow-300 to-amber-400 text-amber-950 px-2 py-0.5 rounded-full shadow">3× 🪙</span>
                         </div>
-                        <div className="col-span-2 text-center font-extrabold text-orange-700" style={{ fontSize: 'clamp(0.5rem, 1.2vw, 0.7rem)' }}>
+                        <div className="col-span-2 text-center font-extrabold text-orange-700" style={{ fontSize: 'clamp(0.875rem, 2vw, 1rem)' }}>
                           ¡Ruleta del Día!
                         </div>
                       </div>
@@ -553,17 +534,15 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
                   <motion.button
                     type="button"
                     onClick={() => setShowRouletteModal(true)}
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.97 }}
-                    className="rounded-2xl shadow-lg border-4 border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 hover:shadow-xl transition-all duration-200 p-1.5 cursor-pointer"
-                    style={{ fontFamily: '"Comic Sans MS", "Fredoka", sans-serif' }}
+                                        whileTap={{ scale: 0.97 }}
+                    className="rounded-2xl shadow-lg border-4 border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 hover:shadow-xl transition-all duration-200 p-1.5 cursor-pointer font-display"
                   >
                     <div className="grid gap-0.5" style={{ gridTemplateColumns: '1fr 1fr', gridTemplateRows: 'auto auto' }}>
                       <div className="flex items-center justify-center" style={{ fontSize: '36px' }}>🎡</div>
                       <div className="flex items-center justify-center">
-                        <span className="text-xs font-extrabold bg-gradient-to-r from-yellow-400 to-orange-500 text-white px-2 py-0.5 rounded-full shadow">3× 🪙</span>
+                        <span className="text-sm font-extrabold bg-gradient-to-r from-yellow-300 to-amber-400 text-amber-950 px-2 py-0.5 rounded-full shadow">3× 🪙</span>
                       </div>
-                      <div className="col-span-2 text-center font-extrabold text-orange-700" style={{ fontSize: 'clamp(0.5rem, 1.2vw, 0.7rem)' }}>
+                      <div className="col-span-2 text-center font-extrabold text-orange-700" style={{ fontSize: 'clamp(0.875rem, 2vw, 1rem)' }}>
                         ¡Ruleta del Día!
                       </div>
                     </div>
@@ -591,9 +570,11 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
                     className={`min-w-[44px] min-h-[44px] text-base px-2 rounded-xl font-bold transition-colors ${
                       incentivosSort === val
                         ? 'bg-purple-500 text-white'
-                        : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                     title={val === 'coins-desc' ? 'Mayor a menor' : val === 'coins-asc' ? 'Menor a mayor' : 'Manual'}
+                    aria-label={val === 'coins-desc' ? 'Ordenar de mayor a menor' : val === 'coins-asc' ? 'Ordenar de menor a mayor' : 'Orden manual'}
+                    aria-pressed={incentivosSort === val}
                   >
                     {label}
                   </button>
@@ -601,11 +582,11 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
               </div>
             )}
             {loadingIncentivos ? (
-              <div className="flex items-center justify-center h-20 text-sm text-gray-400">
+              <div className="flex items-center justify-center h-20 text-sm text-gray-600">
                 Cargando...
               </div>
             ) : incentivoTasksWithStatus.length === 0 ? (
-              <div className="flex items-center justify-center h-20 text-xs text-gray-400 text-center px-2">
+              <div className="flex items-center justify-center h-20 text-sm text-gray-600 text-center px-2">
                 ¡Pídele a papá que agregue misiones! ✨
               </div>
             ) : (
@@ -630,7 +611,7 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 h-14 rounded-b-2xl bg-gradient-to-t from-purple-100 via-purple-50/80 to-transparent flex items-end justify-center pb-1"
         >
-          <span className="text-2xl animate-bounce drop-shadow">⬇️</span>
+          <span className="text-2xl drop-shadow">⬇️</span>
         </div>
       )}
       </div>
@@ -677,31 +658,6 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
         onCancel={handleFeedbackCancel}
       />
 
-      {/* Nueva tienda */}
-      <ShopModal
-        open={showShop}
-        onClose={() => setShowShop(false)}
-        balance={totalCoins}
-        rewards={rewards}
-        onRedeemRequest={handleShopRedeemRequest}
-      />
-
-      {/* Confirmación de compra */}
-      <ConfirmationSheet
-        isOpen={showConfirmation}
-        reward={pendingReward}
-        redeemError={redeemError}
-        onConfirm={handleConfirmPurchase}
-        onCancel={handleCancelPurchase}
-      />
-
-      {/* Recibo de compra */}
-      <RedemptionReceipt
-        isVisible={showReceipt}
-        reward={receiptData}
-        onComplete={handleReceiptComplete}
-      />
-
       {/* Tienda KID (versión game-style) */}
       <ShopModalKid
         open={showShopKid && (!routineEnabled || !!routineShopAccess)}
@@ -720,6 +676,7 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
         isOpen={showConfirmationKid}
         reward={pendingRewardKid}
         redeemError={redeemError}
+        redeeming={redeeming}
         onConfirm={handleConfirmPurchaseKid}
         onCancel={handleCancelPurchaseKid}
       />
@@ -743,7 +700,8 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
           onSpin={async () => {
             try {
               const result = await spinRouletteMutation.mutateAsync();
-              const chosen = incentivoTasksWithStatus.find(t => t.id === result.taskId);
+              const chosen = incentivoTasksWithStatus.find(t => t.id === result.taskId)
+                ?? (result.taskId ? getTaskById(result.taskId) : undefined);
               return chosen ?? null;
             } catch (err) {
               Logger.error('Error spinning roulette:', err);

@@ -83,8 +83,7 @@ export function RewardsAdminSection() {
   };
 
   const handleCreateReward = async (reward: NewReward) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await createRewardMutation.mutateAsync(reward as any);
+    await createRewardMutation.mutateAsync(reward);
   };
 
   const getCategoryRewards = (categoryId: string) => {

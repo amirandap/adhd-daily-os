@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useId } from 'react';
+import { useModalA11y } from '../hooks/useModalA11y';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface PasswordModalProps {
@@ -26,6 +27,8 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
   title = 'Contraseña de Papá',
   description = 'Ingresa la contraseña para habilitar esta tarea'
 }) => {
+  const uid = useId();
+  const dialogRef = useModalA11y<HTMLDivElement>({ isOpen, onClose });
   return (
     <AnimatePresence>
       {isOpen && (
@@ -33,25 +36,35 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/50 flex items-center justify-center z-[9999]"
+          className="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-[9999]"
           onClick={onClose}
         >
           <motion.div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`${uid}-title`}
+            aria-describedby={`${uid}-desc`}
+            tabIndex={-1}
             initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.9, opacity: 0 }}
-            className="bg-white rounded-2xl p-6 shadow-2xl max-w-sm w-full mx-4 relative z-[10000]"
+            className="bg-white rounded-2xl p-6 shadow-2xl max-w-sm w-full mx-4 max-h-[90dvh] overflow-y-auto relative z-[10000]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="text-center mb-6">
               <div className="text-4xl mb-3">🔐</div>
-              <h3 className="text-xl font-bold text-gray-800 mb-2">{title}</h3>
-              <p className="text-sm text-gray-600">{description}</p>
+              <h3 id={`${uid}-title`} className="text-xl font-bold text-gray-800 mb-2">{title}</h3>
+              <p id={`${uid}-desc`} className="text-sm text-gray-600">{description}</p>
             </div>
 
             <form onSubmit={onSubmit} className="space-y-4">
               <div>
                 <input
+                  id={`${uid}-pw`}
+                  aria-label="Contraseña"
+                  aria-invalid={passwordError}
+                  aria-describedby={passwordError ? `${uid}-err` : undefined}
                   type="password"
                   value={password}
                   onChange={(e) => onPasswordChange(e.target.value)}
@@ -68,6 +81,8 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
                   <motion.p
                     initial={{ opacity: 0, y: -10 }}
                     animate={{ opacity: 1, y: 0 }}
+                    id={`${uid}-err`}
+                    role="alert"
                     className="text-red-600 text-sm mt-2 text-center"
                   >
                     Contraseña incorrecta
@@ -85,7 +100,7 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 px-4 py-3 bg-blue-500 text-white rounded-xl font-semibold hover:bg-blue-600 transition-colors"
+                  className="flex-1 px-4 py-3 bg-indigo-600 text-white rounded-xl font-semibold hover:bg-indigo-700 transition-colors"
                 >
                   Confirmar
                 </button>

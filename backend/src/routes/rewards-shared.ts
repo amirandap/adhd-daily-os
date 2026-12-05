@@ -7,8 +7,8 @@ import { parseUnlockWindows } from '../utils/rewardWindows.js';
 import { logger } from '../utils/logger.js';
 
 // In-memory cooldown map: rewardId:childId → last redeem timestamp (ms)
-// Synchronous check prevents the async race where multiple concurrent requests
-// all pass the DB SELECT before any of them has done the INSERT.
+// Se lee y se marca SOLO dentro de la sección exclusiva por niño (cola en memoria
+// + transacción con children FOR UPDATE), así dos canjes concurrentes no se cuelan.
 export const redeemCooldownMap = new Map<string, number>();
 export const COOLDOWN_MS = 5 * 60 * 1000;
 
@@ -22,19 +22,8 @@ export const UNDO_WINDOW_SECONDS = 30;
 /** Valor de `activity_log.action` para la fila de auditoría de un canje deshecho. */
 export const UNDO_AUDIT_ACTION = 'undo_redeem';
 
-// Per-child mutex: serializes redeems of the SAME child (even across different
-// rewards) so the balance-check + debit-insert pair below behaves atomically.
-// Each entry is a promise chain — callers queue their task after whatever is
-// already running for that childId, regardless of whether it succeeded or
-// threw, so one failure never wedges the queue for that child.
-const childRedeemQueue = new Map<number, Promise<void>>();
-
-export function runExclusiveForChild<T>(childId: number, task: () => Promise<T>): Promise<T> {
-  const previous = childRedeemQueue.get(childId) ?? Promise.resolve();
-  const result = previous.then(task);
-  childRedeemQueue.set(childId, result.then(() => undefined, () => undefined));
-  return result;
-}
+// El mutex por niño y el lock de BD viven en services/childBalance.ts.
+export { runExclusiveForChild } from '../services/childBalance.js';
 
 // Convert database record to Reward interface (using mappers)
 export const convertToReward = (record: DatabaseRecord<Reward>): Reward => {

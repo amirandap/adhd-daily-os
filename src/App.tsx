@@ -8,7 +8,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { useBrowserSession } from './hooks/useBrowserSession';
 import { initHABrowserConfig } from './services/homeassistant.browser';
 import { environment } from './core/config/environment';
-import './App.css';
+import { LoadingState } from './components/ui';
 
 // Dynamic imports para code-splitting.
 // MVPView es la vista de Chichi (el caso de uso dominante): se arranca su
@@ -53,15 +53,8 @@ function RootRoute() {
 
 // Loading component simple
 const LoadingScreen = () => (
-  <div style={{
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    height: '100vh',
-    fontSize: '2rem',
-    fontFamily: 'Comic Sans MS, cursive'
-  }}>
-    ⏳ Cargando...
+  <div className="h-dvh flex items-center justify-center bg-slate-50">
+    <LoadingState message="Cargando..." />
   </div>
 );
 

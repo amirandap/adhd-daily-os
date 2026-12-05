@@ -63,25 +63,6 @@ export class ICSCalendarService {
     this.config = { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...config };
   }
 
-  updateConfig(config: Partial<ICSCalendarConfig>): void { this.config = { ...this.config, ...config }; }
-  getFeedUrl(): string | undefined { return this.config.feedUrl; }
-
-  async fetchEvents(filter?: CalendarEventFilter): Promise<ChichiCalendarEvent[]> {
-    if (!this.config.feedUrl) throw new Error('No hay un calendario conectado.');
-    let response: Response;
-    try {
-      // Never forward private subscription URLs to a third-party CORS proxy.
-      response = await fetch(normalizeCalendarUrl(this.config.feedUrl), {
-        headers: { Accept: 'text/calendar' }, credentials: 'omit', referrerPolicy: 'no-referrer',
-      });
-    } catch {
-      throw new Error('No se pudo leer el calendario. El proveedor puede bloquear CORS: descarga el archivo .ics e impórtalo aquí.');
-    }
-    if (!response.ok) throw new Error(`El calendario respondió con error ${response.status}. Puedes importar un archivo .ics.`);
-    if (Number(response.headers.get('content-length')) > MAX_ICS_BYTES) throw new Error('El calendario supera el límite de 2 MB.');
-    return this.parseEvents(await response.text(), filter);
-  }
-
   /** Expand a bounded horizon; callers requesting a date/range can select any day. */
   parseEvents(text: string, filter?: CalendarEventFilter): ChichiCalendarEvent[] {
     if (new TextEncoder().encode(text).byteLength > MAX_ICS_BYTES) throw new Error('El archivo supera el límite de 2 MB.');
@@ -191,22 +172,5 @@ export class ICSCalendarService {
       && (!filter?.endDate || event.date <= filter.endDate)
       && (!filter?.category || event.category === filter.category)
       && (filter?.completed === undefined || event.isCompleted === filter.completed));
-  }
-
-  getTodayEvents(): Promise<ChichiCalendarEvent[]> {
-    return this.fetchEvents({ date: calendarDate(new Date(), this.config.timezone) });
-  }
-
-  getWeekEvents(startDate = calendarDate(new Date(), this.config.timezone)): Promise<ChichiCalendarEvent[]> {
-    const last = new Date(`${startDate}T12:00:00Z`);
-    last.setUTCDate(last.getUTCDate() + 6);
-    return this.fetchEvents({ startDate, endDate: last.toISOString().slice(0, 10) });
-  }
-
-  markEventCompleted(id: string, events: ChichiCalendarEvent[]): ChichiCalendarEvent[] {
-    return events.map(event => event.id === id ? { ...event, isCompleted: true } : event);
-  }
-  markEventIncomplete(id: string, events: ChichiCalendarEvent[]): ChichiCalendarEvent[] {
-    return events.map(event => event.id === id ? { ...event, isCompleted: false } : event);
   }
 }

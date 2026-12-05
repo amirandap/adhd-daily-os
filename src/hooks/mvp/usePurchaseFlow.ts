@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react';
 import { Logger } from '../../utils/logger';
-import { SoundService } from '../../services';
+import { soundPlayer } from '../../utils/sounds';
 import { ApiError } from '../../core/services/api.service';
 import type { Reward } from '../../models/interfaces';
 import type { MvpUiState } from './useMvpUiState';
@@ -97,13 +98,26 @@ export function describeRedeemError(error: unknown): string {
  * `describeRedeemError` y se auto-cierran a los 3.5s.
  */
 export function usePurchaseFlow({ ui, redeemRewardAction }: UsePurchaseFlowParams) {
+  // Timer del auto-cierre tras error: un solo timer vivo, cancelable.
+  const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Candado contra doble toque en confirmar compra.
+  const confirmingKidRef = useRef(false);
+  const clearErrorTimer = () => {
+    if (errorTimerRef.current) {
+      clearTimeout(errorTimerRef.current);
+      errorTimerRef.current = null;
+    }
+  };
+  useEffect(() => clearErrorTimer, []);
+
   const redeemReward = async (reward: Reward) => {
+    clearErrorTimer();
     ui.setRedeemError(null);
     try {
       const updatedStats = await redeemRewardAction(reward.id);
 
       if (updatedStats) {
-        SoundService.playPurchase();
+        soundPlayer.playPurchase();
         ui.setRewardAnimationData({
           name: reward.name,
           emoji: reward.emoji || '🎁',
@@ -117,7 +131,9 @@ export function usePurchaseFlow({ ui, redeemRewardAction }: UsePurchaseFlowParam
       Logger.error('Error redeeming reward:', error);
       ui.setRedeemError(describeRedeemError(error));
       // Auto-close the modal after showing the message
-      setTimeout(() => {
+      clearErrorTimer();
+      errorTimerRef.current = setTimeout(() => {
+        errorTimerRef.current = null;
         ui.setRedeemError(null);
         ui.setSelectedReward(null);
       }, 3500);
@@ -129,64 +145,10 @@ export function usePurchaseFlow({ ui, redeemRewardAction }: UsePurchaseFlowParam
     ui.setRewardAnimationData(null);
   };
 
-  // Funciones para la tienda
-  const handleShopRedeemRequest = (reward: Reward) => {
-    // Establecer directamente la recompensa en estado
-    ui.setPendingReward(reward);
-    ui.setShowConfirmation(true);
-  };
-
-  const handleConfirmPurchase = async () => {
-    if (!ui.pendingReward) return;
-
-    ui.setRedeemError(null);
-    try {
-      // Llamada al contexto para redimir la recompensa
-      const updatedStats = await redeemRewardAction(ui.pendingReward.id);
-
-      if (updatedStats) {
-        // Cerrar confirmación y tienda
-        ui.setShowConfirmation(false);
-        ui.setShowShop(false);
-
-        // Mostrar recibo
-        ui.setReceiptData({
-          name: ui.pendingReward.name,
-          emoji: ui.pendingReward.emoji || '🎁', // Con fallback
-          cost: ui.pendingReward.cost,
-        });
-        ui.setShowReceipt(true);
-
-        // Limpiar recompensa pendiente
-        ui.setPendingReward(null);
-
-        // 🔊 Sonido de compra exitosa
-        SoundService.playPurchase();
-      }
-    } catch (error) {
-      Logger.error('Error redeeming reward:', error);
-      ui.setRedeemError(describeRedeemError(error));
-      // Auto-close after showing the message
-      setTimeout(() => {
-        ui.setRedeemError(null);
-        ui.setShowConfirmation(false);
-        ui.setPendingReward(null);
-      }, 3500);
-    }
-  };
-
-  const handleCancelPurchase = () => {
-    ui.setShowConfirmation(false);
-    ui.setPendingReward(null);
-  };
-
-  const handleReceiptComplete = () => {
-    ui.setShowReceipt(false);
-    ui.setReceiptData(null);
-  };
-
   // Funciones para la tienda KID (versión game-style)
   const handleShopKidRedeemRequest = (reward: Reward) => {
+    clearErrorTimer();
+    ui.setRedeemError(null);
     // Establecer directamente la recompensa en estado
     ui.setPendingRewardKid(reward);
     ui.setShowConfirmationKid(true);
@@ -194,7 +156,10 @@ export function usePurchaseFlow({ ui, redeemRewardAction }: UsePurchaseFlowParam
 
   const handleConfirmPurchaseKid = async () => {
     if (!ui.pendingRewardKid) return;
+    if (confirmingKidRef.current) return;
+    confirmingKidRef.current = true;
 
+    clearErrorTimer();
     ui.setRedeemError(null);
     try {
       // Llamada al contexto para redimir la recompensa
@@ -217,21 +182,27 @@ export function usePurchaseFlow({ ui, redeemRewardAction }: UsePurchaseFlowParam
         ui.setPendingRewardKid(null);
 
         // 🔊 Sonido de compra exitosa
-        SoundService.playPurchase();
+        soundPlayer.playPurchase();
       }
     } catch (error) {
       Logger.error('Error redeeming reward:', error);
       ui.setRedeemError(describeRedeemError(error));
       // Auto-close after showing the message
-      setTimeout(() => {
+      clearErrorTimer();
+      errorTimerRef.current = setTimeout(() => {
+        errorTimerRef.current = null;
         ui.setRedeemError(null);
         ui.setShowConfirmationKid(false);
         ui.setPendingRewardKid(null);
       }, 3500);
+    } finally {
+      confirmingKidRef.current = false;
     }
   };
 
   const handleCancelPurchaseKid = () => {
+    clearErrorTimer();
+    ui.setRedeemError(null);
     ui.setShowConfirmationKid(false);
     ui.setPendingRewardKid(null);
   };
@@ -253,10 +224,6 @@ export function usePurchaseFlow({ ui, redeemRewardAction }: UsePurchaseFlowParam
   return {
     redeemReward,
     handleRewardAnimationComplete,
-    handleShopRedeemRequest,
-    handleConfirmPurchase,
-    handleCancelPurchase,
-    handleReceiptComplete,
     handleShopKidRedeemRequest,
     handleConfirmPurchaseKid,
     handleCancelPurchaseKid,

@@ -74,7 +74,6 @@ La documentación completa y centralizada del proyecto está organizada en la ca
 - **[🔌 API REST](./docs/api/api-overview.md)** - Documentación completa de endpoints
 
 ### ⚡ Optimizaciones
-- **[🚀 Optimizaciones React Query](./docs/REACT_QUERY_MIGRATION.md)** - Caché, deduplicación y sincronización eficiente
 - **[📋 Resumen de Implementación](./docs/optimizaciones/IMPLEMENTACION_RESUMEN.md)** - Estado y archivos creados
 - **[💡 Ejemplos de Uso](./docs/optimizaciones/EJEMPLOS_USO.md)** - Patrones y ejemplos prácticos
 
@@ -85,8 +84,6 @@ La documentación completa y centralizada del proyecto está organizada en la ca
 - **[👨‍👩‍👧 Panel de Padres](./docs/caracteristicas/panel-padres.md)** - Control parental y monitoreo
 
 ### 🔧 Referencias Técnicas
-- **[📱 Componentes React](./docs/referencias/componentes.md)** - Catálogo completo de componentes
-- **[🛠️ Utilidades y Helpers](./docs/referencias/utilidades.md)** - Funciones auxiliares y utilidades
 
 ### 📊 Estado de la Documentación
 ✅ **Documentación Centralizada**: Toda la documentación consolidada en estructura organizada  

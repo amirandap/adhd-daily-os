@@ -35,10 +35,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-d-1" className="block text-sm font-semibold text-gray-700 mb-2">
                   Actividad inmediata antes (antecedente)
                 </label>
-                <input
+                <input id="inc-d-1"
                   type="text"
                   value={formData.actividadAntes}
                   onChange={(e) => handleInputChange('actividadAntes', e.target.value)}
@@ -48,10 +48,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-d-2" className="block text-sm font-semibold text-gray-700 mb-2">
                   Posible disparador
                 </label>
-                <input
+                <input id="inc-d-2"
                   type="text"
                   value={formData.disparador}
                   onChange={(e) => handleInputChange('disparador', e.target.value)}
@@ -69,10 +69,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
             </h2>
 
             <div className="mb-4">
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
+              <label id="inc-d-3" className="block text-sm font-semibold text-gray-700 mb-2">
                 Emociones observadas (según Chichi)
               </label>
-              <div className="flex flex-wrap gap-2">
+              <div role="group" aria-labelledby="inc-d-3" className="flex flex-wrap gap-2">
                 {EMOCIONES.map(emocion => (
                   <label key={emocion} className="inline-flex items-center px-4 py-2 bg-gray-50 rounded-lg cursor-pointer hover:bg-pink-50 transition-colors">
                     <input
@@ -89,10 +89,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-d-4" className="block text-sm font-semibold text-gray-700 mb-2">
                   ¿Pudo comunicar por palabra lo que sentía?
                 </label>
-                <select
+                <select id="inc-d-4"
                   value={formData.pudoComunicar}
                   onChange={(e) => handleInputChange('pudoComunicar', e.target.value)}
                   className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-pink-400 focus:outline-none"
@@ -107,10 +107,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
 
             {formData.pudoComunicar && formData.pudoComunicar !== 'No' && (
               <div className="mt-4">
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-d-5" className="block text-sm font-semibold text-gray-700 mb-2">
                   ¿Qué dijo exactamente?
                 </label>
-                <textarea
+                <textarea id="inc-d-5"
                   value={formData.comunicacionDetalle}
                   onChange={(e) => handleInputChange('comunicacionDetalle', e.target.value)}
                   rows={2}
@@ -128,10 +128,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
             </h2>
 
             <div className="mb-4">
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
+              <label id="inc-d-6" className="block text-sm font-semibold text-gray-700 mb-2">
                 Estrategias de contención usadas
               </label>
-              <div className="flex flex-wrap gap-2">
+              <div role="group" aria-labelledby="inc-d-6" className="flex flex-wrap gap-2">
                 {ESTRATEGIAS.map(estrategia => (
                   <label key={estrategia} className="inline-flex items-center px-4 py-2 bg-gray-50 rounded-lg cursor-pointer hover:bg-green-50 transition-colors">
                     <input
@@ -148,10 +148,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-d-7" className="block text-sm font-semibold text-gray-700 mb-2">
                   Eficacia de la estrategia
                 </label>
-                <select
+                <select id="inc-d-7"
                   value={formData.eficaciaEstrategia}
                   onChange={(e) => handleInputChange('eficaciaEstrategia', e.target.value)}
                   className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-green-400 focus:outline-none"
@@ -164,10 +164,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-d-8" className="block text-sm font-semibold text-gray-700 mb-2">
                   Intervención disciplinaria aplicada
                 </label>
-                <input
+                <input id="inc-d-8"
                   type="text"
                   value={formData.intervencionDisciplinaria}
                   onChange={(e) => handleInputChange('intervencionDisciplinaria', e.target.value)}
@@ -177,10 +177,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-d-9" className="block text-sm font-semibold text-gray-700 mb-2">
                   Consecuencia inmediata (qué pasó después)
                 </label>
-                <textarea
+                <textarea id="inc-d-9"
                   value={formData.consecuenciaInmediata}
                   onChange={(e) => handleInputChange('consecuenciaInmediata', e.target.value)}
                   rows={3}
@@ -200,10 +200,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label htmlFor="inc-d-10" className="block text-sm font-semibold text-gray-700 mb-2">
                     Lesión o daño material
                   </label>
-                  <select
+                  <select id="inc-d-10"
                     value={formData.lesionDano}
                     onChange={(e) => handleInputChange('lesionDano', e.target.value)}
                     className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-orange-400 focus:outline-none"
@@ -215,10 +215,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label htmlFor="inc-d-11" className="block text-sm font-semibold text-gray-700 mb-2">
                     Testigos externos
                   </label>
-                  <input
+                  <input id="inc-d-11"
                     type="text"
                     value={formData.testigosExternos}
                     onChange={(e) => handleInputChange('testigosExternos', e.target.value)}
@@ -230,10 +230,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
 
               {formData.lesionDano === 'Sí' && (
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label htmlFor="inc-d-12" className="block text-sm font-semibold text-gray-700 mb-2">
                     Descripción de lesión o daño
                   </label>
-                  <textarea
+                  <textarea id="inc-d-12"
                     value={formData.descripcionLesion}
                     onChange={(e) => handleInputChange('descripcionLesion', e.target.value)}
                     rows={2}
@@ -244,10 +244,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
               )}
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label id="inc-d-13" className="block text-sm font-semibold text-gray-700 mb-2">
                   Posibles factores físicos
                 </label>
-                <div className="flex flex-wrap gap-2">
+                <div role="group" aria-labelledby="inc-d-13" className="flex flex-wrap gap-2">
                   {FACTORES_FISICOS.map(factor => (
                     <label key={factor} className="inline-flex items-center px-4 py-2 bg-gray-50 rounded-lg cursor-pointer hover:bg-orange-50 transition-colors">
                       <input
@@ -272,10 +272,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-d-14" className="block text-sm font-semibold text-gray-700 mb-2">
                   Notas adicionales / Observaciones del adulto
                 </label>
-                <textarea
+                <textarea id="inc-d-14"
                   value={formData.notasAdicionales}
                   onChange={(e) => handleInputChange('notasAdicionales', e.target.value)}
                   rows={4}
@@ -285,10 +285,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label id="inc-d-15" className="block text-sm font-semibold text-gray-700 mb-2">
                   Acción sugerida / Seguimiento
                 </label>
-                <div className="flex flex-wrap gap-2">
+                <div role="group" aria-labelledby="inc-d-15" className="flex flex-wrap gap-2">
                   {ACCIONES.map(accion => (
                     <label key={accion} className="inline-flex items-center px-4 py-2 bg-gray-50 rounded-lg cursor-pointer hover:bg-indigo-50 transition-colors">
                       <input
@@ -304,10 +304,10 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="inc-d-16" className="block text-sm font-semibold text-gray-700 mb-2">
                   Detalle de acción sugerida
                 </label>
-                <textarea
+                <textarea id="inc-d-16"
                   value={formData.detalleAccion}
                   onChange={(e) => handleInputChange('detalleAccion', e.target.value)}
                   rows={3}

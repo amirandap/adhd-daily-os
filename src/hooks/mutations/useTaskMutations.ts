@@ -2,11 +2,41 @@
  * useTaskMutations Hook
  * Mutations de React Query para operaciones de tareas con optimistic updates
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ApiService } from '../../core/services/api.service';
 import { queryKeys } from '../../config/queryClient';
 import { Logger } from '../../utils/logger';
 import type { DifficultyFeedback, ProgressRecord, UserStats, Task, TaskPatchDTO } from '../../models';
+
+const TASK_TOGGLE_KEY = ['task-toggle'] as const;
+type ProgressMap = Record<string, ProgressRecord>;
+
+/** True si hay otra mutación complete/uncomplete en vuelo además de la actual. */
+function hasOtherToggleInFlight(queryClient: QueryClient): boolean {
+  return queryClient.isMutating({ mutationKey: TASK_TOGGLE_KEY }) > 1;
+}
+
+/** Restaura SOLO el registro de una tarea (no pisa los de otras mutaciones). */
+function restoreProgressRecord(queryClient: QueryClient, taskId: string, previous: ProgressRecord | undefined) {
+  queryClient.setQueryData<ProgressMap>(queryKeys.todayProgress, (old) => {
+    const { [taskId]: _current, ...rest } = old ?? {};
+    return previous ? { ...rest, [taskId]: previous } : rest;
+  });
+}
+
+/** Aplica un delta a las stats (rollback por delta, no por snapshot completo). */
+function adjustStats(queryClient: QueryClient, coinsDelta: number, tasksDelta: number) {
+  queryClient.setQueryData<UserStats>(queryKeys.userStats, (old) =>
+    old
+      ? {
+          ...old,
+          availableCoins: old.availableCoins + coinsDelta,
+          totalCoins: old.totalCoins + coinsDelta,
+          tasksCompleted: Math.max(0, (old.tasksCompleted || 0) + tasksDelta),
+        }
+      : old
+  );
+}
 
 /**
  * Hook para completar una tarea con optimistic update
@@ -15,6 +45,7 @@ export function useCompleteTask() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: TASK_TOGGLE_KEY,
     mutationFn: async ({
       taskId,
       taskName,
@@ -39,13 +70,9 @@ export function useCompleteTask() {
       await queryClient.cancelQueries({ queryKey: queryKeys.todayProgress });
       await queryClient.cancelQueries({ queryKey: queryKeys.userStats });
 
-      // Snapshot del estado anterior para rollback
-      const previousProgress = queryClient.getQueryData<Record<string, ProgressRecord>>(
-        queryKeys.todayProgress
-      );
-      const previousStats = queryClient.getQueryData<UserStats>(
-        queryKeys.userStats
-      );
+      // Registro previo de ESTA tarea (rollback por registro, no por snapshot)
+      const previousRecord = queryClient.getQueryData<ProgressMap>(queryKeys.todayProgress)?.[taskId];
+      const statsApplied = !!coins && !!queryClient.getQueryData<UserStats>(queryKeys.userStats);
 
       // Actualizar todayProgress optimísticamente
       queryClient.setQueryData<Record<string, ProgressRecord>>(
@@ -63,31 +90,19 @@ export function useCompleteTask() {
       );
 
       // Actualizar userStats optimísticamente
-      if (coins && previousStats) {
-        queryClient.setQueryData<UserStats>(queryKeys.userStats, {
-          ...previousStats,
-          availableCoins: previousStats.availableCoins + coins,
-          totalCoins: previousStats.totalCoins + coins,
-          tasksCompleted: (previousStats.tasksCompleted || 0) + 1,
-        });
-      }
+      if (statsApplied) adjustStats(queryClient, coins!, 1);
 
       Logger.debug('✨ Optimistic update: Tarea completada', { taskId, coins });
 
       // Retornar contexto para rollback
-      return { previousProgress, previousStats };
+      return { previousRecord, statsApplied };
     },
 
-    // Rollback en caso de error
-    onError: (err, _variables, context) => {
+    // Rollback en caso de error (solo lo que esta mutación cambió)
+    onError: (err, { taskId, coins }, context) => {
       Logger.error('❌ Error al completar tarea, revirtiendo cambios:', err);
-
-      if (context?.previousProgress) {
-        queryClient.setQueryData(queryKeys.todayProgress, context.previousProgress);
-      }
-      if (context?.previousStats) {
-        queryClient.setQueryData(queryKeys.userStats, context.previousStats);
-      }
+      restoreProgressRecord(queryClient, taskId, context?.previousRecord);
+      if (context?.statsApplied) adjustStats(queryClient, -(coins ?? 0), -1);
     },
 
     // Sincronizar con servidor después de la mutación.
@@ -102,8 +117,9 @@ export function useCompleteTask() {
       queryClient.invalidateQueries({ queryKey: queryKeys.taskConsistency });
       queryClient.invalidateQueries({ queryKey: queryKeys.rewards });
 
-      // Actualizar todayProgress con datos reales del servidor
-      if (data.data) {
+      // Actualizar todayProgress con datos reales del servidor, salvo que haya
+      // otro toggle en vuelo (un uncomplete rápido volvería a insertar el registro).
+      if (data.data && !hasOtherToggleInFlight(queryClient)) {
         queryClient.setQueryData<Record<string, ProgressRecord>>(
           queryKeys.todayProgress,
           (old) => ({
@@ -118,9 +134,11 @@ export function useCompleteTask() {
     // (el rollback en onError ya restauró el estado optimista anterior).
     onSettled: (_data, error) => {
       queryClient.invalidateQueries({ queryKey: ['routine'] });
-      if (error) {
+      // Resincronizar solo cuando no queda otro toggle en vuelo: invalidar antes
+      // traería un estado del servidor anterior al optimista de la otra mutación.
+      if (!hasOtherToggleInFlight(queryClient)) {
         queryClient.invalidateQueries({ queryKey: queryKeys.todayProgress });
-        queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
+        if (error) queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
       }
     },
   });
@@ -133,6 +151,7 @@ export function useUncompleteTask() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: TASK_TOGGLE_KEY,
     mutationFn: async ({
       taskId,
       taskName,
@@ -153,48 +172,24 @@ export function useUncompleteTask() {
       await queryClient.cancelQueries({ queryKey: queryKeys.todayProgress });
       await queryClient.cancelQueries({ queryKey: queryKeys.userStats });
 
-      const previousProgress = queryClient.getQueryData<Record<string, ProgressRecord>>(
-        queryKeys.todayProgress
-      );
-      const previousStats = queryClient.getQueryData<UserStats>(
-        queryKeys.userStats
-      );
+      const previousRecord = queryClient.getQueryData<ProgressMap>(queryKeys.todayProgress)?.[taskId];
+      const statsApplied = !!queryClient.getQueryData<UserStats>(queryKeys.userStats);
 
       // Eliminar de todayProgress
-      queryClient.setQueryData<Record<string, ProgressRecord>>(
-        queryKeys.todayProgress,
-        (old) => {
-          if (!old) return old;
-          // The `_removed` variable captures and discards the completed task entry from the map
-          const { [taskId]: _removed, ...rest } = old;
-          return rest;
-        }
-      );
+      restoreProgressRecord(queryClient, taskId, undefined);
 
       // Actualizar stats (restar monedas ganadas de vuelta)
-      if (previousStats) {
-        queryClient.setQueryData<UserStats>(queryKeys.userStats, {
-          ...previousStats,
-          availableCoins: previousStats.availableCoins - coins,
-          totalCoins: previousStats.totalCoins - coins,
-          tasksCompleted: Math.max(0, (previousStats.tasksCompleted || 0) - 1),
-        });
-      }
+      if (statsApplied) adjustStats(queryClient, -coins, -1);
 
       Logger.debug('✨ Optimistic update: Tarea descompletada', { taskId });
 
-      return { previousProgress, previousStats };
+      return { previousRecord, statsApplied };
     },
 
-    onError: (err, _variables, context) => {
+    onError: (err, { taskId, coins }, context) => {
       Logger.error('❌ Error al descompletar tarea, revirtiendo:', err);
-
-      if (context?.previousProgress) {
-        queryClient.setQueryData(queryKeys.todayProgress, context.previousProgress);
-      }
-      if (context?.previousStats) {
-        queryClient.setQueryData(queryKeys.userStats, context.previousStats);
-      }
+      restoreProgressRecord(queryClient, taskId, context?.previousRecord);
+      if (context?.statsApplied) adjustStats(queryClient, coins, 1);
     },
 
     onSuccess: () => {
@@ -208,51 +203,13 @@ export function useUncompleteTask() {
     // Solo invalidar si hay error — el optimistic update ya cubre el caso exitoso.
     onSettled: (_data, error) => {
       queryClient.invalidateQueries({ queryKey: ['routine'] });
-      if (error) {
+      // Resincronizar solo cuando no queda otro toggle en vuelo: invalidar antes
+      // traería un estado del servidor anterior al optimista de la otra mutación.
+      if (!hasOtherToggleInFlight(queryClient)) {
         queryClient.invalidateQueries({ queryKey: queryKeys.todayProgress });
-        queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
+        if (error) queryClient.invalidateQueries({ queryKey: queryKeys.userStats });
       }
     },
-  });
-}
-
-/**
- * Hook para toggle de tarea (completar/descompletar)
- * Decide automáticamente qué acción tomar según el estado actual
- */
-export function useToggleTask() {
-  const completeTask = useCompleteTask();
-  const uncompleteTask = useUncompleteTask();
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({
-      taskId,
-      taskName,
-      coins,
-      difficultyFeedback,
-    }: {
-      taskId: string;
-      taskName: string;
-      coins?: number;
-      difficultyFeedback?: DifficultyFeedback;
-    }) => {
-      // Verificar si la tarea ya está completada
-      const todayProgress = queryClient.getQueryData<Record<string, ProgressRecord>>(
-        queryKeys.todayProgress
-      );
-      const isCompleted = todayProgress?.[taskId]?.completed || false;
-
-      if (isCompleted) {
-        // Descompletar
-        return uncompleteTask.mutateAsync({ taskId, taskName, coins: coins || 0 });
-      } else {
-        // Completar
-        return completeTask.mutateAsync({ taskId, taskName, coins, difficultyFeedback });
-      }
-    },
-    // El error ya lo maneja/silencia la mutation delegada (complete/uncomplete).
-    meta: { silent: true },
   });
 }
 

@@ -3,11 +3,11 @@
  * Módulo de lista de compras con flujo por estados.
  * Estados: DRAFT → PENDING_ORDER → RECEIVING → CLOSED (→ nuevo DRAFT)
  */
-import { useEffect, useState, useCallback, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ShoppingCart, CheckCircle, Truck, ClipboardList, RotateCcw } from 'lucide-react';
-import { environment } from '../core/config/environment';
+import { apiFetch } from './supermercado/api';
 import { Logger } from '../utils/logger';
 import { mutationErrorToast } from '../services/mutationErrorToast.service';
 import { useConfirmDialog } from '../hooks/useConfirmDialog';
@@ -56,21 +56,6 @@ function snoozedUntilLabel(cycle: Cycle): string {
 
 // ─── API helpers ─────────────────────────────────────────────────────────────
 
-const API_BASE = `${environment.apiUrl}/api/supermercado`;
-const apiKey = import.meta.env.VITE_API_KEY || '';
-
-async function apiFetch(path: string, options: RequestInit = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-API-Key': apiKey,
-      ...(options.headers || {}),
-    },
-  });
-  if (!res.ok) throw new Error(`API error ${res.status}: ${await res.text()}`);
-  return res.json();
-}
 
 // ─── Status badge config ──────────────────────────────────────────────────────
 
@@ -145,13 +130,45 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
     }
   }, []);
 
+  // POST /cycle crea/recupera el ciclo: no dispararlo dos veces (StrictMode remonta el efecto).
+  const initialLoadRef = useRef(false);
   useEffect(() => {
+    if (initialLoadRef.current) return;
+    initialLoadRef.current = true;
     loadCycle();
   }, [loadCycle]);
 
+  // PUTs de items serializados por producto: el último valor tocado siempre es el
+  // último en llegar al servidor; si falla, se recarga el estado real del servidor.
+  const itemSaveChainRef = useRef(new Map<number, Promise<void>>());
+  const saveItem = (productId: number, patch: { toBuy?: number; requestedQuantity?: number }, errorMessage: string) => {
+    if (!cycle) return;
+    const cycleId = cycle.id;
+    const chain = itemSaveChainRef.current;
+    const next: Promise<void> = (chain.get(productId) ?? Promise.resolve())
+      .then(() => apiFetch(`/cycle/${cycleId}/items`, {
+        method: 'PUT',
+        body: JSON.stringify([{ productId, ...patch }]),
+      }))
+      .then(() => undefined)
+      .catch(async (err) => {
+        Logger.error('Failed to update item', err);
+        mutationErrorToast.notify(errorMessage);
+        // Solo el último intento pendiente revierte, para no pisar ediciones posteriores.
+        if (chain.get(productId) !== next) return;
+        try {
+          const fresh: CycleItem[] = await apiFetch(`/cycle/${cycleId}/items`);
+          setItems(fresh);
+        } catch (reloadErr) {
+          Logger.error('Failed to reload items after error', reloadErr);
+        }
+      });
+    chain.set(productId, next);
+  };
+
   // ── Handlers ──
 
-  const toggleToBuy = async (productId: number, currentValue: number) => {
+  const toggleToBuy = (productId: number, currentValue: number) => {
     if (!cycle) return;
     const newValue = currentValue ? 0 : 1;
     // Optimistic update
@@ -160,39 +177,17 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
         it.productId === productId ? { ...it, toBuy: newValue } : it
       )
     );
-    try {
-      await apiFetch(`/cycle/${cycle.id}/items`, {
-        method: 'PUT',
-        body: JSON.stringify([{ productId: productId, toBuy: newValue }]),
-      });
-    } catch (err) {
-      // Revert optimistic update on error
-      Logger.error('Failed to update toBuy', err);
-      mutationErrorToast.notify('No se pudo marcar el producto. Inténtalo de nuevo.');
-      setItems(prev =>
-        prev.map(it =>
-          it.productId === productId ? { ...it, toBuy: currentValue } : it
-        )
-      );
-    }
+    saveItem(productId, { toBuy: newValue }, 'No se pudo marcar el producto. Inténtalo de nuevo.');
   };
 
-  const updateQuantity = async (productId: number, qty: number) => {
+  const updateQuantity = (productId: number, qty: number) => {
     if (!cycle) return;
     setItems(prev =>
       prev.map(it =>
         it.productId === productId ? { ...it, requestedQuantity: qty } : it
       )
     );
-    try {
-      await apiFetch(`/cycle/${cycle.id}/items`, {
-        method: 'PUT',
-        body: JSON.stringify([{ productId: productId, requestedQuantity: qty }]),
-      });
-    } catch (err) {
-      Logger.error('Failed to update quantity', err);
-      mutationErrorToast.notify('No se guardó la cantidad. Revisa la conexión y vuelve a intentarlo.');
-    }
+    saveItem(productId, { requestedQuantity: qty }, 'No se guardó la cantidad. Revisa la conexión y vuelve a intentarlo.');
   };
 
   const transition = async (action: string, extraBody?: object) => {
@@ -247,10 +242,10 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen bg-green-50">
+      <div className="flex items-center justify-center h-dvh bg-green-50">
         <div className="text-center">
           <div className="text-6xl mb-4">🛒</div>
-          <p className="text-xl font-semibold text-green-700" style={{ fontFamily: 'Poppins, Comic Sans MS, cursive' }}>
+          <p className="text-xl font-semibold text-green-700 font-display">
             Cargando supermercado...
           </p>
         </div>
@@ -260,7 +255,7 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
 
   if (error) {
     return (
-      <div className="flex items-center justify-center h-screen bg-red-50 p-6">
+      <div className="flex items-center justify-center h-dvh bg-red-50 p-6">
         <div className="text-center max-w-sm">
           <div className="text-6xl mb-4">⚠️</div>
           <p className="text-xl font-semibold text-red-700 mb-4">{error}</p>
@@ -416,8 +411,7 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
 
   return (
     <div
-      className="h-screen bg-green-50 flex flex-col overflow-hidden"
-      style={{ fontFamily: 'Poppins, Comic Sans MS, cursive' }}
+      className="h-dvh bg-green-50 flex flex-col overflow-hidden font-display"
     >
       {confirmDialog}
       {/* Header */}
@@ -460,7 +454,7 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
       </div>
 
       {/* Bottom action button */}
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-green-200 shadow-lg">
+      <div className="fixed bottom-0 left-0 right-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white border-t border-green-200 shadow-lg">
         <button
           onClick={onAction}
           disabled={saving || actionDisabled || !onAction}

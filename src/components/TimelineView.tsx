@@ -12,7 +12,8 @@ import { getTaskCompletionPhrase, type MotivationalPhrase } from '../utils/motiv
 import { useTaskContext } from '../state/tasks';
 import { useNow } from '../hooks/useNow';
 import { useRewardContext } from '../context/useRewardContext';
-import { SoundService, TaskActivationService } from '../services';
+import { TaskActivationService } from '../services';
+import { soundPlayer } from '../utils/sounds';
 import type { Task } from '../models/interfaces';
 import type { FC } from 'react';
 import './TimelineView.css';
@@ -438,7 +439,7 @@ export const TimelineView: FC = () => {
     
     try {
       await completeTaskAction(taskIdToComplete, feedback);
-      SoundService.playTaskComplete();
+      soundPlayer.playTaskComplete();
       
       const phrase = getTaskCompletionPhrase();
       setCelebrationPhrase(phrase);

@@ -12,7 +12,9 @@
  * corre en UTC): 2:15 PM de Chichi no es 2:15 PM del servidor.
  */
 
-export const REWARD_WINDOWS_TIMEZONE = 'America/Santo_Domingo';
+import { TZ } from './tz.js';
+
+export const REWARD_WINDOWS_TIMEZONE = TZ;
 
 export interface UnlockWindow {
   days?: number[];

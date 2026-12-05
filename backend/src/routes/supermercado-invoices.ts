@@ -23,7 +23,7 @@ import { pool } from '../services/mysql.js';
 import { logger } from '../utils/logger.js';
 import { parsePdfInvoice } from '../services/pdfParser.js';
 import { toBaseValue } from '../services/units.js';
-import { findOrCreateVariant, importInvoiceItems } from '../services/supermercado-invoices.service.js';
+import { findOrCreateVariant, importInvoiceItems, type DbInvoice, type DbInvoiceItem } from '../services/supermercado-invoices.service.js';
 import { batchToCamelCase, toCamelCase } from '../utils/mappers.js';
 import { validateBody, validateParams } from '../middleware/validation.js';
 import {
@@ -48,40 +48,6 @@ async function unlinkQuietly(filePath: string): Promise<void> {
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-
-interface DbInvoice extends RowDataPacket {
-  id: number;
-  original_name: string;
-  stored_filename: string;
-  vendor: string | null;
-  invoice_number: string | null;
-  invoice_date: string | null;
-  total_amount: number | null;
-  currency: string;
-  parse_status: string;
-  parse_error: string | null;
-  items_total: number;
-  items_matched: number;
-  items_created: number | null;
-  uploaded_at: string;
-  imported_at: string | null;
-  cycle_id: number | null;
-}
-
-interface DbInvoiceItem extends RowDataPacket {
-  id: number;
-  barcode: string | null;
-  raw_description: string;
-  product_id: number | null;
-  variant_id: number | null;
-  matched_name: string | null;
-  quantity: number;
-  pack_size: number | null;
-  pack_size_unit: string | null;
-  pack_size_base_value: number | null;
-  pack_size_base_unit: string | null;
-  match_status: string | null;
-}
 
 interface DbInvoiceFile extends RowDataPacket {
   stored_filename: string;
@@ -140,8 +106,27 @@ router.post('/upload', upload.single('pdf'), async (req: Request, res: Response)
     // Parsea el PDF
     const parsed = await parsePdfInvoice(buffer, organizationId);
 
-    // Guardar la factura en DB
-    const [invoiceResult] = await pool.execute(
+    // Dedupe por proveedor + número de factura (si se pudo parsear)
+    if (parsed.vendor && parsed.invoice_number) {
+      const [dupRows] = await pool.execute(
+        `SELECT id FROM supermercado_invoices
+         WHERE organization_id = ? AND vendor = ? AND invoice_number = ? LIMIT 1`,
+        [organizationId, parsed.vendor, parsed.invoice_number]
+      );
+      const dup = (dupRows as RowDataPacket[])[0];
+      if (dup) {
+        await unlinkQuietly(filePath);
+        res.status(409).json({ error: 'Esta factura ya fue subida', existingInvoiceId: dup.id });
+        return;
+      }
+    }
+
+    // Factura + ítems en una sola transacción
+    const conn = await pool.getConnection();
+    let invoiceId: number;
+    try {
+    await conn.beginTransaction();
+    const [invoiceResult] = await conn.execute(
       `INSERT INTO supermercado_invoices
          (original_name, stored_filename, vendor, invoice_number, invoice_date,
           total_amount, currency, raw_text, parse_status, parse_error,
@@ -164,7 +149,7 @@ router.post('/upload', upload.single('pdf'), async (req: Request, res: Response)
       ]
     );
 
-    const invoiceId: number = (invoiceResult as ResultSetHeader).insertId;
+    invoiceId = (invoiceResult as ResultSetHeader).insertId;
 
     // Guardar ítems parseados
     if (parsed.items.length > 0) {
@@ -194,7 +179,7 @@ router.post('/upload', upload.single('pdf'), async (req: Request, res: Response)
         );
       }
 
-      await pool.execute(
+      await conn.execute(
         `INSERT INTO supermercado_invoice_items
            (invoice_id, product_id, variant_id, raw_description, matched_name, quantity,
             pack_size, pack_size_unit, pack_size_base_value, pack_size_base_unit,
@@ -202,6 +187,13 @@ router.post('/upload', upload.single('pdf'), async (req: Request, res: Response)
          VALUES ${placeholders}`,
         values
       );
+    }
+    await conn.commit();
+    } catch (txErr) {
+      await conn.rollback();
+      throw txErr;
+    } finally {
+      conn.release();
     }
 
     // Devolver la factura con sus ítems

@@ -145,31 +145,25 @@ router.get('/', async (req: Request, res: Response) => {
     const offset = Number.isFinite(parsedOffset) && parsedOffset > 0 ? parsedOffset : 0;
 
     const filterParts: string[] = [];
+    const filterParams: Array<string> = [];
     if (date && typeof date === 'string') {
-      // Strict YYYY-MM-DD validation: `date` is interpolated into a SQL-adjacent
-      // formula string below (convertFormulaToWhere has no bind-param support),
-      // so anything that isn't exactly this shape is rejected rather than escaped.
+      // Validación estricta YYYY-MM-DD; además va como parámetro enlazado.
       if (!DATE_PATTERN.test(date)) {
         return apiError(res, 400, ERROR_CODES.INVALID_DATE_FORMAT, 'La fecha debe tener el formato YYYY-MM-DD.', { field: 'date' });
       }
-      // NOTE: was `IS_SAME(...)`, a non-existent SQL function — this filter was
-      // silently failing (query error) for every ?date= request. DATE(...) = '...'
-      // is the real MySQL equivalent.
-      filterParts.push(`DATE({timestamp}) = '${date}'`);
+      filterParts.push('DATE(timestamp) = ?');
+      filterParams.push(date);
     }
-    // Se empuja a SQL (valor de un whitelist, nunca input crudo) para que el
-    // LIMIT de abajo se aplique sobre las filas ya filtradas por tipo.
+    // Se empuja a SQL para que el LIMIT de abajo se aplique sobre las filas ya filtradas por tipo.
     if (type === 'reward' || type === 'task' || type === 'punishment') {
-      filterParts.push(`{type} = '${type}'`);
+      filterParts.push('type = ?');
+      filterParams.push(type);
     }
-    const filterFormula = filterParts.length > 1
-      ? `AND(${filterParts.join(', ')})`
-      : filterParts[0] ?? '';
 
     const activities = await getAllRecords<ActivityLog>(
       TABLES.ACTIVITY_LOG,
       {
-        filterByFormula: filterFormula || undefined,
+        where: filterParts.length ? { sql: filterParts.join(' AND '), params: filterParams } : undefined,
         sort: [{ field: 'timestamp', direction: 'desc' }],
         maxRecords: offset + limit,
         childId,
