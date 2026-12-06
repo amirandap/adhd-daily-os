@@ -70,6 +70,9 @@ test-emoji*.js
 
 # Datos reales / artefactos que no van en git (ya existen en historial; ver reporte de higiene)
 data/
+# Código/datos de la app (no son datos reales):
+!src/data/
+!backend/src/data/
 backup/
 backend/build/
 chichirutinas-dbeaver-connection.xml
