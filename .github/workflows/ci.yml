@@ -11,7 +11,24 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Principle of least privilege: CI only needs to read the repo.
+permissions:
+  contents: read
+
 jobs:
+  # Escaneo de secretos (acción oficial; usa solo el GITHUB_TOKEN por defecto).
+  gitleaks:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   validate-frontend:
     name: 🎨 Frontend - Lint & Build
     runs-on: ubuntu-latest
@@ -30,6 +47,11 @@ jobs:
       - name: 📦 Install dependencies
         run: npm ci --production=false
       
+      # Informativo: no bloquea el PR (las vulnerabilidades se revisan vía Dependabot).
+      - name: 🛡️ npm audit (non-blocking)
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
       - name: 🔍 Run ESLint
         run: npm run lint
         continue-on-error: false
@@ -86,6 +108,11 @@ jobs:
         working-directory: ./backend
         run: npm ci --production=false
       
+      - name: 🛡️ npm audit (non-blocking)
+        working-directory: ./backend
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
       - name: 📝 TypeScript Check
         working-directory: ./backend
         run: npx tsc --noEmit

@@ -1,5 +1,12 @@
 # Migraciones SQL
 
+> **Instalación nueva vs. actualización.** Para una base de datos **vacía** (instalación nueva, Docker, desarrollo)
+> usa [`../db/schema.sql`](../db/schema.sql) (+ opcionalmente [`../db/seed-demo.sql`](../db/seed-demo.sql), solo DEMO):
+> es el estado final consolidado, y estas migraciones **no** sirven para arrancar desde cero (numeración repetida,
+> archivos sin número que dependen de tablas creadas por otros y migraciones que solo existen en la base de producción).
+> Estas migraciones son la **ruta de actualización** de bases ya existentes (la de producción del titular): si cambias
+> el esquema, agrega aquí la migración incremental **y** refleja el cambio en `db/schema.sql`.
+
 Estas migraciones NO las aplica ningún runner automático. Ni el deploy (GitHub Actions) ni ningún script npm. Se ejecutan a mano contra la base (cliente `mysql`, DBeaver o el MCP `db-chichirutinas`),
 en el orden de abajo, y conviene hacer backup antes (`npm run mysql:backup`).
 

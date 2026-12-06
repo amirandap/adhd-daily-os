@@ -20,6 +20,7 @@ dist-ssr
 *.env
 !.env.example
 !**/.env.example
+!.env.docker.example
 backend/.env
 backend/.env.local
 
@@ -73,3 +74,13 @@ backup/
 backend/build/
 chichirutinas-dbeaver-connection.xml
 exports/mysql_rewards_export.json
+
+# Local database dumps / backups (never commit real data)
+*.sql.gz
+*.sql.bz2
+*.dump
+dump*.sql
+*-dump.sql
+*_dump.sql
+*.bak
+backend/uploads/

@@ -91,9 +91,6 @@ export default async function setup(): Promise<void> {
       if (triggersAt > 0) base = base.slice(0, base.lastIndexOf('-- ====', triggersAt));
       scripts = [base, ...MIGRATIONS.map(m => readFileSync(join(BACKEND, 'migrations', `${m}.sql`), 'utf8'))];
     }
-    // `tasks.days_of_week` lo leen progress.ts / consistencyService.ts pero ningún
-    // archivo committed lo crea (existe en producción): se agrega para igualarla.
-    scripts.push('ALTER TABLE tasks ADD COLUMN IF NOT EXISTS days_of_week VARCHAR(30) DEFAULT NULL');
 
     const skipped: string[] = [];
     for (const script of scripts) {

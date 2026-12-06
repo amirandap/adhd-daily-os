@@ -1,343 +1,125 @@
-# 🌟 ChichiRutinas - Aplicación de Rutinas Gamificada para Niños con TDAH
+# ChichiRutinas
 
-Una aplicación web moderna y gamificada diseñada específicamente para ayudar a niños con TDAH a manejar sus rutinas diarias de manera visual, interactiva y motivadora.
+Aplicación web gamificada para que niños y niñas con TDAH o TEA (autismo) manejen sus rutinas diarias: tareas
+visuales paso a paso, una economía de monedas, tienda de premios y un panel para madres, padres y cuidadores.
 
-[![Estado del Proyecto](https://img.shields.io/badge/Estado-MVP%20Completo-success)](https://github.com/amirandap/chichirutinas)
-[![Node.js](https://img.shields.io/badge/Node.js-20.19+-blue)](https://nodejs.org/)
-[![React](https://img.shields.io/badge/React-19-blue)](https://reactjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)](https://www.typescriptlang.org/)
-[![MariaDB](https://img.shields.io/badge/MariaDB-MySQL-green)](https://mariadb.org/)
+> Capturas de pantalla: _pendiente de añadir_ (`docs/screenshots/`).
 
-## ✨ Características Principales
+Licencia: por definir por el titular
 
-- **🎮 Gamificación Completa**: Sistema de puntos, logros y recompensas con economía balanceada
-- **🎯 Enfoque ADHD-Friendly**: Interfaz clara, paso a paso, sin distracciones cognitivas
-- **🌈 Tareas Siempre Disponibles**: Sin restricciones de tiempo, todas las tareas accesibles en cualquier momento
-- **🗄️ Persistencia Robusta**: Base de datos MariaDB/MySQL con API REST y sincronización cliente-servidor
-- **⚡ Optimizaciones React Query**: Caché automático, deduplicación de requests y sincronización eficiente con el servidor
-- **📱 Responsive Design**: Optimizado para tablets y dispositivos móviles con touch targets grandes
-- **👨‍👩‍👧 Control Parental**: Panel separado para configuración y monitoreo con acceso protegido
-- **🔊 Feedback Multisensorial**: Animaciones, sonidos y celebraciones para refuerzo positivo inmediato
+## Inicio rápido (5 minutos, Docker)
 
-## 📚 Documentación
-
-### Horario lineal e iCalendar
-
-En **Admin → Horario**, usa las tareas actuales o añade pasos de tarea y tienda. Cada paso define días ISO (lunes=1, domingo=7), una ventana horaria y su posición en la secuencia. Activa y guarda el plan cuando esté listo. La vista infantil muestra el paso actual, el siguiente y el progreso; los pasos vencidos dejan avanzar sin contarse como completados.
-
-Una tarea puede vincularse al UID de un evento iCalendar, tomando su inicio o final más un ajuste en minutos. Conserva su duración y usa su horario manual como respaldo cuando falta el evento o falla el calendario. Las tiendas conservan ventanas fijas y sólo abren las categorías elegidas (`rewards.time_slot_id`); el servidor comprueba el acceso también en los canjes directos. La secuencia de tareas vinculadas se resuelve en el navegador: el servidor no lee el calendario privado ni usa esas tareas para bloquear tiendas. Para exigir una tarea completada al canjear un premio, configura sus requisitos. Saldo y límites siguen aplicándose.
-
-Conecta una URL HTTPS/webcal o importa un archivo `.ics` de hasta 2 MB. La fuente se guarda por perfil en **este navegador**; otro dispositivo debe conectarla también. Los feeds se leen directamente, sin enviar URLs privadas a proxies. Si el proveedor bloquea CORS, importa el archivo. La exportación es una copia de los próximos 28 días con UID estable y fechas UTC; para actualizarla, vuelve a exportar. No es una suscripción ni sincronización CalDAV bidireccional.
-
-**Instalación:** aplica [`backend/migrations/012_routine_schedule.sql`](./backend/migrations/012_routine_schedule.sql) en la base configurada **antes de desplegar este código**. CI no aplica migraciones automáticamente. No se insertan planes ni se activa ninguno por defecto. Si faltan las tablas, `/api/routine` y los canjes devuelven `503 ROUTINE_MIGRATION_REQUIRED` para evitar omitir restricciones.
-
-```mermaid
-erDiagram
-    children ||--o| routine_schedules : tiene
-    routine_schedules ||--o{ routine_block_progress : registra
-    routine_schedules {
-        bigint child_id PK
-        boolean enabled
-        string name
-        string time_zone
-        int revision
-        json blocks
-    }
-    routine_block_progress {
-        bigint child_id PK
-        date local_date PK
-        int schedule_revision PK
-        string block_id PK
-        enum action
-    }
-```
-
-`blocks` contiene `{id, kind, title, daysOfWeek, startTime, endTime}` y, según el tipo, `taskId` con `calendarLink? {uid,title,anchor,offsetMinutes}` o `categoryIds`. El guardado valida referencias por perfil y usa revisión optimista para detectar ediciones concurrentes. El progreso de tienda se aísla por día local y revisión; las tareas usan la última acción del ledger, con bloqueo transaccional contra créditos duplicados.
-
-API autenticada: `GET /api/routine`, `PUT /api/routine` (sólo adulto de la familia) y `POST /api/routine/blocks/:id/advance`. El GET incluye `childId`, plan, fecha local, tareas/pasos completados y espacios de tienda autorizados. Se reutilizan los endpoints de completar tareas y canjear premios.
-
-La documentación completa y centralizada del proyecto está organizada en la carpeta [`/docs`](./docs):
-
-### 📖 Documentos Principales
-- **[📋 Índice de Documentación](./docs/README.md)** - Navegación completa de toda la documentación
-- **[🚀 Inicio Rápido](./docs/guias/inicio-rapido.md)** - Configuración y primeros pasos
-- **[🏗️ Arquitectura del Sistema](./docs/arquitectura/arquitectura-sistema.md)** - Diseño técnico completo
-
-### 🛠️ Guías para Desarrolladores
-- **[⚙️ Guía de Configuración](./docs/guias/configuracion.md)** - Instalación, setup y configuración completa
-- **[👩‍💻 Guía de Desarrollo](./docs/guias/desarrollo.md)** - Convenciones de código y flujo de trabajo
-- **[🚀 Despliegue](./docs/guias/despliegue.md)** - Publicación y producción
-
-### 🏗️ Arquitectura y Diseño
-- **[🔧 Arquitectura Técnica](./docs/arquitectura/arquitectura-tecnica.md)** - Componentes y flujo de datos detallado
-- **[💾 Modelo de Datos](./docs/arquitectura/modelo-datos.md)** - Base de datos y estructuras
-- **[🔌 API REST](./docs/api/api-overview.md)** - Documentación completa de endpoints
-
-### ⚡ Optimizaciones
-- **[📋 Resumen de Implementación](./docs/optimizaciones/IMPLEMENTACION_RESUMEN.md)** - Estado y archivos creados
-- **[💡 Ejemplos de Uso](./docs/optimizaciones/EJEMPLOS_USO.md)** - Patrones y ejemplos prácticos
-
-### 🎮 Características del Sistema
-- **[✅ Sistema de Tareas](./docs/caracteristicas/sistema-tareas.md)** - Gestión de rutinas diarias con gamificación
-- **[🎁 Sistema de Recompensas](./docs/caracteristicas/sistema-recompensas.md)** - Economía de monedas y tienda gamificada
-- **[👶 Interfaz para Niños](./docs/caracteristicas/interfaz-ninos.md)** - UX/UI adaptada para TDAH
-- **[👨‍👩‍👧 Panel de Padres](./docs/caracteristicas/panel-padres.md)** - Control parental y monitoreo
-
-### 🔧 Referencias Técnicas
-
-### 📊 Estado de la Documentación
-✅ **Documentación Centralizada**: Toda la documentación consolidada en estructura organizada  
-✅ **Documentación Técnica Completa**: API, arquitectura, componentes y utilidades  
-✅ **Guías para Desarrolladores**: Setup, desarrollo y despliegue  
-✅ **Documentación de Características**: Sistema de tareas, recompensas, interfaces  
-✅ **Referencias Técnicas**: Componentes y utilidades detalladas
-
-## 🚀 Inicio Rápido
-
-### 1. Clonar e Instalar
-```bash
-git clone https://github.com/amirandap/chichirutinas.git
-cd chichirutinas
-
-# Frontend
-npm install
-
-# Backend
-cd backend
-npm install
-npm run init-db
-cd ..
-```
-
-### 2. Variables de entorno
-
-Copia las plantillas y sustituye los placeholders. No tienen secretos reales:
+Requisitos: Docker con Compose v2.
 
 ```bash
-cp .env.example .env
-cp backend/.env.example backend/.env
+git clone <url-de-este-repositorio> chichirutinas && cd chichirutinas
+cp .env.docker.example .env.docker      # reemplaza TODOS los placeholders (openssl rand -base64 48)
+docker compose --env-file .env.docker up --build
 ```
 
-No commitees `.env`, `.env.local`, `.env.production` ni `.env.production.local`. En producción el frontend toma `VITE_*` de `.env.production.local` (gitignoreado), que el CI escribe desde Doppler al compilar.
+Abre <http://localhost:8080>. En el primer arranque MariaDB carga `backend/db/schema.sql` y los datos de demostración
+`backend/db/seed-demo.sql`:
 
-### 3. Ejecutar con VS Code Tasks (Método Recomendado)
+| Perfil | Credenciales (**SOLO DEMO**, son públicas) |
+|--------|---------------------------------------------|
+| Niño/a "Demo" (login por PIN) | PIN `1234` |
+| Padre/madre (panel `/admin`, better-auth) | `demo@example.com` / `demo-password` |
 
-**¿Por qué VS Code Tasks?**
-- ✅ Evita problemas de compatibilidad entre terminales
-- ✅ Configuración consistente del entorno
-- ✅ Gestión automática de procesos en background
-- ✅ Paneles dedicados para cada servidor
+Antes de exponer la instancia fuera de tu máquina: quita `seed-demo.sql` del `docker-compose.yml` (o borra esos
+usuarios) y usa HTTPS delante (proxy inverso).
 
-#### Opción A: Ambos servidores simultáneamente
-1. Abrir VS Code en el directorio del proyecto
-2. `Cmd+Shift+P` (macOS) / `Ctrl+Shift+P` (Windows/Linux)
-3. Buscar "Tasks: Run Task"
-4. Seleccionar: **"Start Both Servers"**
+## Desarrollo local sin Docker
 
-#### Opción B: Servidores por separado
-1. **Backend API**: Task → **"Run API Server"**
-   - Servidor en `http://localhost:3001`
-2. **Frontend**: Task → **"Run Frontend Dev Server"**
-   - Aplicación en `http://localhost:4012` (o puerto asignado por Vite)
-
-## 🔧 URLs de Desarrollo
-
-- **Frontend**: `http://localhost:4012` (puerto automático de Vite)
-- **Backend API**: `http://localhost:3001`
-- **Health Check**: `http://localhost:3001/health`
-- **Documentación API**: Ver [`/docs/api/`](./docs/api/)
-
-## 🏗️ Arquitectura
-
-### Frontend
-- **React 19** con TypeScript para type safety
-- **Vite** para desarrollo rápido y build optimizado
-- **Framer Motion** para animaciones performantes (60fps)
-- **Tailwind CSS** para styling utility-first
-- **Lucide React** para iconografía consistente
-- **React Context + useReducer** para gestión de estado global
-
-### Backend
-- **Node.js 20.19+** con Express.js y TypeScript
-- **MariaDB/MySQL** (`mysql2`) para persistencia
-- **API REST** con endpoints bien definidos
-- **Prepared statements** para prevenir SQL injection
-- **Winston** para logging estructurado
-
-### Base de Datos
-- **MariaDB/MySQL** con schema optimizado
-- **Migraciones** para evolución del schema
-- **Índices** para performance de queries
-- **Transacciones** para integridad de datos
-
-## 📊 API Endpoints
-
-La API REST proporciona acceso completo a todas las funcionalidades:
-
-| Categoría | Endpoint Base | Descripción |
-|-----------|---------------|-------------|
-| **Tareas** | `/api/tasks` | Gestión de rutinas diarias |
-| **Tareas Extra** | `/api/extra-tasks` | Actividades adicionales |
-| **Recompensas** | `/api/rewards` | Sistema de premios |
-| **Progreso** | `/api/progress` | Seguimiento de actividades |
-| **Estadísticas** | `/api/stats` | Métricas del usuario |
-| **Timeline** | `/api/timeline` | Historial de actividades |
-| **Panel Papá** | `/api/papa` | Control parental |
-
-### Ejemplos de Uso
+Requisitos: Node.js 20+ (ver `.nvmrc`) y MariaDB/MySQL 10.5+.
 
 ```bash
-# Completar una tarea
-curl -X POST http://localhost:3001/api/progress \
-  -H "Content-Type: application/json" \
-  -d '{"taskId":"task-1","coinsEarned":10,"difficultyFeedback":"happy"}'
-
-# Obtener recompensas disponibles
-curl http://localhost:3001/api/rewards
-
-# Ver estadísticas del usuario
-curl http://localhost:3001/api/stats
+npm install                                   # frontend + backend (postinstall instala backend/)
+mysql -u root -p < backend/db/schema.sql      # crea la base chichirutinas_db
+mysql -u root -p chichirutinas_db < backend/db/seed-demo.sql   # opcional: datos demo
+cp .env.example .env && cp backend/.env.example backend/.env   # edita los valores
+cd backend && npm run dev                     # API en http://localhost:3001
+# en otra terminal, en la raíz:
+npm run dev                                   # frontend en http://localhost:4010 (proxy /api -> :3001)
 ```
 
-**[📖 Documentación API Completa](./docs/api/api-overview.md)**
+`VITE_API_KEY` (frontend) debe coincidir con `API_SECRET` (backend). Comprueba el backend con
+`curl localhost:3001/health`.
 
-## 🎮 Economía del Juego
-
-### Sistema de Monedas
-- **Tareas**: Generan 5-20 monedas según dificultad
-- **Recompensas**: Cuestan 25-200 monedas según categoría
-- **Feedback de Dificultad**: Multiplicadores (😡×1.5, 😐×1.0, 😊×0.8)
-- **Streak Bonuses**: Bonificaciones por racha diaria
-
-### Categorías de Recompensas
-- **Actividad** (25-50 🪙): Actividades recreativas
-- **Juego** (40-75 🪙): Tiempo de juegos
-- **Privilegio** (50-100 🪙): Privilegios especiales
-- **Experiencia** (75-150 🪙): Experiencias únicas
-- **Gran Premio** (100-200 🪙): Recompensas excepcionales
-
-## 👥 Target User
-
-### Usuarios Primarios
-- **Niños de 6–12 años** con TDAH/TDA
-- Necesitan interfaces visuales, feedback inmediato y motivación constante
-
-### Usuarios Secundarios
-- **Padres/cuidadores** para configuración y monitoreo
-- Acceso protegido mediante long press o contraseñas
-
-## 🎨 Filosofía de Diseño TDAH
-
-### Principios Clave
-1. **Visual > Texto**: Emojis grandes, colores brillantes, íconos claros
-2. **Inmediato > Diferido**: Feedback instantáneo con sonidos y animaciones
-3. **Simple > Complejo**: Una acción por pantalla, navegación plana
-4. **Positivo > Negativo**: Refuerzo positivo constante, celebraciones frecuentes
-5. **Gamificado > Aburrido**: Monedas, premios, logros, progreso visible
-6. **Secreto para Padres**: Acceso oculto mediante long press/contraseñas
-
-### Adaptaciones Específicas
-- **Touch Targets**: Mínimo 44px, ideal 60px+
-- **Contraste Alto**: Colores vibrantes y bien diferenciados
-- **Texto Grande**: `clamp(0.75rem, 1.8vw, 1rem)` mínimo
-- **Emojis 48px+**: Para interacciones principales
-- **Animaciones Suaves**: 60fps, duración <300ms
-- **Sonidos Positivos**: Feedback auditivo no disruptivo
-
-## 📁 Estructura del Proyecto
+## Arquitectura
 
 ```
-chichirutinas/
-├── src/                     # Frontend React
-│   ├── components/          # Componentes UI reutilizables
-│   │   ├── MVPView.tsx      # Vista principal para niños
-│   │   ├── PapaView.tsx     # Dashboard para padres
-│   │   ├── OptimizedTaskCard.tsx # Tarjetas de tareas
-│   │   └── ...
-│   ├── context/             # Gestión de estado global
-│   ├── hooks/               # Hooks personalizados
-│   ├── utils/               # Utilidades y helpers
-│   ├── types/               # Definiciones TypeScript
-│   └── services/            # Llamadas a API
-├── backend/                 # API Backend
-│   ├── src/
-│   │   ├── server.ts        # Servidor Express
-│   │   ├── database/        # Configuración MySQL
-│   │   ├── routes/          # Endpoints API
-│   │   ├── models/          # Lógica de datos
-│   │   └── scripts/         # Utilidades
-│   └── data/                # (obsoleto) datos locales
-├── docs/                    # Documentación completa
-│   ├── README.md           # Índice de documentación
-│   ├── arquitectura/       # Docs de arquitectura
-│   ├── caracteristicas/    # Docs de características
-│   ├── guias/              # Guías prácticas
-│   ├── api/                # Documentación API
-│   └── referencias/        # Referencias técnicas
-└── ...
+Navegador (React 19 + Vite) --/api--> nginx --> Express + TypeScript --mysql2--> MariaDB/MySQL
 ```
 
-## 🛠️ Tareas VS Code Disponibles
+- **Frontend** (`src/`): React 19, TypeScript, Tailwind, React Query, Framer Motion. PWA solo en producción.
+- **Backend** (`backend/src/`): Express, validación con Zod, logs con Winston, trabajos programados con `node-cron`
+  (precios dinámicos, ruleta diaria, recordatorios de supermercado).
+- **Base de datos**: MariaDB/MySQL. Esquema consolidado en `backend/db/schema.sql` (instalaciones nuevas);
+  `backend/migrations/` es la ruta de actualización de bases existentes.
+- **Multi-familia**: cada familia es una organización; los datos se filtran por `organization_id` / `child_id`.
+- **Autenticación** (dos modos):
+  - *Madres/padres*: [better-auth](https://www.better-auth.com/) (email + contraseña, organizaciones). Dan acceso al
+    panel de administración y a la gestión de PIN y sesiones.
+  - *Niños/as*: login por PIN (bcrypt) que emite un JWT con una sesión revocable (`child_sessions`); el panel de
+    padres puede cambiar el PIN o cerrar sesiones.
+- La economía de monedas usa `activity_log` como libro contable (fuente única de verdad del saldo).
 
-| Tarea | Descripción | Uso |
-|-------|-------------|-----|
-| **Start Both Servers** | Frontend + Backend simultáneamente | Desarrollo completo |
-| **Run API Server** | Solo servidor backend | Testing API |
-| **Run Frontend Dev Server** | Solo servidor frontend | UI Development |
-| **Build Backend** | Compilar TypeScript | Antes de deploy |
-| **Init Database** | Inicializar/poblar la base de datos | Setup inicial |
-| **Migrate Database Schema** | Ejecutar migraciones | Actualización schema |
-| **Rebuild Native Modules** | Reconstruir módulos nativos | Fix compatibilidad |
+## Integraciones opcionales (todas desactivadas por defecto)
 
-## � Verificación de Setup
+| Integración | Para qué | Cómo se activa |
+|-------------|----------|----------------|
+| WhatsApp (Wali Chat) | Recordatorios de la lista del supermercado | `WALI_CHAT_API_KEY`, `SUPERMERCADO_CRON_ENABLED=true` y `organization.whatsapp_enabled=1`; `PUBLIC_APP_URL` para los enlaces |
+| Home Assistant | Premios que ejecutan acciones (apagar/encender dispositivos) | `HA_URL`, `HA_TOKEN` (o `HA_URL_CLOUD/LOCAL`, ver `backend/.env.example`) |
+| Umami | Analítica de la página de aterrizaje | `VITE_UMAMI_SRC`, `VITE_UMAMI_WEBSITE_ID` (vacío = apagado), `VITE_UMAMI_DOMAINS` |
+| Doppler | Gestión de secretos en el pipeline de despliegue del titular | Solo en `.github/workflows/deploy.yml`; no es necesaria para ejecutar el proyecto |
 
-### ✅ Checklist de Funcionamiento
-1. Backend responde: `curl http://localhost:3001/health`
-2. Tasks API funciona: `curl http://localhost:3001/tasks`
-3. Frontend carga sin errores en navegador
-4. Datos persisten al completar tareas
-5. Recompensas se pueden canjear
-6. Panel de padres es accesible
+## Modelo de seguridad (resumen)
 
-### 🎯 Indicadores de Éxito
-- ✅ Ambos servidores inician sin errores
-- ✅ Frontend muestra tareas desde API
-- ✅ Completar tareas actualiza base de datos
-- ✅ Contador de monedas se mantiene entre sesiones
-- ✅ No hay errores en consola del navegador
+- Todas las rutas `/api` exigen la cabecera `x-api-key` (`API_SECRET`). Esa clave viaja en el bundle del navegador:
+  es una clave de cliente compartida, **no** una credencial de usuario ni sustituye a la autenticación.
+- Datos de familias aislados por organización; consultas con parámetros (prepared statements); `helmet`, `hpp`,
+  CORS por lista (`ALLOWED_ORIGINS`) y límites de tasa en login y progreso.
+- Los PIN se guardan con bcrypt y los tokens de niño se pueden revocar. El saldo de monedas se muta bajo bloqueo
+  transaccional por niño.
+- No subas `.env*` (excepto los `*.example`). Política de reporte de vulnerabilidades en [SECURITY.md](./SECURITY.md).
 
-## 🤝 Contribución
+## Estructura del proyecto
 
-Las contribuciones son bienvenidas. Consulta la **[Guía de Desarrollo](./docs/guias/desarrollo.md)** antes de enviar pull requests.
+```
+src/                    frontend React (components/, hooks/, context/, services/, core/, state/)
+backend/src/            API Express (routes/, services/, middleware/, jobs/, schemas/)
+backend/db/             schema.sql (instalaciones nuevas) y seed-demo.sql (solo DEMO)
+backend/migrations/     migraciones SQL incrementales (actualizaciones; ver su README)
+docker/                 configuración de nginx para el contenedor del frontend
+docs/                   documentación (DOMAIN.md, MODULE_MAP.md, HORARIO_ICALENDAR.md, ...)
+.github/workflows/      ci.yml (PRs) y deploy.yml (despliegue del titular)
+```
 
-### Flujo de Trabajo
-1. Lee la **[Guía de Desarrollo](./docs/guias/desarrollo.md)**
-2. Sigue las **[Convenciones de Código](./docs/guias/desarrollo.md#convenciones)**
-3. Crea un Issue para discutir cambios importantes
-4. Envía Pull Requests con descripción clara
-5. La documentación se actualiza automáticamente
+## Pruebas y calidad
 
-## 📊 Estado del Proyecto
+```bash
+npm test                 # frontend (Vitest)
+npm run test:backend     # backend (Vitest, con la BD mockeada)
+npm run lint && npm run type-check
+npm run validate:all     # lint + type-check + build en ambos paquetes (lo que valida el CI)
+```
 
-- ✅ **Versión Actual**: MVP funcional con gamificación completa
-- ✅ **Arquitectura**: Cliente-servidor con MariaDB/MySQL
-- ✅ **Características**: Tareas, recompensas, timeline, panel parental
-- ✅ **Performance**: <50ms API responses, <2s load time
-- ✅ **Testing**: Unit + Integration tests (>80% coverage)
-- 🚧 **Próximas**: Autenticación multi-usuario, PWA features
+Hay además pruebas de integración contra MariaDB real: `cd backend && INTEGRATION_DB_URL='mysql://usuario:clave@127.0.0.1:3306/algo_test' npm run test:integration`
+(la base debe llamarse `*_test`; se recrea desde `db/schema.sql`).
 
-## 📄 Licencia
+## Documentación
 
-Este proyecto está licenciado bajo [MIT License](LICENSE).
+- [docs/DOMAIN.md](./docs/DOMAIN.md): multi-tenant, tablas, auth por PIN, precios dinámicos, endpoints.
+- [docs/MODULE_MAP.md](./docs/MODULE_MAP.md): mapa de módulos y regla de 800 líneas por archivo.
+- [docs/HORARIO_ICALENDAR.md](./docs/HORARIO_ICALENDAR.md): horario lineal e integración iCalendar.
+- [docs/DYNAMIC_PRICING.md](./docs/DYNAMIC_PRICING.md), [docs/HOME_ASSISTANT_INTEGRATION.md](./docs/HOME_ASSISTANT_INTEGRATION.md),
+  [docs/deployment/PRODUCTION.md](./docs/deployment/PRODUCTION.md).
 
-## 🙏 Agradecimientos
+## Contribuir
 
-- **Comunidad TDAH**: Por el feedback invaluable sobre UX
-- **React/TypeScript**: Por herramientas que hacen el desarrollo seguro y productivo
-- **Open Source**: Por las librerías que hacen posible este proyecto
+Lee [CONTRIBUTING.md](./CONTRIBUTING.md) y el [Código de Conducta](./CODE_OF_CONDUCT.md). Las contribuciones en
+español o inglés son bienvenidas.
 
----
+## Licencia
 
-**Desarrollado con ❤️ para niños con TDAH**
-**Última actualización**: Octubre 2025
-**Versión**: 1.0.0
+Licencia: por definir por el titular

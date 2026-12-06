@@ -11,6 +11,10 @@ on:
         required: false
         default: 'false'
 
+# Solo lectura del repo: el deploy usa sus propios secretos (SSH/Doppler) y nunca corre en PRs.
+permissions:
+  contents: read
+
 # One run per ref at a time; cap timeouts so no job rides the 6h default.
 concurrency:
   group: deploy-${{ github.ref }}
@@ -22,7 +26,7 @@ jobs:
     name: 🎨 Build Frontend
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: github.event.inputs.skip_checks != 'true'
+    if: github.repository == 'amirandap/chichirutinas' && github.event.inputs.skip_checks != 'true'
 
     steps:
       - uses: actions/checkout@v4
@@ -86,7 +90,7 @@ jobs:
     name: 🔌 Build Backend
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: github.event.inputs.skip_checks != 'true'
+    if: github.repository == 'amirandap/chichirutinas' && github.event.inputs.skip_checks != 'true'
 
     steps:
       - uses: actions/checkout@v4
@@ -127,6 +131,7 @@ jobs:
     needs: [build-frontend, build-backend]
     if: |
       always() &&
+      github.repository == 'amirandap/chichirutinas' &&
       (needs.build-frontend.result == 'success' || needs.build-frontend.result == 'skipped') &&
       (needs.build-backend.result == 'success'  || needs.build-backend.result == 'skipped')
 
@@ -241,4 +246,4 @@ jobs:
             pm2 list
 
       - name: 🎉 Done
-        run: echo "::notice::Deployed to https://app.example.com (commit ${{ github.sha }})"
+        run: echo "::notice::Deployed commit ${{ github.sha }}"
