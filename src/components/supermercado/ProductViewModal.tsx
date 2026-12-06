@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { Button, IconButton } from '../ui';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import { motion } from 'framer-motion';
 import {
@@ -74,20 +75,12 @@ export function ProductViewModal({
               <p className="text-xs text-gray-400 italic truncate">{product.alias}</p>
             )}
           </div>
-          <button
-            onClick={onEdit}
-            className="flex items-center gap-1.5 min-h-11 bg-indigo-600 hover:bg-indigo-700 text-white px-3 rounded-xl text-xs font-semibold transition-colors"
-          >
-            <Edit2 size={13} />
+          <Button size="sm" onClick={onEdit} leftIcon={<Edit2 size={13} aria-hidden="true" />}>
             Editar
-          </button>
-          <button
-            onClick={onClose}
-            aria-label="Cerrar"
-            className="min-h-11 min-w-11 flex items-center justify-center rounded-full hover:bg-gray-200 transition-colors text-gray-500 ml-1"
-          >
+          </Button>
+          <IconButton label="Cerrar" className="ml-1" onClick={onClose}>
             <X size={18} aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
 
         {/* Content */}
@@ -210,19 +203,12 @@ export function ProductViewModal({
 
         {/* Footer */}
         <div className="flex gap-3 px-5 py-4 border-t border-gray-100 bg-gray-50">
-          <button
-            onClick={onClose}
-            className="flex-1 min-h-11 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-semibold hover:bg-gray-100 transition-colors"
-          >
+          <Button variant="secondary" className="flex-1" onClick={onClose}>
             Cerrar
-          </button>
-          <button
-            onClick={onEdit}
-            className="flex-1 min-h-11 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition-colors flex items-center justify-center gap-2"
-          >
-            <Edit2 size={16} />
+          </Button>
+          <Button className="flex-1" onClick={onEdit} leftIcon={<Edit2 size={16} aria-hidden="true" />}>
             Editar producto
-          </button>
+          </Button>
         </div>
       </motion.div>
     </motion.div>

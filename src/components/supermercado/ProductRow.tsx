@@ -3,6 +3,7 @@ import {
   ToggleLeft, ToggleRight,
   Store, DollarSign, Eye,
 } from 'lucide-react';
+import { IconButton } from '../ui';
 import type { Product } from './types';
 
 // ─── Product Row ───────────────────────────────────────────────
@@ -26,15 +27,14 @@ export function ProductRow({
       }`}
     >
       {/* Active toggle */}
-      <button
-        onClick={onToggleActive}
-        className={`flex min-h-11 min-w-11 flex-shrink-0 items-center justify-center ${product.active ? 'text-green-600' : 'text-gray-500'}`}
-        title={product.active ? 'Desactivar' : 'Activar'}
-        aria-label={`${product.active ? 'Desactivar' : 'Activar'} ${product.name}`}
+      <IconButton
+        label={`${product.active ? 'Desactivar' : 'Activar'} ${product.name}`}
+        className={`shrink-0 ${product.active ? '!text-green-600' : ''}`}
         aria-pressed={!!product.active}
+        onClick={onToggleActive}
       >
         {product.active ? <ToggleRight size={22} aria-hidden="true" /> : <ToggleLeft size={22} aria-hidden="true" />}
-      </button>
+      </IconButton>
 
       {/* Info — clickable to view */}
       <button
@@ -76,31 +76,16 @@ export function ProductRow({
 
       {/* Actions */}
       <div className="flex items-center gap-1 flex-shrink-0">
-        <button
-          onClick={onView}
-          className="flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-gray-100 text-gray-600 transition-colors"
-          title="Ver detalle"
-          aria-label={`Ver detalle de ${product.name}`}
-        >
+        <IconButton label={`Ver detalle de ${product.name}`} onClick={onView}>
           <Eye size={15} aria-hidden="true" />
-        </button>
-        <button
-          onClick={onEdit}
-          className="flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-blue-50 text-blue-700 transition-colors"
-          title="Editar"
-          aria-label={`Editar ${product.name}`}
-        >
+        </IconButton>
+        <IconButton label={`Editar ${product.name}`} className="text-blue-700" onClick={onEdit}>
           <Edit2 size={15} aria-hidden="true" />
-        </button>
+        </IconButton>
         {product.active === 1 && (
-          <button
-            onClick={onDelete}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-red-50 text-red-700 transition-colors"
-            title="Desactivar"
-            aria-label={`Desactivar ${product.name}`}
-          >
+          <IconButton label={`Desactivar ${product.name}`} tone="danger" onClick={onDelete}>
             <Trash2 size={15} aria-hidden="true" />
-          </button>
+          </IconButton>
         )}
       </div>
     </div>

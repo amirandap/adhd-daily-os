@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { IconButton } from '../ui';
 import type { CycleItem } from './types';
 import { groupByStore } from './types';
 import { PromptsChatGPT } from './PromptsChatGPT';
@@ -47,23 +48,15 @@ export function PendingOrderScreen({
                   )}
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
-                  <button
-                    onClick={() => onQuantityChange(item.productId, Math.max(1, item.requestedQuantity - 1))}
-                    aria-label={`Quitar una unidad de ${item.productName}`}
-                    className="w-11 h-11 rounded-full bg-blue-100 text-blue-700 text-xl font-bold flex items-center justify-center active:scale-90"
-                  >
+                  <IconButton label={`Quitar una unidad de ${item.productName}`} className="!bg-blue-100 !text-blue-700 text-xl font-bold" onClick={() => onQuantityChange(item.productId, Math.max(1, item.requestedQuantity - 1))}>
                     −
-                  </button>
+                  </IconButton>
                   <span className="w-8 text-center font-bold text-lg text-gray-800">
                     {item.requestedQuantity}
                   </span>
-                  <button
-                    onClick={() => onQuantityChange(item.productId, item.requestedQuantity + 1)}
-                    aria-label={`Agregar una unidad de ${item.productName}`}
-                    className="w-11 h-11 rounded-full bg-blue-100 text-blue-700 text-xl font-bold flex items-center justify-center active:scale-90"
-                  >
+                  <IconButton label={`Agregar una unidad de ${item.productName}`} className="!bg-blue-100 !text-blue-700 text-xl font-bold" onClick={() => onQuantityChange(item.productId, item.requestedQuantity + 1)}>
                     +
-                  </button>
+                  </IconButton>
                 </div>
               </div>
             ))}

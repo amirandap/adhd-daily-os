@@ -14,7 +14,6 @@
 
 import cron, { type ScheduledTask } from 'node-cron';
 import { pool } from '../services/mysql.js';
-import { invalidateTableCache } from '../utils/cache.js';
 import { scheduledDaysInWindow } from '../utils/schedule.js';
 import {
   calculateNewPrice,
@@ -377,7 +376,6 @@ async function runDailyAdjustmentForChildUnguarded(
       }
     }
 
-    invalidateTableCache('tasks');
   }
 
   // ── Rewards ──────────────────────────────────────────────
@@ -492,7 +490,6 @@ async function runDailyAdjustmentForChildUnguarded(
       }
     }
 
-    invalidateTableCache('rewards');
   }
 
   try {

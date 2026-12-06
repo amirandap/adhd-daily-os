@@ -1,5 +1,7 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -32,8 +34,20 @@ export default defineConfig(({ mode }) => {
       })
     },
   }
+  // Versión del service worker: sustituye __BUILD_ID__ en dist/sw.js para que cada
+  // build tenga su propio caché (y el update prompt detecte un sw.js distinto).
+  const buildId = (process.env.GITHUB_SHA ?? '').slice(0, 8) || Date.now().toString(36)
+  const swBuildId: Plugin = {
+    name: 'sw-build-id',
+    apply: 'build',
+    closeBundle() {
+      const file = resolve('dist', 'sw.js')
+      if (!existsSync(file)) return
+      writeFileSync(file, readFileSync(file, 'utf8').replace(/__BUILD_ID__/g, buildId))
+    },
+  }
   return {
-  plugins: [react(), siteMeta],
+  plugins: [react(), siteMeta, swBuildId],
   server: {
     port: 4010,
     host: '0.0.0.0',

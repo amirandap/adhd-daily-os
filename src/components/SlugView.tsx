@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-import { useParams, Navigate, Link } from 'react-router-dom';
+import { useParams, Navigate } from 'react-router-dom';
 import { useFamily } from '../context/FamilyContext';
 import { useAuth } from '../context/AuthContext';
 import { MVPView } from './MVPView';
-import { LoadingState } from './ui';
+import { ButtonLink, LoadingState } from './ui';
 
 // Known app routes that shouldn't be treated as slugs
 const RESERVED_SLUGS = new Set([
@@ -73,12 +73,9 @@ export function SlugView() {
             ? `Pídele a papá/mamá que te ayude a entrar, ${family.children.map(c => c.name).join(', ')} ✨`
             : 'Pídele a papá/mamá que te ayude a entrar ✨'}
         </p>
-        <Link
-          to={`/login?familySlug=${encodeURIComponent(family.slug)}`}
-          className="inline-block w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-2xl transition-all active:scale-95"
-        >
+        <ButtonLink to={`/login?familySlug=${encodeURIComponent(family.slug)}`} size="lg" fullWidth>
           Iniciar sesión
-        </Link>
+        </ButtonLink>
       </div>
     </div>
   );

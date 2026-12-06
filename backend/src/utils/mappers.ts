@@ -74,6 +74,18 @@ export function toCamelCase<T = RecordLike>(obj: unknown): T {
 }
 
 /**
+ * Fila de MySQL (snake_case) -> objeto de API (camelCase). `created_at` se
+ * serializa como ISO string (el resto de fechas quedan como Date y Express las
+ * serializa también como ISO).
+ */
+export function rowToApi<T = RecordLike>(row: Record<string, unknown>): T {
+  const { created_at: createdAt, ...rest } = row;
+  const camel = toCamelCase<RecordLike>(rest);
+  camel.createdAt = createdAt ? new Date(createdAt as string | Date).toISOString() : undefined;
+  return camel as T;
+}
+
+/**
  * Convierte un objeto con claves en camelCase a snake_case
  * Útil para preparar datos para queries SQL
  * 

@@ -4,6 +4,7 @@ import { authClient } from '../core/services/auth-client';
 import { apiFetch } from '../services/apiFetch';
 import { ApiError } from '../core/services/api.service';
 import { FAMILY_PATH } from '../context/FamilyContext';
+import { Button } from './ui';
 
 export function SignupView() {
   const navigate = useNavigate();
@@ -170,12 +171,9 @@ export function SignupView() {
                 className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
               />
             </div>
-            <button
-              type="submit"
-              className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-2xl transition-all active:scale-95"
-            >
+            <Button type="submit" size="lg" fullWidth>
               Continuar →
-            </button>
+            </Button>
           </form>
         ) : (
           <form onSubmit={handleFinalSubmit} className="space-y-4">
@@ -215,20 +213,12 @@ export function SignupView() {
               <p className="text-xs text-gray-600 mt-1">Solo letras minúsculas, números y guiones</p>
             </div>
             <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => setStep('account')}
-                className="flex-1 min-h-11 border-2 border-gray-200 text-gray-600 font-semibold py-3 rounded-2xl hover:bg-gray-50 transition-all"
-              >
+              <Button variant="secondary" size="lg" className="flex-1" onClick={() => setStep('account')}>
                 ← Atrás
-              </button>
-              <button
-                type="submit"
-                disabled={isLoading || slugAvailable === false}
-                className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-2xl transition-all active:scale-95 disabled:opacity-50"
-              >
+              </Button>
+              <Button type="submit" size="lg" className="flex-1" disabled={isLoading || slugAvailable === false}>
                 {isLoading ? 'Creando...' : '🎉 Crear'}
-              </button>
+              </Button>
             </div>
           </form>
         )}

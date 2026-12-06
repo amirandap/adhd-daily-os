@@ -2,6 +2,7 @@ import {
   CheckCircle, Trash2, Store, Calendar, Hash, DollarSign,
   ClipboardCheck, Loader2,
 } from 'lucide-react';
+import { Button, IconButton } from '../ui';
 import type { Invoice } from './types';
 import { fmtDate, fmtMoney } from './invoiceFormat';
 import { PARSE_CFG } from './invoiceStatusConfig';
@@ -60,22 +61,16 @@ export function InvoiceInfoStrip({ invoice, edit, onDelete }: InvoiceInfoStripPr
       {/* Actions */}
       {!isImported ? (
         <div className="flex items-center gap-2">
-          <button
-            onClick={onDelete}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-gray-200 hover:bg-red-50 hover:border-red-200 text-gray-600 hover:text-red-700 transition-colors"
-            title="Eliminar factura"
-            aria-label="Eliminar factura"
-          >
+          <IconButton label="Eliminar factura" tone="danger" onClick={onDelete}>
             <Trash2 size={15} aria-hidden="true" />
-          </button>
-          <button
+          </IconButton>
+          <Button
             onClick={handleImport}
             disabled={importing || activeItems.length === 0}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm transition-colors"
+            leftIcon={importing ? <Loader2 size={14} className="animate-spin" /> : <ClipboardCheck size={14} />}
           >
-            {importing ? <Loader2 size={14} className="animate-spin" /> : <ClipboardCheck size={14} />}
             {importing ? 'Importando…' : `Importar ${activeItems.length} ítems`}
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="flex items-center gap-2 text-sm text-green-700">

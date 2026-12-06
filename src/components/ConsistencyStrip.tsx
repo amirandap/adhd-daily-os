@@ -42,7 +42,7 @@ const SIZES = {
  *
  * Los días en que la tarea no estaba programada se dibujan tenues (o se omiten
  * con `hideUnscheduled`): no cuentan ni a favor ni en contra. Un día programado
- * que ya pasó sin completarse se marca en rojo.
+ * que ya pasó sin completarse se ve como un punto neutro (sin rojo ni ✕): no se castiga.
  */
 export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled = false, showWeekdays = false, todayBonus = 0, maxDays }: ConsistencyStripProps) {
   const visibles = hideUnscheduled ? days.filter(d => d.scheduled) : days;
@@ -88,7 +88,7 @@ export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled 
         // de los pendientes es lo único que dice de qué día se trata.
         const glyph = compacta
           ? ''
-          : day.completed ? '✓' : fallado ? '✕' : showWeekdays ? '' : inicial;
+          : day.completed ? '✓' : fallado ? '' : showWeekdays ? '' : inicial;
 
         // Hoy es más grande (su ring y su estado son lo primero que se busca); con
         // bono pendiente, además va en llamas con el monto adentro.
@@ -121,7 +121,7 @@ export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled 
               (day.completed
                 ? 'bg-emerald-500 text-white'
                 : fallado
-                  ? 'bg-red-100 text-red-600 border border-red-400'
+                  ? 'bg-slate-100 text-slate-400 border border-dashed border-slate-300'
                   : 'bg-gray-100 text-gray-400 border border-gray-200') +
               (showWeekdays && esHoy ? ' ring-2 ring-indigo-400 ring-offset-1' : '')
             }

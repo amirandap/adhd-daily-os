@@ -5,6 +5,8 @@ import './index.css'
 import App from './App.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Logger } from './utils/logger'
+import { registerServiceWorker } from './pwa/registerSW'
+import { noteAppOpened } from './utils/analytics'
 
 // Global error handler for unhandled promise rejections
 window.addEventListener('unhandledrejection', (event) => {
@@ -43,13 +45,6 @@ if ('serviceWorker' in navigator && !import.meta.env.PROD) {
   void navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(reg => void reg.unregister()));
 }
 
-// Register service worker for offline support
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then(reg => {
-      console.warn('✅ Service Worker registered:', reg.scope);
-    }).catch(err => {
-      console.warn('⚠️ Service Worker registration failed:', err);
-    });
-  });
-}
+// Register service worker (producción) + aviso de versión nueva (src/pwa)
+registerServiceWorker();
+noteAppOpened();

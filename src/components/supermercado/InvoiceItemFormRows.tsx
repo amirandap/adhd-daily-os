@@ -1,4 +1,5 @@
 import { XCircle, Check } from 'lucide-react';
+import { IconButton } from '../ui';
 import type { InvoiceItem } from './types';
 import { MatchBadge } from './MatchBadge';
 import type { InvoiceEditing } from './invoiceEditingTypes';
@@ -38,20 +39,12 @@ export function InvoiceItemNewProductRow({ item, idx, edit }: RowProps) {
       </td>
       <td className="px-3 py-2 align-top pt-3">
         <div className="flex items-center justify-center gap-1">
-          <button
-            onClick={() => confirmNewProduct(item)}
-            title="Confirmar"
-            className="p-1.5 rounded-lg bg-orange-100 text-orange-700 hover:bg-orange-200 transition-colors"
-          >
-            <Check size={13} />
-          </button>
-          <button
-            onClick={() => setNewProductItemId(null)}
-            title="Cancelar"
-            className="p-1.5 rounded-lg bg-gray-100 text-gray-500 hover:bg-gray-200 transition-colors"
-          >
-            <XCircle size={13} />
-          </button>
+          <IconButton label="Confirmar" onClick={() => confirmNewProduct(item)}>
+            <Check size={13} aria-hidden="true" />
+          </IconButton>
+          <IconButton label="Cancelar" onClick={() => setNewProductItemId(null)}>
+            <XCircle size={13} aria-hidden="true" />
+          </IconButton>
         </div>
       </td>
     </tr>
@@ -97,20 +90,12 @@ export function InvoiceItemEditRow({ item, idx, edit }: RowProps) {
       </td>
       <td className="px-3 py-2 align-top pt-3">
         <div className="flex items-center justify-center gap-1">
-          <button
-            onClick={() => saveEdit(item)}
-            title="Guardar"
-            className="p-1.5 rounded-lg bg-green-100 text-green-700 hover:bg-green-200 transition-colors"
-          >
-            <Check size={13} />
-          </button>
-          <button
-            onClick={() => setEditingId(null)}
-            title="Cancelar"
-            className="p-1.5 rounded-lg bg-gray-100 text-gray-500 hover:bg-gray-200 transition-colors"
-          >
-            <XCircle size={13} />
-          </button>
+          <IconButton label="Guardar" onClick={() => saveEdit(item)}>
+            <Check size={13} aria-hidden="true" />
+          </IconButton>
+          <IconButton label="Cancelar" onClick={() => setEditingId(null)}>
+            <XCircle size={13} aria-hidden="true" />
+          </IconButton>
         </div>
       </td>
     </tr>

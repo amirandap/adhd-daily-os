@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  esbuild: { jsx: 'automatic' },
   test: {
     // Node por defecto; los tests de DOM optan con `// @vitest-environment jsdom`.
     environment: 'node',

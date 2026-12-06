@@ -2,8 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { useTasks, useRewards, useRewardCategories, useTaskCategories } from '../hooks/reactQuery';
 import { ProfileSwitcherButton } from './profile-switcher';
 import { AccessTab } from './admin/AccessTab';
+import { SensoryTab } from './admin/SensoryTab';
 import { CastigosTab } from './admin/CastigosTab';
 import { ConsistencyTab } from './admin/ConsistencyTab';
+import { SummaryTab } from './admin/SummaryTab';
+import { TemplatesPanel } from './admin/TemplatesPanel';
 import { HAConfigPanel } from './admin/HAConfigPanel';
 import { ActivityHistoryPanel } from './admin/ActivityHistoryPanel';
 import { TasksAdminSection } from './admin/TasksAdminSection';
@@ -46,9 +49,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, tab, onTabChange, task
     { id: 'categories', label: `🏷️ Categorías (${categories.length})` },
     { id: 'config', label: '⚙️ Configuración' },
     { id: 'history', label: '📜 Historial' },
+    { id: 'summary', label: '📊 Resumen' },
     { id: 'consistency', label: '📈 Constancia' },
     { id: 'castigos', label: '⚡ Castigos' },
     { id: 'access', label: '🔐 Accesos' },
+    { id: 'sensory', label: '🎧 Sensorial' },
   ];
 
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -143,17 +148,21 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, tab, onTabChange, task
           {scheduleOpened && <div role="tabpanel" id="admin-panel-schedule" aria-labelledby="admin-tab-schedule" hidden={activeTab !== 'schedule'}><RoutineScheduleEditor /></div>}
 
           {/* CONFIG TAB */}
-          {activeTab === 'config' && <div role="tabpanel" id="admin-panel-config" aria-labelledby="admin-tab-config"><HAConfigPanel /></div>}
+          {activeTab === 'config' && <div role="tabpanel" id="admin-panel-config" aria-labelledby="admin-tab-config"><div className="space-y-6"><HAConfigPanel /><TemplatesPanel /></div></div>}
 
           {/* HISTORIAL TAB */}
           {activeTab === 'history' && <div role="tabpanel" id="admin-panel-history" aria-labelledby="admin-tab-history"><ActivityHistoryPanel /></div>}
 
           {/* CASTIGOS TAB */}
+          {activeTab === 'summary' && <div role="tabpanel" id="admin-panel-summary" aria-labelledby="admin-tab-summary"><SummaryTab /></div>}
+
           {activeTab === 'consistency' && <div role="tabpanel" id="admin-panel-consistency" aria-labelledby="admin-tab-consistency"><ConsistencyTab /></div>}
 
           {activeTab === 'castigos' && <div role="tabpanel" id="admin-panel-castigos" aria-labelledby="admin-tab-castigos"><CastigosTab /></div>}
 
           {activeTab === 'access' && <div role="tabpanel" id="admin-panel-access" aria-labelledby="admin-tab-access"><AccessTab /></div>}
+
+          {activeTab === 'sensory' && <div role="tabpanel" id="admin-panel-sensory" aria-labelledby="admin-tab-sensory"><SensoryTab /></div>}
         </div>
       </div>
     </div>

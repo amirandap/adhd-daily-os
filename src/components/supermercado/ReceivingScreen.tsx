@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { Button, IconButton } from '../ui';
 import type { CycleItem } from './types';
 import { groupBySection } from './types';
 
@@ -77,43 +78,26 @@ export function ReceivingScreen({
                   {/* Controls */}
                   <div className="flex items-center gap-2">
                     {/* Quick actions */}
-                    <button
-                      onClick={() => onReceived(item.productId, 0)}
-                      className="flex-1 min-h-11 py-2 rounded-xl bg-red-100 hover:bg-red-200 text-red-700 font-semibold text-xs border border-red-300 transition-all active:scale-95"
-                      title="No llegó nada"
-                    >
+                    <Button variant="danger" size="sm" className="flex-1 !bg-red-100 !text-red-700 hover:!bg-red-200" onClick={() => onReceived(item.productId, 0)}>
                       ❌ Nada
-                    </button>
+                    </Button>
 
                     {/* Quantity adjuster */}
                     <div className="flex items-center gap-1 bg-orange-50 rounded-xl border border-orange-200 px-2">
-                      <button
-                        onClick={() => onReceived(item.productId, Math.max(0, received - 1))}
-                        disabled={received === 0}
-                        aria-label={`Quitar una unidad de ${item.productName}`}
-                        className="w-11 h-11 rounded-lg bg-orange-100 text-orange-700 text-lg font-bold flex items-center justify-center active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
-                      >
+                      <IconButton label={`Quitar una unidad de ${item.productName}`} className="!bg-orange-100 !text-orange-700 text-lg font-bold" onClick={() => onReceived(item.productId, Math.max(0, received - 1))} disabled={received === 0}>
                         −
-                      </button>
+                      </IconButton>
                       <span className="w-10 text-center font-bold text-base text-gray-800">
                         {received}
                       </span>
-                      <button
-                        onClick={() => onReceived(item.productId, received + 1)}
-                        aria-label={`Agregar una unidad de ${item.productName}`}
-                        className="w-11 h-11 rounded-lg bg-orange-100 text-orange-700 text-lg font-bold flex items-center justify-center active:scale-90"
-                      >
+                      <IconButton label={`Agregar una unidad de ${item.productName}`} className="!bg-orange-100 !text-orange-700 text-lg font-bold" onClick={() => onReceived(item.productId, received + 1)}>
                         +
-                      </button>
+                      </IconButton>
                     </div>
 
-                    <button
-                      onClick={() => onReceived(item.productId, requested)}
-                      className="flex-1 min-h-11 py-2 rounded-xl bg-green-100 hover:bg-green-200 text-green-700 font-semibold text-xs border border-green-300 transition-all active:scale-95"
-                      title="Llegó todo"
-                    >
+                    <Button variant="ghost" size="sm" className="flex-1 !bg-green-100 !text-green-700 hover:!bg-green-200" onClick={() => onReceived(item.productId, requested)}>
                       ✅ Todo
-                    </button>
+                    </Button>
                   </div>
                 </div>
               );

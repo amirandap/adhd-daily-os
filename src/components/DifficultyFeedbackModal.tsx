@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { FC } from 'react';
 import { useTaskConsistency } from '../hooks/queries/useConsistency';
 import { ConsistencyStrip } from './ConsistencyStrip';
+import { consistencyMessage } from '../utils/consistencyMessage';
 
 interface DifficultyFeedbackModalProps {
   isOpen: boolean;
@@ -76,6 +77,9 @@ export const DifficultyFeedbackModal: FC<DifficultyFeedbackModalProps> = ({
     if (!isOpen) {
       lockedRef.current = false;
       clearTimer();
+      // Si el padre cierra el modal con una selección pendiente, no dejar los
+      // botones deshabilitados para la próxima apertura.
+      setSelectedFeedback(null);
     }
   }, [isOpen]);
 
@@ -150,7 +154,7 @@ export const DifficultyFeedbackModal: FC<DifficultyFeedbackModalProps> = ({
                   taskName={taskConsistency.name}
                 />
                 <div className="text-sm font-semibold text-gray-700">
-                  Llevas {taskConsistency.completedDays} de {taskConsistency.scheduledDays} días
+                  {consistencyMessage(taskConsistency.days, new Date().toLocaleDateString('en-CA')) ?? `Llevas ${taskConsistency.completedDays} de ${taskConsistency.scheduledDays} días`}
                 </div>
               </motion.div>
             )}

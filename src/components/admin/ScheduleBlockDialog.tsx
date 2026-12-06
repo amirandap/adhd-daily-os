@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '../ui';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import type { Category } from '../../models/interfaces';
 import type { RoutineBlock } from '../../types/routine';
@@ -83,17 +84,16 @@ export function ScheduleBlockDialog({ block, isNew, categories, saving, error, o
           <legend className="text-sm font-medium text-gray-700">{copy.offers}</legend>
           <div className="mt-1 flex flex-wrap gap-1.5">
             {categories.map(category => (
-              <button
+              <Button
                 key={category.id}
-                type="button"
+                variant="toggle"
+                size="sm"
+                className="!rounded-full"
                 aria-pressed={categoryIds.includes(category.id)}
                 onClick={() => setCategoryIds(toggle(categoryIds, category.id))}
-                className={`rounded-full border min-h-11 px-3 py-1 text-sm ${
-                  categoryIds.includes(category.id) ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white text-gray-700'
-                }`}
               >
                 {category.emoji} {category.name}
-              </button>
+              </Button>
             ))}
           </div>
         </fieldset>
@@ -102,15 +102,16 @@ export function ScheduleBlockDialog({ block, isNew, categories, saving, error, o
           <legend className="text-sm font-medium text-gray-700">Días</legend>
           <div className="mt-1 flex flex-wrap gap-1.5">
             {DAYS.map(({ iso, label }) => (
-              <button
+              <Button
                 key={iso}
-                type="button"
+                variant="toggle"
+                size="sm"
+                className="!h-11 !w-11 !rounded-full !px-0"
                 aria-pressed={days.includes(iso)}
                 onClick={() => setDays(toggle(days, iso))}
-                className={`h-11 w-11 rounded-full text-sm font-medium ${days.includes(iso) ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-700'}`}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
         </fieldset>
@@ -130,17 +131,17 @@ export function ScheduleBlockDialog({ block, isNew, categories, saving, error, o
 
         <div className="flex items-center justify-between gap-2 pt-1">
           {isNew ? <span /> : (
-            <button type="button" onClick={onDelete} disabled={saving} className="rounded-xl px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50">
+            <Button variant="ghost" size="sm" className="text-red-600" onClick={onDelete} disabled={saving}>
               Eliminar
-            </button>
+            </Button>
           )}
           <div className="flex gap-2">
-            <button type="button" onClick={onCancel} disabled={saving} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50">
+            <Button variant="secondary" onClick={onCancel} disabled={saving}>
               Cancelar
-            </button>
-            <button type="button" onClick={submit} disabled={saving || !!problem} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            </Button>
+            <Button variant="success" onClick={submit} disabled={saving || !!problem}>
               {saving ? 'Guardando…' : 'Guardar'}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

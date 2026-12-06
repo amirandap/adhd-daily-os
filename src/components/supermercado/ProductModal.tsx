@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { Button, IconButton } from '../ui';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import { motion } from 'framer-motion';
 import {
@@ -107,13 +108,9 @@ export function ProductModal({
             </h2>
             {isEdit && <p className="text-xs text-gray-400">ID #{product!.id}</p>}
           </div>
-          <button
-            onClick={onClose}
-            aria-label="Cerrar"
-            className="min-h-11 min-w-11 flex items-center justify-center rounded-full hover:bg-gray-200 transition-colors text-gray-500"
-          >
+          <IconButton label="Cerrar" onClick={onClose}>
             <X size={18} aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
 
         {/* Form */}
@@ -261,14 +258,9 @@ export function ProductModal({
                     {bc.brand && (
                       <span className="text-xs text-gray-500 italic">{bc.brand}</span>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => removeBarcode(i)}
-                      aria-label={`Quitar código ${bc.code}`}
-                      className="min-h-11 min-w-11 flex items-center justify-center text-red-500 hover:text-red-700 transition-colors"
-                    >
+                    <IconButton label={`Quitar código ${bc.code}`} tone="danger" onClick={() => removeBarcode(i)}>
                       <X size={16} aria-hidden="true" />
-                    </button>
+                    </IconButton>
                   </div>
                 ))}
               </div>
@@ -294,16 +286,9 @@ export function ProductModal({
                 placeholder="Marca (opc.)"
                 className="w-28 shrink-0 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
               />
-              <button
-                type="button"
-                onClick={addBarcode}
-                disabled={!bcCode.trim()}
-                className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white transition-colors disabled:opacity-30"
-                title="Agregar código"
-                aria-label="Agregar código"
-              >
+              <IconButton label="Agregar código" className="!rounded-xl !bg-indigo-600 !text-white hover:!bg-indigo-700" onClick={addBarcode} disabled={!bcCode.trim()}>
                 <PlusCircle size={18} aria-hidden="true" />
-              </button>
+              </IconButton>
             </div>
             <p className="text-[11px] text-gray-400 mt-1">Un producto puede tener múltiples barcodes (distintas marcas)</p>
           </div>
@@ -341,24 +326,17 @@ export function ProductModal({
 
         {/* Actions */}
         <div className="flex gap-3 px-5 py-4 border-t border-gray-100 bg-gray-50">
-          <button
-            onClick={onClose}
-            className="flex-1 min-h-11 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-semibold hover:bg-gray-100 transition-colors"
-          >
+          <Button variant="secondary" className="flex-1" onClick={onClose}>
             Cancelar
-          </button>
-          <button
+          </Button>
+          <Button
+            className="flex-1"
             onClick={handleSubmit}
             disabled={saving}
-            className="flex-1 min-h-11 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+            leftIcon={saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}
           >
-            {saving ? (
-              <RefreshCw size={16} className="animate-spin" />
-            ) : (
-              <Check size={16} />
-            )}
             {saving ? 'Guardando...' : isEdit ? 'Guardar cambios' : 'Crear producto'}
-          </button>
+          </Button>
         </div>
       </motion.div>
     </motion.div>

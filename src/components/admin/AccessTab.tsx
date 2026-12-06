@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { LoadingState } from '../ui';
+import { Button, LoadingState } from '../ui';
 import { AnimatePresence } from 'framer-motion';
 import {
   AuthManageRepository,
@@ -168,14 +168,14 @@ export function AccessTab() {
                   </div>
                 </div>
                 {editingUserId !== child.id && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => startEdit(child.id)}
                     aria-label={`${child.hasPin ? 'Cambiar' : 'Crear'} PIN de ${child.name}`}
-                    className="px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-sm font-semibold hover:bg-indigo-100 transition-colors"
                   >
                     {child.hasPin ? 'Cambiar PIN' : 'Crear PIN'}
-                  </button>
+                  </Button>
                 )}
               </div>
 
@@ -193,22 +193,17 @@ export function AccessTab() {
                     className="w-32 border border-gray-200 rounded-xl px-4 py-2 text-lg tracking-widest text-center focus:outline-none focus:ring-2 focus:ring-indigo-400"
                   />
                   <div className="flex gap-2">
-                    <button
-                      type="button"
+                    <Button
+                      size="sm"
                       onClick={() => savePin(child.id)}
                       disabled={newPin.length !== PIN_LENGTH || savingPin}
                       aria-label={`Guardar PIN de ${child.name}`}
-                      className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors disabled:opacity-40"
                     >
                       {savingPin ? 'Guardando…' : 'Guardar'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setEditingUserId(null); setNewPin(''); }}
-                      className="px-4 py-2 rounded-xl bg-gray-100 text-gray-600 text-sm font-semibold hover:bg-gray-200 transition-colors"
-                    >
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => { setEditingUserId(null); setNewPin(''); }}>
                       Cancelar
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -223,14 +218,9 @@ export function AccessTab() {
         <div className="flex items-center justify-between mb-1">
           <h3 className="text-lg font-bold text-gray-800">📱 Sesiones activas</h3>
           {sessions.length > 0 && (
-            <button
-              type="button"
-              onClick={revokeAll}
-              aria-label="Cerrar todas las sesiones activas"
-              className="px-3 py-1.5 rounded-xl bg-red-50 text-red-600 text-xs font-semibold hover:bg-red-100 transition-colors"
-            >
+            <Button variant="ghost" size="sm" className="text-red-600" onClick={revokeAll} aria-label="Cerrar todas las sesiones activas">
               Cerrar todas
-            </button>
+            </Button>
           )}
         </div>
         <p className="text-sm text-gray-500 mb-4">
@@ -253,14 +243,15 @@ export function AccessTab() {
                     <div className="text-[11px] text-gray-300 truncate">{s.userAgent}</div>
                   )}
                 </div>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="shrink-0 text-red-600"
                   onClick={() => revokeOne(s.id)}
                   aria-label={`Cerrar sesión de ${s.childName}`}
-                  className="px-4 py-2 rounded-xl bg-red-50 text-red-600 text-sm font-semibold hover:bg-red-100 transition-colors flex-shrink-0"
                 >
                   Cerrar
-                </button>
+                </Button>
               </div>
             ))}
           </div>

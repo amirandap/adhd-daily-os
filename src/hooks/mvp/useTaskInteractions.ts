@@ -12,6 +12,7 @@ import { TaskActivationService } from '../../services/task-activation.service';
 import { soundPlayer } from '../../utils/sounds';
 import { mutationErrorToast } from '../../services/mutationErrorToast.service';
 import { ApiError } from '../../services/apiFetch';
+import { trackEvent } from '../../utils/analytics';
 import { getTaskCompletionPhrase, getExtraCoinsPhrase, type MotivationalPhrase } from '../../utils/motivationalPhrases';
 import type { Task, TaskPatchDTO } from '../../models';
 import type { RouletteState } from '../../models/interfaces';
@@ -204,6 +205,7 @@ export function useTaskInteractions({
   };
 
   const handleFeedbackCancel = () => {
+    trackEvent({ name: 'modal_abandoned', props: { modal: 'difficulty' } });
     pendingRoutineAuthorizedRef.current = false;
     ui.setPendingTaskId(null);
     ui.setShowFeedbackModal(false);

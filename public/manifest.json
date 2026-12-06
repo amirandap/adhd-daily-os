@@ -1,33 +1,51 @@
 {
-  "name": "Chichi Rutinas - Rutinas Divertidas para Niños",
-  "short_name": "Chichi Rutinas",
-  "description": "App divertida de rutinas diarias para niños con ADHD. ¡Gana monedas completando tareas!",
-  "theme_color": "#8B5CF6",
-  "background_color": "#F8FAFC",
-  "display": "standalone",
-  "orientation": "portrait",
+  "id": "/",
+  "name": "Chichi Rutinas",
+  "short_name": "Chichi",
+  "description": "Rutinas diarias divertidas: completa tus tareas y gana monedas.",
+  "lang": "es",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
   "scope": "/",
-  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#8B5CF6",
+  "background_color": "#F5F3FF",
   "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "/icons/app-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/icons/favicon-32x32.svg",
-      "sizes": "32x32",
-      "type": "image/svg+xml"
-    },
-    {
-      "src": "/icons/apple-touch-icon.svg",
-      "sizes": "180x180",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ],
-  "categories": ["education", "kids", "productivity"],
-  "lang": "es",
-  "dir": "ltr"
+  "categories": [
+    "education",
+    "kids",
+    "productivity"
+  ]
 }

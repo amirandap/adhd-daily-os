@@ -1,17 +1,10 @@
 import { Router, Request, Response } from 'express';
-import {
-  TABLES,
-  getAllRecords,
-  findRecordsByField,
-  createRecord,
-  updateRecord,
-  deleteRecord,
-  pool
-} from '../services/database.js';
+import type { RowDataPacket, ResultSetHeader } from 'mysql2';
+import { pool } from '../services/database.js';
 import type { Task } from '../types.js';
 import { getRoutineDayWindow } from '../services/routine.js';
 import { getInapplicableTaskIds } from '../services/taskApplicability.js';
-import { mapFields, toSnakeCase } from '../utils/mappers.js';
+import { mapFields, rowToApi } from '../utils/mappers.js';
 import { isDuplicateKeyError } from '../utils/dbErrors.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -42,12 +35,46 @@ async function getTodayProgressMap(childId: number, taskId?: string): Promise<Ma
   return progress;
 }
 
-// Convert database record to Task interface (using mappers)
+/** Fila de `tasks` (siempre se lee/escribe con `child_id = ?`). */
+type TaskRow = RowDataPacket & Record<string, unknown> & { id: string };
+
+type TaskParam = string | number | boolean | null;
+
+/** Columnas de `tasks` que las rutas pueden escribir (los nombres nunca vienen del cliente). */
+const WRITABLE_TASK_COLUMNS = new Set([
+  'name', 'description', 'skill_id', 'task_type_id', 'coins', 'emoji', 'start_time', 'end_time',
+  'bonus_time', 'days_of_week', 'time_slot_id', 'display_order', 'updated_at',
+]);
+
+async function findTask(id: string, childId: number): Promise<TaskRow | undefined> {
+  const [rows] = await pool.execute<TaskRow[]>(
+    'SELECT * FROM tasks WHERE id = ? AND child_id = ?',
+    [id, childId]
+  );
+  return rows[0];
+}
+
+/** UPDATE parametrizado, limitado al niño; lanza si la tarea no es de ese niño. */
+async function updateTask(id: string, childId: number, fields: Record<string, TaskParam>): Promise<void> {
+  const columns = Object.keys(fields);
+  for (const c of columns) {
+    if (!WRITABLE_TASK_COLUMNS.has(c)) throw new Error(`Columna no editable en tasks: ${c}`);
+  }
+  const [result] = await pool.execute<ResultSetHeader>(
+    `UPDATE tasks SET ${columns.map(c => `${c} = ?`).join(', ')} WHERE id = ? AND child_id = ?`,
+    [...columns.map(c => fields[c]), id, childId]
+  );
+  if (result.affectedRows === 0) {
+    throw new Error(`Task ${id} not found for child_id ${childId}`);
+  }
+}
+
+// Convert database row to Task interface
 const convertToTask = (
-  record: { id: string; fields: any },
+  row: TaskRow,
   progressMap: Map<string, boolean>
 ): Task => {
-  const task = mapFields<Task>(record);
+  const task = rowToApi<Task>(row);
   const completedToday = progressMap.get(task.id) || false;
 
   return { ...task, completed: completedToday };
@@ -78,10 +105,10 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
   logger.info('Fetching tasks from database...');
 
   // 1. Fetch all tasks ordered by display_order (1 request)
-  const records = await getAllRecords<Task>(TABLES.TASKS, {
-    sort: [{ field: 'display_order', direction: 'asc' }],
-    childId
-  });
+  const [records] = await pool.execute<TaskRow[]>(
+    'SELECT * FROM tasks WHERE child_id = ? ORDER BY display_order ASC',
+    [childId]
+  );
   logger.info('Raw records from database:', records.length);
 
   // 2. Resolve the last action in the child's local day in one query.
@@ -101,17 +128,16 @@ router.get('/:id', validateParams(schemas.idParam), asyncHandler(async (req: Req
   const childId = req.childId!;
   const { id } = req.params;
 
-  // Buscar por id field
-  const records = await findRecordsByField<Task>(TABLES.TASKS, 'id', id, true, childId);
+  const record = await findTask(id, childId);
 
-  if (records.length === 0) {
+  if (!record) {
     res.status(404).json({ error: 'Task not found' });
     return;
   }
 
   const progressMap = await getTodayProgressMap(childId, id);
   const inapplicable = await getInapplicableTaskIds(childId);
-  const task = { ...convertToTask(records[0], progressMap), applicableToday: !inapplicable.has(id) };
+  const task = { ...convertToTask(record, progressMap), applicableToday: !inapplicable.has(id) };
 
   res.json(task);
 }));
@@ -142,33 +168,24 @@ router.post('/', validateBody(schemas.taskData), asyncHandler(async (req: Reques
   }
 
   // Verificar si ya existe
-  const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id, true, childId);
-  if (existing.length > 0) {
+  if (await findTask(id, childId)) {
     res.status(409).json({ error: 'Task with this ID already exists' });
     return;
   }
 
   const now = new Date().toISOString();
 
-  const dbRecord = {
-    id,
-    ...toSnakeCase({
-      name,
-      description,
-      skillId: skill,
-      taskTypeId: categoryId || 'rutinas',
-      coins,
-      emoji,
-      startTime: startTime || null,
-      endTime: endTime || null,
-      bonusTime: bonusTime || null,
-      createdAt: now,
-      updatedAt: now
-    })
-  };
-
   try {
-    await createRecord(TABLES.TASKS, dbRecord, childId);
+    await pool.execute(
+      `INSERT INTO tasks
+         (id, child_id, name, description, skill_id, task_type_id, coins, emoji,
+          start_time, end_time, bonus_time, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id, childId, name, description, skill, categoryId || 'rutinas', coins, emoji,
+        startTime || null, endTime || null, bonusTime || null, now, now,
+      ]
+    );
   } catch (err) {
     if (isDuplicateKeyError(err)) {
       // id is unique table-wide, not just per-child — this id is already
@@ -198,32 +215,28 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.taskDat
   }
 
   // Buscar el registro existente
-  const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id, true, childId);
-  if (existing.length === 0) {
+  if (!(await findTask(id, childId))) {
     res.status(404).json({ error: 'Task not found' });
     return;
   }
 
-  const recordId = existing[0].id;
   const now = new Date().toISOString();
 
-  const dbUpdate = toSnakeCase({
+  await updateTask(id, childId, {
     name,
     description,
     // Sin habilidad en el formulario se conserva la que ya tenga la tarea
-    ...(skill ? { skillId: skill } : {}),
-    taskTypeId: categoryId || 'rutinas',
+    ...(skill ? { skill_id: skill } : {}),
+    task_type_id: categoryId || 'rutinas',
     coins,
     emoji,
-    startTime: startTime || null,
-    endTime: endTime || null,
-    bonusTime: bonusTime || null,
+    start_time: startTime || null,
+    end_time: endTime || null,
+    bonus_time: bonusTime || null,
     // Solo se toca si el cliente lo envía: un formulario viejo no borra la categoría de incentivo
-    ...(timeSlotId !== undefined ? { timeSlotId } : {}),
-    updatedAt: now
+    ...(timeSlotId !== undefined ? { time_slot_id: timeSlotId } : {}),
+    updated_at: now
   });
-
-  await updateRecord(TABLES.TASKS, recordId, dbUpdate, false, childId);
 
   res.json({ message: 'Task updated successfully' });
 }));
@@ -246,14 +259,10 @@ router.patch('/reorder', asyncHandler(async (req: Request, res: Response) => {
       throw new Error('Invalid task data: id and displayOrder are required');
     }
 
-    const now = new Date().toISOString();
-
-    const dbUpdate = toSnakeCase({
-      displayOrder: task.displayOrder,
-      updatedAt: now
+    await updateTask(task.id, childId, {
+      display_order: task.displayOrder,
+      updated_at: new Date().toISOString()
     });
-
-    await updateRecord(TABLES.TASKS, task.id, dbUpdate, false, childId);
 
     return task.id;
   });
@@ -270,26 +279,25 @@ router.patch('/:id', validateParams(schemas.idParam), validateBody(schemas.taskP
   const { id } = req.params;
   const { name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime, daysOfWeek, timeSlotId } = req.body;
 
-  const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id, true, childId);
-  if (existing.length === 0) {
+  if (!(await findTask(id, childId))) {
     res.status(404).json({ error: 'Task not found' });
     return;
   }
 
-  const patch: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+  const patch: Record<string, TaskParam> = { updated_at: new Date().toISOString() };
   if (name !== undefined) patch.name = name;
   if (description !== undefined) patch.description = description;
-  if (skill !== undefined) patch.skillId = skill;
-  if (categoryId !== undefined) patch.taskTypeId = categoryId;
+  if (skill !== undefined) patch.skill_id = skill;
+  if (categoryId !== undefined) patch.task_type_id = categoryId;
   if (coins !== undefined) patch.coins = coins;
   if (emoji !== undefined) patch.emoji = emoji;
-  if (startTime !== undefined) patch.startTime = startTime || null;
-  if (endTime !== undefined) patch.endTime = endTime || null;
-  if (bonusTime !== undefined) patch.bonusTime = bonusTime || null;
-  if (daysOfWeek !== undefined) patch.daysOfWeek = daysOfWeek;
-  if (timeSlotId !== undefined) patch.timeSlotId = timeSlotId;
+  if (startTime !== undefined) patch.start_time = startTime || null;
+  if (endTime !== undefined) patch.end_time = endTime || null;
+  if (bonusTime !== undefined) patch.bonus_time = bonusTime || null;
+  if (daysOfWeek !== undefined) patch.days_of_week = daysOfWeek;
+  if (timeSlotId !== undefined) patch.time_slot_id = timeSlotId;
 
-  await updateRecord(TABLES.TASKS, existing[0].id, toSnakeCase(patch), false, childId);
+  await updateTask(id, childId, patch);
 
   res.json({ message: 'Task updated successfully' });
 }));
@@ -299,16 +307,14 @@ router.delete('/:id', validateParams(schemas.idParam), asyncHandler(async (req: 
   const childId = req.childId!;
   const { id } = req.params;
 
-  // Buscar el registro existente
-  const existing = await findRecordsByField<Task>(TABLES.TASKS, 'id', id, true, childId);
-  if (existing.length === 0) {
+  const [result] = await pool.execute<ResultSetHeader>(
+    'DELETE FROM tasks WHERE id = ? AND child_id = ?',
+    [id, childId]
+  );
+  if (result.affectedRows === 0) {
     res.status(404).json({ error: 'Task not found' });
     return;
   }
-
-  const recordId = existing[0].id;
-
-  await deleteRecord(TABLES.TASKS, recordId, childId);
 
   res.status(204).end();
 }));

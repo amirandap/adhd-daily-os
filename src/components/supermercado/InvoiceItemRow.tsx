@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { Button, IconButton } from '../ui';
 import { XCircle, SkipForward, Plus, Pencil, Check } from 'lucide-react';
 import type { InvoiceItem } from './types';
 import { fmtNum } from './invoiceFormat';
@@ -55,12 +56,9 @@ export function InvoiceItemRow({ item, idx, edit }: InvoiceItemRowProps) {
           )}
           {/* Quick match field for UNMATCHED rows */}
           {isUnmatched && !isImported && quickMatchId !== item.id && (
-            <button
-              onClick={() => { setQuickMatchId(item.id); setQuickMatchValue(''); }}
-              className="text-xs text-blue-500 hover:text-blue-700 text-left underline underline-offset-2 w-fit"
-            >
+            <Button variant="ghost" size="sm" className="w-fit text-blue-500 underline" onClick={() => { setQuickMatchId(item.id); setQuickMatchValue(''); }}>
               Buscar en productos…
-            </button>
+            </Button>
           )}
           {isUnmatched && !isImported && quickMatchId === item.id && (
             <div className="flex gap-1 mt-0.5">
@@ -76,18 +74,12 @@ export function InvoiceItemRow({ item, idx, edit }: InvoiceItemRowProps) {
                   if (e.key === 'Escape') { setQuickMatchId(null); setQuickMatchValue(''); }
                 }}
               />
-              <button
-                onClick={() => confirmManualMatch(item, quickMatchValue)}
-                className="px-2 py-1 rounded bg-blue-100 text-blue-700 hover:bg-blue-200 text-xs"
-              >
-                <Check size={11} />
-              </button>
-              <button
-                onClick={() => { setQuickMatchId(null); setQuickMatchValue(''); }}
-                className="px-2 py-1 rounded bg-gray-100 text-gray-500 hover:bg-gray-200 text-xs"
-              >
-                <XCircle size={11} />
-              </button>
+              <IconButton label="Confirmar coincidencia" onClick={() => confirmManualMatch(item, quickMatchValue)}>
+                <Check size={11} aria-hidden="true" />
+              </IconButton>
+              <IconButton label="Cancelar" onClick={() => { setQuickMatchId(null); setQuickMatchValue(''); }}>
+                <XCircle size={11} aria-hidden="true" />
+              </IconButton>
             </div>
           )}
         </div>
@@ -152,7 +144,8 @@ export function InvoiceItemRow({ item, idx, edit }: InvoiceItemRowProps) {
         <td className="px-3 py-2">
           <div className="flex items-center justify-center gap-1">
             {/* Edit */}
-            <button
+            <IconButton
+              label="Editar ítem"
               onClick={() => {
                 setEditingId(item.id);
                 setNewProductItemId(null);
@@ -163,37 +156,27 @@ export function InvoiceItemRow({ item, idx, edit }: InvoiceItemRowProps) {
                   unitPrice:   item.unitPrice != null ? String(item.unitPrice) : '',
                 });
               }}
-              title="Editar ítem"
-              className="p-1 rounded bg-gray-100 text-gray-400 hover:bg-blue-50 hover:text-blue-600 transition-colors"
             >
-              <Pencil size={12} />
-            </button>
+              <Pencil size={12} aria-hidden="true" />
+            </IconButton>
             {/* Mark NEW_PRODUCT */}
             {(isUnmatched || isNew) && (
-              <button
+              <IconButton
+                label={isNew ? 'Desmarcar nuevo' : 'Crear como producto nuevo'}
+                className={isNew ? '!bg-orange-100 !text-orange-600' : ''}
                 onClick={() => startNewProduct(item)}
-                title={isNew ? 'Desmarcar nuevo' : 'Crear como producto nuevo'}
-                className={`p-1 rounded transition-colors ${
-                  isNew
-                    ? 'bg-orange-100 text-orange-600 hover:bg-orange-200'
-                    : 'bg-gray-100 text-gray-400 hover:bg-orange-50 hover:text-orange-500'
-                }`}
               >
-                <Plus size={12} />
-              </button>
+                <Plus size={12} aria-hidden="true" />
+              </IconButton>
             )}
             {/* Skip */}
-            <button
+            <IconButton
+              label={isSkipped ? 'Incluir ítem' : 'Omitir ítem'}
+              className={isSkipped ? '!bg-blue-100 !text-blue-600' : ''}
               onClick={() => toggleSkip(item)}
-              title={isSkipped ? 'Incluir ítem' : 'Omitir ítem'}
-              className={`p-1 rounded transition-colors ${
-                isSkipped
-                  ? 'bg-blue-100 text-blue-600 hover:bg-blue-200'
-                  : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
-              }`}
             >
-              <SkipForward size={12} />
-            </button>
+              <SkipForward size={12} aria-hidden="true" />
+            </IconButton>
           </div>
         </td>
       )}

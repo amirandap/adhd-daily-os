@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { IconDisplay } from '../IconDisplay';
+import { ReadAloudButton } from '../ui';
 import { RewardPrerequisitesNotice } from './RewardPrerequisitesNotice';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import type { Reward } from '../../models/interfaces';
@@ -140,9 +141,12 @@ export function RewardInfoModal({
                 >
                   <IconDisplay icon={selectedReward.emoji} size={80} />
                 </motion.div>
-                <h3 id="reward-info-modal-title" className="text-xl font-black text-gray-800 mb-1">
-                  {selectedReward.name}
-                </h3>
+                <div className="flex items-center justify-center gap-2 mb-1">
+                  <h3 id="reward-info-modal-title" className="text-xl font-black text-gray-800">
+                    {selectedReward.name}
+                  </h3>
+                  <ReadAloudButton text={selectedReward.name} />
+                </div>
                 <div
                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-base font-black ${canAffordSelected ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}
                   aria-label={`Cuesta ${selectedReward.cost} fichas. ${canAffordSelected ? 'Te alcanza' : 'No te alcanza todavía'}`}

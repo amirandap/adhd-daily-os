@@ -13,6 +13,9 @@ import type { DifficultyFeedback, Task } from '../../models/interfaces';
 import { TaskActivationService } from '../../services/task-activation.service';
 import { isTaskInTimeWindow, setEnforceTaskDeadline } from '../../utils/taskActivation';
 import { useNow } from '../../hooks/useNow';
+import { useQueryClient } from '@tanstack/react-query';
+import { isNetworkError, queueOfflineTaskAction } from '../../services/offlineTasks';
+import { noteFirstActionOfDay, trackEvent } from '../../utils/analytics';
 
 // React Query hooks
 import {
@@ -69,6 +72,7 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
   }, [deadlineConfig]);
 
   // Mutations con optimistic updates automáticos
+  const queryClient = useQueryClient();
   const completeTaskMutation = useCompleteTask();
   const uncompleteTaskMutation = useUncompleteTask();
   const reorderTasksMutation = useReorderTasks();
@@ -86,14 +90,28 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
 
       // Se devuelve la respuesta ENTERA: `data` trae el ProgressRecord y el
       // nivel superior el bonus por constancia, que la celebración necesita.
-      return completeTaskAsync({
-        taskId,
-        taskName: task.name,
-        coins: task.coins,
-        difficultyFeedback,
-      });
+      try {
+        const response = await completeTaskAsync({
+          taskId,
+          taskName: task.name,
+          coins: task.coins,
+          difficultyFeedback,
+        });
+        trackEvent({ name: 'task_completed', props: { kind: task.taskTypeId === 'incentivos' ? 'incentivo' : 'rutina', offline: false } });
+        noteFirstActionOfDay();
+        return response;
+      } catch (err) {
+        // Sin red: se guarda en la cola offline y se pinta como hecha.
+        if (!isNetworkError(err)) throw err;
+        const queued = queueOfflineTaskAction(queryClient, {
+          action: 'complete', taskId, taskName: task.name, coins: task.coins || 0, difficultyFeedback,
+        });
+        trackEvent({ name: 'task_completed', props: { kind: task.taskTypeId === 'incentivos' ? 'incentivo' : 'rutina', offline: true } });
+        noteFirstActionOfDay();
+        return queued;
+      }
     },
-    [tasks, completeTaskAsync]
+    [tasks, completeTaskAsync, queryClient]
   );
 
   const uncompleteTask = useCallback(
@@ -103,13 +121,20 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
         throw new Error('Tarea no encontrada');
       }
 
-      await uncompleteTaskAsync({
-        taskId,
-        taskName: task.name,
-        coins: task.coins || 0,
-      });
+      try {
+        await uncompleteTaskAsync({
+          taskId,
+          taskName: task.name,
+          coins: task.coins || 0,
+        });
+      } catch (err) {
+        if (!isNetworkError(err)) throw err;
+        queueOfflineTaskAction(queryClient, {
+          action: 'uncomplete', taskId, taskName: task.name, coins: task.coins || 0,
+        });
+      }
     },
-    [tasks, uncompleteTaskAsync]
+    [tasks, uncompleteTaskAsync, queryClient]
   );
 
   // Cache de identidad: el tick de `now` (cada 60s) revalida la ventana horaria,

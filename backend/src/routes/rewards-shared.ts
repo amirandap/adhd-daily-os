@@ -1,8 +1,8 @@
 import type { Request } from 'express';
 import type { RowDataPacket } from 'mysql2';
-import { pool, type DatabaseRecord } from '../services/database.js';
+import { pool } from '../services/database.js';
 import type { Reward } from '../types.js';
-import { mapFields } from '../utils/mappers.js';
+import { rowToApi } from '../utils/mappers.js';
 import { parseUnlockWindows } from '../utils/rewardWindows.js';
 import { logger } from '../utils/logger.js';
 
@@ -25,11 +25,23 @@ export const UNDO_AUDIT_ACTION = 'undo_redeem';
 // El mutex por niño y el lock de BD viven en services/childBalance.ts.
 export { runExclusiveForChild } from '../services/childBalance.js';
 
-// Convert database record to Reward interface (using mappers)
-export const convertToReward = (record: DatabaseRecord<Reward>): Reward => {
-  // `Reward` es una interfaz sin index signature; `mapFields` espera un record plano.
-  const rawFields = record.fields as unknown as Record<string, unknown>;
-  const reward = mapFields<Reward>({ id: record.id, fields: rawFields });
+/** Fila de `rewards` (SELECT *). Tabla multi-tenant: toda lectura/escritura filtra por `child_id`. */
+export type RewardRow = RowDataPacket & Record<string, unknown> & { id: string };
+
+/** Premio del niño o `undefined` (nunca cruza de niño: `child_id = ?` siempre). */
+export async function findReward(rewardId: string, childId: number): Promise<RewardRow | undefined> {
+  const [rows] = await pool.execute<RewardRow[]>(
+    'SELECT * FROM rewards WHERE id = ? AND child_id = ?',
+    [rewardId, childId]
+  );
+  return rows[0];
+}
+
+// Convert database row to Reward interface (using mappers)
+export const convertToReward = (row: RewardRow): Reward => {
+  // `Reward` es una interfaz sin index signature; `rowToApi` devuelve un record plano.
+  const rawFields: Record<string, unknown> = row;
+  const reward = rowToApi<Reward>(row);
 
   // Helper for extracting first element from arrays (for Link to another record fields)
   const getFirstOrEmpty = (value: string | string[] | undefined): string => {

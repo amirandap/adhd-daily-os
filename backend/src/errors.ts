@@ -51,6 +51,9 @@ export const ERROR_CODES = {
 
   // Family
   FAMILY_NOT_FOUND: 'FAMILY_NOT_FOUND',
+  CHILD_NOT_FOUND: 'CHILD_NOT_FOUND',
+  CHILD_LIMIT_REACHED: 'CHILD_LIMIT_REACHED',
+  PIN_CONFLICT: 'PIN_CONFLICT',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

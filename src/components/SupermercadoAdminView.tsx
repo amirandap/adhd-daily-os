@@ -9,7 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, BellOff, Bell, RefreshCw, Clock, ShoppingCart, Package, CheckCircle, AlarmClock } from 'lucide-react';
 import { apiFetch } from './supermercado/api';
 import { useModalA11y } from '../hooks/useModalA11y';
-import { LoadingState, EmptyState, ErrorState } from './ui';
+import { Button, IconButton, LoadingState, EmptyState, ErrorState } from './ui';
 import { Logger } from '../utils/logger';
 import { mutationErrorToast } from '../services/mutationErrorToast.service';
 
@@ -184,14 +184,9 @@ function SnoozeModal({ cycle, onClose, onSnoozed }: SnoozeModalProps) {
             { label: '1 día', d: 1, h: 0, m: 0 },
             { label: '3 días', d: 3, h: 0, m: 0 },
           ].map(({ label, d, h, m }) => (
-            <button
-              key={label}
-              onClick={() => { setDays(d); setHours(h); setMinutes(m); }}
-              className="px-3 py-1 text-xs rounded-full border border-indigo-200 text-indigo-600
-                         hover:bg-indigo-50 transition-colors font-medium"
-            >
+            <Button variant="secondary" size="sm" className="!min-h-0 !rounded-full !py-1 text-xs" onClick={() => { setDays(d); setHours(h); setMinutes(m); }}>
               {label}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -207,18 +202,17 @@ function SnoozeModal({ cycle, onClose, onSnoozed }: SnoozeModalProps) {
         {error && <p className="text-sm text-red-600 text-center mb-3">{error}</p>}
 
         <div className="flex gap-2">
-          <button onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 font-semibold text-sm hover:bg-gray-50">
+          <Button variant="secondary" className="flex-1 !text-gray-600" onClick={onClose}>
             Cancelar
-          </button>
-          <button
+          </Button>
+          <Button
+            className="flex-1"
             onClick={handleSnooze}
             disabled={saving || totalMinutes <= 0}
-            className="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm
-                       hover:bg-indigo-700 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
+            leftIcon={saving ? <RefreshCw size={14} className="animate-spin" /> : <BellOff size={14} />}
           >
-            {saving ? <RefreshCw size={14} className="animate-spin" /> : <BellOff size={14} />}
             Pausar
-          </button>
+          </Button>
         </div>
       </motion.div>
     </motion.div>
@@ -322,26 +316,20 @@ function CycleCard({ cycle, onSnooze, onUnsnooze: _onUnsnooze, onUpdate }: Cycle
       {isActive && (
         <div className="flex gap-2">
           {snoozed ? (
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
+              className="!border-green-300 !text-green-700 hover:!bg-green-50"
               onClick={handleUnsnooze}
               disabled={unsnoozing}
-              className="flex items-center gap-1.5 px-3 min-h-11 rounded-lg bg-white border border-green-300
-                         text-green-700 text-xs font-semibold hover:bg-green-50 transition-colors disabled:opacity-50"
+              leftIcon={unsnoozing ? <RefreshCw size={12} className="animate-spin" /> : <Bell size={12} />}
             >
-              {unsnoozing
-                ? <RefreshCw size={12} className="animate-spin" />
-                : <Bell size={12} />}
               Reactivar recordatorios
-            </button>
+            </Button>
           ) : (
-            <button
-              onClick={() => onSnooze(cycle)}
-              className="flex items-center gap-1.5 px-3 min-h-11 rounded-lg bg-white border border-indigo-300
-                         text-indigo-700 text-xs font-semibold hover:bg-indigo-50 transition-colors"
-            >
-              <BellOff size={12} />
+            <Button variant="secondary" size="sm" onClick={() => onSnooze(cycle)} leftIcon={<BellOff size={12} />}>
               Pausar recordatorios
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -406,13 +394,9 @@ export function SupermercadoAdminView() {
       {/* Header */}
       <div className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm">
         <div className="max-w-2xl mx-auto flex items-center gap-3 px-4 py-3">
-          <button
-            onClick={() => navigate(-1)}
-            aria-label="Volver"
-            className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors text-gray-600"
-          >
+          <IconButton label="Volver" onClick={() => navigate(-1)}>
             <ArrowLeft size={20} aria-hidden="true" />
-          </button>
+          </IconButton>
           <div className="flex-1">
             <h1 className="text-lg font-bold text-gray-800 flex items-center gap-2">
               <ShoppingCart size={20} className="text-indigo-500" />
@@ -420,68 +404,60 @@ export function SupermercadoAdminView() {
             </h1>
             <p className="text-xs text-gray-500">Ciclos de supermercado · Gestión de recordatorios</p>
           </div>
-          <button
-            onClick={() => load(true)}
-            disabled={refreshing}
-            aria-label="Actualizar"
-            className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-gray-100 text-gray-600 transition-colors"
-          >
+          <IconButton label="Actualizar" onClick={() => load(true)} disabled={refreshing}>
             <RefreshCw aria-hidden="true" size={18} className={refreshing ? 'animate-spin' : ''} />
-          </button>
+          </IconButton>
         </div>
         <div className="max-w-2xl mx-auto flex gap-2 overflow-x-auto px-4 pb-3">
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0 !bg-green-50 !text-green-700 hover:!bg-green-100"
             onClick={() => navigate('/supermercado')}
-            className="flex items-center gap-1.5 bg-green-50 hover:bg-green-100 text-green-700 px-3 min-h-11 shrink-0 rounded-xl text-xs font-semibold transition-colors"
-            title="Vista Nana"
           >
             🛒 Nana
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0 !bg-blue-50 !text-blue-700 hover:!bg-blue-100"
             onClick={() => navigate('/asistente')}
-            className="flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 px-3 min-h-11 shrink-0 rounded-xl text-xs font-semibold transition-colors"
-            title="Vista Asistente"
           >
             📋 Asistente
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0 !bg-indigo-50 !text-indigo-600 hover:!bg-indigo-100"
             onClick={() => navigate('/supermercado/products')}
-            className="flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 px-3 min-h-11 shrink-0 rounded-xl text-xs font-semibold transition-colors"
-            title="Gestionar productos"
+            leftIcon={<Package size={14} aria-hidden="true" />}
           >
-            <Package size={14} />
             Productos
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0 !bg-violet-50 !text-violet-700 hover:!bg-violet-100"
             onClick={() => navigate('/supermercado/analytics')}
-            className="flex items-center gap-1.5 bg-violet-50 hover:bg-violet-100 text-violet-700 px-3 min-h-11 shrink-0 rounded-xl text-xs font-semibold transition-colors"
-            title="Análisis predictivo"
           >
             📊 Análisis
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0 !bg-teal-50 !text-teal-700 hover:!bg-teal-100"
             onClick={() => navigate('/supermercado/invoices')}
-            className="flex items-center gap-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 px-3 min-h-11 shrink-0 rounded-xl text-xs font-semibold transition-colors"
-            title="Facturas importadas"
           >
             🧾 Facturas
-          </button>
+          </Button>
         </div>
 
         {/* Filter tabs */}
         <div className="max-w-2xl mx-auto flex gap-1 px-4 pb-3">
           {(['active', 'closed', 'all'] as const).map(f => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              aria-pressed={filter === f}
-              className={`px-3 min-h-11 rounded-lg text-xs font-semibold transition-colors
-                ${filter === f
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-            >
+            <Button variant="toggle" size="sm" key={f} onClick={() => setFilter(f)} aria-pressed={filter === f}>
               {f === 'active' ? 'Activos' : f === 'closed' ? 'Cerrados' : 'Todos'}
-            </button>
+            </Button>
           ))}
         </div>
       </div>

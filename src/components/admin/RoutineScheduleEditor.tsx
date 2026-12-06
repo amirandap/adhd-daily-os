@@ -11,6 +11,7 @@ import { downloadRoutineIcs } from '../../services/routineSchedule';
 import type { RoutineBlock, RoutineSchedule } from '../../types/routine';
 import type { ChichiCalendarEvent } from '../../types/icsCalendar';
 import { Button, IconButton } from '../ui';
+import { TimerSettings } from './TimerSettings';
 
 const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const FIELD = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100';
@@ -239,6 +240,7 @@ function RoutineScheduleForm() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       {confirmDialog}
+      <TimerSettings />
       <div className="rounded-2xl border border-indigo-100 bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

@@ -1,4 +1,5 @@
 import { Clock, Pencil, Trash2 } from 'lucide-react';
+import { IconButton } from '../ui';
 import { IconDisplay } from '../IconDisplay';
 import { formatTime12h } from '../../utils/timeHelpers';
 import type { Task } from '../../models/interfaces';
@@ -56,16 +57,13 @@ export function TaskAdminCard({ task, onEdit, onDelete }: TaskAdminCardProps) {
           )}
         </span>
       </button>
-      <button
-        type="button"
+      <IconButton
+        label={`Eliminar tarea ${task.name}`}
         onClick={onDelete}
-        aria-label={`Eliminar tarea ${task.name}`}
-        title="Eliminar"
-        className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-full bg-black/25 text-white
-          transition-colors duration-150 hover:bg-red-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70"
+        className="absolute right-1 top-1 !bg-black/25 !text-white hover:!bg-red-600"
       >
         <Trash2 size={16} aria-hidden="true" />
-      </button>
+      </IconButton>
       <Pencil size={14} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 text-white/80" />
     </div>
   );

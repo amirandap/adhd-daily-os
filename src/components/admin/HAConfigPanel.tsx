@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Home, CheckCircle, XCircle, Loader2, Clock } from 'lucide-react';
+import { Button } from '../ui';
 import { useHomeAssistantConfig } from '../../hooks/useHomeAssistantConfig';
 import { apiFetch } from '../../services/apiFetch';
 import { getHAConfig } from '../../services/homeassistant.browser';
@@ -171,12 +172,14 @@ export function HAConfigPanel() {
               <span className="text-xs text-blue-700 flex-1">
                 💡 Sugerido desde .env: <code className="font-mono">{suggestedUrl}</code>
               </span>
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
+                className="whitespace-nowrap text-blue-700"
                 onClick={() => updateConfig({ url: suggestedUrl, ...(envUrls?.token ? { token: envUrls.token } : {}) })}
-                className="min-h-11 px-2 text-xs font-medium text-blue-700 hover:text-blue-900 whitespace-nowrap"
               >
                 Usar esta URL
-              </button>
+              </Button>
             </div>
           )}
           <input
@@ -212,18 +215,13 @@ export function HAConfigPanel() {
 
         {/* Test button + result */}
         <div className="flex items-center gap-3">
-          <button
+          <Button
             onClick={testConnection}
             disabled={testing || !config.url || !config.token}
-            className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            leftIcon={testing ? <Loader2 size={16} className="animate-spin" /> : <Home size={16} />}
           >
-            {testing ? (
-              <Loader2 size={16} className="animate-spin" />
-            ) : (
-              <Home size={16} />
-            )}
             Probar conexión
-          </button>
+          </Button>
 
           {testResult && (
             <div className={`flex items-center gap-2 text-sm font-medium ${
@@ -356,14 +354,12 @@ export function HAConfigPanel() {
               onChange={(e) => setRescrollDraft(e.target.value)}
               className="w-24 rounded-lg border border-gray-300 px-3 py-2 text-right tabular-nums disabled:opacity-50"
             />
-            <button
-              type="button"
+            <Button
               disabled={!rescrollDirty || !rescrollValid || setRescroll.isPending}
               onClick={() => setRescroll.mutate(rescrollParsed, { onSuccess: () => setRescrollDraft(null) })}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
             >
               {setRescroll.isPending ? <Loader2 size={14} className="animate-spin" /> : 'Guardar'}
-            </button>
+            </Button>
           </div>
         </div>
         {rescrollDraft !== null && !rescrollValid && (

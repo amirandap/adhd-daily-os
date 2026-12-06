@@ -16,7 +16,7 @@ import { WaitingScreen } from './supermercado/WaitingScreen';
 import { DraftScreen } from './supermercado/DraftScreen';
 import { PendingOrderScreen } from './supermercado/PendingOrderScreen';
 import { ReceivingScreen } from './supermercado/ReceivingScreen';
-import { LoadingState, ErrorState } from './ui';
+import { IconButton, LoadingState, ErrorState } from './ui';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -398,27 +398,17 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
       {confirmDialog}
       {/* Header */}
       <div className="bg-green-700 text-white px-3 sm:px-4 py-3 flex items-center gap-2 sm:gap-3 shadow-md sticky top-0 z-10">
-        <button
-          onClick={() => navigate(backPath)}
-          className="flex min-h-11 min-w-11 items-center justify-center rounded-full bg-green-800 hover:bg-green-900 transition-colors"
-          aria-label="Volver"
-        >
-          <ArrowLeft size={22} />
-        </button>
+        <IconButton label="Volver" className="!bg-green-800 !text-white hover:!bg-green-900" onClick={() => navigate(backPath)}>
+          <ArrowLeft size={22} aria-hidden="true" />
+        </IconButton>
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <span className="text-3xl">{mode === 'nana' ? '🛒' : '📋'}</span>
           <span className="truncate text-xl font-bold">{headerTitle}</span>
         </div>
         {(status === 'PENDING_ORDER' || status === 'RECEIVING') && (
-          <button
-            onClick={handleResetOrder}
-            disabled={saving}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-full bg-green-800 hover:bg-green-900 transition-colors disabled:opacity-50"
-            aria-label="Resetear pedido"
-            title="Resetear pedido"
-          >
-            <RotateCcw size={18} />
-          </button>
+          <IconButton label="Resetear pedido" className="!bg-green-800 !text-white hover:!bg-green-900" onClick={handleResetOrder} disabled={saving}>
+            <RotateCcw size={18} aria-hidden="true" />
+          </IconButton>
         )}
         <span
           className={`flex flex-shrink-0 items-center gap-1 px-2 sm:px-3 py-1 rounded-full border text-xs sm:text-sm font-semibold ${statusInfo.color}`}

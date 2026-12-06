@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { motion } from 'framer-motion';
 import { useModalA11y } from '../hooks/useModalA11y';
+import { Button, IconButton } from './ui';
 import { Calendar, Save, X, AlertCircle, CheckCircle, Upload } from 'lucide-react';
 import { useICSCalendar } from '../hooks/useICSCalendar';
 import { MAX_ICS_BYTES } from '../services/icsCalendar.service';
@@ -52,9 +53,9 @@ export function CalendarConfig({ isOpen, onClose }: CalendarConfigProps) {
           <Calendar size={26} className="text-purple-600" />
           <h2 id="calendar-config-title" className="text-xl font-bold text-gray-900">Conectar calendario</h2>
         </div>
-        <button aria-label="Cerrar configuración" onClick={onClose} disabled={saving} className="min-h-11 min-w-11 flex items-center justify-center hover:bg-gray-100 rounded-full">
+        <IconButton label="Cerrar configuración" onClick={onClose} disabled={saving}>
           <X size={20} aria-hidden="true" />
-        </button>
+        </IconButton>
       </div>
       <p className="text-sm text-gray-600 mb-5">Conecta el calendario de este perfil para usar sus eventos en los bloques de rutina. El servidor lee la dirección y la actualiza solo; si cancelas un evento en el calendario, la rutina lo refleja.</p>
       <label htmlFor="calendar-feed-url" className="block text-sm font-medium text-gray-700 mb-2">URL iCalendar</label>
@@ -63,21 +64,21 @@ export function CalendarConfig({ isOpen, onClose }: CalendarConfigProps) {
         placeholder="https://… o webcal://…"
         className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none" />
       <p className="text-xs text-gray-500 mt-2">La dirección se guarda en el servidor y no se muestra de nuevo. Una dirección secreta da acceso a todo el calendario: compártela solo con personas de confianza.</p>
-      <button onClick={handleSave} disabled={saving} className="mt-4 w-full px-4 py-3 bg-purple-600 text-white rounded-xl font-medium disabled:opacity-50 flex justify-center items-center gap-2">
-        <Save size={18} /> {saving ? 'Cargando…' : 'Conectar URL'}
-      </button>
+      <Button fullWidth className="mt-4" onClick={handleSave} disabled={saving} leftIcon={<Save size={18} aria-hidden="true" />}>
+        {saving ? 'Cargando…' : 'Conectar URL'}
+      </Button>
       <div className="my-5 border-t border-gray-100" />
       <p className="text-sm font-medium text-gray-800">También puedes importar un archivo .ics</p>
       <p className="text-xs text-gray-500 mt-1">Úsalo si el proveedor bloquea la conexión (CORS). Es una copia local de hasta 2 MB; vuelve a importarla cuando cambie el calendario.</p>
       <input ref={fileInput} type="file" accept=".ics,text/calendar" onChange={handleFile} disabled={saving} className="hidden" />
-      <button onClick={() => fileInput.current?.click()} disabled={saving} className="mt-3 w-full px-4 py-3 border border-purple-200 text-purple-700 rounded-xl font-medium flex justify-center items-center gap-2 disabled:opacity-50">
-        <Upload size={18} /> Importar archivo .ics
-      </button>
+      <Button variant="secondary" fullWidth className="mt-3" onClick={() => fileInput.current?.click()} disabled={saving} leftIcon={<Upload size={18} aria-hidden="true" />}>
+        Importar archivo .ics
+      </Button>
       {isConfigured && !success && <p className="mt-4 text-sm text-gray-600">Fuente actual: {sourceMode === 'file' ? 'archivo importado' : 'URL conectada en el servidor'}. Se conserva si una nueva conexión falla.</p>}
-      {sourceMode === 'server' && <button onClick={() => void connect(disconnectCalendar, 'Calendario desconectado.')} disabled={saving} className="mt-3 w-full px-4 py-3 border border-red-200 text-red-700 rounded-xl font-medium disabled:opacity-50">Desconectar calendario</button>}
+      {sourceMode === 'server' && <Button variant="secondary" fullWidth className="mt-3 !text-red-700" onClick={() => void connect(disconnectCalendar, 'Calendario desconectado.')} disabled={saving}>Desconectar calendario</Button>}
       {error && <div role="alert" className="mt-4 flex items-start gap-2 p-3 bg-red-50 text-red-800 rounded-xl text-sm"><AlertCircle size={18} className="shrink-0" />{error}</div>}
       {success && <div role="status" className="mt-4 flex items-start gap-2 p-3 bg-green-50 text-green-800 rounded-xl text-sm"><CheckCircle size={18} className="shrink-0" />{success}</div>}
-      <button onClick={onClose} disabled={saving} className="mt-5 w-full px-4 py-3 bg-gray-100 rounded-xl text-gray-700 font-medium">Listo</button>
+      <Button variant="ghost" fullWidth className="mt-5" onClick={onClose} disabled={saving}>Listo</Button>
     </motion.div>
   </motion.div>;
 }

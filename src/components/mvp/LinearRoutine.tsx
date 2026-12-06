@@ -1,5 +1,8 @@
 import type { Task } from '../../models';
 import { formatClock12h } from '../../utils/timeHelpers';
+import { ReadAloudButton, TaskGlyph } from '../ui';
+import { joinSpeechParts } from '../../utils/speech';
+import { StepTimeCue } from './StepTimeCue';
 import type { RoutineBlock } from '../../types/routine';
 import type { ResolvedRoutineBlock } from '../../services/routineSchedule';
 
@@ -55,12 +58,16 @@ export function LinearRoutine({
               <p className={`mb-4 text-sm font-bold uppercase tracking-widest ${isCurrent ? 'text-teal-700' : 'text-slate-500'}`}>
                 {isCurrent ? 'Ahora' : 'Mi próximo paso'} · {activeIndex + 1} de {blocks.length}
               </p>
-              <div aria-hidden="true" className="mb-5 text-7xl sm:text-8xl">{isShop ? '🏪' : task?.emoji || '🌟'}</div>
-              <h1 className="text-3xl font-extrabold leading-tight text-slate-800 sm:text-5xl">{active.block.title}</h1>
+              <TaskGlyph emoji={isShop ? '🏪' : task?.emoji} name={isShop ? undefined : active.block.title} className="mb-5" />
+              <div className="flex items-center justify-center gap-3">
+                <h1 className="text-3xl font-extrabold leading-tight text-slate-800 sm:text-5xl">{active.block.title}</h1>
+                <ReadAloudButton text={joinSpeechParts(active.block.title, task?.description)} />
+              </div>
               <p className="mt-4 text-lg font-semibold text-slate-500">
                 {time(active.start)} – {time(active.end)}
               </p>
-              {task?.description && <p className="mx-auto mt-4 max-w-lg text-lg leading-relaxed text-slate-600">{task.description}</p>}
+              <StepTimeCue blockId={active.block.id} start={active.start} end={active.end} isCurrent={isCurrent} nextTitle={next?.block.title} />
+              {task?.description && <p lang="es" className="mx-auto mt-4 max-w-[60ch] text-lg leading-normal text-slate-600">{task.description}</p>}
               {isCurrent && !isShop && task && task.coins > 0 && <p className="mt-4 text-lg font-bold text-amber-700">+{task.coins} 🪙</p>}
               {!isCurrent && <p className="mt-5 text-lg text-slate-600">Cuando sea la hora, seguimos con este paso.</p>}
               {isCurrent && !isShop && (!task || task.active === false) && <p className="mt-5 text-slate-600">Pide ayuda a un adulto para revisar esta actividad.</p>}

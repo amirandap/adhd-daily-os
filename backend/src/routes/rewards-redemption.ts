@@ -2,17 +2,9 @@ import { computeSpikeCost, REDEEM_MULTIPLIER, MAX_MULTIPLIER } from '../services
 import type { Router, Request, Response } from 'express';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import type { PoolConnection } from 'mysql2/promise';
-import {
-  TABLES,
-  getAllRecords,
-  findRecordsByField,
-  pool,
-  type ChildStats
-} from '../services/database.js';
-import type { Reward } from '../types.js';
+import { pool } from '../services/database.js';
 import { HomeAssistantService, type HomeAssistantAction } from '../services/homeassistant.service.js';
 import { validateParams, schemas } from '../middleware/validation.js';
-import { invalidateTableCache } from '../utils/cache.js';
 import { strictLimiter } from '../middleware/rateLimiters.js';
 import { ERROR_CODES, apiError, internalError } from '../errors.js';
 import { getRewardPrerequisiteStatus } from '../services/rewardPrerequisites.js';
@@ -20,7 +12,7 @@ import { assertRoutineRewardAccess, getRoutineDayWindow, isRoutineModeRequest, R
 import { checkUnlockWindows, describeWindowBlock, parseUnlockWindows } from '../utils/rewardWindows.js';
 import { logger } from '../utils/logger.js';
 import { getBalance, runExclusiveForChild, toSqlUtc, withChildTransaction } from '../services/childBalance.js';
-import { COOLDOWN_MS, UNDO_WINDOW_SECONDS, redeemCooldownMap, convertToReward } from './rewards-shared.js';
+import { COOLDOWN_MS, UNDO_WINDOW_SECONDS, redeemCooldownMap, convertToReward, findReward } from './rewards-shared.js';
 import { registerUndoRoutes } from './rewards-undo.js';
 import { registerUnclaimRoute } from './rewards-unclaim.js';
 
@@ -29,6 +21,11 @@ interface RewardLimitsRow extends RowDataPacket {
   weekly_redeem_limit: number | null;
   global_redeem_limit: number | null;
   unlock_windows: unknown;
+}
+
+interface StatsRow extends RowDataPacket {
+  tasks_completed: number;
+  current_streak: number;
 }
 
 interface CountRow extends RowDataPacket {
@@ -78,14 +75,14 @@ export function registerRedemptionRoutes(router: Router): void {
       });
 
       // 1. Get reward info
-      const rewardRecords = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', rewardId, true, childId);
-      if (rewardRecords.length === 0) {
+      const rewardRow = await findReward(rewardId, childId);
+      if (!rewardRow) {
         return apiError(res, 404, ERROR_CODES.REWARD_NOT_FOUND, 'Ese premio no existe.');
       }
 
-      const rewardFields = rewardRecords[0].fields;
-      const rewardName = rewardFields.name;
-      const rewardCategoryId = convertToReward(rewardRecords[0]).timeSlotId;
+      const rewardName = rewardRow.name as string;
+      const rewardHaAction = (rewardRow.ha_action as string | null) ?? null;
+      const rewardCategoryId = convertToReward(rewardRow).timeSlotId;
       // 2. Límites configurados del premio (los CONTEOS se hacen dentro del lock).
       // Query raw DB fields (snake_case) since the mapper may not include new columns yet
       const [rawReward] = await pool.execute<RewardLimitsRow[]>(
@@ -217,12 +214,12 @@ export function registerRedemptionRoutes(router: Router): void {
               }
             }
 
-            // Precio vigente leído bajo lock (la caché de rewards puede estar vieja).
+            // Precio vigente leído bajo lock (el precio puede haber cambiado desde la lectura de arriba).
             const [costRows] = await connection.execute<RowDataPacket[]>(
               `SELECT cost FROM rewards WHERE id = ? AND child_id = ? FOR UPDATE`,
               [rewardId, childId]
             );
-            const cost = costRows[0] ? Number(costRows[0].cost) : Number(rewardFields.cost);
+            const cost = costRows[0] ? Number(costRows[0].cost) : Number(rewardRow.cost);
 
             const balanceBefore = await getBalance(connection, childId);
             if (balanceBefore < cost) {
@@ -264,9 +261,6 @@ export function registerRedemptionRoutes(router: Router): void {
         throw error;
       }
 
-      invalidateTableCache(TABLES.ACTIVITY_LOG);
-      if (redeemOutcome.priceChanged) invalidateTableCache(TABLES.REWARDS);
-
       const { cost, coinsRemaining, redemptionId } = redeemOutcome;
 
       // Home Assistant DESPUÉS de escribir (y confirmar) el débito, y fuera del
@@ -274,9 +268,9 @@ export function registerRedemptionRoutes(router: Router): void {
       // el débito se queda y el cliente recibe `requiresManualActivation`.
       // Always try server-side first; browser fallback is only for failed executions.
       let haActionExecuted = false;
-      if (rewardFields.ha_action) {
+      if (rewardHaAction) {
         try {
-          const haAction: HomeAssistantAction = JSON.parse(rewardFields.ha_action);
+          const haAction: HomeAssistantAction = JSON.parse(rewardHaAction);
           logger.info(`🏠 Ejecutando acción de Home Assistant para premio ${rewardName}:`, haAction);
           haActionExecuted = await HomeAssistantService.executeAction(haAction);
 
@@ -291,12 +285,15 @@ export function registerRedemptionRoutes(router: Router): void {
       }
 
       // Get current stats (per-child, multi-tenant)
-      const statsRecords = await getAllRecords<ChildStats>(TABLES.CHILD_STATS, { childId });
-      const stats = statsRecords[0]?.fields ?? { tasks_completed: 0, current_streak: 0 };
+      const [statsRows] = await pool.execute<StatsRow[]>(
+        'SELECT tasks_completed, current_streak FROM child_stats WHERE child_id = ? LIMIT 1',
+        [childId]
+      );
+      const stats = statsRows[0] ?? { tasks_completed: 0, current_streak: 0 };
 
       // Los premios con acción de Home Assistant tienen efecto físico que no se
       // puede deshacer: no se ofrece la opción (el endpoint también la rechaza).
-      const undo = Number.isFinite(redemptionId) && !rewardFields.ha_action
+      const undo = Number.isFinite(redemptionId) && !rewardHaAction
         ? { redemptionId, windowSeconds: UNDO_WINDOW_SECONDS }
         : null;
 
@@ -310,7 +307,7 @@ export function registerRedemptionRoutes(router: Router): void {
           executed: haActionExecuted,
           // Coins were already deducted but the physical/HA reward action did
           // not fire, so a human needs to activate it.
-          requiresManualActivation: !!rewardFields.ha_action && !haActionExecuted
+          requiresManualActivation: !!rewardHaAction && !haActionExecuted
         }
       });
     } catch (error) {
@@ -342,7 +339,7 @@ export function registerRedemptionRoutes(router: Router): void {
  * columna no existe (migración 008 sin correr) o la consulta falla, NO se
  * aplica el spike y el canje ya cobrado sigue en pie.
  *
- * @returns true si el precio cambió (hay que invalidar la caché de rewards).
+ * @returns true si el precio cambió.
  */
 async function applyRedeemPriceSpike(
   connection: PoolConnection,

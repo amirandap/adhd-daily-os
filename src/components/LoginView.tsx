@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { LAST_FAMILY_SLUG_KEY } from '../context/FamilyContext';
 import type { AuthUser } from '../models/interfaces';
 import { Logger } from '../utils/logger';
+import { Button } from './ui';
 
 const PIN_LENGTH = 4;
 
@@ -162,13 +163,9 @@ export function LoginView() {
                 className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
               />
             </div>
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-2xl transition-all active:scale-95 disabled:opacity-50"
-            >
+            <Button type="submit" size="lg" fullWidth loading={isLoading}>
               {isLoading ? 'Entrando...' : 'Iniciar sesión'}
-            </button>
+            </Button>
           </form>
         ) : !selectedUser ? (
           <div className="space-y-3">
@@ -196,13 +193,9 @@ export function LoginView() {
           </div>
         ) : (
           <div className="space-y-4">
-            <button
-              type="button"
-              onClick={() => { setSelectedUser(null); setPin(''); setError(''); }}
-              className="min-h-11 text-sm text-indigo-700 font-semibold hover:underline"
-            >
+            <Button variant="ghost" size="sm" className="text-indigo-700" onClick={() => { setSelectedUser(null); setPin(''); setError(''); }}>
               ← Elegir otro
-            </button>
+            </Button>
 
             <div className="flex flex-col items-center gap-2">
               <span className="text-4xl" aria-hidden="true">{selectedUser.avatarEmoji || '🧒'}</span>

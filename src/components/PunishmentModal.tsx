@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { Button, IconButton } from './ui';
 import { useModalA11y } from '../hooks/useModalA11y';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PunishmentRepository } from '../core/services/api.service';
@@ -56,13 +57,9 @@ export function PunishmentModal({ onClose }: PunishmentModalProps) {
             <h2 id={`${uid}-title`} className="text-xl font-bold text-gray-800">⚡ Castigos</h2>
             <p className="text-sm text-gray-500">Selecciona el comportamiento</p>
           </div>
-          <button
-            onClick={onClose}
-            aria-label="Cerrar"
-            className="min-h-11 min-w-11 flex items-center justify-center text-gray-500 hover:text-gray-700 text-2xl leading-none"
-          >
-            <span aria-hidden="true">×</span>
-          </button>
+          <IconButton label="Cerrar" onClick={onClose}>
+            <span aria-hidden="true" className="text-2xl leading-none">×</span>
+          </IconButton>
         </div>
 
         {appliedMessage && (
@@ -89,12 +86,9 @@ export function PunishmentModal({ onClose }: PunishmentModalProps) {
                 </div>
                 <div className="text-right flex-shrink-0">
                   <div className="text-red-600 font-bold text-sm">-{punishment.cost} 🪙</div>
-                  <button
-                    onClick={() => setConfirming(punishment)}
-                    className="mt-1 bg-red-500 hover:bg-red-600 text-white text-xs font-bold px-4 min-h-11 rounded-xl transition-all active:scale-95"
-                  >
+                  <Button variant="danger" size="sm" className="mt-1" onClick={() => setConfirming(punishment)}>
                     Aplicar
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))
@@ -112,19 +106,12 @@ export function PunishmentModal({ onClose }: PunishmentModalProps) {
               Esto quitará <span className="font-bold text-red-600">{confirming.cost} monedas</span> al niño.
             </p>
             <div className="flex gap-3">
-              <button
-                onClick={() => setConfirming(null)}
-                className="flex-1 py-3 rounded-2xl border-2 border-gray-200 text-gray-600 font-semibold hover:bg-gray-50 transition-all"
-              >
+              <Button variant="secondary" className="flex-1" onClick={() => setConfirming(null)}>
                 Cancelar
-              </button>
-              <button
-                onClick={() => applyMutation.mutate(confirming.id)}
-                disabled={applyMutation.isPending}
-                className="flex-1 py-3 rounded-2xl bg-red-500 text-white font-bold hover:bg-red-600 transition-all active:scale-95 disabled:opacity-50"
-              >
+              </Button>
+              <Button variant="danger" className="flex-1" onClick={() => applyMutation.mutate(confirming.id)} disabled={applyMutation.isPending}>
                 {applyMutation.isPending ? '...' : 'Confirmar'}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

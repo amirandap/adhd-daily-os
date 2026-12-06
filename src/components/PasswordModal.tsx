@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { Button } from './ui';
 import { useModalA11y } from '../hooks/useModalA11y';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -91,19 +92,12 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
               </div>
 
               <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="flex-1 px-4 py-3 bg-gray-200 text-gray-700 rounded-xl font-semibold hover:bg-gray-300 transition-colors"
-                >
+                <Button variant="ghost" className="flex-1 bg-gray-200" onClick={onClose}>
                   Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 px-4 py-3 bg-indigo-600 text-white rounded-xl font-semibold hover:bg-indigo-700 transition-colors"
-                >
+                </Button>
+                <Button type="submit" className="flex-1">
                   Confirmar
-                </button>
+                </Button>
               </div>
             </form>
           </motion.div>

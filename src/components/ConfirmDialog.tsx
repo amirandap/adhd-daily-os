@@ -1,4 +1,5 @@
 import { useModalA11y } from '../hooks/useModalA11y';
+import { Button } from './ui';
 
 interface ConfirmDialogProps {
   title: string;
@@ -37,22 +38,12 @@ export function ConfirmDialog({
         <h3 id="confirm-dialog-title" className="text-lg font-bold text-gray-800 mb-2">{title}</h3>
         <p id="confirm-dialog-message" className="text-sm text-gray-700">{message}</p>
         <div className="flex gap-3 mt-6">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="flex-1 px-4 py-2.5 bg-gray-100 text-gray-700 rounded-xl font-semibold hover:bg-gray-200 transition-colors"
-          >
+          <Button variant="ghost" className="flex-1 bg-gray-100" onClick={onCancel}>
             {cancelLabel}
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            className={`flex-1 px-4 py-2.5 text-white rounded-xl font-semibold transition-colors ${
-              destructive ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'
-            }`}
-          >
+          </Button>
+          <Button variant={destructive ? 'danger' : 'success'} className="flex-1" onClick={onConfirm}>
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

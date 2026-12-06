@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { Button } from '../ui';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Copy, Check, ChevronDown, ChevronUp } from 'lucide-react';
 import type { CycleItem } from './types';
@@ -70,17 +71,14 @@ export function PromptCard({ store, items }: { store: string; items: CycleItem[]
                            text-gray-700 resize-none leading-relaxed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 select-all"
                 onClick={e => (e.target as HTMLTextAreaElement).select()}
               />
-              <button
+              <Button
+                variant={copied ? 'success' : 'primary'}
+                fullWidth
                 onClick={handleCopy}
-                className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl
-                            font-semibold text-sm transition-all active:scale-95
-                            ${ copied
-                              ? 'bg-green-500 text-white'
-                              : 'bg-indigo-600 text-white hover:bg-indigo-700'}`}
+                leftIcon={copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
               >
-                {copied ? <Check size={16} /> : <Copy size={16} />}
                 {copied ? '¡Copiado!' : 'Copiar prompt'}
-              </button>
+              </Button>
             </div>
           </motion.div>
         )}

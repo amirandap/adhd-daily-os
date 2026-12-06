@@ -1,11 +1,6 @@
 import { Router, Request, Response } from 'express';
-import {
-  TABLES,
-  getAllRecords,
-  pool,
-  type ActivityLog as ActivityLog
-} from '../services/database.js';
-import { mapFields } from '../utils/mappers.js';
+import type { RowDataPacket } from 'mysql2';
+import { pool } from '../services/database.js';
 import { ERROR_CODES, apiError, internalError } from '../errors.js';
 
 const router = Router();
@@ -20,6 +15,19 @@ const shiftUTCDate = (date: string, days: number): string => {
   return d.toISOString().slice(0, 10);
 };
 
+/** Columnas de `activity_log` que lee el timeline. */
+interface ActivityRow extends RowDataPacket {
+  id: number;
+  type: 'task' | 'reward' | 'punishment';
+  action: string;
+  task_name: string | null;
+  reward_name: string | null;
+  punishment_name: string | null;
+  coins_change: number;
+  difficulty_feedback: string | null;
+  timestamp: Date | string;
+}
+
 interface ActivityItem {
   id: number;
   type: string;
@@ -29,7 +37,8 @@ interface ActivityItem {
   punishmentName: string | null;
   coinsChange: number;
   difficultyFeedback: string | null;
-  timestamp: string;
+  /** Date del driver; Express lo serializa como ISO. */
+  timestamp: Date | string;
 }
 
 /**
@@ -59,7 +68,7 @@ router.get('/activity', async (req: Request, res: Response) => {
     const offset = Number.isFinite(parsedOffset) && parsedOffset > 0 ? parsedOffset : 0;
 
     const whereParts: string[] = ['child_id = ?'];
-    const params: any[] = [childId];
+    const params: Array<string | number> = [childId];
 
     if (type === 'reward') {
       whereParts.push("type = 'reward'");
@@ -85,20 +94,20 @@ router.get('/activity', async (req: Request, res: Response) => {
 
     const where = 'WHERE ' + whereParts.join(' AND ');
 
-    const [[countRow]] = await pool.execute(
+    const [[countRow]] = await pool.execute<RowDataPacket[]>(
       `SELECT COUNT(*) AS total, SUM(coins_change) AS balance FROM activity_log ${where}`,
       params
-    ) as any[];
+    );
 
-    const [rows] = await pool.execute(
+    const [rows] = await pool.execute<ActivityRow[]>(
       `SELECT id, type, action, task_name, reward_name, punishment_name, coins_change, difficulty_feedback, timestamp
        FROM activity_log ${where}
        ORDER BY timestamp DESC
        LIMIT ? OFFSET ?`,
       [...params, limit, offset]
-    ) as any[];
+    );
 
-    const items: ActivityItem[] = (rows as any[]).map(r => ({
+    const items: ActivityItem[] = rows.map(r => ({
       id: r.id,
       type: r.type,
       action: r.action,
@@ -160,17 +169,21 @@ router.get('/', async (req: Request, res: Response) => {
       filterParams.push(type);
     }
 
-    const activities = await getAllRecords<ActivityLog>(
-      TABLES.ACTIVITY_LOG,
-      {
-        where: filterParts.length ? { sql: filterParts.join(' AND '), params: filterParams } : undefined,
-        sort: [{ field: 'timestamp', direction: 'desc' }],
-        maxRecords: offset + limit,
-        childId,
-      }
+    // Tipo desconocido: no hay filas posibles (antes se filtraba en JS tras leer).
+    if (type && type !== 'reward' && type !== 'task' && type !== 'punishment') {
+      return res.json([]);
+    }
+
+    const where = ['child_id = ?', ...filterParts].join(' AND ');
+    const [activities] = await pool.execute<ActivityRow[]>(
+      `SELECT id, type, action, task_name, reward_name, punishment_name, coins_change, difficulty_feedback, timestamp
+       FROM activity_log WHERE ${where}
+       ORDER BY timestamp DESC
+       LIMIT ? OFFSET ?`,
+      [childId, ...filterParams, limit, offset]
     );
 
-    const getHour = (timestamp: string): string => {
+    const getHour = (timestamp: Date | string): string => {
       const d = new Date(timestamp);
       return d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
     };
@@ -185,30 +198,21 @@ router.get('/', async (req: Request, res: Response) => {
       return 'task_complete';
     };
 
-    const filtered = (activities as any[]).filter(r => {
-      if (!type) return true;
-      const activity = mapFields<any>(r);
-      return activity.type === type;
-    });
-
-    const sliced = filtered.slice(offset, offset + limit);
-
-    const timeline = sliced.map(r => {
-      const activity = mapFields<any>(r);
-      const action = activity.action || 'complete';
-      const isReward = activity.type === 'reward';
-      const isPunishment = activity.type === 'punishment';
+    const timeline = activities.map(r => {
+      const action = r.action || 'complete';
+      const isReward = r.type === 'reward';
+      const isPunishment = r.type === 'punishment';
 
       return {
-        id: activity.activityId || activity.id,
-        type: mapType(activity.type, action),
-        timestamp: activity.timestamp,
-        hour: getHour(activity.timestamp),
+        id: r.id,
+        type: mapType(r.type, action),
+        timestamp: r.timestamp,
+        hour: getHour(r.timestamp),
         emoji: isReward ? '🎁' : isPunishment ? '⚠️' : (action === 'uncomplete' ? '↩️' : '✅'),
-        title: activity.taskName || activity.rewardName || activity.punishmentName || 'Actividad',
+        title: r.task_name || r.reward_name || r.punishment_name || 'Actividad',
         subtitle: isReward ? 'Premio canjeado' : isPunishment ? 'Castigo aplicado' : undefined,
-        coinsChange: activity.coinsChange,
-        difficultyFeedback: activity.difficultyFeedback ?? undefined,
+        coinsChange: r.coins_change,
+        difficultyFeedback: r.difficulty_feedback ?? undefined,
       };
     });
 

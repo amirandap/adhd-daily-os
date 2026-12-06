@@ -1,6 +1,8 @@
 // Sistema de sonidos usando Web Audio API
 // Genera sonidos programáticamente sin necesidad de archivos de audio
 
+import { getEffectiveSensory, vibrate } from './sensory';
+
 // Declaración de tipo para navegadores con prefijo webkit
 declare global {
   interface Window {
@@ -21,6 +23,8 @@ class SoundGenerator {
 
   // Sonido de celebración cuando se completa una tarea
   playTaskComplete() {
+    vibrate([30]);
+    if (!getEffectiveSensory().sounds) return;
     const ctx = this.getAudioContext();
     const now = ctx.currentTime;
 
@@ -72,6 +76,8 @@ class SoundGenerator {
 
   // Sonido de compra/canje de recompensa
   playPurchase() {
+    vibrate([30]);
+    if (!getEffectiveSensory().sounds) return;
     const ctx = this.getAudioContext();
     const now = ctx.currentTime;
 
@@ -132,6 +138,8 @@ class SoundGenerator {
 
   // Sonido de error/shake
   playError() {
+    vibrate([60, 40, 60]);
+    if (!getEffectiveSensory().sounds) return;
     const ctx = this.getAudioContext();
     const now = ctx.currentTime;
 
@@ -155,6 +163,8 @@ class SoundGenerator {
 
   // Sonido cuando se ganan monedas extra
   playCoinsEarned() {
+    vibrate([20]);
+    if (!getEffectiveSensory().sounds) return;
     const ctx = this.getAudioContext();
     const now = ctx.currentTime;
 

@@ -1,4 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
+import { IconButton } from '../ui';
 import { FileText, XCircle, AlertCircle, Loader2 } from 'lucide-react';
 import type { Invoice } from './types';
 import { InvoiceCard } from './InvoiceCard';
@@ -38,9 +39,9 @@ export function InvoiceListMode({
               <p className="text-sm font-medium text-red-800">Error al procesar PDF</p>
               <p className="text-xs text-red-600 mt-0.5">{uploadError}</p>
             </div>
-            <button onClick={onDismissError} className="ml-auto text-red-400 hover:text-red-600">
-              <XCircle size={16} />
-            </button>
+            <IconButton label="Cerrar aviso" className="ml-auto text-red-400" onClick={onDismissError}>
+              <XCircle size={16} aria-hidden="true" />
+            </IconButton>
           </motion.div>
         )}
       </AnimatePresence>

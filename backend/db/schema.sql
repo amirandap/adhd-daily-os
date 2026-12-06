@@ -746,6 +746,7 @@ CREATE TABLE IF NOT EXISTS `task_settings` (
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `timeline_rescroll_seconds` int(10) unsigned NOT NULL DEFAULT 60 COMMENT 'Segundos sin interacción antes de re-centrar el timeline en la próxima tarea',
+  `sensory_settings` text DEFAULT NULL COMMENT 'JSON del perfil sensorial: {level, sounds, confetti, celebrations, haptics, largeText}',
   PRIMARY KEY (`child_id`),
   CONSTRAINT `task_settings_ibfk_1` FOREIGN KEY (`child_id`) REFERENCES `children` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { LoadingState, ErrorState } from '../ui';
+import { Button, LoadingState, ErrorState } from '../ui';
 import { ApiClient, RewardRepository } from '../../core/services/api.service';
 import { formatClock12h } from '../../utils/timeHelpers';
 import { Logger } from '../../utils/logger';
@@ -116,17 +116,16 @@ export function ActivityHistoryPanel() {
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
         {(['all', 'reward', 'task'] as const).map(f => (
-          <button
+          <Button
             key={f}
+            variant="toggle"
+            size="sm"
+            className="!rounded-full"
+            aria-pressed={filter === f}
             onClick={() => { setFilter(f); setPage(0); }}
-            className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-              filter === f
-                ? 'bg-indigo-600 text-white'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-            }`}
           >
             {f === 'all' ? '🔍 Todo' : f === 'reward' ? '🎁 Redeems' : '✅ Tareas'}
-          </button>
+          </Button>
         ))}
 
         <div className="flex items-center gap-2 ml-auto text-sm text-gray-600">
@@ -151,12 +150,9 @@ export function ActivityHistoryPanel() {
             />
           </label>
           {(from || to) && (
-            <button
-              onClick={() => { setFrom(''); setTo(''); setPage(0); }}
-              className="px-2 py-1 rounded border border-gray-200 text-gray-500 hover:bg-gray-50"
-            >
+            <Button variant="secondary" size="sm" onClick={() => { setFrom(''); setTo(''); setPage(0); }}>
               Limpiar
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -212,13 +208,9 @@ export function ActivityHistoryPanel() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         {isRedeem && (
-                          <button
-                            onClick={() => handleUnclaim(item)}
-                            disabled={unclaimingId === item.id}
-                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-600 hover:bg-indigo-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                          >
+                          <Button variant="secondary" size="sm" onClick={() => handleUnclaim(item)} disabled={unclaimingId === item.id}>
                             {unclaimingId === item.id ? 'Devolviendo…' : '↩️ Devolver'}
-                          </button>
+                          </Button>
                         )}
                       </td>
                     </tr>
@@ -236,21 +228,13 @@ export function ActivityHistoryPanel() {
           {/* Pagination */}
           {totalPages > 1 && (
             <div className="flex items-center justify-between text-sm text-gray-600">
-              <button
-                onClick={() => setPage(p => Math.max(0, p - 1))}
-                disabled={page === 0}
-                className="px-3 py-1.5 rounded border border-gray-200 disabled:opacity-40 hover:bg-gray-50"
-              >
+              <Button variant="secondary" size="sm" onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page === 0}>
                 ← Anterior
-              </button>
+              </Button>
               <span>Página {page + 1} de {totalPages}</span>
-              <button
-                onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
-                disabled={page >= totalPages - 1}
-                className="px-3 py-1.5 rounded border border-gray-200 disabled:opacity-40 hover:bg-gray-50"
-              >
+              <Button variant="secondary" size="sm" onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}>
                 Siguiente →
-              </button>
+              </Button>
             </div>
           )}
         </>

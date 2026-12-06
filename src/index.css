@@ -22,7 +22,20 @@
   }
 }
 
+@layer base {
+  /* Perfil sensorial: 'texto grande' sube la base (rem) y el interlineado. */
+  html { --sensory-font-scale: 100%; --sensory-line-height: normal; font-size: var(--sensory-font-scale); }
+  html.sensory-large-text { --sensory-font-scale: 118%; --sensory-line-height: 1.6; }
+  html.sensory-large-text body { line-height: var(--sensory-line-height); }
+}
+
 @layer utilities {
+  /* Animaciones perpetuas solo en nivel festivo; la pista de la ruleta se
+     calla en calmo / movimiento reducido. */
+  html:not(.sensory-loops) .animate-float,
+  html:not(.sensory-loops) .animate-wiggle { animation: none; }
+  html.sensory-quiet .sensory-wiggle { animation: none; }
+
   .animate-float {
     animation: float 3s ease-in-out infinite;
   }

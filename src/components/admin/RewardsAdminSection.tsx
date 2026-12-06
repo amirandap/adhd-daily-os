@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Plus, Search } from 'lucide-react';
+import { Button } from '../ui';
 import { Logger } from '../../utils/logger';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import CreateRewardModal from '../CreateRewardModal';
@@ -123,14 +124,9 @@ export function RewardsAdminSection() {
       {confirmDialog}
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-xl font-semibold text-gray-800">🎁 Gestión de Recompensas</h2>
-        <button
-          type="button"
-          onClick={() => setShowCreateRewardModal(true)}
-          className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2"
-        >
-          <Plus size={20} aria-hidden="true" />
+        <Button variant="success" leftIcon={<Plus size={20} aria-hidden="true" />} onClick={() => setShowCreateRewardModal(true)}>
           Nueva Recompensa
-        </button>
+        </Button>
       </div>
 
       {/* Barra de búsqueda */}
@@ -148,34 +144,28 @@ export function RewardsAdminSection() {
 
       {/* Pills de Filtro */}
       <div className="flex gap-2 overflow-x-auto pb-2 mb-2 [scrollbar-width:none]" role="group" aria-label="Filtrar por categoría">
-        <button
-          type="button"
+        <Button
+          variant="toggle"
+          size="sm"
+          className="shrink-0 whitespace-nowrap !rounded-full"
           aria-pressed={rewardCategoryFilter === 'all'}
           onClick={() => setRewardCategoryFilter('all')}
-          className={`shrink-0 whitespace-nowrap px-3 py-2 min-h-11 rounded-full text-sm font-medium transition-colors ${
-            rewardCategoryFilter === 'all'
-              ? 'bg-indigo-600 text-white'
-              : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-          }`}
         >
           ✨ Todas ({rewards.length})
-        </button>
+        </Button>
         {categories.map((category) => {
           const count = getCategoryRewards(category.id).length;
           return (
-            <button
+            <Button
               key={category.id}
-              type="button"
+              variant="toggle"
+              size="sm"
+              className="shrink-0 whitespace-nowrap !rounded-full"
               aria-pressed={rewardCategoryFilter === category.id}
               onClick={() => setRewardCategoryFilter(category.id)}
-              className={`shrink-0 whitespace-nowrap px-3 py-2 min-h-11 rounded-full text-sm font-medium transition-colors ${
-                rewardCategoryFilter === category.id
-                  ? 'bg-purple-600 text-white ring-2 ring-offset-2 ring-purple-500'
-                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-              }`}
             >
               {category.emoji} {category.name} ({count})
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -200,16 +190,16 @@ export function RewardsAdminSection() {
               : 'No hay recompensas en esta categoría'
             }
           </p>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            className="mt-4 text-indigo-600"
             onClick={() => {
               setRewardCategoryFilter('all');
               setRewardSearchText('');
             }}
-            className="mt-4 text-indigo-600 hover:text-indigo-700 font-medium"
           >
             Limpiar filtros
-          </button>
+          </Button>
         </div>
       )}
 
@@ -217,13 +207,9 @@ export function RewardsAdminSection() {
         <div className="text-center py-12 bg-white rounded-lg border-2 border-dashed border-gray-300">
           <div className="text-4xl mb-2" aria-hidden="true">🎁</div>
           <p className="text-gray-600">No hay recompensas configuradas</p>
-          <button
-            type="button"
-            onClick={() => setShowCreateRewardModal(true)}
-            className="mt-4 bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition-colors"
-          >
+          <Button variant="success" className="mt-4" onClick={() => setShowCreateRewardModal(true)}>
             Crear primera recompensa
-          </button>
+          </Button>
         </div>
       )}
 

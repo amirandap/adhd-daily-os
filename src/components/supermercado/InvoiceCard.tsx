@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { Button, IconButton } from '../ui';
 import { FileText, CheckCircle, ChevronRight, Trash2 } from 'lucide-react';
 import type { Invoice } from './types';
 import { PARSE_CFG } from './invoiceStatusConfig';
@@ -62,19 +63,13 @@ export function InvoiceCard({
 
       {/* Actions */}
       <div className="flex items-center gap-2 flex-shrink-0">
-        <button
-          onClick={onOpen}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-medium transition-colors"
-        >
-          <ChevronRight size={14} /> Ver
-        </button>
+        <Button variant="secondary" size="sm" onClick={onOpen} leftIcon={<ChevronRight size={14} aria-hidden="true" />}>
+          Ver
+        </Button>
         {!isImported && (
-          <button
-            onClick={onDelete}
-            className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors"
-          >
-            <Trash2 size={15} />
-          </button>
+          <IconButton label="Eliminar factura" tone="danger" onClick={onDelete}>
+            <Trash2 size={15} aria-hidden="true" />
+          </IconButton>
         )}
       </div>
     </motion.div>

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { ButtonLink } from './ui';
 import { ev, loadUmami, track } from '../utils/analytics';
 import { useVariant, type Variant } from '../utils/abTest';
 import { faqs, faqJsonLd } from './landing/faqs';
@@ -204,9 +205,9 @@ export function LandingView() {
             <Link to="/login" {...ev('login-click')} className="hidden min-[380px]:flex min-h-11 items-center px-4 text-sm font-semibold text-[#4F46E5] hover:text-indigo-800 transition-colors">
               Entrar
             </Link>
-            <Link to="/signup" {...ev('cta-signup', { location: 'nav', ...abProps })} className={`${clay.btn.primary} inline-flex min-h-11 items-center px-4 sm:px-5 text-sm whitespace-nowrap`}>
+            <ButtonLink unstyled to="/signup" {...ev('cta-signup', { location: 'nav', ...abProps })} className={`${clay.btn.primary} inline-flex min-h-11 items-center px-4 sm:px-5 text-sm whitespace-nowrap`}>
               Empezar<span className="hidden sm:inline"> gratis</span>
-            </Link>
+            </ButtonLink>
           </div>
         </div>
       </nav>
@@ -243,12 +244,12 @@ export function LandingView() {
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center md:justify-start">
-              <Link to="/signup" {...ev('cta-signup', { location: 'hero', ...abProps })} className={`${clay.btn.primary} px-8 py-4 text-base text-center`}>
+              <ButtonLink unstyled to="/signup" {...ev('cta-signup', { location: 'hero', ...abProps })} className={`${clay.btn.primary} px-8 py-4 text-base text-center`}>
                 {ctaLabel}
-              </Link>
-              <Link to="/login" {...ev('login-click')} className={`${clay.btn.secondary} px-8 py-4 text-base text-center`}>
+              </ButtonLink>
+              <ButtonLink unstyled to="/login" {...ev('login-click')} className={`${clay.btn.secondary} px-8 py-4 text-base text-center`}>
                 Ya tengo cuenta →
-              </Link>
+              </ButtonLink>
             </div>
 
             <div className="flex flex-wrap justify-center md:justify-start gap-3 mt-8">
@@ -333,9 +334,9 @@ export function LandingView() {
       <section className="px-5 pb-4">
         <div className="max-w-2xl mx-auto text-center">
           <p className="text-lg font-semibold text-slate-700 mb-4">¿Te suena familiar? Prueba solo con la mañana: es la guerra más corta del día.</p>
-          <Link to="/signup" {...ev('cta-signup', { location: 'mid', ...abProps })} className={`${clay.btn.primary} inline-block px-8 py-4 text-base text-center`}>
+          <ButtonLink unstyled to="/signup" {...ev('cta-signup', { location: 'mid', ...abProps })} className={`${clay.btn.primary} px-8 py-4 text-base text-center`}>
             {ctaLabel}
-          </Link>
+          </ButtonLink>
         </div>
       </section>
 
@@ -498,19 +499,21 @@ export function LandingView() {
               Menos de 2 minutos y sin tarjeta. Si no te sirve, te vas y no pasó nada.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link
+              <ButtonLink
+                unstyled
                 to="/signup"
                 {...ev('cta-signup', { location: 'final', ...abProps })}
                 className="bg-[#C2410C] text-white px-8 py-4 rounded-2xl border-[3px] border-orange-700/40 shadow-[3px_3px_0px_rgba(0,0,0,0.25)] hover:shadow-[1px_1px_0px_rgba(0,0,0,0.25)] hover:translate-y-[2px] transition-all motion-reduce:transition-none motion-reduce:hover:translate-y-0 font-bold text-base text-center"
               >
                 Crear mi familia gratis
-              </Link>
-              <Link
+              </ButtonLink>
+              <ButtonLink
+                unstyled
                 to="/login"
                 className="bg-white/15 text-white px-8 py-4 rounded-2xl border-[3px] border-white/30 shadow-[3px_3px_0px_rgba(0,0,0,0.15)] hover:shadow-[1px_1px_0px_rgba(0,0,0,0.15)] hover:translate-y-[2px] transition-all motion-reduce:transition-none motion-reduce:hover:translate-y-0 font-bold text-base text-center"
               >
                 Ya tengo cuenta →
-              </Link>
+              </ButtonLink>
             </div>
           </div>
         </div>

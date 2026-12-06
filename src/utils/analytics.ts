@@ -1,7 +1,8 @@
 /**
  * Umami self-hosted, solo para la landing pública.
  *
- * - Se carga únicamente desde LandingView: la app de los niños no se mide.
+ * - La landing carga el script; la app solo envía los 5 eventos agregados de
+ *   `trackEvent` (sin nombres, ids ni texto libre) y respeta Do Not Track.
  * - Apagado si falta VITE_UMAMI_WEBSITE_ID (cada sitio en Umami tiene su propio ID).
  * - `data-domains` evita contaminar métricas desde localhost y previews.
  * - Los clics se miden con atributos `data-umami-event` (ver `ev`), sin JS extra.
@@ -58,4 +59,57 @@ export function track(name: string, data?: Record<string, string>): void {
       window.clearInterval(id);
     }
   }, TRACK_RETRY_MS);
+}
+
+// ─── Métricas de uso de la app (sin datos personales) ────────────────────────
+
+/** Únicos eventos permitidos. Payloads: solo números/enums, nunca nombres, ids ni texto libre. */
+export type UsageEvent =
+  | { name: 'task_completed'; props: { kind: 'rutina' | 'incentivo'; offline: boolean } }
+  | { name: 'reward_redeemed'; props?: Record<string, never> }
+  | { name: 'modal_abandoned'; props: { modal: 'difficulty' } }
+  | { name: 'first_action_of_day_ms'; props: { ms: number } }
+  | { name: 'offline_queue_replayed'; props: { count: number } };
+
+/** Do Not Track activo (navegador o legado de IE/Safari). */
+export function isDoNotTrack(nav: Pick<Navigator, 'doNotTrack'> & { msDoNotTrack?: string } = navigator): boolean {
+  const v = nav.doNotTrack ?? (window as unknown as { doNotTrack?: string }).doNotTrack ?? nav.msDoNotTrack;
+  return v === '1' || v === 'yes';
+}
+
+/** Envía un evento de uso. No hace nada sin VITE_UMAMI_WEBSITE_ID o con Do Not Track. */
+export function trackEvent(event: UsageEvent): void {
+  if (!UMAMI_WEBSITE_ID || isDoNotTrack()) return;
+  loadUmami();
+  const data = event.props
+    ? Object.fromEntries(Object.entries(event.props).map(([k, v]) => [k, String(v)]))
+    : undefined;
+  track(event.name, data);
+}
+
+const FIRST_OPEN_KEY = 'chichi:firstOpen';
+
+function localDay(): string {
+  return new Date().toLocaleDateString('en-CA');
+}
+
+/** Registra la primera apertura de la app del día (para first_action_of_day_ms). */
+export function noteAppOpened(): void {
+  try {
+    const raw = localStorage.getItem(FIRST_OPEN_KEY);
+    const rec = raw ? (JSON.parse(raw) as { day?: string }) : null;
+    if (rec?.day === localDay()) return;
+    localStorage.setItem(FIRST_OPEN_KEY, JSON.stringify({ day: localDay(), openedAt: Date.now(), reported: false }));
+  } catch { /* storage bloqueado: sin métrica */ }
+}
+
+/** Llamar en cada acción de tarea: emite una sola vez al día los ms desde la primera apertura. */
+export function noteFirstActionOfDay(): void {
+  try {
+    const raw = localStorage.getItem(FIRST_OPEN_KEY);
+    const rec = raw ? (JSON.parse(raw) as { day?: string; openedAt?: number; reported?: boolean }) : null;
+    if (!rec || rec.day !== localDay() || rec.reported || typeof rec.openedAt !== 'number') return;
+    localStorage.setItem(FIRST_OPEN_KEY, JSON.stringify({ ...rec, reported: true }));
+    trackEvent({ name: 'first_action_of_day_ms', props: { ms: Math.max(0, Date.now() - rec.openedAt) } });
+  } catch { /* ignore */ }
 }

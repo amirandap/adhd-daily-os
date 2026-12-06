@@ -13,10 +13,9 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import type { PoolConnection } from 'mysql2/promise';
-import { pool, TABLES } from '../services/database.js';
+import { pool } from '../services/database.js';
 import { getRoutineDayWindow } from '../services/routine.js';
 import { getBalance, toSqlUtc, withChildLock } from '../services/childBalance.js';
-import { invalidateTableCache } from '../utils/cache.js';
 import { validateBody } from '../middleware/validation.js';
 import { bumpStreakOnTaskComplete } from '../utils/streak.js';
 import { strictLimiter } from '../middleware/rateLimiters.js';
@@ -276,7 +275,6 @@ router.post('/complete', strictLimiter, validateBody(completeRouletteSchema), as
     });
 
     if (!outcome.ok) return outcome.respond(res);
-    invalidateTableCache(TABLES.ACTIVITY_LOG);
 
     try {
       await bumpStreakOnTaskComplete(childId);

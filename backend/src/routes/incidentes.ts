@@ -18,13 +18,12 @@ import { logger } from '../utils/logger.js';
 const router = Router();
 
 // Checkbox-group fields stored as JSON columns — stringify on write, parse on read.
-const ARRAY_FIELDS = [
-  'personasPresentes',
-  'emocionesObservadas',
-  'estrategiasUsadas',
-  'factorFisico',
-  'accionesSeguimiento',
-] as const;
+type ArrayField =
+  | 'personasPresentes'
+  | 'emocionesObservadas'
+  | 'estrategiasUsadas'
+  | 'factorFisico'
+  | 'accionesSeguimiento';
 
 interface IncidentRecord {
   id: string;
@@ -151,7 +150,7 @@ router.post('/', validateBody(schemas.incidentData), async (req: Request, res: R
     const body = req.body as Record<string, unknown>;
     const nullable = (key: string): unknown => body[key] ?? null;
     // Campos checkbox-group: columnas JSON, se serializan al escribir.
-    const json = (key: (typeof ARRAY_FIELDS)[number]): string => JSON.stringify(body[key] ?? []);
+    const json = (key: ArrayField): string => JSON.stringify(body[key] ?? []);
 
     const incidentId = crypto.randomUUID();
     const now = getNowUTC();

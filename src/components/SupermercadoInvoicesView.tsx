@@ -12,6 +12,7 @@
  */
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Button, IconButton } from './ui';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Panel, Group, Separator } from 'react-resizable-panels';
 import {
@@ -135,13 +136,9 @@ export function SupermercadoInvoicesView() {
       {/* Header */}
       <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
-          <button
-            onClick={() => mode === 'review' ? backToList() : navigate('/supermercado/admin')}
-            aria-label="Volver"
-            className="min-h-11 min-w-11 flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-600 transition-colors"
-          >
+          <IconButton label="Volver" onClick={() => mode === 'review' ? backToList() : navigate('/supermercado/admin')}>
             <ArrowLeft size={18} aria-hidden="true" />
-          </button>
+          </IconButton>
           <div className="flex items-center gap-2">
             <FileText size={20} className="text-blue-600" />
             <h1 className="text-base font-bold text-gray-900">
@@ -156,7 +153,7 @@ export function SupermercadoInvoicesView() {
           {/* Breadcrumb in review mode */}
           {mode === 'review' && invoice && (
             <div className="flex items-center gap-1.5 ml-2 text-xs text-gray-500">
-              <button onClick={backToList} className="hover:text-blue-600">Lista</button>
+              <Button variant="ghost" size="sm" onClick={backToList}>Lista</Button>
               <ChevronRight size={12} />
               <span className="text-gray-800">{invoice.vendor ?? 'Factura'}</span>
             </div>
@@ -164,9 +161,9 @@ export function SupermercadoInvoicesView() {
 
           <div className="flex-1" />
           {mode === 'list' && (
-            <button onClick={loadInvoices} className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 transition-colors">
-              <RefreshCw size={16} />
-            </button>
+            <IconButton label="Actualizar facturas" onClick={loadInvoices}>
+              <RefreshCw size={16} aria-hidden="true" />
+            </IconButton>
           )}
         </div>
       </header>

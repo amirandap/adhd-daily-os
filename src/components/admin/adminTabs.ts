@@ -1,6 +1,6 @@
 export type AdminTab =
   | 'tasks' | 'rewards' | 'categories' | 'schedule' | 'config'
-  | 'history' | 'castigos' | 'access' | 'consistency';
+  | 'history' | 'castigos' | 'access' | 'consistency' | 'sensory' | 'summary';
 
 /** Slug de URL (/admin/<slug>) de cada tab del panel. */
 export const ADMIN_TAB_SLUGS: Record<AdminTab, string> = {
@@ -11,8 +11,10 @@ export const ADMIN_TAB_SLUGS: Record<AdminTab, string> = {
   config: 'configuracion',
   history: 'historial',
   consistency: 'constancia',
+  summary: 'resumen',
   castigos: 'castigos',
   access: 'accesos',
+  sensory: 'sensorial',
 };
 
 export const DEFAULT_ADMIN_TAB: AdminTab = 'tasks';

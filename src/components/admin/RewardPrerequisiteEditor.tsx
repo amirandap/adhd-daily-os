@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Button } from '../ui';
 import { ApiService, type PrerequisiteConfigRow } from '../../core/services/api.service';
 import { useTasks } from '../../hooks/reactQuery';
 
@@ -80,10 +81,9 @@ export function RewardPrerequisiteEditor({ rewardId }: Props) {
                   {rule.enabled ? '' : ' · Desactivado'}
                 </p>
               </div>
-              <button type="button" disabled={saving} onClick={() => remove(rule.taskId)}
-                className="bg-red-50 text-red-700 text-xs font-bold px-2 py-1 rounded-lg">
+              <Button variant="ghost" size="sm" className="text-red-700" disabled={saving} onClick={() => remove(rule.taskId)}>
                 Quitar
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -109,11 +109,9 @@ export function RewardPrerequisiteEditor({ rewardId }: Props) {
         ))}
       </fieldset>
       {error && <p role="alert" className="text-xs font-semibold text-red-700">{error}</p>}
-      <button type="button" disabled={saving || !taskId || !weekdays.length}
-        onClick={save}
-        className="w-full rounded-lg bg-indigo-600 text-white font-bold px-3 py-2 disabled:opacity-40">
+      <Button fullWidth disabled={saving || !taskId || !weekdays.length} onClick={save}>
         {saving ? 'Guardando…' : 'Agregar o actualizar requisito'}
-      </button>
+      </Button>
     </section>
   );
 }

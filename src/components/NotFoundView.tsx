@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { ButtonLink } from './ui';
 
 export function NotFoundView() {
   return (
@@ -7,12 +7,9 @@ export function NotFoundView() {
         <div className="text-6xl mb-4" aria-hidden="true">🧭</div>
         <h1 className="text-2xl font-bold text-gray-800 mb-2">Esta página no existe</h1>
         <p className="text-gray-700 mb-6">La dirección no es correcta o ya no está disponible.</p>
-        <Link
-          to="/"
-          className="inline-block px-6 py-3 bg-indigo-600 text-white rounded-xl font-semibold hover:bg-indigo-700 transition-colors"
-        >
+        <ButtonLink to="/" size="lg">
           Volver al inicio
-        </Link>
+        </ButtonLink>
       </div>
     </main>
   );

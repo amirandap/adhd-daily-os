@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FC } from 'react';
+import { Button } from './ui';
 import { useModalA11y } from '../hooks/useModalA11y';
 import { apiFetch } from '../services/apiFetch';
 import type { PriceHistoryEntry, PricingConfigDTO, RewardPriceHistoryEntry } from '../models';
@@ -209,20 +210,12 @@ export const PriceHistoryModal: FC<PriceHistoryModalProps> = ({ isOpen, onClose 
             )}
 
             <div className="flex flex-wrap gap-2 mt-4">
-              <button
-                onClick={handleSave}
-                disabled={!config}
-                className="bg-purple-600 hover:bg-purple-700 disabled:opacity-40 text-white font-bold px-4 py-2 rounded-xl shadow"
-              >
+              <Button onClick={handleSave} disabled={!config}>
                 💾 Guardar configuración
-              </button>
-              <button
-                onClick={handleRunNow}
-                disabled={running}
-                className="bg-pink-500 hover:bg-pink-600 disabled:opacity-40 text-white font-bold px-4 py-2 rounded-xl shadow"
-              >
+              </Button>
+              <Button variant="secondary" onClick={handleRunNow} disabled={running}>
                 {running ? '⏳ Ejecutando...' : '▶️ Ejecutar ahora'}
-              </button>
+              </Button>
               {savedAt && <span className="text-green-600 text-sm font-semibold self-center">✅ Guardado</span>}
             </div>
           </section>

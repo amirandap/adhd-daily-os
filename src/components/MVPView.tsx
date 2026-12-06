@@ -483,7 +483,7 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
                       type="button"
                       onClick={() => setShowRouletteModal(true)}
                                             whileTap={{ scale: 0.97 }}
-                      className="rounded-2xl shadow-lg border-4 border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 hover:shadow-xl transition-all duration-200 p-1.5 cursor-pointer motion-safe:animate-[wiggle_0.8s_ease-in-out_3] font-display"
+                      className="rounded-2xl shadow-lg border-4 border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 hover:shadow-xl transition-all duration-200 p-1.5 cursor-pointer sensory-wiggle motion-safe:animate-[wiggle_0.8s_ease-in-out_3] font-display"
                     >
                       <div className="grid gap-0.5" style={{ gridTemplateColumns: '1fr 1fr', gridTemplateRows: 'auto auto' }}>
                         <div className="flex items-center justify-center" style={{ fontSize: '36px' }}>🎡</div>

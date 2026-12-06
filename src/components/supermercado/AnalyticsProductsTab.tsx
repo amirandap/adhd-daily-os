@@ -1,4 +1,5 @@
 import { AnimatePresence } from 'framer-motion';
+import { Button } from '../ui';
 import {
   AlertTriangle, TrendingUp, ChevronDown, ChevronUp, Minus, Calendar, Layers,
 } from 'lucide-react';
@@ -42,36 +43,19 @@ export function AnalyticsProductsTab({ data }: { data: AnalyticsData }) {
       <div className="flex flex-wrap gap-2 items-center mb-3">
         {/* Section chips */}
         <div className="flex gap-1.5 overflow-x-auto pb-1 flex-1">
-          <button
-            onClick={() => setFilterSection('all')}
-            className={`flex-shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
-              filterSection === 'all' ? 'bg-indigo-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-            }`}
-          >
+          <Button variant="toggle" size="sm" className="shrink-0 !rounded-full" aria-pressed={filterSection === 'all'} onClick={() => setFilterSection('all')}>
             Todas
-          </button>
+          </Button>
           {sections.map(s => (
-            <button
-              key={s}
-              onClick={() => setFilterSection(s)}
-              className={`flex-shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
-                filterSection === s ? 'bg-indigo-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
-            >
+            <Button variant="toggle" size="sm" key={s} className="shrink-0 !rounded-full" aria-pressed={filterSection === s} onClick={() => setFilterSection(s)}>
               {s}
-            </button>
+            </Button>
           ))}
         </div>
 
-        <button
-          onClick={() => setShowOnlyOrdered(v => !v)}
-          className={`flex-shrink-0 flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
-            showOnlyOrdered ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-          }`}
-        >
-          <Layers size={11} />
+        <Button variant="toggle" size="sm" className="shrink-0 !rounded-full" aria-pressed={showOnlyOrdered} onClick={() => setShowOnlyOrdered(v => !v)} leftIcon={<Layers size={11} aria-hidden="true" />}>
           Solo con historial
-        </button>
+        </Button>
       </div>
 
       {/* Sort bar */}

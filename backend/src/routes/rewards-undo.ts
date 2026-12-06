@@ -1,12 +1,10 @@
 import type { Router, Request, Response } from 'express';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
-import { TABLES } from '../services/database.js';
 import { getBalance, withChildLock } from '../services/childBalance.js';
 import { validateParams, schemas } from '../middleware/validation.js';
 import { strictLimiter } from '../middleware/rateLimiters.js';
 import { ERROR_CODES, apiError, internalError } from '../errors.js';
 import { getNowUTC } from '../utils/dateUtils.js';
-import { invalidateTableCache } from '../utils/cache.js';
 import { logger } from '../utils/logger.js';
 import { revertPriceSpike } from '../services/redemptionRevert.js';
 import {
@@ -129,12 +127,6 @@ export function undoRedemption(
       coinsBalance,
       priceReverted
     };
-  }).then(outcome => {
-    if (outcome.status === 'undone') {
-      invalidateTableCache(TABLES.ACTIVITY_LOG);
-      invalidateTableCache(TABLES.REWARDS);
-    }
-    return outcome;
   });
 }
 

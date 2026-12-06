@@ -1,9 +1,7 @@
 import type { Router, Request, Response } from 'express';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
-import { TABLES } from '../services/database.js';
 import { validateParams, schemas } from '../middleware/validation.js';
 import { requireParentOrg } from '../middleware/auth.js';
-import { invalidateTableCache } from '../utils/cache.js';
 import { ERROR_CODES, apiError, internalError } from '../errors.js';
 import { revertPriceSpike } from '../services/redemptionRevert.js';
 import { withChildLock, toSqlUtc } from '../services/childBalance.js';
@@ -94,9 +92,6 @@ export function registerUnclaimRoute(router: Router): void {
 
         // Ya no hay canje que enfriar: sin esto el premio seguiría bloqueado 5 min.
         if (outcome.rewardId) redeemCooldownMap.delete(`${outcome.rewardId}:${childId}`);
-
-        invalidateTableCache(TABLES.ACTIVITY_LOG);
-        invalidateTableCache(TABLES.REWARDS);
 
         logger.info(`↩️ Canje devuelto por un padre: id=${activityLogId} child=${childId} monedas=${outcome.coinsRefunded}`);
         res.json({

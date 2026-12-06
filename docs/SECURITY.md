@@ -193,3 +193,20 @@ For security concerns, contact: [security contact here]
 - `.env.example` for documentation
 - Environment variables for secrets
 - Strong, randomly generated keys
+
+## Analítica y privacidad
+
+La app de Chichi no usa cookies de seguimiento ni envía datos personales. Si `VITE_UMAMI_WEBSITE_ID`
+está configurado (vacío = apagado) y el navegador no tiene Do Not Track, `trackEvent`
+(`src/utils/analytics.ts`) envía solo estos 5 eventos agregados, sin nombres, ids ni texto libre:
+
+| Evento | Payload | Cuándo |
+|---|---|---|
+| `task_completed` | `kind` (rutina/incentivo), `offline` | tarea completada (también si quedó en la cola offline) |
+| `reward_redeemed` | — | canje exitoso |
+| `modal_abandoned` | `modal: difficulty` | se cierra el modal de dificultad sin elegir |
+| `first_action_of_day_ms` | `ms` | ms entre la primera apertura del día y la primera tarea |
+| `offline_queue_replayed` | `count` | acciones guardadas sin conexión que se reenviaron |
+
+La cola offline (`src/services/offlineQueue.ts`) guarda en `localStorage` solo tareas completadas/descompletadas
+(máx. 24 h); nunca canjes.

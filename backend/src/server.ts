@@ -28,6 +28,7 @@ import supermercadoVariantsRouter from './routes/supermercado-variants.js';
 import supermercadoInvoicesRouter from './routes/supermercado-invoices.js';
 import stagesRouter from './routes/stages.js';
 import settingsRouter from './routes/settings.js';
+import sensoryRouter from './routes/sensory.js';
 import browserSessionsRouter from './routes/browser-sessions.js';
 import rouletteRouter from './routes/roulette.js';
 import { startDailyRouletteReset } from './jobs/dailyRouletteReset.js';
@@ -38,11 +39,14 @@ import profilesRouter from './routes/profiles.js';
 import { AVATARS_DIR } from './middleware/upload.js';
 import punishmentsRouter from './routes/punishments.js';
 import incidentesRouter from './routes/incidentes.js';
+import weeklySummaryRouter from './routes/weeklySummary.js';
+import templatesRouter from './routes/templates.js';
 import { extractChildId, requireOrganization, requireChild, requireParentOrg } from './middleware/auth.js';
 import { parentWritesOnly } from './middleware/parentWritesOnly.js';
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './services/better-auth.js';
 import familyRouter from './routes/family.js';
+import familyOnboardingRouter, { onboardingGate } from './routes/family-onboarding.js';
 
 import { logger } from './utils/logger.js';
 const app = express();
@@ -197,6 +201,8 @@ app.use('/api/child-auth', authRouter);
 app.use('/api/profiles', requireOrganization, profilesRouter);
 
 // Family slug lookup (used during signup to check availability)
+// Onboarding (crear niño/a, PIN, estado): parent-only, antes del /:slug público.
+app.use('/api/family', onboardingGate, familyOnboardingRouter);
 app.use('/api/family', familyRouter);
 
 // ============================================
@@ -229,6 +235,8 @@ app.use('/api/routine', requireChild, routineRouter);
 app.use('/api/calendar', requireChild, parentWritesOnly(), calendarRouter);
 app.use('/api/categories', parentWritesOnly(), categoriesRouter);
 app.use('/api/progress', requireChild, progressRouter);
+// Resumen semanal (solo padre/madre): ANTES de /api/stats para que statsRouter no lo intercepte.
+app.use('/api/stats/weekly-summary', requireChild, requireParentOrg, weeklySummaryRouter);
 app.use('/api/stats', requireChild, statsRouter);
 app.use('/api/timeline', requireChild, timelineRouter);
 app.use('/api/monitoring', monitoringRouter);
@@ -236,6 +244,7 @@ app.use('/api/monitoring', monitoringRouter);
 // GET /api/settings/task-deadline lo lee TaskProvider en cada carga, también
 // en la vista de la niña — un 401 ahí la desloguea. Cada ruta de escritura y la
 // de pricing añade requireParentOrg por su cuenta.
+app.use('/api/settings/sensory', requireChild, sensoryRouter);
 app.use('/api/settings', requireChild, settingsRouter);
 // These are household-shared resources scoped by organizationId (not
 // child_id) — require a resolved organization (legacy JWT or better-auth
@@ -251,6 +260,8 @@ app.use('/api/browser-sessions', browserSessionsRouter);
 app.use('/api/roulette', requireChild, rouletteRouter);
 app.use('/api/punishments', requireChild, parentWritesOnly(), punishmentsRouter);
 app.use('/api/incidentes', requireChild, incidentesRouter);
+// Exportar/importar configuración (solo padre/madre).
+app.use('/api/templates', requireChild, requireParentOrg, templatesRouter);
 
 // ============================================
 // HEALTH CHECK & ERROR HANDLING

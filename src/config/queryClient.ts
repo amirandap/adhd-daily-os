@@ -78,6 +78,7 @@ export const queryKeys = {
   tasks: ['tasks'] as const,
   taskDeadlineEnforcement: ['tasks', 'deadline-enforcement'] as const,
   timelineRescroll: ['settings', 'timeline-rescroll'] as const,
+  sensory: ['settings', 'sensory'] as const,
   taskConsistency: ['tasks', 'consistency'] as const,
 
   // Progress

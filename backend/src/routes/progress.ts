@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { TABLES, pool } from '../services/database.js';
+import { pool } from '../services/database.js';
 import type { PoolConnection } from 'mysql2/promise';
 import { getNowUTC } from '../utils/dateUtils.js';
 import { getRoutineDayWindow } from '../services/routine.js';
@@ -8,7 +8,6 @@ import { getInapplicableTaskIds } from '../services/taskApplicability.js';
 import { validateBody, schemas } from '../middleware/validation.js';
 import { bumpStreakOnTaskComplete } from '../utils/streak.js';
 import { awardConsistencyBonus } from '../services/consistencyService.js';
-import { invalidateTableCache } from '../utils/cache.js';
 import { ERROR_CODES, apiError, internalError, type ErrorCode } from '../errors.js';
 
 import { logger } from '../utils/logger.js';
@@ -34,9 +33,7 @@ async function mutateChildProgress<T>(
   childId: number,
   operation: (connection: PoolConnection) => Promise<T>
 ): Promise<T> {
-  const result = await withChildTransaction(childId, operation);
-  invalidateTableCache(TABLES.ACTIVITY_LOG);
-  return result;
+  return withChildTransaction(childId, operation);
 }
 
 async function latestTaskAction(connection: PoolConnection, childId: number, taskId: string, now: string) {

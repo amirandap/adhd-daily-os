@@ -1,24 +1,16 @@
 import { Router, Request, Response } from 'express';
-import type { RowDataPacket } from 'mysql2';
+import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import type { z } from 'zod';
-import {
-  TABLES,
-  getAllRecords,
-  findRecordsByField,
-  createRecord,
-  updateRecord,
-  deleteRecord,
-  pool
-} from '../services/database.js';
+import { pool } from '../services/database.js';
 import type { Reward } from '../types.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
-import { mapFields, toSnakeCase } from '../utils/mappers.js';
+import { mapFields } from '../utils/mappers.js';
 import { isDuplicateKeyError } from '../utils/dbErrors.js';
 import { ERROR_CODES, apiError, internalError } from '../errors.js';
 import { getRewardPrerequisiteStatus } from '../services/rewardPrerequisites.js';
 import { validateUnlockWindows } from '../utils/rewardWindows.js';
 import { logger } from '../utils/logger.js';
-import { convertToReward } from './rewards-shared.js';
+import { convertToReward, findReward, type RewardRow } from './rewards-shared.js';
 import { registerPrerequisiteRoutes } from './rewards-prerequisites.js';
 import { registerRedemptionRoutes } from './rewards-redemption.js';
 
@@ -81,12 +73,10 @@ router.get('/', async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
     logger.info('Fetching rewards from database...');
-    const records = await getAllRecords<Reward>(TABLES.REWARDS, {
-      sort: [
-        { field: 'cost', direction: 'desc' }
-      ],
-      childId
-    });
+    const [records] = await pool.execute<RewardRow[]>(
+      'SELECT * FROM rewards WHERE child_id = ? ORDER BY cost DESC',
+      [childId]
+    );
 
     const rewards: Reward[] = records.map(convertToReward);
 
@@ -125,13 +115,13 @@ router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Re
     const childId = req.childId!;
     const { id } = req.params;
 
-    const records = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id, true, childId);
+    const record = await findReward(id, childId);
 
-    if (records.length === 0) {
+    if (!record) {
       return apiError(res, 404, ERROR_CODES.REWARD_NOT_FOUND, 'Ese premio no existe.');
     }
 
-    const reward: Reward = convertToReward(records[0]);
+    const reward: Reward = convertToReward(record);
 
     res.json(reward);
   } catch (error) {
@@ -158,29 +148,24 @@ router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Res
     }
 
     // Verificar si ya existe
-    const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id as string, true, childId);
-    if (existing.length > 0) {
+    if (await findReward(id as string, childId)) {
       return apiError(res, 409, ERROR_CODES.REWARD_ALREADY_EXISTS, 'Ya existe un premio con ese identificador.', { field: 'id' });
     }
 
     const now = new Date().toISOString();
-    
-    const dbRecord = toSnakeCase({
-      id,
-      name,
-      rewardTypeId: type,
-      timeSlotId: categoryId || 'premios',
-      cost,
-      emoji,
-      dailyRedeemLimit: dailyRedeemLimit ?? null,
-      weeklyRedeemLimit: weeklyRedeemLimit ?? null,
-      globalRedeemLimit: globalRedeemLimit ?? null,
-      unlockWindows: unlockWindows?.length ? JSON.stringify(unlockWindows) : null,
-      createdAt: now,
-      updatedAt: now
-    });
-    
-    const created = await createRecord<Reward>(TABLES.REWARDS, dbRecord as Partial<Reward>, childId);
+
+    await pool.execute(
+      `INSERT INTO rewards
+         (id, child_id, name, reward_type_id, time_slot_id, cost, emoji,
+          daily_redeem_limit, weekly_redeem_limit, global_redeem_limit, unlock_windows, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id as string, childId, name, type, categoryId || 'premios', cost, emoji,
+        dailyRedeemLimit ?? null, weeklyRedeemLimit ?? null, globalRedeemLimit ?? null,
+        unlockWindows?.length ? JSON.stringify(unlockWindows) : null, now, now,
+      ]
+    );
+    const created = (await findReward(id as string, childId)) as RewardRow;
 
     res.status(201).json(convertToReward(created));
   } catch (error) {
@@ -212,31 +197,29 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardD
       return apiError(res, 400, ERROR_CODES.MISSING_REQUIRED_FIELDS, windowsError, { field: 'unlockWindows' });
     }
 
-    const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id, true, childId);
-    if (existing.length === 0) {
+    if (!(await findReward(id, childId))) {
       return apiError(res, 404, ERROR_CODES.REWARD_NOT_FOUND, 'Ese premio no existe.');
     }
 
-    const recordId = existing[0].id;
-    const now = new Date().toISOString();
+    // Columnas fijas en código (nunca del cliente); los valores van enlazados.
+    const sets: string[] = ['name = ?', 'reward_type_id = ?', 'time_slot_id = ?', 'cost = ?', 'emoji = ?'];
+    const vals: Array<string | number | null> = [name, type as string, categoryId || 'premios', cost as number, emoji as string];
+    if (haAction !== undefined) { sets.push('ha_action = ?'); vals.push(haAction); }
+    if (dailyRedeemLimit !== undefined) { sets.push('daily_redeem_limit = ?'); vals.push(dailyRedeemLimit); }
+    if (weeklyRedeemLimit !== undefined) { sets.push('weekly_redeem_limit = ?'); vals.push(weeklyRedeemLimit); }
+    if (globalRedeemLimit !== undefined) { sets.push('global_redeem_limit = ?'); vals.push(globalRedeemLimit); }
+    if (unlockWindows !== undefined) {
+      sets.push('unlock_windows = ?');
+      vals.push(unlockWindows?.length ? JSON.stringify(unlockWindows) : null);
+    }
+    sets.push('updated_at = ?');
+    vals.push(new Date().toISOString());
 
-    const dbUpdate = toSnakeCase({
-      name,
-      rewardTypeId: type,
-      timeSlotId: categoryId || 'premios',
-      cost,
-      emoji,
-      ...(haAction !== undefined && { haAction }),
-      ...(dailyRedeemLimit !== undefined && { dailyRedeemLimit }),
-      ...(weeklyRedeemLimit !== undefined && { weeklyRedeemLimit }),
-      ...(globalRedeemLimit !== undefined && { globalRedeemLimit }),
-      ...(unlockWindows !== undefined && {
-        unlockWindows: unlockWindows?.length ? JSON.stringify(unlockWindows) : null,
-      }),
-      updatedAt: now
-    });
-
-    const updated = await updateRecord<Reward>(TABLES.REWARDS, recordId, dbUpdate as Partial<Reward>, false, childId);
+    await pool.execute(
+      `UPDATE rewards SET ${sets.join(', ')} WHERE id = ? AND child_id = ?`,
+      [...vals, id, childId]
+    );
+    const updated = (await findReward(id, childId)) as RewardRow;
 
     res.json(convertToReward(updated));
   } catch (error) {
@@ -250,14 +233,13 @@ router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res:
     const childId = req.childId!;
     const { id } = req.params;
 
-    const existing = await findRecordsByField<Reward>(TABLES.REWARDS, 'id', id, true, childId);
-    if (existing.length === 0) {
+    const [result] = await pool.execute<ResultSetHeader>(
+      'DELETE FROM rewards WHERE id = ? AND child_id = ?',
+      [id, childId]
+    );
+    if (result.affectedRows === 0) {
       return apiError(res, 404, ERROR_CODES.REWARD_NOT_FOUND, 'Ese premio no existe.');
     }
-
-    const recordId = existing[0].id;
-
-    await deleteRecord(TABLES.REWARDS, recordId, childId);
 
     res.status(204).end();
   } catch (error) {

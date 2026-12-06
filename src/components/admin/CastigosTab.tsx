@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LoadingState } from '../ui';
+import { Button, IconButton, LoadingState } from '../ui';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PunishmentRepository } from '../../core/services/api.service';
 import type { Punishment } from '../../models/interfaces';
@@ -69,14 +69,9 @@ export function CastigosTab() {
             onChange={e => setNewP(p => ({ ...p, description: e.target.value }))}
           />
         </div>
-        <button
-          type="button"
-          onClick={handleCreate}
-          disabled={createMutation.isPending}
-          className="w-full bg-red-500 hover:bg-red-600 text-white rounded-xl py-2 text-sm font-semibold transition-all disabled:opacity-50"
-        >
+        <Button variant="danger" fullWidth onClick={handleCreate} disabled={createMutation.isPending}>
           {createMutation.isPending ? '...' : '+ Crear castigo'}
-        </button>
+        </Button>
       </div>
 
       {/* List */}
@@ -88,15 +83,14 @@ export function CastigosTab() {
             <div className="text-red-600 text-xs font-medium">-{p.cost} 🪙</div>
             {p.description && <div className="text-gray-400 text-xs truncate">{p.description}</div>}
           </div>
-          <button
-            type="button"
+          <IconButton
+            label={`Eliminar castigo ${p.name}`}
+            tone="danger"
             onClick={() => deleteMutation.mutate(p.id)}
             disabled={deleteMutation.isPending}
-            aria-label={`Eliminar castigo ${p.name}`}
-            className="text-gray-400 hover:text-red-500 text-lg transition-colors"
           >
-            🗑️
-          </button>
+            <span aria-hidden="true" className="text-lg">🗑️</span>
+          </IconButton>
         </div>
       ))}
     </div>

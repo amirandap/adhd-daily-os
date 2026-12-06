@@ -9,6 +9,8 @@ import { useBrowserSession } from './hooks/useBrowserSession';
 import { initHABrowserConfig } from './services/homeassistant.browser';
 import { environment } from './core/config/environment';
 import { LoadingState } from './components/ui';
+import { PwaStatusBanner } from './components/PwaStatusBanner';
+import { SensorySync } from './components/SensorySync';
 
 // Dynamic imports para code-splitting.
 // MVPView es la vista de Chichi (el caso de uso dominante): se arranca su
@@ -76,6 +78,7 @@ function App() {
     <AuthProvider>
       <FamilyProvider>
       <AppProvider>
+      <SensorySync />
       <Router>
         <Suspense fallback={<LoadingScreen />}>
           <Routes>
@@ -148,6 +151,7 @@ function App() {
             <Route path="*" element={<NotFoundView />} />
           </Routes>
         </Suspense>
+        <PwaStatusBanner />
       </Router>
       </AppProvider>
       </FamilyProvider>

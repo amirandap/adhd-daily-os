@@ -3,6 +3,8 @@ import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { renderConfetti } from '../utils/confetti';
 import { getRandomMotivationalPhrase, type MotivationalPhrase } from '../utils/motivationalPhrases';
 import { confettiManager } from '../utils/confettiManager';
+import { useSensoryFlags } from '../utils/sensory';
+import { CompactCelebration } from './CompactCelebration';
 import type { FC } from 'react';
 
 interface CelebrationProps {
@@ -17,6 +19,9 @@ const SPARKLE_COUNT = 12;
 const CONFETTI_COLORS = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#feca57', '#ff9ff3'];
 
 export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, customPhrase }) => {
+  const compact = useSensoryFlags().celebration === 'compact';
+  const compactRef = useRef(compact);
+  compactRef.current = compact;
   const [showConfetti, setShowConfetti] = useState(false);
   const [showEmojis, setShowEmojis] = useState(false);
   const [motivationalPhrase, setMotivationalPhrase] = useState<MotivationalPhrase | null>(null);
@@ -129,7 +134,7 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
           confettiManager.unregister(`celebration-${instanceId}`);
           isRegisteredRef.current = false;
         }
-      }, 4000);
+      }, compactRef.current ? 2000 : 4000);
 
       // Guardar cleanup en ref
       cleanupRef.current = () => {
@@ -158,6 +163,8 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  if (compact) return isVisible ? <CompactCelebration phrase={motivationalPhrase} /> : null;
 
   return (
     <MotionConfig reducedMotion="user">

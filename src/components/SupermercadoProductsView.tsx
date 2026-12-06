@@ -4,7 +4,7 @@
  * Permite crear, editar, activar/desactivar y eliminar (soft) productos.
  * Ruta: /supermercado/products
  */
-import { LoadingState } from './ui';
+import { Button, IconButton, LoadingState } from './ui';
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
@@ -118,13 +118,9 @@ export function SupermercadoProductsView() {
       {/* Header */}
       <div className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm">
         <div className="max-w-2xl mx-auto flex items-center gap-3 px-4 py-3">
-          <button
-            onClick={() => navigate('/supermercado/admin')}
-            aria-label="Volver"
-            className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors text-gray-600"
-          >
+          <IconButton label="Volver" onClick={() => navigate('/supermercado/admin')}>
             <ArrowLeft size={20} aria-hidden="true" />
-          </button>
+          </IconButton>
           <div className="flex-1">
             <h1 className="text-base font-bold text-gray-800 flex items-center gap-2">
               🛒 Productos del supermercado
@@ -133,21 +129,12 @@ export function SupermercadoProductsView() {
               {activeCount} activos · {inactiveCount} inactivos
             </p>
           </div>
-          <button
-            onClick={() => load(true)}
-            aria-label="Actualizar"
-            className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors text-gray-600"
-            title="Actualizar"
-          >
-            <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
-          </button>
-          <button
-            onClick={() => setEditTarget('new')}
-            className="flex items-center gap-1.5 bg-blue-500 hover:bg-blue-600 text-white px-3 py-2 rounded-xl text-sm font-semibold transition-colors shadow-sm"
-          >
-            <Plus size={16} />
+          <IconButton label="Actualizar" onClick={() => load(true)}>
+            <RefreshCw size={18} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
+          </IconButton>
+          <Button size="sm" className="!bg-blue-500 hover:!bg-blue-600" onClick={() => setEditTarget('new')} leftIcon={<Plus size={16} aria-hidden="true" />}>
             Nuevo
-          </button>
+          </Button>
         </div>
 
         {/* Search + Filters */}
@@ -163,47 +150,25 @@ export function SupermercadoProductsView() {
               className="w-full border border-gray-200 rounded-xl pl-8 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
             />
             {search && (
-              <button onClick={() => setSearch('')} aria-label="Borrar búsqueda" className="absolute right-0 top-1/2 -translate-y-1/2 min-h-11 min-w-11 flex items-center justify-center text-gray-500">
+              <IconButton label="Borrar búsqueda" className="absolute right-0 top-1/2 -translate-y-1/2" onClick={() => setSearch('')}>
                 <X size={14} aria-hidden="true" />
-              </button>
+              </IconButton>
             )}
           </div>
 
           {/* Section filter + inactive toggle */}
           <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-hide">
-            <button
-              onClick={() => setFilterSection('all')}
-              className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                filterSection === 'all'
-                  ? 'bg-blue-500 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
-            >
+            <Button variant="toggle" size="sm" className="shrink-0 !rounded-full" aria-pressed={filterSection === 'all'} onClick={() => setFilterSection('all')}>
               Todas
-            </button>
+            </Button>
             {sections.map(s => (
-              <button
-                key={s.id}
-                onClick={() => setFilterSection(s.id)}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                  filterSection === s.id
-                    ? 'bg-blue-500 text-white'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
+              <Button variant="toggle" size="sm" key={s.id} className="shrink-0 !rounded-full" aria-pressed={filterSection === s.id} onClick={() => setFilterSection(s.id)}>
                 {s.name}
-              </button>
+              </Button>
             ))}
-            <button
-              onClick={() => setShowInactive(v => !v)}
-              className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ml-auto ${
-                showInactive
-                  ? 'bg-gray-600 text-white'
-                  : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-              }`}
-            >
+            <Button variant="toggle" size="sm" className="ml-auto shrink-0 !rounded-full" aria-pressed={showInactive} onClick={() => setShowInactive(v => !v)}>
               {showInactive ? '👁 Mostrando inactivos' : 'Mostrar inactivos'}
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -217,9 +182,9 @@ export function SupermercadoProductsView() {
         {!loading && error && (
           <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-sm text-red-700 text-center">
             ⚠️ {error}
-            <button onClick={() => load()} className="block mx-auto mt-2 underline text-xs">
+            <Button variant="ghost" size="sm" className="mx-auto mt-2 underline" onClick={() => load()}>
               Reintentar
-            </button>
+            </Button>
           </div>
         )}
 
