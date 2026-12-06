@@ -22,15 +22,14 @@ const TABLES_TO_WIPE = [
   'rewards', 'tasks', 'categories', 'children', 'users',
 ];
 
-/** Vacía todo y siembra: 1 padre, 2 niños (CHILD y OTHER_CHILD) y la categoría 'incentivos'. */
+/** Vacía todo y siembra: 2 niños (CHILD y OTHER_CHILD) y la categoría 'incentivos'. */
 export async function resetData(): Promise<void> {
   const conn = await pool.getConnection();
   try {
     await conn.query('SET FOREIGN_KEY_CHECKS=0');
     for (const t of TABLES_TO_WIPE) await conn.query(`TRUNCATE TABLE \`${t}\``);
     await conn.query('SET FOREIGN_KEY_CHECKS=1');
-    await conn.query(`INSERT INTO users (id, email, name) VALUES (1, 'padre@test.local', 'Padre')`);
-    await conn.query(`INSERT INTO children (id, user_id, name) VALUES (?, 1, 'Chichi'), (?, 1, 'Otro')`, [CHILD, OTHER_CHILD]);
+    await conn.query(`INSERT INTO children (id, name) VALUES (?, 'Chichi'), (?, 'Otro')`, [CHILD, OTHER_CHILD]);
     await conn.query(
       `INSERT INTO categories (id, name, emoji, type, applicable_to) VALUES ('incentivos', 'Incentivos', '⭐', 'task_type', 'tasks')`
     );

@@ -1,0 +1,85 @@
+# ChichiRutinas - local / self-hosted stack: MariaDB + backend API + nginx frontend.
+#
+#   cp .env.docker.example .env.docker      # then replace the placeholders
+#   docker compose --env-file .env.docker up --build
+#   open http://localhost:8080              # demo data: see README (DEMO ONLY credentials)
+#
+# On the FIRST start (empty volume) MariaDB loads backend/db/schema.sql and
+# backend/db/seed-demo.sql. To start without demo data, remove the seed-demo.sql
+# line below. To re-initialise: `docker compose down -v` (DELETES the database).
+
+services:
+  mariadb:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env.docker}
+      MARIADB_DATABASE: chichirutinas_db
+      MARIADB_USER: ${MYSQL_USER:-chichirutinas}
+      MARIADB_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env.docker}
+      MARIADB_AUTO_UPGRADE: "1"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./backend/db/seed-demo.sql:/docker-entrypoint-initdb.d/02-seed-demo.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    # Not published to the host by default. Uncomment to connect from a local client:
+    # ports:
+    #   - "127.0.0.1:3306:3306"
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      MYSQL_HOST: mariadb
+      MYSQL_PORT: "3306"
+      MYSQL_USER: ${MYSQL_USER:-chichirutinas}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_DATABASE: chichirutinas_db
+      MYSQL_SSL: "false"
+      API_SECRET: ${API_SECRET:?set API_SECRET in .env.docker}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env.docker}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env.docker}
+      BETTER_AUTH_URL: ${PUBLIC_URL:-http://localhost:8080}
+      ALLOWED_ORIGINS: ${PUBLIC_URL:-http://localhost:8080}
+      PUBLIC_APP_URL: ${PUBLIC_URL:-http://localhost:8080}
+      DEFAULT_FAMILY_SLUG: ${DEFAULT_FAMILY_SLUG:-}
+      # Optional integrations stay disabled unless you set these in .env.docker:
+      WALI_CHAT_API_KEY: ${WALI_CHAT_API_KEY:-}
+      SUPERMERCADO_CRON_ENABLED: ${SUPERMERCADO_CRON_ENABLED:-false}
+      HA_URL: ${HA_URL:-}
+      HA_TOKEN: ${HA_TOKEN:-}
+    volumes:
+      - uploads:/app/uploads
+    expose:
+      - "3001"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        # Baked into the JS bundle: it must equal the backend API_SECRET.
+        VITE_API_KEY: ${API_SECRET}
+        VITE_PUBLIC_URL: ${PUBLIC_URL:-}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-8080}:8080"
+
+volumes:
+  db_data:
+  uploads:
