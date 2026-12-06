@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '../ui';
 import { Plus, Search } from 'lucide-react';
 import { Logger } from '../../utils/logger';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -175,14 +176,9 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={() => setShowCreateTaskModal(true)}
-          className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2"
-        >
-          <Plus size={20} aria-hidden="true" />
+        <Button variant="success" leftIcon={<Plus size={20} aria-hidden="true" />} onClick={() => setShowCreateTaskModal(true)}>
           Nueva Tarea
-        </button>
+        </Button>
       </div>
 
       {/* Barra de búsqueda */}
@@ -200,58 +196,46 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
 
       {/* Pills de Filtro por Tipo de Tarea (Rutinas/Incentivos) */}
       <div className="flex gap-2 flex-wrap mb-3" role="group" aria-label="Filtrar por tipo de tarea">
-        <button
-          type="button"
+        <Button
+          variant="toggle"
+          size="sm"
+          className="!rounded-full"
           aria-pressed={taskTypeFilter === 'all'}
           onClick={() => setTaskTypeFilter('all')}
-          className={`px-4 py-2 rounded-full text-sm font-semibold transition-all shadow-sm ${
-            taskTypeFilter === 'all'
-              ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white ring-2 ring-indigo-300'
-              : 'bg-white text-gray-700 border-2 border-gray-200 hover:border-indigo-300 hover:shadow-md'
-          }`}
         >
           📚 Todas ({tasks.length})
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="toggle"
+          size="sm"
+          className="!rounded-full"
           aria-pressed={taskTypeFilter === 'rutinas'}
           onClick={() => setTaskTypeFilter('rutinas')}
-          className={`px-4 py-2 rounded-full text-sm font-semibold transition-all shadow-sm ${
-            taskTypeFilter === 'rutinas'
-              ? 'bg-gradient-to-r from-blue-500 to-cyan-500 text-white ring-2 ring-blue-300'
-              : 'bg-white text-gray-700 border-2 border-gray-200 hover:border-blue-300 hover:shadow-md'
-          }`}
         >
           🌅 Rutinas Diarias ({tasks.filter(t => (t.taskTypeId || 'rutinas') === 'rutinas').length})
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="toggle"
+          size="sm"
+          className="!rounded-full"
           aria-pressed={taskTypeFilter === 'incentivos'}
           onClick={() => setTaskTypeFilter('incentivos')}
-          className={`px-4 py-2 rounded-full text-sm font-semibold transition-all shadow-sm ${
-            taskTypeFilter === 'incentivos'
-              ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white ring-2 ring-amber-300'
-              : 'bg-white text-gray-700 border-2 border-gray-200 hover:border-amber-300 hover:shadow-md'
-          }`}
         >
           🎯 Tareas Incentivo ({tasks.filter(t => t.taskTypeId === 'incentivos').length})
-        </button>
+        </Button>
       </div>
 
       {/* Pills de Filtro por Habilidad */}
       <div className="flex gap-2 flex-wrap mb-4" role="group" aria-label="Filtrar por habilidad">
-        <button
-          type="button"
+        <Button
+          variant="toggle"
+          size="sm"
+          className="!rounded-full"
           aria-pressed={taskSkillFilter === 'all'}
           onClick={() => setTaskSkillFilter('all')}
-          className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
-            taskSkillFilter === 'all'
-              ? 'bg-indigo-600 text-white'
-              : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-          }`}
         >
           ✨ Todas ({typeFilteredTasks.length})
-        </button>
+        </Button>
         {uniqueSkills.map((skill) => {
           const count = typeFilteredTasks.filter(t => t.skillId === skill).length;
           const colorClass = getSkillColor(skill || '').split(' ')[0]; // Extraer solo el bg-color
@@ -312,16 +296,16 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
               : 'No hay tareas en esta categoría'
             }
           </p>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            className="mt-4 text-indigo-600"
             onClick={() => {
               setTaskSkillFilter('all');
               setTaskSearchText('');
             }}
-            className="mt-4 text-indigo-600 hover:text-indigo-700 font-medium"
           >
             Limpiar filtros
-          </button>
+          </Button>
         </div>
       )}
 
@@ -329,13 +313,9 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
         <div className="text-center py-12 bg-white rounded-lg border-2 border-dashed border-gray-300">
           <div className="text-4xl mb-2" aria-hidden="true">📋</div>
           <p className="text-gray-600">No hay tareas configuradas</p>
-          <button
-            type="button"
-            onClick={() => setShowCreateTaskModal(true)}
-            className="mt-4 bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition-colors"
-          >
+          <Button variant="success" className="mt-4" onClick={() => setShowCreateTaskModal(true)}>
             Crear primera tarea
-          </button>
+          </Button>
         </div>
       )}
 

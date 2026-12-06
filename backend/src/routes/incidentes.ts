@@ -1,13 +1,9 @@
 import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
-import {
-  TABLES,
-  getAllRecords,
-  createRecord,
-} from '../services/database.js';
+import type { RowDataPacket } from 'mysql2';
+import { pool } from '../services/database.js';
 import { getNowUTC } from '../utils/dateUtils.js';
 import { validateBody, schemas } from '../middleware/validation.js';
-import { toSnakeCase } from '../utils/mappers.js';
 
 import { logger } from '../utils/logger.js';
 /**
@@ -59,8 +55,37 @@ interface IncidentRecord {
   createdAt?: string;
 }
 
-function convertToIncident(record: { id: string; fields: any }): IncidentRecord {
-  const f = record.fields;
+/** Fila de `registro_incidentes` (columnas JSON llegan como string). */
+interface IncidentRow extends RowDataPacket {
+  id: string;
+  fecha: string;
+  hora_inicio: string;
+  duracion: number | null;
+  lugar: string | null;
+  personas_presentes: unknown;
+  actividad_antes: string | null;
+  disparador: string | null;
+  descripcion_comportamiento: string;
+  emociones_observadas: unknown;
+  intensidad: number | null;
+  pudo_comunicar: string | null;
+  comunicacion_detalle: string | null;
+  estrategias_usadas: unknown;
+  eficacia_estrategia: string | null;
+  intervencion_disciplinaria: string | null;
+  consecuencia_inmediata: string | null;
+  lesion_dano: string | null;
+  descripcion_lesion: string | null;
+  testigos_externos: string | null;
+  factor_fisico: unknown;
+  notas_adicionales: string | null;
+  acciones_seguimiento: unknown;
+  detalle_accion: string | null;
+  responsable: string | null;
+  created_at: Date | string | null;
+}
+
+function convertToIncident(f: IncidentRow): IncidentRecord {
   const parseArray = (value: unknown): string[] => {
     if (Array.isArray(value)) return value;
     if (typeof value === 'string' && value) {
@@ -75,7 +100,7 @@ function convertToIncident(record: { id: string; fields: any }): IncidentRecord 
   };
 
   return {
-    id: record.id,
+    id: f.id,
     fecha: f.fecha,
     horaInicio: f.hora_inicio,
     duracion: f.duracion,
@@ -100,7 +125,7 @@ function convertToIncident(record: { id: string; fields: any }): IncidentRecord 
     accionesSeguimiento: parseArray(f.acciones_seguimiento),
     detalleAccion: f.detalle_accion,
     responsable: f.responsable,
-    createdAt: f.created_at,
+    createdAt: f.created_at ? new Date(f.created_at).toISOString() : undefined,
   };
 }
 
@@ -108,11 +133,11 @@ function convertToIncident(record: { id: string; fields: any }): IncidentRecord 
 router.get('/', async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
-    const records = await getAllRecords<any>(TABLES.REGISTRO_INCIDENTES, {
-      sort: [{ field: 'fecha', direction: 'desc' }, { field: 'hora_inicio', direction: 'desc' }],
-      childId,
-    });
-    res.json(records.map(convertToIncident));
+    const [rows] = await pool.execute<IncidentRow[]>(
+      'SELECT * FROM registro_incidentes WHERE child_id = ? ORDER BY fecha DESC, hora_inicio DESC',
+      [childId]
+    );
+    res.json(rows.map(convertToIncident));
   } catch (err) {
     logger.error('Error fetching incidentes:', err);
     res.status(500).json({ error: 'Failed to fetch incidentes' });
@@ -124,22 +149,36 @@ router.post('/', validateBody(schemas.incidentData), async (req: Request, res: R
   try {
     const childId = req.childId!;
     const body = req.body as Record<string, unknown>;
-
-    // Serialize the checkbox-group fields to JSON before insert (mirrors
-    // rewards.ts's handling of ha_action — mysql2 doesn't auto-serialize JS
-    // arrays into a JSON column).
-    const withSerializedArrays = { ...body };
-    for (const field of ARRAY_FIELDS) {
-      withSerializedArrays[field] = JSON.stringify(body[field] ?? []);
-    }
+    const nullable = (key: string): unknown => body[key] ?? null;
+    // Campos checkbox-group: columnas JSON, se serializan al escribir.
+    const json = (key: (typeof ARRAY_FIELDS)[number]): string => JSON.stringify(body[key] ?? []);
 
     const incidentId = crypto.randomUUID();
-    await createRecord(TABLES.REGISTRO_INCIDENTES, toSnakeCase({
-      id: incidentId,
-      ...withSerializedArrays,
-      createdAt: getNowUTC(),
-      updatedAt: getNowUTC(),
-    }), childId);
+    const now = getNowUTC();
+    await pool.execute(
+      `INSERT INTO registro_incidentes
+        (id, child_id, fecha, hora_inicio, duracion, lugar, personas_presentes, actividad_antes,
+         disparador, descripcion_comportamiento, emociones_observadas, intensidad, pudo_comunicar,
+         comunicacion_detalle, estrategias_usadas, eficacia_estrategia, intervencion_disciplinaria,
+         consecuencia_inmediata, lesion_dano, descripcion_lesion, testigos_externos, factor_fisico,
+         notas_adicionales, acciones_seguimiento, detalle_accion, responsable, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        incidentId, childId, body.fecha as string, body.horaInicio as string,
+        nullable('duracion') as number | null, nullable('lugar') as string | null,
+        json('personasPresentes'), nullable('actividadAntes') as string | null,
+        nullable('disparador') as string | null, body.descripcionComportamiento as string,
+        json('emocionesObservadas'), nullable('intensidad') as number | null,
+        nullable('pudoComunicar') as string | null, nullable('comunicacionDetalle') as string | null,
+        json('estrategiasUsadas'), nullable('eficaciaEstrategia') as string | null,
+        nullable('intervencionDisciplinaria') as string | null,
+        nullable('consecuenciaInmediata') as string | null, nullable('lesionDano') as string | null,
+        nullable('descripcionLesion') as string | null, nullable('testigosExternos') as string | null,
+        json('factorFisico'), nullable('notasAdicionales') as string | null,
+        json('accionesSeguimiento'), nullable('detalleAccion') as string | null,
+        nullable('responsable') as string | null, now, now,
+      ]
+    );
 
     res.status(201).json({ id: incidentId, message: 'Incidente registrado exitosamente' });
   } catch (err) {

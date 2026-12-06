@@ -1,12 +1,13 @@
 import { Router, Request, Response } from 'express';
-import {
-  TABLES,
-  getAllRecords,
-  sumField,
-  type ChildStats
-} from '../services/database.js';
-import { mapFields } from '../utils/mappers.js';
+import type { RowDataPacket } from 'mysql2';
+import { pool } from '../services/database.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+
+/** Columnas de `child_stats` que expone esta ruta. */
+interface ChildStatsRow extends RowDataPacket {
+  tasks_completed: number;
+  current_streak: number;
+}
 
 const router = Router();
 
@@ -14,12 +15,20 @@ const router = Router();
 router.get('/', asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;
 
-  const records = await getAllRecords<ChildStats>(TABLES.CHILD_STATS, { childId });
+  const [statsRows] = await pool.execute<ChildStatsRow[]>(
+    'SELECT tasks_completed, current_streak FROM child_stats WHERE child_id = ? LIMIT 1',
+    [childId]
+  );
 
   // activity_log is the single source of truth — filter by child_id
-  const availableCoins = await sumField(TABLES.ACTIVITY_LOG, 'coins_change', { child_id: childId });
+  const [sumRows] = await pool.execute<RowDataPacket[]>(
+    'SELECT COALESCE(SUM(coins_change), 0) AS total FROM activity_log WHERE child_id = ?',
+    [childId]
+  );
+  const availableCoins = Number(sumRows[0].total);
 
-  if (records.length === 0) {
+  const stats = statsRows[0];
+  if (!stats) {
     res.json({
       totalCoins: availableCoins,
       tasksCompleted: 0,
@@ -29,13 +38,11 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
     return;
   }
 
-  const stats = mapFields<any>(records[0]);
-
   res.json({
     totalCoins: availableCoins,
-    tasksCompleted: stats.tasksCompleted,
-    currentStreak: stats.currentStreak,
-    availableCoins: availableCoins
+    tasksCompleted: stats.tasks_completed,
+    currentStreak: stats.current_streak,
+    availableCoins
   });
 }));
 

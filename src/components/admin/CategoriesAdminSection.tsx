@@ -9,7 +9,7 @@ import { useRewards, useRewardCategories, useCreateRewardCategory } from '../../
 import { IncentiveCategoriesSection } from './IncentiveCategoriesSection';
 import { CategoryRenameForm } from './CategoryRenameForm';
 import { useRoutine } from '../../hooks/queries/useRoutine';
-import { Button } from '../ui';
+import { Button, IconButton } from '../ui';
 
 interface NewCategory {
   id: string;
@@ -88,14 +88,9 @@ export function CategoriesAdminSection() {
     <div className="space-y-4">
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-xl font-semibold text-gray-800">🏷️ Categorías de Recompensas</h2>
-        <button
-          type="button"
-          onClick={() => setShowCreateCategoryModal(true)}
-          className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2"
-        >
-          <Plus size={20} aria-hidden="true" />
+        <Button variant="success" leftIcon={<Plus size={20} aria-hidden="true" />} onClick={() => setShowCreateCategoryModal(true)}>
           Nueva Categoría
-        </button>
+        </Button>
       </div>
 
       {categories.map((category) => {
@@ -137,15 +132,12 @@ export function CategoriesAdminSection() {
                 )}
                 <div className="flex items-center gap-3">
                   {renamingId !== category.id && (
-                    <button
-                      type="button"
+                    <IconButton
+                      label={`Renombrar categoría ${category.name}`}
                       onClick={(e) => { e.stopPropagation(); setRenamingId(category.id); }}
-                      className="flex min-h-11 min-w-11 items-center justify-center text-gray-600 hover:bg-gray-100 rounded transition-colors"
-                      title="Renombrar categoría"
-                      aria-label={`Renombrar categoría ${category.name}`}
                     >
                       <Pencil size={18} aria-hidden="true" />
-                    </button>
+                    </IconButton>
                   )}
                   {category.id !== 'premios' && (pendingDeleteId === category.id ? (
                     <span className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
@@ -157,18 +149,16 @@ export function CategoriesAdminSection() {
                       </Button>
                     </span>
                   ) : (
-                    <button
-                      type="button"
+                    <IconButton
+                      label={`Eliminar categoría ${category.name}`}
+                      tone="danger"
                       onClick={(e) => {
                         e.stopPropagation();
                         requestDelete(category.id, category.name);
                       }}
-                      className="flex min-h-11 min-w-11 items-center justify-center text-red-600 hover:bg-red-50 rounded transition-colors"
-                      title="Eliminar categoría"
-                      aria-label={`Eliminar categoría ${category.name}`}
                     >
                       <Trash2 size={18} aria-hidden="true" />
-                    </button>
+                    </IconButton>
                   ))}
                   {isExpanded ? <ChevronDown size={20} aria-hidden="true" /> : <ChevronRight size={20} aria-hidden="true" />}
                 </div>
@@ -210,13 +200,9 @@ export function CategoriesAdminSection() {
         <div className="text-center py-12 bg-white rounded-lg border-2 border-dashed border-gray-300">
           <div className="text-4xl mb-2" aria-hidden="true">🏷️</div>
           <p className="text-gray-600">No hay categorías configuradas</p>
-          <button
-            type="button"
-            onClick={() => setShowCreateCategoryModal(true)}
-            className="mt-4 bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition-colors"
-          >
+          <Button variant="success" className="mt-4" onClick={() => setShowCreateCategoryModal(true)}>
             Crear primera categoría
-          </button>
+          </Button>
         </div>
       )}
 

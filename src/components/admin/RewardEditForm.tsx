@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { ChevronRight, Pencil, Save, X } from 'lucide-react';
+import { Button } from '../ui';
 import { IconDisplay } from '../IconDisplay';
 import { getRewardColors } from '../rewardColors';
 import { RewardPrerequisiteEditor } from './RewardPrerequisiteEditor';
@@ -50,13 +51,9 @@ export function RewardEditForm({ reward, categories, form, isSaving, onChange, o
       <nav aria-label="Breadcrumb">
         <ol className="flex flex-wrap items-center gap-1 text-sm text-gray-600">
           <li>
-            <button
-              type="button"
-              onClick={onCancel}
-              className="min-h-11 rounded px-1 font-medium text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-            >
+            <Button variant="ghost" size="sm" className="!px-1 text-indigo-600 hover:underline" onClick={onCancel}>
               Recompensas
-            </button>
+            </Button>
           </li>
           <ChevronRight size={14} aria-hidden="true" className="text-gray-400" />
           <li className="max-w-[10rem] truncate sm:max-w-xs">{reward.name}</li>
@@ -158,23 +155,12 @@ export function RewardEditForm({ reward, categories, form, isSaving, onChange, o
 
       <div className="fixed inset-x-0 bottom-0 z-sticky border-t border-gray-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
         <div className="mx-auto flex max-w-7xl justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="flex min-h-11 items-center gap-2 rounded-lg bg-gray-200 px-4 py-2 text-gray-700 transition-colors duration-150 hover:bg-gray-300 active:scale-[0.97]"
-          >
-            <X size={16} aria-hidden="true" />
+          <Button variant="ghost" leftIcon={<X size={16} aria-hidden="true" />} onClick={onCancel}>
             Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={onSave}
-            disabled={!canSave}
-            className="flex min-h-11 items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2 text-white transition-colors duration-150 hover:bg-indigo-700 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Save size={16} aria-hidden="true" />
+          </Button>
+          <Button leftIcon={<Save size={16} aria-hidden="true" />} onClick={onSave} disabled={!canSave}>
             {isSaving ? 'Guardando…' : 'Guardar'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

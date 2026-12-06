@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '../ui';
 import type { FC } from 'react';
 
 interface CategoryRenameFormProps {
@@ -38,12 +39,12 @@ export const CategoryRenameForm: FC<CategoryRenameFormProps> = ({ name, emoji, o
     >
       <input aria-label="Ícono de la categoría" value={draftEmoji} onChange={event => setDraftEmoji(event.target.value)} maxLength={4} className="w-14 rounded-lg border border-slate-300 px-2 py-1.5 text-center text-lg" />
       <input aria-label="Nombre de la categoría" value={draftName} onChange={event => setDraftName(event.target.value)} maxLength={60} autoFocus className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
-      <button type="submit" disabled={!valid || saving} className="rounded-lg bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50">
+      <Button type="submit" variant="success" size="sm" disabled={!valid || saving}>
         {saving ? 'Guardando…' : 'Guardar'}
-      </button>
-      <button type="button" onClick={onCancel} disabled={saving} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+      </Button>
+      <Button variant="secondary" size="sm" onClick={onCancel} disabled={saving}>
         Cancelar
-      </button>
+      </Button>
       {error && <p role="alert" className="w-full text-sm text-red-600">{error}</p>}
     </form>
   );

@@ -10,11 +10,10 @@ import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { downloadRoutineIcs } from '../../services/routineSchedule';
 import type { RoutineBlock, RoutineSchedule } from '../../types/routine';
 import type { ChichiCalendarEvent } from '../../types/icsCalendar';
-import { Button } from '../ui';
+import { Button, IconButton } from '../ui';
 
 const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const FIELD = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100';
-const BUTTON = 'rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50';
 
 function emptySchedule(): RoutineSchedule {
   return {
@@ -232,7 +231,7 @@ function RoutineScheduleForm() {
     <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6" role="alert">
       <h2 className="font-semibold text-amber-900">No pudimos cargar el horario</h2>
       <p className="mt-2 text-sm text-amber-900">{errorMessage(routine.error)}</p>
-      <button type="button" className={`${BUTTON} mt-4`} onClick={() => void routine.refetch()}>Reintentar</button>
+      <Button variant="secondary" size="sm" className="mt-4" onClick={() => void routine.refetch()}>Reintentar</Button>
     </div>
   );
 
@@ -268,8 +267,8 @@ function RoutineScheduleForm() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 id="routine-calendar-title" className="font-semibold text-slate-900">Calendario iCalendar</h3>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={BUTTON} onClick={() => setCalendarConfigOpen(true)}>{isConfigured ? 'Cambiar calendario' : 'Conectar calendario'}</button>
-            <button type="button" className={BUTTON} disabled={!isConfigured || refreshing || calendar.loading} onClick={() => void refreshCalendar()}>{refreshing || calendar.loading ? 'Actualizando…' : 'Actualizar eventos'}</button>
+            <Button variant="secondary" size="sm" onClick={() => setCalendarConfigOpen(true)}>{isConfigured ? 'Cambiar calendario' : 'Conectar calendario'}</Button>
+            <Button variant="secondary" size="sm" disabled={!isConfigured || refreshing || calendar.loading} onClick={() => void refreshCalendar()}>{refreshing || calendar.loading ? 'Actualizando…' : 'Actualizar eventos'}</Button>
           </div>
         </div>
         <p className="mt-3 text-sm text-slate-600">Vincula una tarea al inicio o al final de un evento, con minutos de ajuste. Su duración se conserva. La tienda mantiene sus horas guardadas aunque el evento mueva una tarea.</p>
@@ -285,7 +284,7 @@ function RoutineScheduleForm() {
       <section aria-labelledby="routine-steps-title">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div><h3 id="routine-steps-title" className="font-semibold text-slate-900">Orden de la rutina</h3><p className="text-sm text-slate-500">Las flechas cambian la secuencia; las horas definen cuándo está disponible cada paso. Los pasos vencidos dejan avanzar al siguiente sin marcarse como completados.</p></div>
-          <button type="button" className={BUTTON} disabled={busy || loadingTasks || tasksFailed} onClick={importTasks}>Usar tareas actuales</button>
+          <Button variant="secondary" size="sm" disabled={busy || loadingTasks || tasksFailed} onClick={importTasks}>Usar tareas actuales</Button>
         </div>
         {(tasksFailed || categoriesFailed) && <p role="alert" className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">No se pudieron cargar las tareas o categorías. Recarga el panel antes de guardar para verificar las referencias.</p>}
         {!draft.blocks.length && <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white px-6 py-10 text-center text-slate-600">Empieza con tus tareas actuales o añade el primer paso. Después intercala los momentos de tienda.</div>}
@@ -296,9 +295,9 @@ function RoutineScheduleForm() {
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-800">{index + 1}</span><span className="text-sm font-semibold text-slate-800">{block.kind === 'task' ? 'Tarea' : block.kind === 'incentive' ? 'Bloque de incentivos' : 'Momento de tienda'}</span></div>
                   <div className="flex gap-1">
-                    <button type="button" className={BUTTON} disabled={index === 0} onClick={() => moveBlock(index, -1)} aria-label={`Subir paso ${index + 1}`}>↑</button>
-                    <button type="button" className={BUTTON} disabled={index === draft.blocks.length - 1} onClick={() => moveBlock(index, 1)} aria-label={`Bajar paso ${index + 1}`}>↓</button>
-                    <button type="button" className={`${BUTTON} text-red-700`} onClick={() => updateSchedule({ ...draft, blocks: draft.blocks.filter(item => item.id !== block.id) })} aria-label={`Eliminar paso ${index + 1}`}>Eliminar</button>
+                    <IconButton label={`Subir paso ${index + 1}`} disabled={index === 0} onClick={() => moveBlock(index, -1)}>↑</IconButton>
+                    <IconButton label={`Bajar paso ${index + 1}`} disabled={index === draft.blocks.length - 1} onClick={() => moveBlock(index, 1)}>↓</IconButton>
+                    <Button variant="secondary" size="sm" className="!text-red-700" onClick={() => updateSchedule({ ...draft, blocks: draft.blocks.filter(item => item.id !== block.id) })} aria-label={`Eliminar paso ${index + 1}`}>Eliminar</Button>
                   </div>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -357,9 +356,9 @@ function RoutineScheduleForm() {
           ))}
         </ol>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className={BUTTON} disabled={busy || loadingTasks || tasksFailed} onClick={() => addBlock('task')}>+ Añadir tarea</button>
-          <button type="button" className={BUTTON} disabled={busy || loadingCategories || categoriesFailed} onClick={() => addBlock('shop')}>+ Añadir momento de tienda</button>
-          <button type="button" className={BUTTON} disabled={busy} onClick={() => addBlock('incentive')}>+ Añadir bloque de incentivos</button>
+          <Button variant="secondary" size="sm" disabled={busy || loadingTasks || tasksFailed} onClick={() => addBlock('task')}>+ Añadir tarea</Button>
+          <Button variant="secondary" size="sm" disabled={busy || loadingCategories || categoriesFailed} onClick={() => addBlock('shop')}>+ Añadir momento de tienda</Button>
+          <Button variant="secondary" size="sm" disabled={busy} onClick={() => addBlock('incentive')}>+ Añadir bloque de incentivos</Button>
         </div>
       </section>
 
@@ -369,8 +368,8 @@ function RoutineScheduleForm() {
       {feedback && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900" role="status">{feedback}</p>}
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-lg">
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={BUTTON} disabled={busy} onClick={exportCalendar}>Exportar .ics · 28 días</button>
-          <button type="button" className={BUTTON} disabled={busy || routine.isFetching} onClick={() => void reload()}>{routine.isFetching ? 'Cargando…' : 'Recargar guardado'}</button>
+          <Button variant="secondary" size="sm" disabled={busy} onClick={exportCalendar}>Exportar .ics · 28 días</Button>
+          <Button variant="secondary" size="sm" disabled={busy || routine.isFetching} onClick={() => void reload()}>{routine.isFetching ? 'Cargando…' : 'Recargar guardado'}</Button>
         </div>
         <Button disabled={busy || !dirty || !!remoteChanged || tasksFailed || categoriesFailed} onClick={() => void save()}>{busy ? 'Guardando…' : draft.enabled ? 'Guardar y activar' : 'Guardar borrador'}</Button>
       </div>

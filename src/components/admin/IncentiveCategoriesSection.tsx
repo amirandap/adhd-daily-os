@@ -25,7 +25,7 @@ import { useIncentiveCategories, useTasks, useUpdateTaskCategory } from '../../h
 import { useRoutine } from '../../hooks/queries/useRoutine';
 import { formatTime12h } from '../../utils/timeHelpers';
 import type { Task } from '../../models/interfaces';
-import { Button } from '../ui';
+import { Button, IconButton } from '../ui';
 
 const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const POOL_ID = 'pool';
@@ -54,17 +54,18 @@ const DraggableTask: FC<{ task: Task; variant: 'card' | 'icon' | 'large'; onRemo
           {task.coins} <CoinToken size={16} />
         </span>
         {onRemove && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-red-600"
             onMouseDown={event => event.stopPropagation()}
             onTouchStart={event => event.stopPropagation()}
             onKeyDown={event => event.stopPropagation()}
             onClick={onRemove}
-            className="text-sm text-red-600 hover:underline"
             aria-label={`Quitar ${task.name} de la categoría`}
           >
             Quitar
-          </button>
+          </Button>
         )}
       </div>
     );
@@ -237,9 +238,9 @@ export function IncentiveCategoriesSection() {
           Nombre
           <input value={name} onChange={event => setName(event.target.value)} placeholder="Antes de dormir" className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
         </label>
-        <button type="submit" disabled={busy || !slugify(name)} className="flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-white hover:bg-green-700 disabled:opacity-50">
-          <Plus size={18} aria-hidden="true" /> Nueva categoría
-        </button>
+        <Button type="submit" variant="success" disabled={busy || !slugify(name)} leftIcon={<Plus size={18} aria-hidden="true" />}>
+          Nueva categoría
+        </Button>
       </form>
 
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
@@ -262,7 +263,7 @@ export function IncentiveCategoriesSection() {
                     <CategoryRenameForm name={category.name} emoji={category.emoji} onSave={(newName, newEmoji) => rename(category.id, newName, newEmoji)} onCancel={() => setRenamingId(null)} />
                   ) : (
                   <div className="flex min-w-0 items-center gap-3">
-                    <button type="button" onClick={() => toggleOpen(category.id)} className="text-3xl" aria-expanded={isOpen} aria-label={isOpen ? `Cerrar las tarjetas de ${category.name}` : `Ver las tarjetas de ${category.name} en grande`} title={isOpen ? 'Cerrar las tarjetas' : 'Ver las tarjetas en grande'}>{category.emoji}</button>
+                    <IconButton label={isOpen ? `Cerrar las tarjetas de ${category.name}` : `Ver las tarjetas de ${category.name} en grande`} className="text-3xl" onClick={() => toggleOpen(category.id)} aria-expanded={isOpen}>{category.emoji}</IconButton>
                     <div className="min-w-0">
                       <h3 className="truncate text-lg font-semibold text-gray-800">{category.name}</h3>
                       <p className="truncate text-xs text-gray-600">
@@ -280,15 +281,15 @@ export function IncentiveCategoriesSection() {
                     </span>
                   ) : (
                     <span className="flex shrink-0 items-center">
-                      <button type="button" onClick={() => toggleOpen(category.id)} className="flex min-h-11 min-w-11 items-center justify-center rounded text-gray-600 hover:bg-gray-100" aria-expanded={isOpen} aria-label={isOpen ? `Cerrar las tarjetas de ${category.name}` : `Ver las tarjetas de ${category.name} en grande`} title={isOpen ? 'Cerrar las tarjetas' : 'Ver las tarjetas en grande'}>
+                      <IconButton label={isOpen ? `Cerrar las tarjetas de ${category.name}` : `Ver las tarjetas de ${category.name} en grande`} onClick={() => toggleOpen(category.id)} aria-expanded={isOpen}>
                         {isOpen ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />}
-                      </button>
-                      <button type="button" onClick={() => setRenamingId(category.id)} className="flex min-h-11 min-w-11 items-center justify-center rounded text-gray-600 hover:bg-gray-100" aria-label={`Renombrar categoría ${category.name}`} title="Renombrar categoría">
+                      </IconButton>
+                      <IconButton label={`Renombrar categoría ${category.name}`} onClick={() => setRenamingId(category.id)}>
                         <Pencil size={18} aria-hidden="true" />
-                      </button>
-                      <button type="button" onClick={() => requestDelete(category.id, category.name)} className="flex min-h-11 min-w-11 items-center justify-center rounded text-red-600 hover:bg-red-50" aria-label={`Eliminar categoría ${category.name}`} title="Eliminar categoría">
+                      </IconButton>
+                      <IconButton label={`Eliminar categoría ${category.name}`} tone="danger" onClick={() => requestDelete(category.id, category.name)}>
                         <Trash2 size={18} aria-hidden="true" />
-                      </button>
+                      </IconButton>
                     </span>
                   )}
                 </div>
