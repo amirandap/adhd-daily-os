@@ -56,7 +56,14 @@ describe('SQL injection hardening', () => {
 
   it('el valor del cliente nunca se interpola: un castigo con nombre malicioso va como parámetro', async () => {
     const evil = EVIL[0];
-    execute.mockResolvedValue([[], []]);
+    let inserted = false;
+    execute.mockImplementation(async (sql: string, params: unknown[]) => {
+      if (/INSERT INTO punishments/.test(sql)) { inserted = true; return [{ affectedRows: 1 }, []]; }
+      if (inserted && /FROM punishments WHERE id = \? AND child_id = \?/.test(sql)) {
+        return [[{ id: params[0], child_id: params[1], name: evil, cost: 5 }], []];
+      }
+      return [[], []];
+    });
     await request(app).post('/api/punishments').send({ id: 'p1', name: evil, cost: 5 });
     const inserts = execute.mock.calls.filter(([sql]) => /INSERT INTO punishments/.test(sql));
     expect(inserts).toHaveLength(1);

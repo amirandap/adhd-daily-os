@@ -24,10 +24,6 @@ vi.mock('../src/services/mysql.js', () => ({
   },
 }));
 
-vi.mock('../src/utils/cache.js', () => ({
-  invalidateTableCache: vi.fn(),
-}));
-
 const { runDailyAdjustmentForChild } = await import('../src/jobs/dailyPriceAdjustment.js');
 
 // ── Helpers ───────────────────────────────────────────────────────────────

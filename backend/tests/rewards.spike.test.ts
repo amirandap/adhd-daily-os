@@ -42,6 +42,12 @@ const activityRows: Array<Record<string, unknown>> = [];
 // ── Mocks ─────────────────────────────────────────────────────────────────
 
 const baseExecute = async (sql: string, params: unknown[] = []) => {
+  if (/SELECT \* FROM rewards WHERE id = \? AND child_id = \?/i.test(sql)) {
+    return [[{ id: reward.id, child_id: params[1], name: reward.name, cost: reward.cost, ha_action: reward.ha_action }], []];
+  }
+  if (/FROM child_stats/i.test(sql)) {
+    return [[{ tasks_completed: 0, current_streak: 0 }], []];
+  }
   if (/SELECT daily_redeem_limit/i.test(sql)) {
     return [[{ daily_redeem_limit: null, weekly_redeem_limit: null, global_redeem_limit: null }], []];
   }
@@ -84,15 +90,6 @@ const baseExecute = async (sql: string, params: unknown[] = []) => {
 const execute = vi.fn(baseExecute);
 
 vi.mock('../src/services/database.js', () => ({
-  TABLES: { REWARDS: 'rewards', ACTIVITY_LOG: 'activity_log', CHILD_STATS: 'child_stats' },
-  getAllRecords: vi.fn(async () => [{ fields: { tasks_completed: 0, current_streak: 0 } }]),
-  findRecordsByField: vi.fn(async () => [
-    { id: 'rec', fields: { id: reward.id, name: reward.name, cost: reward.cost, ha_action: reward.ha_action } },
-  ]),
-  createRecord: vi.fn(),
-  updateRecord: vi.fn(),
-  deleteRecord: vi.fn(),
-  sumField: vi.fn(async () => balance),
   pool: {
     execute: (...args: [string, unknown[]?]) => execute(...args),
     getConnection: async () => ({

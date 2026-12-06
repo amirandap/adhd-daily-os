@@ -9,7 +9,7 @@ Extraído del `CLAUDE.md` en el refactor slim (2026-09-10).
 | 1 | Demo Child | Solo 2 movimientos huérfanos (24 mayo 2026). `active=FALSE` (jul 2026) para que no compita como "hijo por defecto" del org de Chichi. Ignorar. |
 | 2 | **Chichi** | **Producción real.** Único hijo `active=TRUE` en el org de Chichi. |
 
-`DEFAULT_CHILD_ID` (env var) ya no existe — el fallback fue eliminado de `mysql.ts` (jul 2026). La
+`DEFAULT_CHILD_ID` (env var) ya no existe — el fallback fue eliminado de `mysql.ts` (jul 2026). `mysql.ts` ya no tiene helpers de registros ni caché: las rutas usan `pool.execute` con `child_id = ?` explícito. La
 resolución de child ahora es: JWT legacy → sesión better-auth resuelta contra el único hijo
 `active=TRUE` del org (sin default si hay 0 o >1). Ver `middleware/auth.ts`'s
 `resolveChildIdFromSession`.

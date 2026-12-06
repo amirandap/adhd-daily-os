@@ -8,16 +8,10 @@ const beginTransaction = vi.fn();
 const commit = vi.fn();
 const rollback = vi.fn();
 const release = vi.fn();
-const getAllRecords = vi.fn();
-const findRecordsByField = vi.fn();
 const awardConsistencyBonus = vi.fn();
 const bumpStreakOnTaskComplete = vi.fn();
 
 vi.mock('../src/services/database.js', () => ({
-  TABLES: { ACTIVITY_LOG: 'activity_log', TASKS: 'tasks' },
-  getAllRecords: (...args: unknown[]) => getAllRecords(...args),
-  findRecordsByField: (...args: unknown[]) => findRecordsByField(...args),
-  createRecord: vi.fn(), updateRecord: vi.fn(), deleteRecord: vi.fn(),
   pool: {
     execute: (...args: unknown[]) => execute(...args),
     getConnection: async () => ({
@@ -33,7 +27,6 @@ vi.mock('../src/services/consistencyService.js', () => ({
 vi.mock('../src/utils/streak.js', () => ({
   bumpStreakOnTaskComplete: (...args: unknown[]) => bumpStreakOnTaskComplete(...args),
 }));
-vi.mock('../src/utils/cache.js', () => ({ invalidateTableCache: vi.fn() }));
 
 const progressRouter = (await import('../src/routes/progress.js')).default;
 const tasksRouter = (await import('../src/routes/tasks.js')).default;
@@ -100,12 +93,6 @@ beforeEach(() => {
   release.mockReset();
   awardConsistencyBonus.mockReset().mockResolvedValue({ bonusCoins: 0, ratio: 0, label: null });
   bumpStreakOnTaskComplete.mockReset().mockResolvedValue(undefined);
-  getAllRecords.mockReset().mockResolvedValue([
-    { id: 'cepillarse', fields: { id: 'cepillarse', name: 'Cepillarse', coins: 5 } },
-  ]);
-  findRecordsByField.mockReset().mockResolvedValue([
-    { id: 'cepillarse', fields: { id: 'cepillarse', name: 'Cepillarse', coins: 5 } },
-  ]);
   execute.mockReset().mockImplementation(async (sql: string, params: unknown[]) => {
     if (/FROM children/i.test(sql)) return [[{ id: params[0] }], []];
     if (/FROM routine_schedules/i.test(sql)) {

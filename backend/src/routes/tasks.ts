@@ -9,6 +9,7 @@ import { isDuplicateKeyError } from '../utils/dbErrors.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { getConsistencyOverview } from '../services/consistencyService.js';
+import { toSqlUtc } from '../services/childBalance.js';
 
 import { logger } from '../utils/logger.js';
 const router = Router();
@@ -173,7 +174,7 @@ router.post('/', validateBody(schemas.taskData), asyncHandler(async (req: Reques
     return;
   }
 
-  const now = new Date().toISOString();
+  const now = toSqlUtc(new Date());
 
   try {
     await pool.execute(
@@ -220,7 +221,7 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.taskDat
     return;
   }
 
-  const now = new Date().toISOString();
+  const now = toSqlUtc(new Date());
 
   await updateTask(id, childId, {
     name,
@@ -261,7 +262,7 @@ router.patch('/reorder', asyncHandler(async (req: Request, res: Response) => {
 
     await updateTask(task.id, childId, {
       display_order: task.displayOrder,
-      updated_at: new Date().toISOString()
+      updated_at: toSqlUtc(new Date())
     });
 
     return task.id;
@@ -284,7 +285,7 @@ router.patch('/:id', validateParams(schemas.idParam), validateBody(schemas.taskP
     return;
   }
 
-  const patch: Record<string, TaskParam> = { updated_at: new Date().toISOString() };
+  const patch: Record<string, TaskParam> = { updated_at: toSqlUtc(new Date()) };
   if (name !== undefined) patch.name = name;
   if (description !== undefined) patch.description = description;
   if (skill !== undefined) patch.skill_id = skill;

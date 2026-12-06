@@ -136,16 +136,60 @@ jobs:
           echo "✅ Backend build successful"
           ls -lh dist/
 
+  # Integración REAL contra MariaDB 10.11 (service container): canjes concurrentes,
+  # aislamiento por child_id, inyección SQL y rutas CRUD sin mocks de `pool`.
+  # El globalSetup BORRA Y RECREA la base y se niega a correr si la URL no es local
+  # o el nombre no termina en `_test` (ver backend/tests/integration/globalSetup.ts).
+  integration:
+    name: 🗄️ Backend - Integración (MariaDB real)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: ci_root_pw
+          MARIADB_DATABASE: chichi_int_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
+
+      - name: 🔧 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+          cache-dependency-path: 'backend/package-lock.json'
+
+      - name: 📦 Install dependencies
+        working-directory: ./backend
+        run: npm ci --production=false
+
+      - name: 🧪 Integration tests (MariaDB)
+        working-directory: ./backend
+        env:
+          INTEGRATION_DB_URL: mysql://root:ci_root_pw@127.0.0.1:3306/chichi_int_test
+        run: npm run test:integration
+
   all-checks-passed:
     name: ✅ All Checks Passed
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [validate-frontend, validate-backend]
+    needs: [validate-frontend, validate-backend, integration]
     if: always()
     
     steps:
       - name: 🎉 Success
-        if: ${{ needs.validate-frontend.result == 'success' && needs.validate-backend.result == 'success' }}
+        if: ${{ needs.validate-frontend.result == 'success' && needs.validate-backend.result == 'success' && needs.integration.result == 'success' }}
         run: |
           echo "🎉 All validations passed!"
           echo "✅ Frontend: Build OK"
@@ -153,9 +197,10 @@ jobs:
           echo "🚀 Ready for deployment"
       
       - name: ❌ Failure
-        if: ${{ needs.validate-frontend.result != 'success' || needs.validate-backend.result != 'success' }}
+        if: ${{ needs.validate-frontend.result != 'success' || needs.validate-backend.result != 'success' || needs.integration.result != 'success' }}
         run: |
           echo "❌ Some validations failed:"
           echo "Frontend: ${{ needs.validate-frontend.result }}"
           echo "Backend: ${{ needs.validate-backend.result }}"
+          echo "Integration: ${{ needs.integration.result }}"
           exit 1

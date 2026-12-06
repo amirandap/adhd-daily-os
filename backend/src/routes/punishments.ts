@@ -1,7 +1,6 @@
 import { Router, Request, Response } from 'express';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { pool } from '../services/database.js';
-import { getNowUTC } from '../utils/dateUtils.js';
 import { validateBody, validateParams, schemas } from '../middleware/validation.js';
 import { isDuplicateKeyError } from '../utils/dbErrors.js';
 import { withChildLock, getBalance, toSqlUtc } from '../services/childBalance.js';
@@ -95,7 +94,7 @@ router.post('/', validateBody(schemas.punishmentData), async (req: Request, res:
   try {
     const childId = req.childId!;
     const { id, name, emoji, cost, description, active, displayOrder } = req.body;
-    const now = getNowUTC();
+    const now = toSqlUtc(new Date());
     const punId = id || `punishment-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
     // Scoped to this child — was checking against DEFAULT_CHILD_ID's records
@@ -138,7 +137,7 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.punishm
       `UPDATE punishments
           SET name = ?, emoji = ?, cost = ?, description = ?, active = ?, display_order = ?, updated_at = ?
         WHERE id = ? AND child_id = ?`,
-      [name, emoji || '⚠️', cost, description || null, active !== false, displayOrder ?? 0, getNowUTC(), id, childId]
+      [name, emoji || '⚠️', cost, description || null, active !== false, displayOrder ?? 0, toSqlUtc(new Date()), id, childId]
     );
     const updated = (await findPunishment(id, childId)) as PunishmentRow;
 

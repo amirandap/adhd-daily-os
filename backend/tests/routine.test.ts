@@ -7,19 +7,10 @@ const mocks = vi.hoisted(() => {
   const connection = { execute, beginTransaction: vi.fn(), commit: vi.fn(), rollback: vi.fn(), release: vi.fn() };
   return {
     execute, connection, getConnection: vi.fn(async () => connection),
-    createRecord: vi.fn(async () => ({ id: 'activity' })),
-    sumField: vi.fn(async () => 1000),
   };
 });
 vi.mock('../src/services/database.js', () => ({
   pool: { execute: mocks.execute, getConnection: mocks.getConnection },
-  TABLES: { REWARDS: 'rewards', ACTIVITY_LOG: 'activity_log', CHILD_STATS: 'child_stats' },
-  getAllRecords: vi.fn(async () => []),
-  findRecordsByField: vi.fn(async (_table, _field, id) => [{ id, fields: {
-    id, cost: 10, name: 'Pantallas', time_slot_id: 'pantallas', ha_action: null,
-  } }]),
-  createRecord: mocks.createRecord, sumField: mocks.sumField,
-  updateRecord: vi.fn(), deleteRecord: vi.fn(),
 }));
 vi.mock('../src/middleware/auth.js', () => ({
   requireParentOrg: (req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -70,7 +61,11 @@ beforeEach(() => {
   vi.setSystemTime(now);
   stored = plan(); events = []; advances = [];
   mocks.execute.mockReset();
-  mocks.execute.mockImplementation(async (sql: string) => {
+  mocks.execute.mockImplementation(async (sql: string, params: unknown[] = []) => {
+    // Lectura del premio (siempre `id` + `child_id`).
+    if (sql.includes('SELECT * FROM rewards WHERE id = ? AND child_id = ?')) {
+      return [[{ id: params[0], child_id: params[1], cost: 10, name: 'Pantallas', time_slot_id: 'pantallas', ha_action: null }], []];
+    }
     if (sql.includes('FROM routine_schedules')) return [stored ? [{
       enabled: stored.enabled ? 1 : 0, name: stored.name, time_zone: stored.timeZone,
       revision: stored.revision, blocks: JSON.stringify(stored.blocks),

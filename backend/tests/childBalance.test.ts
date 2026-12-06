@@ -16,6 +16,10 @@ let maxOpenConnections = 0;
 const connExecute = async (sql: string, params: unknown[] = []): Promise<unknown> => {
   events.push(sql.trim().split(/\s+/).slice(0, 3).join(' '));
   if (/FROM children WHERE id = \? FOR UPDATE/i.test(sql)) return [[{ id: CHILD_ID }], []];
+  // Lectura del castigo: siempre acotada a `id` Y `child_id`.
+  if (/FROM punishments WHERE id = \? AND child_id = \?/i.test(sql)) {
+    return [[{ id: params[0], child_id: params[1], name: 'Sin tablet', cost: 10 }], []];
+  }
   if (/SUM\(coins_change\)/i.test(sql)) return [[{ balance }], []];
   if (/INSERT INTO activity_log/i.test(sql)) {
     await new Promise(r => setTimeout(r, 5)); // ventana para que una carrera real se note
@@ -27,9 +31,6 @@ const connExecute = async (sql: string, params: unknown[] = []): Promise<unknown
 };
 
 vi.mock('../src/services/database.js', () => ({
-  TABLES: { PUNISHMENTS: 'punishments', ACTIVITY_LOG: 'activity_log' },
-  getAllRecords: vi.fn(), createRecord: vi.fn(), updateRecord: vi.fn(), deleteRecord: vi.fn(),
-  findRecordsByField: vi.fn(async () => [{ id: 'r', fields: { name: 'Sin tablet', cost: 10 } }]),
   pool: {
     execute: connExecute,
     getConnection: async () => {
@@ -48,7 +49,6 @@ vi.mock('../src/services/database.js', () => ({
 vi.mock('../src/middleware/rateLimiters.js', () => ({
   strictLimiter: (_q: unknown, _s: unknown, next: () => void) => next(),
 }));
-vi.mock('../src/utils/cache.js', () => ({ invalidateTableCache: vi.fn() }));
 
 const { withChildLock, runExclusiveForChild } = await import('../src/services/childBalance.js');
 const punishmentsRouter = (await import('../src/routes/punishments.js')).default;

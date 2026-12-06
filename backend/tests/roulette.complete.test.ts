@@ -65,7 +65,6 @@ vi.mock('../src/middleware/rateLimiters.js', () => ({
   strictLimiter: (_q: unknown, _s: unknown, next: () => void) => next(),
 }));
 vi.mock('../src/utils/streak.js', () => ({ bumpStreakOnTaskComplete: vi.fn(async () => undefined) }));
-vi.mock('../src/utils/cache.js', () => ({ invalidateTableCache: vi.fn() }));
 
 const rouletteRouter = (await import('../src/routes/roulette.js')).default;
 const app = express();

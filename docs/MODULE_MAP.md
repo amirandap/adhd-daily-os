@@ -21,6 +21,7 @@ primero estas carpetas:
 | `backend/src/routes/rewards-shared.ts` | Helpers compartidos: `convertToReward`, cooldown anti-binge (`redeemCooldownMap`) y `parentOwnsReward`; el lock por niño vive en `services/childBalance.ts`. `rewards-unclaim.ts`: devolución por un padre. |
 | `backend/src/routes/rewards-prerequisites.ts` | Las 4 rutas de prerrequisitos de recompensas. |
 | `backend/src/routes/rewards-redemption.ts` | `/redeem` y `/unclaim` (canje y devolución). |
+| `backend/src/services/mysql.ts` (+ `database.ts`, que lo re-exporta) | Solo `pool` (mysql2) y `TABLES`. La capa genérica de registros estilo Airtable (`getAllRecords`/`createRecord`/…, forma `{id, fields}`) y la caché de 60 s (`utils/cache.ts`) se eliminaron (dic 2026): cada ruta hace `pool.execute` parametrizado y siempre filtrado por `child_id` (helpers locales tipo `findTask`/`findReward`/`findPunishment`; `rowToApi` en `utils/mappers.ts` mapea fila → JSON camelCase). Sin caché: toda lectura va a la base. |
 
 **Regla:** ningún archivo debe volver a superar 800 líneas — al crecer una vista/router, extraer
 a estos módulos.

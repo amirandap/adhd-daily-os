@@ -117,6 +117,12 @@ const connectionExecute = async (sql: string, params: unknown[] = []): Promise<u
 };
 
 const poolExecute = async (sql: string, params: unknown[] = []) => {
+  if (/SELECT \* FROM rewards WHERE id = \? AND child_id = \?/i.test(sql)) {
+    return [[{ id: reward.id, child_id: params[1], name: reward.name, cost: reward.cost, ha_action: reward.ha_action }], []];
+  }
+  if (/FROM child_stats/i.test(sql)) {
+    return [[{ tasks_completed: 0, current_streak: 0 }], []];
+  }
   if (/SELECT daily_redeem_limit/i.test(sql)) {
     return [[{ daily_redeem_limit: limits.daily, weekly_redeem_limit: null, global_redeem_limit: null, unlock_windows: null }], []];
   }
@@ -148,28 +154,6 @@ const poolExecute = async (sql: string, params: unknown[] = []) => {
 };
 
 vi.mock('../src/services/database.js', () => ({
-  TABLES: { REWARDS: 'rewards', ACTIVITY_LOG: 'activity_log', CHILD_STATS: 'child_stats' },
-  getAllRecords: vi.fn(async () => [{ fields: { tasks_completed: 0, current_streak: 0 } }]),
-  findRecordsByField: vi.fn(async () => [
-    { id: 'rec', fields: { id: reward.id, name: reward.name, cost: reward.cost, ha_action: reward.ha_action } },
-  ]),
-  createRecord: vi.fn(async (_table: string, data: Record<string, unknown>) => {
-    const id = nextId++;
-    rows.push({
-      id,
-      child_id: Number(data.child_id ?? CHILD_ID),
-      type: String(data.type),
-      action: String(data.action),
-      reward_id: String(data.reward_id),
-      reward_name: String(data.reward_name),
-      coins_change: Number(data.coins_change),
-      tsMs: Date.now(),
-    });
-    return { id: String(id), fields: data };
-  }),
-  updateRecord: vi.fn(),
-  deleteRecord: vi.fn(),
-  sumField: vi.fn(async (_t: string, _f: string, where: { child_id: number }) => balanceOf(where.child_id)),
   pool: {
     execute: (...args: [string, unknown[]?]) => poolExecute(...args),
     getConnection: async () => {

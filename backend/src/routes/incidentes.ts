@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
 import type { RowDataPacket } from 'mysql2';
 import { pool } from '../services/database.js';
-import { getNowUTC } from '../utils/dateUtils.js';
+import { toSqlUtc } from '../services/childBalance.js';
 import { validateBody, schemas } from '../middleware/validation.js';
 
 import { logger } from '../utils/logger.js';
@@ -153,7 +153,7 @@ router.post('/', validateBody(schemas.incidentData), async (req: Request, res: R
     const json = (key: ArrayField): string => JSON.stringify(body[key] ?? []);
 
     const incidentId = crypto.randomUUID();
-    const now = getNowUTC();
+    const now = toSqlUtc(new Date());
     await pool.execute(
       `INSERT INTO registro_incidentes
         (id, child_id, fecha, hora_inicio, duracion, lugar, personas_presentes, actividad_antes,

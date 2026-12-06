@@ -23,14 +23,12 @@ const execute = async (sql: string, params: unknown[] = []): Promise<unknown> =>
 };
 
 vi.mock('../src/services/database.js', () => ({
-  TABLES: { ACTIVITY_LOG: 'activity_log' },
   pool: { execute },
 }));
 vi.mock('../src/middleware/rateLimiters.js', () => ({
   strictLimiter: (_q: unknown, _s: unknown, next: () => void) => next(),
 }));
 vi.mock('../src/utils/streak.js', () => ({ bumpStreakOnTaskComplete: vi.fn(async () => undefined) }));
-vi.mock('../src/utils/cache.js', () => ({ invalidateTableCache: vi.fn() }));
 
 const router = (await import('../src/routes/roulette.js')).default;
 const app = express();

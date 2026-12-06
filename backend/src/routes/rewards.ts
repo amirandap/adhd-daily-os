@@ -10,6 +10,7 @@ import { ERROR_CODES, apiError, internalError } from '../errors.js';
 import { getRewardPrerequisiteStatus } from '../services/rewardPrerequisites.js';
 import { validateUnlockWindows } from '../utils/rewardWindows.js';
 import { logger } from '../utils/logger.js';
+import { toSqlUtc } from '../services/childBalance.js';
 import { convertToReward, findReward, type RewardRow } from './rewards-shared.js';
 import { registerPrerequisiteRoutes } from './rewards-prerequisites.js';
 import { registerRedemptionRoutes } from './rewards-redemption.js';
@@ -152,7 +153,7 @@ router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Res
       return apiError(res, 409, ERROR_CODES.REWARD_ALREADY_EXISTS, 'Ya existe un premio con ese identificador.', { field: 'id' });
     }
 
-    const now = new Date().toISOString();
+    const now = toSqlUtc(new Date());
 
     await pool.execute(
       `INSERT INTO rewards
@@ -213,7 +214,7 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardD
       vals.push(unlockWindows?.length ? JSON.stringify(unlockWindows) : null);
     }
     sets.push('updated_at = ?');
-    vals.push(new Date().toISOString());
+    vals.push(toSqlUtc(new Date()));
 
     await pool.execute(
       `UPDATE rewards SET ${sets.join(', ')} WHERE id = ? AND child_id = ?`,
