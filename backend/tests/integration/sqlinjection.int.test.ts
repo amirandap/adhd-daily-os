@@ -1,5 +1,5 @@
 /**
- * Integración REAL (MariaDB): inyección SQL contra `findRecordsByField` y las rutas
+ * Integración REAL (MariaDB): inyección SQL contra `findTask`/`findReward` (las consultas parametrizadas de las rutas) y las rutas
  * que reciben ids por URL. Lo que prueba que los mocks no pueden: que el motor real
  * trata el payload como un literal y que no se filtran filas de otro niño.
  *
@@ -10,7 +10,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import { addReward, addTask, buildApp, closePool, CHILD, hasDb, OTHER_CHILD, resetData } from './helpers.js';
-import { findRecordsByField, TABLES } from '../../src/services/mysql.js';
+import { findTask } from '../../src/routes/tasks.js';
+import { findReward } from '../../src/routes/rewards-shared.js';
 
 const PAYLOADS = [
   "x' OR 1=1 -- ",
@@ -34,31 +35,28 @@ describe.skipIf(!hasDb)('inyección SQL contra MariaDB real', () => {
     await addReward('premio-secreto', 50, { childId: OTHER_CHILD });
   });
 
-  it.each(PAYLOADS)('findRecordsByField(%j): ninguna fila, ni propia ni ajena', async payload => {
-    expect(await findRecordsByField(TABLES.TASKS, 'id', payload, false, CHILD)).toEqual([]);
-    expect(await findRecordsByField(TABLES.REWARDS, 'id', payload, false, CHILD)).toEqual([]);
+  it.each(PAYLOADS)('findTask/findReward(%j): ninguna fila, ni propia ni ajena', async payload => {
+    expect(await findTask(payload, CHILD)).toBeUndefined();
+    expect(await findReward(payload, CHILD)).toBeUndefined();
   });
 
   it('un id legítimo de OTRO niño no se encuentra (aislamiento por child_id)', async () => {
-    expect(await findRecordsByField(TABLES.TASKS, 'id', 'secreto', false, CHILD)).toEqual([]);
-    expect(await findRecordsByField(TABLES.TASKS, 'id', 'secreto', false, OTHER_CHILD)).toHaveLength(1);
+    expect(await findTask('secreto', CHILD)).toBeUndefined();
+    expect(await findTask('secreto', OTHER_CHILD)).toBeDefined();
+    expect(await findReward('premio-secreto', CHILD)).toBeUndefined();
+    expect(await findReward('premio-secreto', OTHER_CHILD)).toBeDefined();
   });
 
   it('el payload es un LITERAL: una tarea cuyo id es exactamente el payload se encuentra por igualdad', async () => {
     const weird = "x' OR 1=1 -- ";
     await addTask(weird, 7, CHILD);
-    const rows = await findRecordsByField<{ coins: number }>(TABLES.TASKS, 'id', weird, false, CHILD);
-    expect(rows).toHaveLength(1);
-    expect(Number(rows[0].fields.coins)).toBe(7);
-  });
-
-  it('nombre de campo malicioso: se rechaza antes de tocar la base', async () => {
-    await expect(findRecordsByField(TABLES.TASKS, "id = 1 OR 1", 'x', false, CHILD)).rejects.toThrow(/Invalid field name/);
+    const row = await findTask(weird, CHILD);
+    expect(Number(row?.coins)).toBe(7);
   });
 
   it('las tablas siguen ahí tras los payloads (nada de DROP)', async () => {
-    for (const p of PAYLOADS) await findRecordsByField(TABLES.TASKS, 'id', p, false, CHILD);
-    expect(await findRecordsByField(TABLES.TASKS, 'id', 'mia', false, CHILD)).toHaveLength(1);
+    for (const p of PAYLOADS) await findTask(p, CHILD);
+    expect(await findTask('mia', CHILD)).toBeDefined();
   });
 
   it.each(PAYLOADS)('GET /api/tasks/:id con %j: sin filas ajenas ni filtración de errores SQL', async payload => {

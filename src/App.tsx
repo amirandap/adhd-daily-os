@@ -32,6 +32,7 @@ const SupermercadoAnalyticsView = lazy(() => import('./components/SupermercadoAn
 const SupermercadoInvoicesView = lazy(() => import('./components/SupermercadoInvoicesView').then(m => ({ default: m.SupermercadoInvoicesView })));
 const LoginView = lazy(() => import('./components/LoginView').then(m => ({ default: m.LoginView })));
 const SignupView = lazy(() => import('./components/SignupView').then(m => ({ default: m.SignupView })));
+const OnboardingWizard = lazy(() => import('./components/onboarding/OnboardingWizard').then(m => ({ default: m.OnboardingWizard })));
 const SlugView = lazy(() => import('./components/SlugView').then(m => ({ default: m.SlugView })));
 const LandingView = lazy(() => import('./components/LandingView').then(m => ({ default: m.LandingView })));
 const NotFoundView = lazy(() => import('./components/NotFoundView').then(m => ({ default: m.NotFoundView })));
@@ -87,6 +88,7 @@ function App() {
 
             {/* Public signup */}
             <Route path="/signup" element={<SignupView />} />
+            <Route path="/bienvenida" element={<ProtectedRoute requiredRole="parent"><OnboardingWizard /></ProtectedRoute>} />
 
             {/* Ruta principal: landing si no autenticado, app si autenticado */}
             <Route path="/" element={<RootRoute />} />

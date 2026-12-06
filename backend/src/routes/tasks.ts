@@ -46,7 +46,7 @@ const WRITABLE_TASK_COLUMNS = new Set([
   'bonus_time', 'days_of_week', 'time_slot_id', 'display_order', 'updated_at',
 ]);
 
-async function findTask(id: string, childId: number): Promise<TaskRow | undefined> {
+export async function findTask(id: string, childId: number): Promise<TaskRow | undefined> {
   const [rows] = await pool.execute<TaskRow[]>(
     'SELECT * FROM tasks WHERE id = ? AND child_id = ?',
     [id, childId]

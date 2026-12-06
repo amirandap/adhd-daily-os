@@ -11,7 +11,6 @@ export const CHILD = 2;        // Chichi (tenant bajo prueba)
 export const OTHER_CHILD = 3;  // otro tenant: nunca debe filtrarse
 
 const { pool } = await import('../../src/services/mysql.js');
-const { invalidateTableCache } = await import('../../src/utils/cache.js');
 const { redeemCooldownMap } = await import('../../src/routes/rewards-shared.js');
 
 export { pool };
@@ -36,7 +35,6 @@ export async function resetData(): Promise<void> {
   } finally {
     conn.release();
   }
-  for (const t of ['tasks', 'rewards', 'activity_log', 'children', 'child_stats', 'categories']) invalidateTableCache(t);
   redeemCooldownMap.clear();
 }
 
@@ -45,7 +43,6 @@ export async function addTask(id: string, coins: number, childId = CHILD, taskTy
     `INSERT INTO tasks (id, child_id, name, coins, emoji, task_type_id) VALUES (?, ?, ?, ?, '✅', ?)`,
     [id, childId, `Tarea ${id}`, coins, taskType]
   );
-  invalidateTableCache('tasks');
 }
 
 export async function addReward(
@@ -56,7 +53,6 @@ export async function addReward(
      VALUES (?, ?, ?, ?, '🎁', ?, ?, ?)`,
     [id, opts.childId ?? CHILD, `Premio ${id}`, cost, opts.daily ?? null, opts.weekly ?? null, opts.global ?? null]
   );
-  invalidateTableCache('rewards');
 }
 
 /** Crédito directo al ledger (saldo inicial). `ts` en UTC 'YYYY-MM-DD HH:MM:SS'. */
@@ -70,7 +66,6 @@ export async function addLedger(
     [opts.childId ?? CHILD, opts.type ?? (opts.rewardId ? 'reward' : 'task'), opts.action ?? (opts.rewardId ? 'redeem' : 'complete'),
       opts.taskId ?? null, opts.rewardId ?? null, coins, ts, ts]
   );
-  invalidateTableCache('activity_log');
   return r.insertId;
 }
 

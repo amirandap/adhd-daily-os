@@ -28,6 +28,9 @@ Abre <http://localhost:8080>. En el primer arranque MariaDB carga `backend/db/sc
 Antes de exponer la instancia fuera de tu máquina: quita `seed-demo.sql` del `docker-compose.yml` (o borra esos
 usuarios) y usa HTTPS delante (proxy inverso).
 
+**Sin SQL:** regístrate en `/signup` y sigue la bienvenida (`/bienvenida`): crea el perfil del niño/a (con una rutina de
+ejemplo opcional), su PIN y tu PIN de padre/madre. No hace falta cargar el seed de demo.
+
 ## Desarrollo local sin Docker
 
 Requisitos: Node.js 20+ (ver `.nvmrc`) y MariaDB/MySQL 10.5+.

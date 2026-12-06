@@ -91,8 +91,8 @@ export function SignupView() {
       });
       if (orgError) throw new Error(orgError.message || 'Error al crear familia');
 
-      // 3. Redirect to family dashboard
-      navigate(`/${form.slug}`);
+      // 3. Cuenta nueva sin niños: asistente de bienvenida (crea perfil y PIN sin SQL)
+      navigate('/bienvenida');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al registrarse');
     } finally {

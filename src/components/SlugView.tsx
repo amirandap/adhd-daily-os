@@ -7,7 +7,7 @@ import { ButtonLink, LoadingState } from './ui';
 
 // Known app routes that shouldn't be treated as slugs
 const RESERVED_SLUGS = new Set([
-  'login', 'signup', 'admin', 'papa', 'timeline', 'calendario',
+  'login', 'signup', 'bienvenida', 'admin', 'papa', 'timeline', 'calendario',
   'tienda', 'supermercado', 'asistente', 'health', 'api'
 ]);
 

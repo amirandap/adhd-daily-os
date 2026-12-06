@@ -1,6 +1,7 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useEffect } from 'react';
 import AdminPanel from './AdminPanel';
+import { OnboardingBanner } from './onboarding/OnboardingBanner';
 import {
   ADMIN_TAB_SLUGS, DEFAULT_ADMIN_TAB, DEFAULT_TASKS_VIEW, TASKS_VIEW_SLUGS,
   tabFromSlug, tasksViewFromSlug, type AdminTab, type TasksView,
@@ -34,6 +35,7 @@ export function AdminView() {
 
   return (
     <div data-section="admin-view" className="h-dvh flex flex-col">
+      <OnboardingBanner />
       <AdminPanel
         tab={tab ?? DEFAULT_ADMIN_TAB}
         onTabChange={handleTabChange}
