@@ -4,12 +4,8 @@ import { useFamily } from '../context/FamilyContext';
 import { useAuth } from '../context/AuthContext';
 import { MVPView } from './MVPView';
 import { ButtonLink, LoadingState } from './ui';
+import { RESERVED_SLUGS } from '../utils/reservedSlugs';
 
-// Known app routes that shouldn't be treated as slugs
-const RESERVED_SLUGS = new Set([
-  'login', 'signup', 'bienvenida', 'admin', 'papa', 'timeline', 'calendario',
-  'tienda', 'supermercado', 'asistente', 'health', 'api'
-]);
 
 export function SlugView() {
   const { slug } = useParams<{ slug: string }>();

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { RESERVED_SLUGS } from '../utils/reservedSlugs';
 import { useNavigate, Link } from 'react-router-dom';
 import { authClient } from '../core/services/auth-client';
 import { apiFetch } from '../services/apiFetch';
@@ -65,6 +66,10 @@ export function SignupView() {
     e.preventDefault();
     if (!form.familyName || !form.slug) {
       setError('Completa el nombre y slug de la familia');
+      return;
+    }
+    if (RESERVED_SLUGS.has(form.slug)) {
+      setError('Ese slug está reservado, elige otro');
       return;
     }
     if (slugAvailable === false) {
