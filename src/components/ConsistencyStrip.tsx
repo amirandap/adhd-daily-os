@@ -75,7 +75,7 @@ export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled 
             <span
               key={day.date}
               aria-hidden="true"
-              className={`${s.dot} ${s.text} rounded-full border border-dashed border-gray-200 text-gray-300 flex items-center justify-center`}
+              className={`cs-dot cs-unscheduled ${s.dot} ${s.text} rounded-full border border-dashed border-gray-200 text-gray-300 flex items-center justify-center`}
             >
               {compacta ? '' : inicial}
             </span>
@@ -117,13 +117,13 @@ export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled 
           <span
             aria-hidden="true"
             className={
-              `${dotSize} ${dotText} rounded-full font-bold flex items-center justify-center transition-colors ` +
+              `cs-dot ${dotSize} ${dotText} rounded-full font-bold flex items-center justify-center transition-colors ` +
               (day.completed
-                ? 'bg-emerald-500 text-white'
+                ? 'cs-done bg-emerald-500 text-white'
                 : fallado
-                  ? 'bg-slate-100 text-slate-400 border border-dashed border-slate-300'
-                  : 'bg-gray-100 text-gray-400 border border-gray-200') +
-              (showWeekdays && esHoy ? ' ring-2 ring-indigo-400 ring-offset-1' : '')
+                  ? 'cs-missed bg-slate-100 text-slate-400 border border-dashed border-slate-300'
+                  : 'cs-pending bg-gray-100 text-gray-400 border border-gray-200') +
+              (showWeekdays && esHoy ? ' cs-today ring-2 ring-indigo-400 ring-offset-1' : '')
             }
           >
             {glyph}
@@ -137,7 +137,7 @@ export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled 
             {dot}
             <span
               aria-hidden="true"
-              className={`${s.label} leading-none ${esHoy ? 'font-black text-indigo-600' : 'font-semibold text-gray-500'}`}
+              className={`cs-label ${s.label} leading-none ${esHoy ? 'cs-label-today font-black text-indigo-600' : 'font-semibold text-gray-500'}`}
             >
               {inicial}
             </span>

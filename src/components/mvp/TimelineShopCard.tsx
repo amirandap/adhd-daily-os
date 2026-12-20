@@ -58,7 +58,7 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
       data-tl-card
       className={`mx-auto flex w-full max-w-[25rem] items-center gap-4 ${position === 'right' ? 'flex-row-reverse' : 'flex-row'}`}
     >
-      <div className="flex w-24 flex-shrink-0 flex-col items-center gap-1.5">
+      <div className="tl-col flex w-24 flex-shrink-0 flex-col items-center gap-1.5">
         <span
           aria-label={generic ? 'Tiempo libre' : `Empieza a las ${formatTime12h(from)}`}
           className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"

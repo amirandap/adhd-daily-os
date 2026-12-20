@@ -169,13 +169,21 @@ html.tl-embed-page #root {
   display: none;
 }
 
+/* Balance: fila propia sobre el scroll (ver TimelineView). Casi opaco para leerse sobre cualquier fondo de HA (blanco sobre índigo ≈ 14:1) */
 .timeline-embed .tl-balance {
-  background: var(--tl-glass-strong);
-  color: var(--tl-text);
-  border: 1px solid var(--tl-border);
-  box-shadow: none;
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  background: rgba(30, 27, 75, 0.88);
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+/* Portal (1280x800, DPR 1): columna del personaje de 112px y círculo de 100px (el centro del conector sigue en CIRCLE_CENTER_EMBED) */
+.timeline-embed .tl-col {
+  width: 7rem;
+}
+.timeline-embed .tl-circle {
+  width: 6.25rem;
+  height: 6.25rem;
 }
 
 .timeline-embed .tl-label {
@@ -258,4 +266,40 @@ html.tl-embed-page #root {
 .timeline-embed .tl-empty,
 .timeline-embed .tl-empty p {
   color: var(--tl-text-muted);
+}
+
+/* Tira de constancia sobre vidrio: los colores de tema claro del componente no leen sobre la tarjeta translúcida.
+   Bordes de 2px (a DPR 1 un borde de 1px se pierde) e iniciales de 14px con --tl-text-muted. */
+.timeline-embed .cs-dot {
+  border-width: 2px;
+}
+.timeline-embed .cs-pending {
+  background: rgba(255, 255, 255, 0.16);
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  color: var(--tl-text-muted);
+}
+.timeline-embed .cs-missed {
+  background: rgba(255, 255, 255, 0.04);
+  border: 2px dashed rgba(255, 255, 255, 0.5);
+  color: var(--tl-text-muted);
+}
+.timeline-embed .cs-unscheduled {
+  border: 2px dashed rgba(255, 255, 255, 0.25);
+  color: rgba(255, 255, 255, 0.5);
+}
+.timeline-embed .cs-done {
+  border: 2px solid rgba(255, 255, 255, 0.55);
+}
+/* Hoy: anillo claro con separación oscura, visible aunque el punto aún no esté hecho */
+.timeline-embed .cs-today {
+  box-shadow: 0 0 0 2px rgba(30, 27, 75, 0.95), 0 0 0 4.5px #c4b5fd;
+}
+.timeline-embed .cs-label {
+  color: var(--tl-text-muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.timeline-embed .cs-label-today {
+  color: #fff;
+  font-weight: 900;
 }

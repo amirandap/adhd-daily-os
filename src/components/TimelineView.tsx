@@ -34,14 +34,17 @@ import { isEmbedSession } from '../services/embedSession';
 // Es bajo y ancho (ángulo abierto) para que la ruta ocupe poco alto.
 const LANE_WIDTH = 400;
 const CIRCLE_CENTER = 48;
+// Modo embed (Portal 1280x800, DPR 1): columna de w-28 (112px) y círculo de 100px → centro en 56
+const CIRCLE_CENTER_EMBED = 56;
 const CONNECTOR_HEIGHT = 32;
 // Alto (px) del timeline: aprox. el de la columna de cámaras del dashboard de Home Assistant
 const TIMELINE_DEFAULT_HEIGHT = 580;
 
-const PathConnector: FC<{ fromLeft: boolean; done: boolean }> = ({ fromLeft, done }) => {
+const PathConnector: FC<{ fromLeft: boolean; done: boolean; embed?: boolean }> = ({ fromLeft, done, embed = false }) => {
+  const center = embed ? CIRCLE_CENTER_EMBED : CIRCLE_CENTER;
   const [x1, x2] = fromLeft
-    ? [CIRCLE_CENTER, LANE_WIDTH - CIRCLE_CENTER]
-    : [LANE_WIDTH - CIRCLE_CENTER, CIRCLE_CENTER];
+    ? [center, LANE_WIDTH - center]
+    : [LANE_WIDTH - center, center];
   const h = CONNECTOR_HEIGHT;
   return (
     <svg
@@ -82,6 +85,8 @@ interface TimelineTaskCardProps {
   index: number;
   /** Solo lectura (iframe de HA): la tarea no se puede completar desde aquí. */
   readOnly?: boolean;
+  /** Iframe de HA en el Portal (DPR 1): ficha y check más grandes (el círculo lo agranda el CSS de .timeline-embed). */
+  embed?: boolean;
 }
 
 const CATEGORY_COLORS = {
@@ -101,6 +106,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
   position,
   index,
   readOnly = false,
+  embed = false,
 }) => {
   const colors = CATEGORY_COLORS[task.skillId as keyof typeof CATEGORY_COLORS] || {
     bg: 'from-gray-200 to-gray-100',
@@ -137,7 +143,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
       }`}
     >
       {/* Columna del personaje: hora de inicio arriba, círculo de 80px (su centro coincide con el conector) y hora de fin abajo */}
-      <div className="flex w-24 flex-shrink-0 flex-col items-center gap-1.5">
+      <div className="tl-col flex w-24 flex-shrink-0 flex-col items-center gap-1.5">
         {task.startTime && (
           <span
             aria-label={`Empieza a las ${hhmm(task.startTime)}`}
@@ -172,10 +178,10 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
           `}
         >
           {isCompleted ? (
-            <DoneBadge size={52} />
+            <DoneBadge size={embed ? 68 : 52} />
           ) : (
             <>
-              <CoinToken value={coins} size={52} className={isLocked ? 'opacity-45' : ''} />
+              <CoinToken value={coins} size={embed ? 72 : 52} className={isLocked ? (embed ? 'opacity-70' : 'opacity-45') : ''} />
               {isLocked && <span aria-hidden="true" className="absolute -right-1 -top-1 text-xl leading-none">⏳</span>}
             </>
           )}
@@ -476,6 +482,15 @@ export const TimelineView: FC = () => {
   return (
     <MotionConfig reducedMotion="user">
     <div style={rootStyle} className={`timeline-root ${isEmbed ? 'timeline-embed' : ''} bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden`}>
+      {/* Embed: el balance va en su propia fila fija sobre el scroll, así nunca tapa la ruta */}
+      {isEmbed && (
+        <div className="tl-balance-row mx-auto flex w-full max-w-[27rem] shrink-0 justify-end px-4 pb-2 pt-3">
+          <div className="tl-balance flex items-center gap-2.5 rounded-full py-1.5 pl-2.5 pr-5" role="status" aria-label={`${totalCoins} monedas`}>
+            <CoinToken size={44} />
+            <span className="text-4xl font-extrabold tabular-nums leading-none">{totalCoins}</span>
+          </div>
+        </div>
+      )}
       {/* Timeline de tareas */}
       <div 
         ref={timelineContainerRef}
@@ -485,17 +500,19 @@ export const TimelineView: FC = () => {
           WebkitOverflowScrolling: 'touch'
         }}
       >
-        {/* Balance: chip pegado arriba a la derecha del carril (mismo ancho que las tarjetas: max-w-[25rem] + px-4), flota sobre el scroll sin ocupar una fila */}
-        <div className="pointer-events-none sticky top-0 z-10 mx-auto flex h-0 max-w-[27rem] justify-end px-4">
-          <div
-            className="tl-balance pointer-events-auto mt-3 flex items-center gap-1.5 rounded-full px-3.5 py-1.5 shadow-md"
-            role="status"
-            aria-label={`${totalCoins} monedas`}
-          >
-            <CoinToken size={26} />
-            <span className="text-xl font-extrabold tabular-nums">{totalCoins}</span>
+        {/* Balance (vista normal): chip pegado arriba a la derecha del carril (mismo ancho que las tarjetas: max-w-[25rem] + px-4), flota sobre el scroll sin ocupar una fila */}
+        {!isEmbed && (
+          <div className="pointer-events-none sticky top-0 z-10 mx-auto flex h-0 max-w-[27rem] justify-end px-4">
+            <div
+              className="tl-balance pointer-events-auto mt-3 flex items-center gap-1.5 rounded-full px-3.5 py-1.5 shadow-md"
+              role="status"
+              aria-label={`${totalCoins} monedas`}
+            >
+              <CoinToken size={26} />
+              <span className="text-xl font-extrabold tabular-nums">{totalCoins}</span>
+            </div>
           </div>
-        </div>
+        )}
         <div className="mx-auto max-w-3xl px-4 pb-12 pt-4">
           {scheduledTasks.length === 0 && (
             <div className="tl-empty text-center py-16 px-6">
@@ -515,6 +532,7 @@ export const TimelineView: FC = () => {
               <PathConnector
                 fromLeft={position === 'left'}
                 done={entry.kind === 'task' ? entry.task.completed : false}
+                embed={isEmbed}
               />
             );
 
@@ -578,6 +596,7 @@ export const TimelineView: FC = () => {
                   position={position}
                   index={index}
                   readOnly={readOnly}
+                  embed={isEmbed}
                 />
                 {connector}
               </div>

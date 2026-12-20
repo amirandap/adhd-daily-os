@@ -16,13 +16,15 @@ interface CoinTokenProps {
 export const CoinToken: FC<CoinTokenProps> = ({ value, size = 24, className }) => {
   const uid = useId().replace(/:/g, '');
   const text = value === undefined ? null : String(value);
-  const fontSize = text && text.length > 2 ? 30 : 38;
+  // Número grande: a 52–72 px cada unidad del viewBox son <1 px, así que cada trazo se dibuja con >= 3 unidades.
+  const fontSize = text && text.length > 2 ? 32 : 42;
 
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 100 100"
+      shapeRendering="geometricPrecision"
       role="img"
       aria-label={value === undefined ? 'Moneda' : `Ficha ${value}`}
       className={`inline-block shrink-0 ${className ?? ''}`}
@@ -39,12 +41,12 @@ export const CoinToken: FC<CoinTokenProps> = ({ value, size = 24, className }) =
           <stop offset="100%" stopColor="rgba(0,0,0,.35)" />
         </linearGradient>
       </defs>
-      <circle cx="50" cy="50" r="46" fill={`url(#sg-${uid})`} />
-      <circle cx="50" cy="50" r="46" fill="none" stroke={`url(#rg-${uid})`} strokeWidth="2.5" />
-      <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,.35)" strokeWidth="1.2" />
+      <circle cx="50" cy="50" r="47" fill={`url(#sg-${uid})`} />
+      <circle cx="50" cy="50" r="45.5" fill="none" stroke={`url(#rg-${uid})`} strokeWidth="5" />
+      <circle cx="50" cy="50" r="37" fill="none" stroke="rgba(255,255,255,.5)" strokeWidth="3" />
       <ellipse cx="33" cy="22" rx="16" ry="6" fill="white" opacity=".45" />
       {text && (
-        <text x="50" y={50 + fontSize * 0.36} textAnchor="middle" fontFamily="ui-sans-serif,system-ui" fontWeight="800" fontSize={fontSize} fill="#374151" opacity=".9">
+        <text x="50" y={50 + fontSize * 0.36} textAnchor="middle" fontFamily="ui-sans-serif,system-ui" fontWeight="800" fontSize={fontSize} fill="#111827">
           {text}
         </text>
       )}
