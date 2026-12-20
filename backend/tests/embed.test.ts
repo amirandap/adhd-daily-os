@@ -158,7 +158,7 @@ describe('embedAuth sobre la cadena real de middlewares', () => {
     const app = await buildApp();
     const ok = await request(app).get('/api/embed/status').set('X-Embed-Token', TOKEN);
     expect(ok.status).toBe(200);
-    expect(ok.body).toMatchObject({ ok: true, scope: 'timeline:read' });
+    expect(ok.body).toMatchObject({ ok: true, scope: 'read' });
     const anonymous = await request(app).get('/api/embed/status');
     expect(anonymous.status).toBe(401);
   });

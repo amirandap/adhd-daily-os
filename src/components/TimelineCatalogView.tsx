@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FC } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { isEmbedSession } from '../services/embedSession';
+import { timelineRoutes } from '../services/embedScope';
 import { ArrowLeft } from 'lucide-react';
 import { RewardTile, type RewardTileState, type RewardTileTone, type TileItem } from './mvp/RewardTile';
 import { CoinToken, DoneBadge } from './CoinToken';
@@ -65,8 +67,12 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
   const copy = MODE_COPY[mode];
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const isEmbed = searchParams.get('embed') === '1';
-  const height = Number(searchParams.get('height')) || TIMELINE_DEFAULT_HEIGHT;
+  // Sesión embed (iframe de HA con token): se queda bajo /embed/ y ocupa todo el alto del iframe salvo ?height.
+  const inEmbedSession = isEmbedSession();
+  const routes = timelineRoutes(inEmbedSession);
+  const isEmbed = inEmbedSession || searchParams.get('embed') === '1';
+  const heightParam = Number(searchParams.get('height'));
+  const height = heightParam || (inEmbedSession ? '100dvh' : TIMELINE_DEFAULT_HEIGHT);
   const catParam = searchParams.get('cat');
   const from = searchParams.get('from');
   const to = searchParams.get('to');
@@ -187,10 +193,15 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
   const back = () => {
     const params = new URLSearchParams();
     if (isEmbed) params.set('embed', '1');
-    const heightParam = searchParams.get('height');
-    if (heightParam) params.set('height', heightParam);
+    const heightQuery = searchParams.get('height');
+    if (heightQuery) params.set('height', heightQuery);
+    // rows/fit/pad solo existen en el timeline: volver a la ruta conserva su ajuste al iframe.
+    for (const key of ['rows', 'fit', 'pad']) {
+      const value = searchParams.get(key);
+      if (value) params.set(key, value);
+    }
     const query = params.toString();
-    navigate(`/timeline${query ? `?${query}` : ''}`);
+    navigate(`${routes.timeline}${query ? `?${query}` : ''}`);
   };
 
   const redeem = async (item: CatalogItem) => {

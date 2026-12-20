@@ -7,6 +7,8 @@ import { useRewards } from '../../hooks/queries/useRewards';
 import { pickPreviewRewards, SHOP_PREVIEW_COUNT, SHOP_SCROLL_COUNT } from '../../utils/timelineGaps';
 import { formatTime12h } from '../../utils/timeHelpers';
 import { CoinToken } from '../CoinToken';
+import { isEmbedSession } from '../../services/embedSession';
+import { timelineRoutes } from '../../services/embedScope';
 
 const ENTER_EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -44,7 +46,7 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
   const openShop = () => {
     const params = new URLSearchParams(search);
     if (categoryIds?.length) params.set('cat', categoryIds.join(','));
-    navigate(`/timeline/tienda?${params.toString()}`);
+    navigate(`${timelineRoutes(isEmbedSession()).shop}?${params.toString()}`);
   };
 
   if (!isLoading && preview.length === 0) return null;

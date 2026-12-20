@@ -14,8 +14,10 @@ declare module 'express-serve-static-core' {
     userId?: number;
     userRole?: 'child' | 'parent';
     childSessionId?: string;
-    /** true cuando la petición se autenticó con X-Embed-Token (solo lectura, ver embedAuth). */
+    /** true cuando la petición se autenticó con X-Embed-Token (ver embedAuth). */
     embed?: boolean;
+    /** Alcance del token de embed: `read` (solo GET del timeline) o `interactive` (+ completar/canjear). */
+    embedScope?: 'read' | 'interactive';
   }
 }
 
@@ -100,7 +102,7 @@ export const extractChildId = (req: Request, _res: Response, next: NextFunction)
 const rejectEmbedIdentity = (res: Response) =>
   res.status(403).json({
     error: 'embed_read_only',
-    message: 'El acceso embebido es de solo lectura.',
+    message: 'El acceso embebido no puede administrar la cuenta.',
   });
 
 /**
@@ -249,8 +251,8 @@ const validateChildSession = async (sessionId: string): Promise<boolean> => {
  * single clean re-login that creates a tracked session.
  */
 export const requireChild = async (req: Request, res: Response, next: NextFunction) => {
-  // Token de embed (solo lectura): embedAuth ya validó el token, el método y la
-  // ruta (allowlist) y fijó childId. No hay sesión PIN que validar.
+  // Token de embed: embedAuth ya validó el token, el alcance (método+ruta del
+  // allowlist) y fijó childId. No hay sesión PIN que validar.
   if (req.embed) return next();
 
   // childId set by extractChildId means it came from a PIN JWT — that token

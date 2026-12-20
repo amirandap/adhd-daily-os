@@ -28,6 +28,7 @@ import { buildTimelineTasks, buildIncentiveBlockTasks, pickScrollTarget } from '
 import { formatTime12h } from '../utils/timeHelpers';
 import { CoinToken, DoneBadge } from './CoinToken';
 import { isEmbedSession } from '../services/embedSession';
+import { isEmbedReadOnly, timelineRoutes, useEmbedScope } from '../services/embedScope';
 import { useTimelineFit, type TimelineGroupSpan } from '../hooks/useTimelineFit';
 import {
   centeredScrollTop,
@@ -248,9 +249,12 @@ export const TimelineView: FC = () => {
   // ?embed=1: el timeline va dentro de un iframe de Home Assistant (tema glass, fondo transparente)
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  // Sesión embed (/embed/timeline con token): solo lectura, sin navegar a tienda/incentivos ni completar tareas.
-  const readOnly = isEmbedSession();
-  const isEmbed = readOnly || searchParams.get('embed') === '1';
+  // Sesión embed (/embed/timeline con token): solo el alcance `interactive` completa tareas y abre tienda/incentivos;
+  // con `read` (o un alcance desconocido) todo queda deshabilitado.
+  const inEmbedSession = isEmbedSession();
+  const readOnly = isEmbedReadOnly(inEmbedSession, useEmbedScope());
+  const routes = timelineRoutes(inEmbedSession);
+  const isEmbed = inEmbedSession || searchParams.get('embed') === '1';
   // Embed y vista normal comparten alto (?height=px, por defecto TIMELINE_DEFAULT_HEIGHT) y hacen scroll dentro; solo cambia el fondo
   const timelineHeight = Number(searchParams.get('height')) || TIMELINE_DEFAULT_HEIGHT;
   // Opt-in (?rows=N&fit=width|height|contain&pad=px): el embed se adapta solo al espacio del iframe. Sin params, todo como siempre.
@@ -334,7 +338,7 @@ export const TimelineView: FC = () => {
     if (incentive.categoryIds?.length) params.set('cat', incentive.categoryIds.join(','));
     params.set('from', incentive.from);
     params.set('to', incentive.to);
-    navigate(`/timeline/incentivos?${params.toString()}`);
+    navigate(`${routes.incentives}?${params.toString()}`);
   };
 
   // Un bloque de incentivos está abierto dentro de su hora

@@ -22,7 +22,7 @@ const MVPView = lazy(() => mvpViewChunk);
 const TimelineView = lazy(() => import('./components/TimelineView').then(m => ({ default: m.TimelineView })));
 const TimelineShopView = lazy(() => import('./components/TimelineCatalogView').then(m => ({ default: m.TimelineShopView })));
 const TimelineIncentivesView = lazy(() => import('./components/TimelineCatalogView').then(m => ({ default: m.TimelineIncentivesView })));
-const EmbedTimelinePage = lazy(() => import('./components/EmbedTimelinePage').then(m => ({ default: m.EmbedTimelinePage })));
+const EmbedGate = lazy(() => import('./components/EmbedGate').then(m => ({ default: m.EmbedGate })));
 const CalendarTimelineView = lazy(() => import('./components/CalendarTimelineView').then(m => ({ default: m.CalendarTimelineView })));
 const PapaView = lazy(() => import('./components/PapaView'));
 const AdminView = lazy(() => import('./components/AdminView').then(m => ({ default: m.AdminView })));
@@ -103,8 +103,11 @@ function App() {
             <Route path="/tienda" element={<ProtectedRoute><MVPView /></ProtectedRoute>} />
             <Route path="/tienda/premios" element={<ProtectedRoute><MVPView /></ProtectedRoute>} />
 
-            {/* Camino diario de SOLO LECTURA para el iframe de Home Assistant (token en #t=…, sin PIN) */}
-            <Route path="/embed/timeline" element={<EmbedTimelinePage />} />
+            {/* Camino diario para el iframe de Home Assistant (token en #t=…, sin PIN). El alcance (read | interactive)
+                lo decide el servidor; tienda e incentivos viven también bajo /embed/ (único prefijo enmarcable) y exigen `interactive`. */}
+            <Route path="/embed/timeline" element={<EmbedGate><TimelineView /></EmbedGate>} />
+            <Route path="/embed/tienda" element={<EmbedGate requireInteractive><TimelineShopView /></EmbedGate>} />
+            <Route path="/embed/incentivos" element={<EmbedGate requireInteractive><TimelineIncentivesView /></EmbedGate>} />
 
             {/* Timeline con tareas estáticas */}
             <Route path="/timeline" element={<ProtectedRoute><TimelineView /></ProtectedRoute>} />
