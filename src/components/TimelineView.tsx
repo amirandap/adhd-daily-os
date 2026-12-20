@@ -28,11 +28,19 @@ import { buildTimelineTasks, buildIncentiveBlockTasks, pickScrollTarget } from '
 import { formatTime12h } from '../utils/timeHelpers';
 import { CoinToken, DoneBadge } from './CoinToken';
 import { isEmbedSession } from '../services/embedSession';
+import { useTimelineFit, type TimelineGroupSpan } from '../hooks/useTimelineFit';
+import {
+  centeredScrollTop,
+  offsetTopWithin,
+  parseTimelineEmbedParams,
+  pickScrollGroup,
+  TIMELINE_LANE_WIDTH,
+} from '../utils/timelineFit';
 
 // Ancho del carril (max-w-[25rem]) y centro del círculo (la columna del personaje mide w-24 = 96px):
 // el conector une el centro del círculo de una tarea con el de la siguiente en zigzag.
 // Es bajo y ancho (ángulo abierto) para que la ruta ocupe poco alto.
-const LANE_WIDTH = 400;
+const LANE_WIDTH = TIMELINE_LANE_WIDTH;
 const CIRCLE_CENTER = 48;
 // Modo embed (Portal 1280x800, DPR 1): columna de w-28 (112px) y círculo de 100px → centro en 56
 const CIRCLE_CENTER_EMBED = 56;
@@ -245,7 +253,13 @@ export const TimelineView: FC = () => {
   const isEmbed = readOnly || searchParams.get('embed') === '1';
   // Embed y vista normal comparten alto (?height=px, por defecto TIMELINE_DEFAULT_HEIGHT) y hacen scroll dentro; solo cambia el fondo
   const timelineHeight = Number(searchParams.get('height')) || TIMELINE_DEFAULT_HEIGHT;
-  const rootStyle = { height: timelineHeight, maxHeight: '100dvh' };
+  // Opt-in (?rows=N&fit=width|height|contain&pad=px): el embed se adapta solo al espacio del iframe. Sin params, todo como siempre.
+  const { rows, fit, sidePadding } = useMemo(() => parseTimelineEmbedParams(searchParams, isEmbed), [searchParams, isEmbed]);
+  const rootStyle = fit
+    ? { transformOrigin: '0 0', width: '100%', height: '100%' }
+    : { height: timelineHeight, maxHeight: '100dvh' };
+  const sidePaddingStyle = { paddingLeft: sidePadding, paddingRight: sidePadding };
+  const laneWidth = LANE_WIDTH + 2 * sidePadding;
 
   const { 
     state: taskState, 
@@ -360,44 +374,63 @@ export const TimelineView: FC = () => {
   }, [scheduledTasks, now]);
 
   // Destino del auto-scroll: la próxima actividad por completar (la primera
-  // pendiente; con todas hechas, la última) junto con la entrada que la precede
-  // (lo último hecho o la tienda). Una pendiente con la ventana ya cerrada se brinca. Se devuelve como texto para que el scroll no
+  // pendiente; con todas hechas, la última) junto con las entradas que la rodean
+  // (con `rows`, el grupo de N filas; por defecto, solo la que la precede: lo último hecho o la tienda).
+  // Una pendiente con la ventana ya cerrada se brinca. Se devuelve como texto para que el scroll no
   // se repita cada vez que `entries` se recalcula con el reloj.
   const scrollAnchors = useMemo(() => {
     const target = pickScrollTarget(scheduledTasks, hhmmNow);
     if (!target) return '';
-    const targetIndex = entries.findIndex(entry => entry.kind === 'task' && entry.task.id === target.id);
-    const before = targetIndex > 0 ? entries[targetIndex - 1] : undefined;
-    const beforeId = before ? (before.kind === 'task' ? before.task.id : before.kind === 'shop' ? before.shop.id : before.incentive.id) : '';
-    return `${beforeId}|${target.id}`;
-  }, [scheduledTasks, entries, hhmmNow]);
+    const entryIds = entries.map(entry => (entry.kind === 'task' ? entry.task.id : entry.kind === 'shop' ? entry.shop.id : entry.incentive.id));
+    const targetIndex = entryIds.indexOf(target.id);
+    if (targetIndex < 0) return '';
+    return pickScrollGroup(entryIds, targetIndex, rows).join('|');
+  }, [scheduledTasks, entries, hhmmNow, rows]);
+
+  // Alto del grupo destino en px sin escalar (offsetTop no depende de transform ni de la animación de entrada)
+  const measureGroup = useCallback((): TimelineGroupSpan | null => {
+    const container = timelineContainerRef.current;
+    if (!container || !scrollAnchors) return null;
+    // Una tienda sin premios no pinta tarjeta: el grupo se mide con las que sí existen.
+    const cards = scrollAnchors
+      .split('|')
+      .map(id => taskRefs.current[id]?.querySelector<HTMLElement>('[data-tl-card]'))
+      .filter((card): card is HTMLElement => !!card);
+    if (cards.length === 0) return null;
+    const last = cards[cards.length - 1];
+    return {
+      top: offsetTopWithin(cards[0], container),
+      bottom: offsetTopWithin(last, container) + last.offsetHeight,
+    };
+  }, [scrollAnchors]);
 
   // Se desplaza el contenedor (no scrollIntoView): dentro de un iframe,
-  // scrollIntoView también mueve la página padre. Centra verticalmente el par
-  // [anterior, próxima]: se ven exactamente esas dos tarjetas con aire arriba y abajo.
-  const scrollToTarget = useCallback(() => {
+  // scrollIntoView también mueve la página padre. Centra verticalmente el grupo
+  // (por defecto [anterior, próxima]): se ven exactamente esas tarjetas con aire arriba y abajo.
+  const scrollToTarget = useCallback((behavior: ScrollBehavior = 'smooth') => {
     const container = timelineContainerRef.current;
-    if (!container || !scrollAnchors) return;
-    const cardOf = (id: string) => (id ? taskRefs.current[id]?.querySelector<HTMLElement>('[data-tl-card]') : null);
-    const [beforeId, targetId] = scrollAnchors.split('|');
-    const target = cardOf(targetId);
-    if (!target) return;
-    const first = cardOf(beforeId) ?? target;
-    const top = first.getBoundingClientRect().top;
-    const bottom = target.getBoundingClientRect().bottom;
-    const centerInContainer = (top + bottom) / 2 - container.getBoundingClientRect().top + container.scrollTop;
-    container.scrollTo({
-      top: Math.max(0, centerInContainer - container.clientHeight / 2),
-      behavior: 'smooth',
-    });
-  }, [scrollAnchors]);
+    const span = measureGroup();
+    if (!container || !span) return;
+    container.scrollTo({ top: centeredScrollTop(span.top, span.bottom, container.clientHeight), behavior });
+  }, [measureGroup]);
+
+  const recenterNow = useCallback(() => scrollToTarget('instant'), [scrollToTarget]);
+  const { frameRef, rootRef, barRef } = useTimelineFit({
+    fit,
+    recenterOnResize: rows !== null,
+    laneWidth,
+    ready: !taskState.loading && !routineLoading,
+    measureGroup,
+    containerRef: timelineContainerRef,
+    onRecenter: recenterNow,
+  });
 
   // Carga inicial, cambio de destino (al completar una tarea o cambiar el día)
   // y cierre de modales. Depender de `loading` evita intentar el scroll antes
   // de que exista la lista renderizada.
   useEffect(() => {
     if (taskState.loading || routineLoading || showCelebration || showFeedbackModal) return;
-    const timer = setTimeout(scrollToTarget, 300);
+    const timer = setTimeout(() => scrollToTarget(), 300);
     return () => clearTimeout(timer);
   }, [taskState.loading, routineLoading, showCelebration, showFeedbackModal, scrollToTarget]);
 
@@ -479,12 +512,11 @@ export const TimelineView: FC = () => {
     );
   }
 
-  return (
-    <MotionConfig reducedMotion="user">
-    <div style={rootStyle} className={`timeline-root ${isEmbed ? 'timeline-embed' : ''} bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden`}>
+  const timelineRoot = (
+    <div ref={rootRef} style={rootStyle} className={`timeline-root ${isEmbed ? 'timeline-embed' : ''} bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden`}>
       {/* Embed: el balance va en su propia fila fija sobre el scroll, así nunca tapa la ruta */}
       {isEmbed && (
-        <div className="tl-balance-row mx-auto flex w-full max-w-[27rem] shrink-0 justify-end px-4 pb-2 pt-3">
+        <div ref={barRef} className="tl-balance-row mx-auto flex w-full shrink-0 justify-end pb-2 pt-3" style={{ maxWidth: laneWidth, ...sidePaddingStyle }}>
           <div className="tl-balance flex items-center gap-2.5 rounded-full py-1.5 pl-2.5 pr-5" role="status" aria-label={`${totalCoins} monedas`}>
             <CoinToken size={44} />
             <span className="text-4xl font-extrabold tabular-nums leading-none">{totalCoins}</span>
@@ -494,7 +526,7 @@ export const TimelineView: FC = () => {
       {/* Timeline de tareas */}
       <div 
         ref={timelineContainerRef}
-        className="flex-1 overflow-y-auto overflow-x-hidden smooth-scroll"
+        className="relative flex-1 overflow-y-auto overflow-x-hidden smooth-scroll"
         style={{ 
           overscrollBehavior: 'contain',
           WebkitOverflowScrolling: 'touch'
@@ -513,7 +545,7 @@ export const TimelineView: FC = () => {
             </div>
           </div>
         )}
-        <div className="mx-auto max-w-3xl px-4 pb-12 pt-4">
+        <div className="mx-auto max-w-3xl pb-12 pt-4" style={sidePaddingStyle}>
           {scheduledTasks.length === 0 && (
             <div className="tl-empty text-center py-16 px-6">
               <div className="text-6xl mb-4">🗺️</div>
@@ -627,6 +659,16 @@ export const TimelineView: FC = () => {
         onComplete={() => setShowToast(false)}
       />
     </div>
+  );
+
+  return (
+    <MotionConfig reducedMotion="user">
+      {/* Con ?fit el marco ocupa todo el iframe y la raíz se escala dentro (ver useTimelineFit); oculto hasta el primer ajuste para no parpadear */}
+      {fit ? (
+        <div ref={frameRef} style={{ position: 'relative', width: '100%', height: '100dvh', overflow: 'hidden', visibility: 'hidden' }}>
+          {timelineRoot}
+        </div>
+      ) : timelineRoot}
     </MotionConfig>
   );
 };

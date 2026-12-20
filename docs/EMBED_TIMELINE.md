@@ -6,7 +6,33 @@ El camino diario de Chichi se puede mostrar en un iframe de Home Assistant **sin
 https://app.example.com/embed/timeline#t=<TOKEN>
 ```
 
-(opcional `?height=500` antes del `#`; sin él usa 580 px y nunca más que la altura del iframe).
+(opcional `?height=500` antes del `#`; sin él usa 580 px y nunca más que la altura del iframe). Para que se adapte solo al
+tamaño del iframe, ver [Parámetros de ajuste](#parámetros-de-ajuste-opt-in).
+
+## Parámetros de ajuste (opt-in)
+
+El host solo decide el tamaño del iframe; el embed se adapta solo, sin `transform`/`translate` de CSS en el host. Todo va en la
+query (antes del `#`) y **sin ninguno el comportamiento es el de siempre** (`?height=` o 580 px, centrado del par [anterior, próxima]).
+
+| Parámetro | Valores | Efecto |
+|-----------|---------|--------|
+| `rows=N` | entero 1–6 | Centra en el scroll el grupo de **N filas consecutivas** que incluye la próxima actividad: con `3`, [anterior, próxima, siguiente]; con `2`, el par [anterior, próxima]. El alto del grupo se **mide en el DOM** (el paso entre filas varía: 188, 220 px…). Cerca del inicio/fin de la lista la ventana se corre para conservar N filas. Funciona también en `/timeline`. |
+| `fit=width` | — | Escala **toda** la UI para que el carril (400 px + padding lateral) llene el ancho del iframe. |
+| `fit=height` | requiere `rows` | Escala toda la UI para que la barra de monedas + las N filas del grupo destino llenen **exactamente** el alto del iframe. El ancho natural pasa a ser `ancho_iframe / escala`: si es menor que 400 px, las tarjetas se estrechan un poco. |
+| `fit=contain` | requiere `rows` | El menor de los dos factores: nunca recorta ni a lo ancho ni a lo alto. |
+| `pad=px` | 0–48 (por defecto 16) | Padding lateral del carril en modo embed. `pad=0` no desperdicia ancho. |
+
+Notas:
+
+- `fit` solo aplica en `/embed/*` (o `?embed=1`); `fit=height`/`contain` sin `rows` se ignoran. Con `fit`, `?height=` se ignora: manda el iframe.
+- La escala es un `transform: scale()` interno (el contenido se dimensiona a `iframe / escala`, así que no hay barras ni huecos y el
+  scroll táctil sigue siendo nativo). Todas las medidas usan `offsetTop`/`offsetHeight` (sin escalar), por eso no dependen de la animación de entrada.
+- Se recalcula con `ResizeObserver` (tamaño del iframe, tarjetas que cargan, cambios de lista) en el mismo frame, sin parpadeo: el embed
+  permanece oculto hasta el primer ajuste. Un cambio de contenido no recentra mientras haya un toque/rueda en los últimos 1,5 s, y el
+  re-scroll por inactividad (`timelineRescrollSeconds`) sigue igual.
+- Con `fit=height` la escala sale del grupo destino actual: al completarse una actividad y moverse el destino puede cambiar unas décimas.
+- Limitación conocida: si el ancho natural baja de 400 px (solo con `fit=height` en un iframe muy angosto) el conector punteado se estira
+  horizontalmente y su extremo puede quedar unos px fuera del centro del círculo.
 
 ## Qué puede y qué no puede el token
 
@@ -106,3 +132,11 @@ aspect_ratio: 120%
 ```
 
 (en una vista tipo panel, `type: iframe` ocupa todo el alto; `aspect_ratio` solo aplica en vistas normales).
+
+Con ajuste automático (3 filas exactas centradas, sin hacks de CSS en el host; el tamaño lo da el iframe):
+
+```yaml
+type: iframe
+url: https://app.example.com/embed/timeline?rows=3&fit=height&pad=0#t=<TOKEN>
+aspect_ratio: 165%
+```
