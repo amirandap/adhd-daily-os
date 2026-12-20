@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { ApiClient } from '../core/services/api.service';
 import { Logger } from '../utils/logger';
+import { isEmbedSession } from '../services/embedSession';
 
 const STORAGE_KEY = 'chichirutinas_browser_fingerprint';
 
@@ -47,6 +48,9 @@ export function useBrowserSession() {
   const sent = useRef(false);
 
   useEffect(() => {
+    // El iframe de solo lectura de HA no reporta sesiones (es un POST).
+    if (isEmbedSession()) return;
+
     // El reporte inicial se envía una sola vez; los listeners se re-adjuntan en
     // cada montaje (StrictMode ejecuta cleanup y vuelve a montar el efecto).
     if (!sent.current) {

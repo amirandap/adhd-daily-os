@@ -3,6 +3,7 @@ import type { AuthUser } from '../models/interfaces';
 import { authClient } from '../core/services/auth-client';
 import { AUTH_EXPIRED_EVENT } from '../core/services/api.service';
 import { queryClient } from '../config/queryClient';
+import { isEmbedSession } from '../services/embedSession';
 
 /**
  * Cheap client-side sanity check on a stored PIN JWT. This is NOT signature
@@ -34,6 +35,7 @@ function isLegacyTokenUsable(token: string): boolean {
  * de que la app decida si está autenticada.
  */
 function readStoredLegacyUser(): AuthUser | null {
+  if (isEmbedSession()) return null; // el iframe de HA nunca hereda un login guardado
   const stored = localStorage.getItem('authUser');
   const token = localStorage.getItem('authToken');
   if (!stored || !token || !isLegacyTokenUsable(token)) return null;
@@ -154,13 +156,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await authClient.signOut();
   }, []);
 
-  const isAuthenticated = !!(user || session?.user);
+  // Embed (token de solo lectura): los queries del timeline se habilitan sin login.
+  const isEmbed = isEmbedSession();
+  const isAuthenticated = !!(user || session?.user) || isEmbed;
   // `sessionLoading` es el GET /api/auth/get-session de better-auth, o sea el
   // login de PAPÁ. Con un token de PIN válido en localStorage no aporta nada:
   // esperarlo dejaba a Chichi ~300ms en pantalla en blanco y retrasaba el chunk
   // de MVPView. Con `user` ya resuelto seguimos sin bloquear (la sesión del
   // padre sigue cargando en background y actualiza cuando llega).
-  const isLoading = sessionLoading && !user;
+  const isLoading = sessionLoading && !user && !isEmbed;
 
   const value = useMemo<AuthContextValue>(() => ({
     user,

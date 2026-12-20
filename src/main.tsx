@@ -7,6 +7,10 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { Logger } from './utils/logger'
 import { registerServiceWorker } from './pwa/registerSW'
 import { noteAppOpened } from './utils/analytics'
+import { initEmbedSession } from './services/embedSession'
+
+// /embed/*: toma el token del fragmento y lo quita de la URL ANTES del primer render.
+initEmbedSession();
 
 // Global error handler for unhandled promise rejections
 window.addEventListener('unhandledrejection', (event) => {

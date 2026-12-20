@@ -21,6 +21,8 @@ interface TimelineShopCardProps {
   /** Lado de la ruta, igual que las tarjetas de tarea. */
   position: 'left' | 'right';
   index: number;
+  /** Vista de solo lectura (iframe de HA): los botones no abren la tienda. */
+  readOnly?: boolean;
 }
 
 /**
@@ -28,7 +30,7 @@ interface TimelineShopCardProps {
  * burbuja, círculo con el ícono de tienda y una tarjeta con los premios en un
  * carrusel horizontal. Tocar el círculo o un premio abre la tienda.
  */
-export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from, to, generic = false, position, index }) => {
+export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from, to, generic = false, position, index, readOnly = false }) => {
   const navigate = useNavigate();
   const { search } = useLocation();
   const { data: rewards = [], isLoading } = useRewards();
@@ -67,9 +69,10 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
           type="button"
           whileTap={{ scale: 0.97 }}
           transition={{ duration: 0.15, ease: ENTER_EASE }}
-          onClick={openShop}
+          disabled={readOnly}
+          onClick={readOnly ? undefined : openShop}
           aria-label="Abrir la tienda de premios"
-          className="tl-circle tl-circle-shop no-select timeline-interactive flex h-20 w-20 flex-shrink-0 cursor-pointer items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-amber-200 to-amber-100 shadow-xl"
+          className={`tl-circle tl-circle-shop no-select timeline-interactive flex h-20 w-20 flex-shrink-0 ${readOnly ? 'cursor-default' : 'cursor-pointer'} items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-amber-200 to-amber-100 shadow-xl`}
         >
           <span aria-hidden="true" className="text-4xl leading-none">🏪</span>
         </motion.button>
@@ -95,8 +98,9 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
                     type="button"
                     whileTap={{ scale: 0.97 }}
                     transition={{ duration: 0.15, ease: ENTER_EASE }}
-                    onClick={openShop}
-                    className="tl-reward flex h-full min-h-24 w-full cursor-pointer flex-col items-center justify-between gap-1 rounded-2xl border border-purple-100 bg-purple-50 p-1.5 text-center"
+                    disabled={readOnly}
+                    onClick={readOnly ? undefined : openShop}
+                    className={`tl-reward flex h-full min-h-24 w-full ${readOnly ? 'cursor-default' : 'cursor-pointer'} flex-col items-center justify-between gap-1 rounded-2xl border border-purple-100 bg-purple-50 p-1.5 text-center`}
                     aria-label={`${reward.name}, ${reward.cost} monedas`}
                   >
                     <IconDisplay icon={reward.emoji} size={32} entityType="reward" />

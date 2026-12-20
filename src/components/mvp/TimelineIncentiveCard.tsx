@@ -20,6 +20,8 @@ interface TimelineIncentiveCardProps {
   index: number;
   /** Abre el visor de incentivos (mismo formato que la tienda) para elegir y completar. */
   onOpen: () => void;
+  /** Vista de solo lectura (iframe de HA): los botones no hacen nada. */
+  readOnly?: boolean;
 }
 
 /**
@@ -27,7 +29,7 @@ interface TimelineIncentiveCardProps {
  * con ⭐ y una tarjeta con las tareas de incentivo en un carrusel horizontal. Tocar el círculo o una
  * tarea abre el visor de incentivos, donde se elige y se completa (igual que la tarjeta de tienda abre la tienda).
  */
-export const TimelineIncentiveCard: FC<TimelineIncentiveCardProps> = ({ from, to, tasks, isOpen, position, index, onOpen }) => {
+export const TimelineIncentiveCard: FC<TimelineIncentiveCardProps> = ({ from, to, tasks, isOpen, position, index, onOpen, readOnly = false }) => {
   if (tasks.length === 0) return null;
   const pending = tasks.filter(task => !task.completed).length;
 
@@ -51,9 +53,10 @@ export const TimelineIncentiveCard: FC<TimelineIncentiveCardProps> = ({ from, to
           type="button"
           whileTap={{ scale: 0.97 }}
           transition={{ duration: 0.15, ease: ENTER_EASE }}
-          onClick={onOpen}
+          disabled={readOnly}
+          onClick={readOnly ? undefined : onOpen}
           aria-label="Abrir los incentivos"
-          className="tl-circle tl-circle-shop no-select timeline-interactive flex h-20 w-20 flex-shrink-0 cursor-pointer items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-yellow-200 to-orange-100 shadow-xl"
+          className={`tl-circle tl-circle-shop no-select timeline-interactive flex h-20 w-20 flex-shrink-0 ${readOnly ? 'cursor-default' : 'cursor-pointer'} items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-yellow-200 to-orange-100 shadow-xl`}
         >
           <span aria-hidden="true" className="text-4xl leading-none">⭐</span>
         </motion.button>
@@ -74,13 +77,14 @@ export const TimelineIncentiveCard: FC<TimelineIncentiveCardProps> = ({ from, to
                   type="button"
                   whileTap={{ scale: 0.97 }}
                   transition={{ duration: 0.15, ease: ENTER_EASE }}
-                  onClick={onOpen}
+                  disabled={readOnly}
+                  onClick={readOnly ? undefined : onOpen}
                   aria-label={
                     task.completed ? `${task.name}, completada` : isOpen ? `${task.name}, gana ${task.coins} monedas` : `${task.name}, disponible desde las ${formatTime12h(from)}`
                   }
                   className={`tl-reward flex h-full min-h-24 w-full flex-col items-center justify-between gap-1 rounded-2xl border p-1.5 text-center ${
                     task.completed ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50'
-                  } cursor-pointer ${isOpen || task.completed ? '' : 'opacity-70'}`}
+                  } ${readOnly ? 'cursor-default' : 'cursor-pointer'} ${isOpen || task.completed ? '' : 'opacity-70'}`}
                 >
                   <IconDisplay icon={task.emoji} size={32} />
                   <span className={`tl-title line-clamp-2 text-xs font-bold leading-tight ${task.completed ? 'text-gray-500 line-through' : 'text-gray-800'}`}>{task.name}</span>

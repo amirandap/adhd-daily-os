@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "validate": "npm run type-check && npm run build",
+    "embed:token": "tsx scripts/embed-token.ts",
     "mysql:help": "bash scripts/mysql-commands.sh help",
     "mysql:test": "bash scripts/mysql-commands.sh test",
     "mysql:backup": "bash scripts/mysql-commands.sh backup",

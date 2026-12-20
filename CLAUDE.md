@@ -45,4 +45,5 @@ docs/                   — documentación (ver abajo)
 - [docs/DYNAMIC_PRICING.md](docs/DYNAMIC_PRICING.md) — algoritmo de precios dinámicos completo
 - [docs/HOME_ASSISTANT_INTEGRATION.md](docs/HOME_ASSISTANT_INTEGRATION.md) — integración con Home Assistant
 - [docs/SECURITY.md](docs/SECURITY.md) — notas de seguridad
+- [docs/EMBED_TIMELINE.md](docs/EMBED_TIMELINE.md) — `/embed/timeline` para el iframe de Home Assistant: token de solo lectura (generar/rotar/revocar), nginx y tarjeta de HA
 - [docs/api/api-overview.md](docs/api/api-overview.md) — referencia de endpoints (parcialmente desactualizada)

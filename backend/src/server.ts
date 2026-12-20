@@ -42,6 +42,8 @@ import incidentesRouter from './routes/incidentes.js';
 import weeklySummaryRouter from './routes/weeklySummary.js';
 import templatesRouter from './routes/templates.js';
 import { extractChildId, requireOrganization, requireChild, requireParentOrg } from './middleware/auth.js';
+import { embedAuth } from './middleware/embedAuth.js';
+import embedRouter from './routes/embed.js';
 import { parentWritesOnly } from './middleware/parentWritesOnly.js';
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './services/better-auth.js';
@@ -175,6 +177,11 @@ app.use('/api/uploads/avatars', (_req, res) => res.status(404).json({ error: 'Av
 // families), but it closes off anonymous internet-wide access.
 app.use(apiKeyAuth);
 
+// Token de embed de SOLO LECTURA (iframe de Home Assistant, X-Embed-Token): solo
+// actúa si el header viene; valida el token, el allowlist de GET y fija childId.
+// Debe ir ANTES de extractChildId (descarta cualquier Bearer en su petición).
+app.use(embedAuth);
+
 // Extract childId/organizationId from JWT (optional — does not reject requests without JWT)
 app.use(extractChildId);
 
@@ -222,6 +229,7 @@ app.use('/api/progress', strictLimiter);
 // the better-auth session's organization), no default-child fallback.
 // Writes are parent-only (parentWritesOnly) except what the kid UI does itself:
 // reordering the task grid and redeeming/undoing a reward.
+app.use('/api/embed', embedRouter);
 app.use('/api/tasks', requireChild, parentWritesOnly({
   allow: [{ method: 'PATCH', path: /^\/reorder\/?$/ }],
 }), tasksRouter);

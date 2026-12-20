@@ -11,6 +11,7 @@ import { environment } from './core/config/environment';
 import { LoadingState } from './components/ui';
 import { PwaStatusBanner } from './components/PwaStatusBanner';
 import { SensorySync } from './components/SensorySync';
+import { isEmbedSession } from './services/embedSession';
 
 // Dynamic imports para code-splitting.
 // MVPView es la vista de Chichi (el caso de uso dominante): se arranca su
@@ -21,6 +22,7 @@ const MVPView = lazy(() => mvpViewChunk);
 const TimelineView = lazy(() => import('./components/TimelineView').then(m => ({ default: m.TimelineView })));
 const TimelineShopView = lazy(() => import('./components/TimelineCatalogView').then(m => ({ default: m.TimelineShopView })));
 const TimelineIncentivesView = lazy(() => import('./components/TimelineCatalogView').then(m => ({ default: m.TimelineIncentivesView })));
+const EmbedTimelinePage = lazy(() => import('./components/EmbedTimelinePage').then(m => ({ default: m.EmbedTimelinePage })));
 const CalendarTimelineView = lazy(() => import('./components/CalendarTimelineView').then(m => ({ default: m.CalendarTimelineView })));
 const PapaView = lazy(() => import('./components/PapaView'));
 const AdminView = lazy(() => import('./components/AdminView').then(m => ({ default: m.AdminView })));
@@ -71,6 +73,7 @@ function App() {
 
   // Auto-initialize browser HA config from server env at startup
   useEffect(() => {
+    if (isEmbedSession()) return; // iframe de solo lectura: sin configuración de HA/admin
     const apiKey = localStorage.getItem('adminToken') || import.meta.env.VITE_API_KEY || '';
     initHABrowserConfig(environment.apiUrl, apiKey);
   }, []);
@@ -99,6 +102,9 @@ function App() {
             {/* Rutas de modales via URL — abren MVPView con modal activo */}
             <Route path="/tienda" element={<ProtectedRoute><MVPView /></ProtectedRoute>} />
             <Route path="/tienda/premios" element={<ProtectedRoute><MVPView /></ProtectedRoute>} />
+
+            {/* Camino diario de SOLO LECTURA para el iframe de Home Assistant (token en #t=…, sin PIN) */}
+            <Route path="/embed/timeline" element={<EmbedTimelinePage />} />
 
             {/* Timeline con tareas estáticas */}
             <Route path="/timeline" element={<ProtectedRoute><TimelineView /></ProtectedRoute>} />
@@ -153,7 +159,7 @@ function App() {
             <Route path="*" element={<NotFoundView />} />
           </Routes>
         </Suspense>
-        <PwaStatusBanner />
+        {!isEmbedSession() && <PwaStatusBanner />}
       </Router>
       </AppProvider>
       </FamilyProvider>

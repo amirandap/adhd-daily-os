@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import { apiFetch } from '../services/apiFetch';
 import { ApiError } from '../core/services/api.service';
+import { isEmbedSession } from '../services/embedSession';
 
 interface FamilyChild {
   id: number;
@@ -43,7 +44,7 @@ async function fetchFamily(slug: string, signal?: AbortSignal): Promise<FamilyIn
 export function FamilyProvider({ children }: { children: ReactNode }) {
   const [family, setFamily] = useState<FamilyInfo | null>(null);
   const [currentSlug, setCurrentSlug] = useState<string | null>(
-    () => localStorage.getItem(LAST_FAMILY_SLUG_KEY)
+    () => (isEmbedSession() ? null : localStorage.getItem(LAST_FAMILY_SLUG_KEY))
   );
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

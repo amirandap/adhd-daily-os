@@ -27,6 +27,7 @@ import { useRoutine } from '../hooks/queries/useRoutine';
 import { buildTimelineTasks, buildIncentiveBlockTasks, pickScrollTarget } from '../utils/timelineTasks';
 import { formatTime12h } from '../utils/timeHelpers';
 import { CoinToken, DoneBadge } from './CoinToken';
+import { isEmbedSession } from '../services/embedSession';
 
 // Ancho del carril (max-w-[25rem]) y centro del círculo (la columna del personaje mide w-24 = 96px):
 // el conector une el centro del círculo de una tarea con el de la siguiente en zigzag.
@@ -79,6 +80,8 @@ interface TimelineTaskCardProps {
   onClick: () => void;
   position: 'left' | 'right';
   index: number;
+  /** Solo lectura (iframe de HA): la tarea no se puede completar desde aquí. */
+  readOnly?: boolean;
 }
 
 const CATEGORY_COLORS = {
@@ -97,6 +100,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
   onClick,
   position,
   index,
+  readOnly = false,
 }) => {
   const colors = CATEGORY_COLORS[task.skillId as keyof typeof CATEGORY_COLORS] || {
     bg: 'from-gray-200 to-gray-100',
@@ -105,7 +109,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
   };
 
   const isLocked = !isAvailable && !isCompleted;
-  const isInteractive = isAvailable && !isCompleted;
+  const isInteractive = isAvailable && !isCompleted && !readOnly;
   const statusLabel = isCompleted
     ? 'Completada'
     : isLocked
@@ -230,7 +234,9 @@ export const TimelineView: FC = () => {
   // ?embed=1: el timeline va dentro de un iframe de Home Assistant (tema glass, fondo transparente)
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const isEmbed = searchParams.get('embed') === '1';
+  // Sesión embed (/embed/timeline con token): solo lectura, sin navegar a tienda/incentivos ni completar tareas.
+  const readOnly = isEmbedSession();
+  const isEmbed = readOnly || searchParams.get('embed') === '1';
   // Embed y vista normal comparten alto (?height=px, por defecto TIMELINE_DEFAULT_HEIGHT) y hacen scroll dentro; solo cambia el fondo
   const timelineHeight = Number(searchParams.get('height')) || TIMELINE_DEFAULT_HEIGHT;
   const rootStyle = { height: timelineHeight, maxHeight: '100dvh' };
@@ -413,6 +419,7 @@ export const TimelineView: FC = () => {
   }, [scrollToTarget, rescrollMs]);
 
   const handleTaskClick = (taskId: string) => {
+    if (readOnly) return;
     const task = getTaskById(taskId);
     if (!task) return;
 
@@ -527,6 +534,7 @@ export const TimelineView: FC = () => {
                     position={position}
                     index={index}
                     onOpen={() => openIncentives(incentive)}
+                    readOnly={readOnly}
                   />
                   {connector}
                 </div>
@@ -547,6 +555,7 @@ export const TimelineView: FC = () => {
                     generic={!!entry.shop.free && entry.shop.from === entry.shop.to}
                     position={position}
                     index={index}
+                    readOnly={readOnly}
                   />
                   {connector}
                 </div>
@@ -568,6 +577,7 @@ export const TimelineView: FC = () => {
                   onClick={() => handleTaskClick(task.id)}
                   position={position}
                   index={index}
+                  readOnly={readOnly}
                 />
                 {connector}
               </div>

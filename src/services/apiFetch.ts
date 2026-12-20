@@ -1,5 +1,6 @@
 import { environment } from '../core/config/environment';
 import { Logger } from '../utils/logger';
+import { EMBED_TOKEN_HEADER, getEmbedToken } from './embedSession';
 
 /**
  * Evento global disparado cuando el backend responde 401 a una petición
@@ -68,8 +69,15 @@ export function buildApiHeaders(init: RequestInit = {}): Headers {
   const headers = new Headers(init.headers);
   if (!headers.has('X-API-Key')) headers.set('X-API-Key', API_KEY);
 
-  const token = localStorage.getItem('authToken');
-  if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
+  // Sesión embed (iframe de HA): solo el token de lectura, nunca un login guardado en este navegador.
+  const embedToken = getEmbedToken();
+  if (embedToken) {
+    headers.set(EMBED_TOKEN_HEADER, embedToken);
+    headers.delete('Authorization');
+  } else {
+    const token = localStorage.getItem('authToken');
+    if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
+  }
 
   if (!headers.has('Content-Type') && !isRawBody(init.body)) {
     headers.set('Content-Type', 'application/json');
@@ -156,7 +164,8 @@ export async function apiRequest(path: string, options: ApiFetchOptions = {}): P
       const response = await fetch(url, { ...init, headers });
       if (response.ok) return response;
 
-      if (response.status === 401 && !NO_AUTH_EXPIRY_PATHS.some(p => url.includes(p))) {
+      // En embed un 401 es "enlace revocado": lo muestra la página, no debe tocar ningún login.
+      if (response.status === 401 && !getEmbedToken() && !NO_AUTH_EXPIRY_PATHS.some(p => url.includes(p))) {
         const sent = headers.get('Authorization')?.replace(/^Bearer /, '') ?? null;
         window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT, { detail: { token: sent } }));
       }
