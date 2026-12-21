@@ -77,8 +77,33 @@ GET  /health                                                    — health check
 
 | URL | Vista |
 |-----|-------|
-| `/` | MVPView — vista de Chichi |
-| `/tienda` | Shop de premios |
-| `/timeline` | Timeline del día |
+| `/` | Sin sesión: landing. Niño (PIN): MVPView. **Padre (sesión better-auth sin token de niño): redirige a `/admin`** |
+| `/horario` · `/tienda` · `/tienda/premios` | MVPView (rutina lineal / modal de tienda), exigen sesión |
+| `/timeline` · `/timeline/tienda` · `/timeline/incentivos` | Timeline del día, tienda e incentivos con el formato del timeline |
 | `/papa` | Vista de papá |
-| `/admin` | AdminPanel (Tareas / Recompensas / Categorías / Config / **Historial**) |
+| `/admin` (`/admin/:tab/…`) | AdminPanel (Tareas / Recompensas / Categorías / Config / **Historial**) |
+| `/embed/timeline` · `/embed/tienda` · `/embed/incentivos` | Iframe de Home Assistant con token (ver [EMBED_TIMELINE.md](EMBED_TIMELINE.md)) |
+| **`/:familia/:nino`** (p. ej. `/miranda/chichi`) | **Pantalla del niño por URL** — ver abajo |
+| `/:slug` | Tarjeta de la familia / login (`SlugView`) |
+
+### Pantalla del niño por URL (`/:familia/:nino`)
+
+`familia` = `organization.slug`; `nino` = `children.slug` (si es NULL —hijos creados antes del onboarding—, el slug del nombre: `Chichi` → `chichi`). Enrutamiento en `src/routes/` (`AppRoutes.tsx` mapa general, `ChildScreen.tsx` esta pantalla, `lazyViews.ts`).
+
+| URL | Vista |
+|-----|-------|
+| `/miranda/chichi` | MVPView (la vista de siempre del niño) |
+| `/miranda/chichi/tienda` · `/tienda/premios` | MVPView con la tienda abierta |
+| `/miranda/chichi/horario` | MVPView en modo rutina lineal |
+| `/miranda/chichi/timeline` · `/timeline/tienda` · `/timeline/incentivos` · `/incentivos` | Timeline, tienda e incentivos del timeline |
+
+- **Siempre es la vista del niño.** Con sesión de padre NUNCA redirige a `/admin` (eso solo lo hace `/`); la navegación interna (cerrar tienda, abrir timeline…) se queda bajo el prefijo (`ChildBaseContext` / `useChildBase`).
+- **Sesión de niño (PIN):** funciona, pero solo para SU niño. **Sin sesión:** `/login?returnTo=<url>&familySlug=<familia>`; al entrar vuelve a la misma URL.
+- **Autorización:** `GET /api/child-screen/:familySlug/:childSlug` (`backend/src/routes/child-screen.ts`, con `requireOrganization`) valida que el slug pertenezca a la organización de la **sesión**. Familia inexistente, ajena, niño inexistente/inactivo/ajeno/ambiguo → el mismo 404 → vista "Esta página no existe". No concede permisos nuevos: los datos siguen saliendo de las rutas del niño con `requireChild` como siempre.
+- Primer segmento reservado (`RESERVED_SLUGS`: `admin`, `tienda`, `embed`, `horario`…) → no encontrado sin consultar al servidor.
+- **Limitación:** un padre sin token de niño solo ve datos si la familia tiene **un** niño activo (`resolveChildIdFromSession`); con varios, abrir la pantalla de uno concreto requiere "ver como niño" (token de niño). Hoy producción tiene solo a Chichi (`child_id = 2`) activa.
+- Las rutas de siempre (`/`, `/tienda/...`, `/timeline`, `/admin...`) no cambian.
+
+### Login y `returnTo`
+
+`/login?returnTo=<ruta>`: tras entrar (padre o PIN) se vuelve a esa ruta. `src/utils/returnTo.ts` (`safeReturnTo`) solo admite rutas internas (empiezan con una sola `/`, sin `//`, `\`, caracteres de control, esquemas ni `/login`/`/signup`); cualquier otra cosa se ignora y el destino por defecto es `/` (padre → `/admin`, niño → su vista). `ProtectedRoute` también manda `returnTo` al redirigir a login. El login del padre espera (máx. 5 s) a que `useSession` refleje la sesión antes de navegar.

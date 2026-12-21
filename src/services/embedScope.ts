@@ -33,8 +33,9 @@ export interface TimelineRoutes {
 /**
  * Rutas del camino diario. En una sesión embed TODO vive bajo `/embed/`: es el único prefijo
  * enmarcable desde Home Assistant (nginx), así que tienda e incentivos no pueden sacar al iframe.
+ * `base`: prefijo de la pantalla del niño (`/miranda/chichi`); vacío en las rutas de siempre.
  */
-export const timelineRoutes = (inEmbedSession: boolean): TimelineRoutes =>
+export const timelineRoutes = (inEmbedSession: boolean, base = ''): TimelineRoutes =>
   inEmbedSession
     ? { timeline: `${EMBED_BASE}/timeline`, shop: `${EMBED_BASE}/tienda`, incentives: `${EMBED_BASE}/incentivos` }
-    : { timeline: '/timeline', shop: '/timeline/tienda', incentives: '/timeline/incentivos' };
+    : { timeline: `${base}/timeline`, shop: `${base}/timeline/tienda`, incentives: `${base}/timeline/incentivos` };

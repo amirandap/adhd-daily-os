@@ -73,7 +73,8 @@ export const RewardRepository = {
    */
   redeem: async (rewardId: string): Promise<ApiResponse<{ totalCoins: number; tasksCompleted: number; currentStreak: number }>> => {
     // Desde /horario el servidor aplica las ventanas de tienda del horario lineal.
-    const fromRoutineView = window.location.pathname.startsWith('/horario');
+    // /horario y /:familia/:nino/horario.
+    const fromRoutineView = /^(\/[^/]+\/[^/]+)?\/horario(\/|$)/.test(window.location.pathname);
     return ApiClient.post<ApiResponse<{ totalCoins: number; tasksCompleted: number; currentStreak: number }>, RedeemRewardDTO>(
       `/api/rewards/${rewardId}/redeem`,
       { rewardId },

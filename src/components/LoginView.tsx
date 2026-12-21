@@ -7,8 +7,11 @@ import { LAST_FAMILY_SLUG_KEY } from '../context/FamilyContext';
 import type { AuthUser } from '../models/interfaces';
 import { Logger } from '../utils/logger';
 import { Button } from './ui';
+import { safeReturnTo } from '../utils/returnTo';
 
 const PIN_LENGTH = 4;
+/** Espera máxima a que la sesión del padre se refleje en la app tras iniciar sesión. */
+const SESSION_WAIT_MS = 5000;
 
 export function LoginView() {
   const navigate = useNavigate();
@@ -17,7 +20,12 @@ export function LoginView() {
     searchParams.get('familySlug') ??
     localStorage.getItem(LAST_FAMILY_SLUG_KEY) ??
     undefined;
-  const { login } = useAuth();
+  // Destino tras entrar: la URL que se pidió (returnTo, solo rutas internas) o `/`, que decide por perfil
+  // (padre → /admin, niño → su vista). Sin una URL concreta el admin sigue siendo el destino por defecto del padre.
+  const returnTo = safeReturnTo(searchParams.get('returnTo'));
+  const destination = returnTo ?? '/';
+  const { login, isAuthenticated } = useAuth();
+  const [awaitingSession, setAwaitingSession] = useState(false);
   const [mode, setMode] = useState<'parent' | 'child'>('parent');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -43,13 +51,29 @@ export function LoginView() {
       .finally(() => setLoadingUsers(false));
   }, [mode, familySlug]);
 
+  // El login de padre termina cuando `useSession` ya refleja la sesión: navegar antes mostraría la ruta
+  // pedida sin sesión (y rebotaría de vuelta aquí). Tope de espera para no dejar la pantalla colgada.
+  useEffect(() => {
+    if (!awaitingSession) return;
+    if (isAuthenticated) {
+      navigate(destination, { replace: true });
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setAwaitingSession(false);
+      setIsLoading(false);
+      setError('No se pudo confirmar la sesión. Inténtalo de nuevo.');
+    }, SESSION_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [awaitingSession, isAuthenticated, destination, navigate]);
+
   const submitPin = async (fullPin: string, userId: number) => {
     setIsLoading(true);
     setError('');
     try {
       const { token, user } = await AuthRepository.login(userId, fullPin);
       login(user, token);
-      navigate('/');
+      navigate(destination, { replace: true });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'PIN incorrecto');
       setPin('');
@@ -86,13 +110,11 @@ export function LoginView() {
       });
       if (signInError) throw new Error(signInError.message || 'Credenciales incorrectas');
 
-      // Get session to find org slug
+      // Refresca la sesión; la navegación la hace el effect cuando `useAuth` ya la ve.
       await authClient.getSession();
-      // If user has an active organization, go to that slug
-      navigate('/');
+      setAwaitingSession(true);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al iniciar sesión');
-    } finally {
       setIsLoading(false);
     }
   };

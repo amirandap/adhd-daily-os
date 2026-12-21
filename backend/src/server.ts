@@ -36,6 +36,7 @@ import authRouter from './routes/auth.js';
 import childAuthManageRouter from './routes/child-auth-manage.js';
 import parentVerifyRouter from './routes/parent-verify.js';
 import profilesRouter from './routes/profiles.js';
+import childScreenRouter from './routes/child-screen.js';
 import { AVATARS_DIR } from './middleware/upload.js';
 import punishmentsRouter from './routes/punishments.js';
 import incidentesRouter from './routes/incidentes.js';
@@ -206,6 +207,9 @@ app.use('/api/child-auth', authRouter);
 // routes re-gate themselves with requireParentOrg internally (parent-only);
 // switching TO a parent still requires that parent's password (client-side).
 app.use('/api/profiles', requireOrganization, profilesRouter);
+
+// Pantalla del niño por URL (/:familia/:nino): valida el slug contra la organización de la sesión.
+app.use('/api/child-screen', requireOrganization, childScreenRouter);
 
 // Family slug lookup (used during signup to check availability)
 // Onboarding (crear niño/a, PIN, estado): parent-only, antes del /:slug público.

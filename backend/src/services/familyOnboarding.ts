@@ -10,6 +10,7 @@
 import type { PoolConnection, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import bcrypt from 'bcryptjs';
 import { pool } from './database.js';
+import { slugify } from '../utils/slug.js';
 import {
   STARTER_CATEGORIES,
   STARTER_TASK_TYPE_KEY,
@@ -81,17 +82,6 @@ export async function getOnboardingStatus(organizationId: string): Promise<Onboa
     childName: first[0]?.name ?? null,
     childEmoji: first[0]?.avatar_emoji ?? null,
   };
-}
-
-function slugify(text: string): string {
-  const s = text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 60);
-  return s || 'nino';
 }
 
 /**

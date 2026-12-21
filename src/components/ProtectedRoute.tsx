@@ -1,7 +1,8 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { LoadingState } from './ui';
+import { loginPathWithReturn } from '../utils/returnTo';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -16,13 +17,15 @@ const Spinner = () => (
 
 export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) {
   const { isAuthenticated, isLoading, isSessionLoading, user, betterAuthSession } = useAuth();
+  const location = useLocation();
 
   if (isLoading) {
     return <Spinner />;
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    // Tras el login se vuelve a la URL pedida (returnTo seguro); sin URL concreta el destino sigue siendo `/`.
+    return <Navigate to={loginPathWithReturn(`${location.pathname}${location.search}${location.hash}`)} replace />;
   }
 
   // better-auth sessions (email/password login) only exist for parents — kids

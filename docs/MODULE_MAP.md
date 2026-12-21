@@ -7,6 +7,7 @@ primero estas carpetas:
 
 | Carpeta / archivo | Qué contiene |
 |---|---|
+| `src/App.tsx` (53) · `src/routes/` | `App.tsx` solo monta providers + `<AppRoutes />`. `routes/AppRoutes.tsx` = mapa de rutas y `RootRoute`; `routes/ChildScreen.tsx` = `/:familia/:nino/*` (sesión → slug validado por `/api/child-screen` → vistas del niño bajo el prefijo); `routes/lazyViews.ts` = vistas compartidas con carga diferida (MVPView precarga al evaluar el módulo). `utils/returnTo.ts` = `returnTo` seguro del login; `context/ChildBaseContext.tsx` = prefijo `/:familia/:nino` para la navegación interna. |
 | `src/components/MVPView.tsx` (693) | Orquestador de la vista de Chichi. La lógica vive en hooks: |
 | `src/hooks/mvp/` | `useMvpUiState` (reducer de flags de UI), `usePurchaseFlow` (3 flujos de compra), `useTaskInteractions` (click/uncomplete/feedback/reorder/drag) |
 | `src/components/mvp/` | `RewardInfoModal` |
@@ -17,6 +18,7 @@ primero estas carpetas:
 | `backend/src/routes/supermercado-invoices.ts` | Rutas delgadas; la lógica (parsing de secciones, `findOrCreateVariant`, transacción de `/import`) está en `backend/src/services/supermercado-invoices.service.ts`. |
 | `src/core/services/api.service.ts` | Fachada: re-exporta `src/core/services/api/` (`client.ts` ApiClient/ApiError, `tasks|rewards|catalog|game|auth.repository.ts`) y define `ApiService`. Los imports existentes no cambian. |
 | `src/components/IncidentReportForm.tsx` | Formulario; tipos/constantes en `components/incident/incidentFormData.ts`, secciones expandibles en `components/incident/IncidentDetailSections.tsx`. |
+| `backend/src/routes/child-screen.ts` | `GET /api/child-screen/:familySlug/:childSlug` (con `requireOrganization`): valida `/:familia/:nino` contra la organización de la sesión; todo miss es el mismo 404. `utils/slug.ts` = `slugify` compartido con el onboarding. |
 | `backend/src/routes/rewards.ts` (271) | Router de recompensas: CRUD, listado, `/price-history`. Registra en el mismo router los módulos de abajo, en el mismo orden que antes del split. |
 | `backend/src/routes/rewards-shared.ts` | Helpers compartidos: `convertToReward`, cooldown anti-binge (`redeemCooldownMap`) y `parentOwnsReward`; el lock por niño vive en `services/childBalance.ts`. `rewards-unclaim.ts`: devolución por un padre. |
 | `backend/src/routes/rewards-prerequisites.ts` | Las 4 rutas de prerrequisitos de recompensas. |

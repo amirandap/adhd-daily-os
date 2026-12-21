@@ -30,6 +30,7 @@ docs/                   — documentación (ver abajo)
 
 ## Convenciones / gotchas
 - Ningún archivo debe superar 800 líneas; al crecer una vista/router, extraer a módulos — mapa en [docs/MODULE_MAP.md](docs/MODULE_MAP.md).
+- **URLs por perfil:** `https://app.example.com/<familia>/<nino>` (p. ej. `/miranda/chichi`, y bajo él `/tienda/premios`, `/horario`, `/timeline`, `/incentivos`) abre SIEMPRE la vista del niño, también con sesión de padre (nunca redirige a `/admin`; `/` sí lo hace con sesión de padre). Sin sesión → `/login?returnTo=…` y vuelve a la misma URL. Slug = `organization.slug` / `children.slug` (o slug del nombre). Detalle en [docs/DOMAIN.md](docs/DOMAIN.md#pantalla-del-niño-por-url-familianino).
 - Producción real es `child_id = 2` (Chichi). `child_id = 1` (Demo) está inactivo, ignorarlo. Filtrar SIEMPRE por `child_id` en `activity_log`.
 - `GET /health` NO está bajo `/api/`, así que nginx no lo proxea desde afuera (devuelve el `index.html` de la SPA). Chequear el backend con `curl localhost:3001/health` en el server.
 - Vite solo lee `VITE_*` de archivos `.env*`, no de variables de shell. `.env.production` no va en git (está en `.gitignore`); la key se escribe en `.env.production.local` al compilar. Un bundle con `VITE_API_KEY` vacía = sitio entero en 401.

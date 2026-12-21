@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { isEmbedSession } from '../services/embedSession';
 import { timelineRoutes } from '../services/embedScope';
+import { useChildBase } from '../context/ChildBaseContext';
 import { ArrowLeft } from 'lucide-react';
 import { RewardTile, type RewardTileState, type RewardTileTone, type TileItem } from './mvp/RewardTile';
 import { CoinToken, DoneBadge } from './CoinToken';
@@ -69,7 +70,7 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   // Sesión embed (iframe de HA con token): se queda bajo /embed/ y ocupa todo el alto del iframe salvo ?height.
   const inEmbedSession = isEmbedSession();
-  const routes = timelineRoutes(inEmbedSession);
+  const routes = timelineRoutes(inEmbedSession, useChildBase());
   const isEmbed = inEmbedSession || searchParams.get('embed') === '1';
   const heightParam = Number(searchParams.get('height'));
   const height = heightParam || (inEmbedSession ? '100dvh' : TIMELINE_DEFAULT_HEIGHT);

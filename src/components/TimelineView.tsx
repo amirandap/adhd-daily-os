@@ -29,6 +29,7 @@ import { formatTime12h } from '../utils/timeHelpers';
 import { CoinToken, DoneBadge } from './CoinToken';
 import { isEmbedSession } from '../services/embedSession';
 import { isEmbedReadOnly, timelineRoutes, useEmbedScope } from '../services/embedScope';
+import { useChildBase } from '../context/ChildBaseContext';
 import { useTimelineFit, type TimelineGroupSpan } from '../hooks/useTimelineFit';
 import {
   centeredScrollTop,
@@ -253,7 +254,7 @@ export const TimelineView: FC = () => {
   // con `read` (o un alcance desconocido) todo queda deshabilitado.
   const inEmbedSession = isEmbedSession();
   const readOnly = isEmbedReadOnly(inEmbedSession, useEmbedScope());
-  const routes = timelineRoutes(inEmbedSession);
+  const routes = timelineRoutes(inEmbedSession, useChildBase());
   const isEmbed = inEmbedSession || searchParams.get('embed') === '1';
   // Embed y vista normal comparten alto (?height=px, por defecto TIMELINE_DEFAULT_HEIGHT) y hacen scroll dentro; solo cambia el fondo
   const timelineHeight = Number(searchParams.get('height')) || TIMELINE_DEFAULT_HEIGHT;

@@ -9,6 +9,7 @@ import { formatTime12h } from '../../utils/timeHelpers';
 import { CoinToken } from '../CoinToken';
 import { isEmbedSession } from '../../services/embedSession';
 import { timelineRoutes } from '../../services/embedScope';
+import { useChildBase } from '../../context/ChildBaseContext';
 
 const ENTER_EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -35,6 +36,7 @@ interface TimelineShopCardProps {
 export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from, to, generic = false, position, index, readOnly = false }) => {
   const navigate = useNavigate();
   const { search } = useLocation();
+  const base = useChildBase();
   const { data: rewards = [], isLoading } = useRewards();
   // Si ningún premio tiene todavía una de esas categorías, se ofrecen todos: una tienda agendada nunca queda vacía.
   const preview = useMemo(() => {
@@ -46,7 +48,7 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
   const openShop = () => {
     const params = new URLSearchParams(search);
     if (categoryIds?.length) params.set('cat', categoryIds.join(','));
-    navigate(`${timelineRoutes(isEmbedSession()).shop}?${params.toString()}`);
+    navigate(`${timelineRoutes(isEmbedSession(), base).shop}?${params.toString()}`);
   };
 
   if (!isLoading && preview.length === 0) return null;

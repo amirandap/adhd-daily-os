@@ -33,6 +33,7 @@ import { useRoutine, useAdvanceRoutineBlock } from '../hooks/queries/useRoutine'
 import type { RoutineBlock } from '../types/routine';
 import type { Reward } from '../models';
 import type { FC } from 'react';
+import { useChildBase } from '../context/ChildBaseContext';
 
 interface MVPViewProps {
   /** /horario: muestra la rutina lineal; en cualquier otra ruta se mantiene la vista clásica. */
@@ -48,7 +49,9 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
   // Quien abre la tienda desde otra vista (ej. /timeline) pasa `returnTo`; al
   // cerrar se vuelve ahí en vez de caer en "/" (en un iframe no hay botón atrás).
   const returnTo = (location.state as { returnTo?: string } | null)?.returnTo;
-  const homePath = returnTo ?? (routineMode ? '/horario' : '/');
+  // Bajo `/:familia/:nino` todo cuelga del prefijo del perfil (nunca cae en `/`, que con sesión de padre es /admin).
+  const base = useChildBase();
+  const homePath = returnTo ?? (routineMode ? `${base}/horario` : base || '/');
   // Incentivos sort: 'coins-desc' | 'coins-asc' | 'manual', persisted in localStorage
   type IncentivoSort = 'coins-desc' | 'coins-asc' | 'manual';
   const [incentivosSort, setIncentivosSort] = useState<IncentivoSort>(() => {
@@ -132,7 +135,7 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
 
   // URL-based modal routing: open modals when navigating to /tienda or /tienda/premios
   useEffect(() => {
-    const path = location.pathname;
+    const path = base && location.pathname.startsWith(`${base}/`) ? location.pathname.slice(base.length) : location.pathname;
     if (path === '/tienda' || path.startsWith('/tienda/')) {
       if (routineQuery.isPending || showToast) return;
       // A bookmarked shop URL cannot open a restricted routine window.
@@ -143,7 +146,7 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
         setShowShopKid(true);
       }
     }
-  }, [location.pathname, routineQuery.isPending, routineQuery.isError, routineQuery.data, routineEnabled, routineShopAccess, navigate, homePath, showShopKid, showToast, setShowShopKid]);
+  }, [base, location.pathname, routineQuery.isPending, routineQuery.isError, routineQuery.data, routineEnabled, routineShopAccess, navigate, homePath, showShopKid, showToast, setShowShopKid]);
 
   useEffect(() => {
     if (routineEnabled && routineShopBlockId && !routineShopAccess) {
@@ -158,7 +161,7 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
   // Update URL when kid shop modal closes/opens
   const openShopKidWithUrl = () => {
     setShowShopKid(true);
-    navigate('/tienda/premios', { replace: true });
+    navigate(`${base}/tienda/premios`, { replace: true });
   };
   const closeShopKidWithUrl = () => {
     setShowShopKid(false);

@@ -3,4 +3,6 @@ export const RESERVED_SLUGS = new Set([
   'login', 'signup', 'bienvenida', 'admin', 'papa', 'timeline', 'calendario',
   'tienda', 'supermercado', 'asistente', 'health', 'api',
   'children', 'onboarding-status', 'onboarding-templates',
+  // Primer segmento de rutas de la app: `/:familia/:nino` no puede confundirse con ellas.
+  'horario', 'embed', 'incidentes', 'incentivos',
 ]);
