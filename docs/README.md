@@ -94,8 +94,8 @@ Para contribuir al proyecto:
 
 ## 📞 Soporte
 
-- **Issues**: [GitHub Issues](https://github.com/amirandap/chichirutinas/issues)
-- **Discusiones**: [GitHub Discussions](https://github.com/amirandap/chichirutinas/discussions)
+- **Issues**: [GitHub Issues](../../../issues)
+- **Discusiones**: [GitHub Discussions](../../../discussions)
 - **Documentación**: Esta documentación se mantiene actualizada
 
 ---

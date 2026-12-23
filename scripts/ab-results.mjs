@@ -3,7 +3,7 @@
  * Resultados de las pruebas A/B de la landing, leídos de Umami.
  *
  * Uso (las credenciales salen de Doppler, nunca del repo):
- *   doppler run --project amp --config prd -- node scripts/ab-results.mjs [días]
+ *   doppler run --project <proyecto> --config prd -- node scripts/ab-results.mjs [días]
  *
  * Variables: UMAMI_URL, UMAMI_CLAUDE_USER, UMAMI_CLAUDE_PASSWORD, UMAMI_WEBSITE_ID_CHICHI.
  * Por prueba (headline, cta) y variante cuenta exposiciones (`ab-exposure`) y clics
@@ -20,7 +20,7 @@ const Z_95 = 1.96;
 function requireEnv(name) {
   const value = process.env[name];
   if (!value) {
-    console.error(`Falta ${name}. Ejecuta con: doppler run --project amp --config prd -- node scripts/ab-results.mjs`);
+    console.error(`Falta ${name}. Ejecuta con: doppler run --project <proyecto> --config prd -- node scripts/ab-results.mjs`);
     process.exit(1);
   }
   return value;

@@ -1,12 +1,12 @@
 /**
  * Zona horaria del hogar y helpers de "día local".
  *
- * El droplet corre en UTC, así que el día/hora de Chichi NUNCA se debe leer con
+ * El servidor corre en UTC, así que el día/hora del niño NUNCA se debe leer con
  * getFullYear()/getDate() (hora del servidor): usar estos helpers.
  */
 
-/** Zona horaria por defecto de la app (República Dominicana, UTC-4 fijo, sin DST). */
-export const TZ = 'America/Santo_Domingo';
+/** Zona horaria del hogar: `APP_TIMEZONE`, o República Dominicana (UTC-4, sin DST). */
+export const TZ = process.env.APP_TIMEZONE?.trim() || 'America/Santo_Domingo';
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 

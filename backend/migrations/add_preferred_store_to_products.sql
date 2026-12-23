@@ -8,7 +8,7 @@
 -- Agregar preferred_store si no existe
 SET @col_store = (SELECT COUNT(*) 
                   FROM INFORMATION_SCHEMA.COLUMNS 
-                  WHERE TABLE_SCHEMA = 'chichirutinas' 
+                  WHERE TABLE_SCHEMA = DATABASE() 
                   AND TABLE_NAME = 'supermercado_products' 
                   AND COLUMN_NAME = 'preferred_store');
 
@@ -23,7 +23,7 @@ DEALLOCATE PREPARE stmt;
 -- Agregar max_price si no existe
 SET @col_price = (SELECT COUNT(*) 
                   FROM INFORMATION_SCHEMA.COLUMNS 
-                  WHERE TABLE_SCHEMA = 'chichirutinas' 
+                  WHERE TABLE_SCHEMA = DATABASE() 
                   AND TABLE_NAME = 'supermercado_products' 
                   AND COLUMN_NAME = 'max_price');
 

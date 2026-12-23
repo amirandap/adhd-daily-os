@@ -8,8 +8,8 @@
 CREATE TABLE IF NOT EXISTS supermercado_stages (
   id                        INT AUTO_INCREMENT PRIMARY KEY,
   name                      VARCHAR(50)   NOT NULL UNIQUE,   -- DRAFT | PENDING_ORDER | RECEIVING
-  whatsapp_group_id         VARCHAR(100)  NULL,              -- e.g. "000000000000000002@g.us"
-  phone_tag                 VARCHAR(20)   NULL,              -- e.g. "+15555550101"
+  whatsapp_group_id         VARCHAR(100)  NULL,              -- WhatsApp group WID (xxxxxxxx@g.us)
+  phone_tag                 VARCHAR(20)   NULL,              -- E.164, e.g. "+15555550100"
   grace_minutes             INT           NOT NULL DEFAULT 0,
   remind_frequency_minutes  INT           NOT NULL DEFAULT 20,
   -- Message sent once when state changes (NULL = skip)
@@ -38,10 +38,10 @@ INSERT INTO supermercado_stages
    operating_hours_start, operating_hours_end)
 VALUES
 
--- DRAFT: la nana selecciona produtos antes de enviar la lista
+-- DRAFT: quien cuida selecciona productos antes de enviar la lista
 ('DRAFT',
- '000000000000000002@g.us',
- '+15555550101',
+ NULL,
+ NULL,
  0,
  20,
  NULL,
@@ -53,8 +53,8 @@ VALUES
 
 -- PENDING_ORDER: asistente hace el pedido al proveedor
 ('PENDING_ORDER',
- '000000000000000001@g.us',
- '+15555550101',
+ NULL,
+ NULL,
  30,
  20,
  '🛒 *Lista de compras lista*\n{tag} Artículos a pedir (ver abajo). ¡Recuerda hacer el pago del pedido!\n\n{items}',
@@ -64,10 +64,10 @@ VALUES
  NULL,
  8, 19),
 
--- RECEIVING: la nana confirma recepción
+-- RECEIVING: quien cuida confirma recepción
 ('RECEIVING',
- '000000000000000001@g.us',
- '+15555550102',
+ NULL,
+ NULL,
  120,
  30,
  '📦 *¡Pedido realizado!*\nEl pedido fue realizado. {tag} estate atenta: cuando llegue la mercancía, debes llenar el formulario de recepción.\n\n📱 {link}',

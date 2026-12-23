@@ -16,7 +16,7 @@ o, desde el preview del app: `preview_start {name: "dev"}` (corre el mismo scrip
 ## Qué hace (no lo repitas a mano)
 1. Copia `backend/.env` del checkout principal si falta (worktree nuevo) y corre `npm ci` si faltan `node_modules`.
 2. Escribe `VITE_API_KEY` (= `API_SECRET` del backend) en `.env.development.local` (gitignoreado). Sin eso, todo da 401 y `/admin` se queda en "Cargando panel admin...".
-3. Abre (o reutiliza) un túnel SSH a MySQL de producción: `127.0.0.1:13306 → 203.0.113.12:3306` vía `docean_ubuntu`.
+3. Abre (o reutiliza) un túnel SSH a MySQL de producción: `127.0.0.1:13306 → $DB_HOST:3306` vía `$SSH_HOST` (definidos en `.env.dev-prod.local`).
 4. Levanta el backend (`:3001`, con `MYSQL_HOST/PORT` apuntando al túnel), espera `/health` y luego el frontend (`:4010`, proxy `/api` → backend).
 
 ## Verificar
@@ -27,7 +27,7 @@ curl -s -o /dev/null -w "%{http_code}\n" localhost:4010/   # 200
 Para ver vistas protegidas hay que estar logueado como padre en el navegador del preview (no se escriben credenciales por el usuario). El timeline embebido: `http://localhost:4010/timeline?embed=1`.
 
 ## Reglas y trampas
-- ⚠️ **Es la base de producción real**: lo que se haga en la UI escribe datos de Chichi (`child_id = 2`). Los crons de las 00:00 America/Santo_Domingo (precios dinámicos, ruleta) correrían también en local: **parar antes de medianoche**.
+- ⚠️ **Es la base de producción real**: lo que se haga en la UI escribe datos reales de la familia. Los crons de las 00:00 America/Santo_Domingo (precios dinámicos, ruleta) correrían también en local: **parar antes de medianoche**.
 - **No usar `npm run dev` / `npm run dev:frontend` a secas**: el `dev-port-guard` envuelve `npm`, mueve el backend a `:5400` y el proxy de Vite no lo encuentra. El script ya usa el `npm` real.
 - Si `:3001` o `:4010` están ocupados, el script se detiene y lo dice (probablemente otro worktree tiene su dev server arriba): pararlo antes con `lsof -iTCP:3001,4010 -sTCP:LISTEN`.
 - Un service worker viejo que muestre "Sin conexión" ya no debería ocurrir (el SW solo se registra en producción); si pasa, desregistrarlo en DevTools.

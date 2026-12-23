@@ -115,8 +115,8 @@ Hay además pruebas de integración contra MariaDB real: `cd backend && INTEGRAT
 - [docs/DOMAIN.md](./docs/DOMAIN.md): multi-tenant, tablas, auth por PIN, precios dinámicos, endpoints.
 - [docs/MODULE_MAP.md](./docs/MODULE_MAP.md): mapa de módulos y regla de 800 líneas por archivo.
 - [docs/HORARIO_ICALENDAR.md](./docs/HORARIO_ICALENDAR.md): horario lineal e integración iCalendar.
-- [docs/DYNAMIC_PRICING.md](./docs/DYNAMIC_PRICING.md), [docs/HOME_ASSISTANT_INTEGRATION.md](./docs/HOME_ASSISTANT_INTEGRATION.md),
-  [docs/deployment/PRODUCTION.md](./docs/deployment/PRODUCTION.md).
+- [docs/DYNAMIC_PRICING.md](./docs/DYNAMIC_PRICING.md), [docs/HOME_ASSISTANT_INTEGRATION.md](./docs/HOME_ASSISTANT_INTEGRATION.md).
+- [docs/CONFIGURATION.md](./docs/CONFIGURATION.md): variables de entorno y qué se configura dónde.
 
 ## Contribuir
 

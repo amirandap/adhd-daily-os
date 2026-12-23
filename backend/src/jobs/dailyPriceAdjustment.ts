@@ -589,7 +589,7 @@ async function startDynamicPricingSchedulerInner(): Promise<void> {
     scheduledTasks.get(-1)?.stop();
     scheduledTasks.set(-1, job);
     logger.info(
-      `[DynamicPricing] Cron registrado (default 0 0 * * * America/Santo_Domingo). ` +
+      `[DynamicPricing] Cron registrado (default 0 0 * * * ${TZ}). ` +
       `Pesos: w1=${DEFAULT_CONFIG.weightCompletion} w2=${DEFAULT_CONFIG.weightDifficulty}`
     );
     return;

@@ -17,8 +17,6 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SSH_HOST="${SSH_HOST:-docean_ubuntu}"
-DB_HOST="${DB_HOST:-203.0.113.12}"
 TUNNEL_PORT="${TUNNEL_PORT:-13306}"
 BACKEND_PORT="${BACKEND_PORT:-3001}"
 FRONTEND_PORT=4010
@@ -31,7 +29,17 @@ NPM="$(PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v 'dev-port-guard' | pa
 # Primer worktree listado = checkout principal.
 MAIN_ROOT="$(git -C "$ROOT" worktree list --porcelain | awk '/^worktree /{print $2; exit}')"
 
+# Destino del túnel: no se versiona. Se define en .env.dev-prod.local (ver .env.dev-prod.example).
+TUNNEL_ENV="$ROOT/.env.dev-prod.local"
+[ -f "$TUNNEL_ENV" ] || TUNNEL_ENV="$MAIN_ROOT/.env.dev-prod.local"
+
 env_value() { grep -E "^$1=" "$2" | head -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
+
+if [ -f "$TUNNEL_ENV" ]; then
+  SSH_HOST="${SSH_HOST:-$(env_value SSH_HOST "$TUNNEL_ENV" || true)}"
+  DB_HOST="${DB_HOST:-$(env_value DB_HOST "$TUNNEL_ENV" || true)}"
+fi
+[ -n "${SSH_HOST:-}" ] && [ -n "${DB_HOST:-}" ] || { echo "✗ Define SSH_HOST y DB_HOST en .env.dev-prod.local (ver .env.dev-prod.example)"; exit 1; }
 
 if [ ! -f "$ROOT/backend/.env" ]; then
   [ -f "$MAIN_ROOT/backend/.env" ] || { echo "✗ No hay backend/.env ni en $ROOT ni en $MAIN_ROOT"; exit 1; }

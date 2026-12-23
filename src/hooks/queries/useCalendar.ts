@@ -1,3 +1,4 @@
+import { APP_TIME_ZONE } from '../../core/config/timezone';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
@@ -91,7 +92,7 @@ export function useCalendarSource(): CalendarSource {
   const raw = useSyncExternalStore(subscribe, getSnapshot, () => '');
   const { data: feedStatus } = useCalendarFeedStatus(profileId);
   const serverConnected = !!feedStatus?.connected;
-  const timeZone = routine?.schedule?.timeZone || 'America/Santo_Domingo';
+  const timeZone = routine?.schedule?.timeZone || APP_TIME_ZONE;
   return useMemo(() => {
     let saved: StoredCalendarSource | undefined;
     try { saved = JSON.parse(raw) as StoredCalendarSource; } catch { /* no saved source */ }

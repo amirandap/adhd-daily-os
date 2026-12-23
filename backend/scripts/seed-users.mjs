@@ -22,7 +22,7 @@ const pool = mysql.createPool({
 const USERS = [
   {
     child_id: 1,       // FK a children.id  (null para padres)
-    name: 'Chichi',    // Nombre del niño
+    name: 'Demo',      // Nombre del niño
     role: 'child',
     pin: '1234',       // PIN de 4 dígitos
     avatar_emoji: '🦁',

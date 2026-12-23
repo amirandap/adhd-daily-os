@@ -5,7 +5,7 @@
  * API docs: https://app.wali.chat/docs/#tag/Messages/operation/createMessage
  *
  * Auth:  Token header  →  process.env.WALI_CHAT_API_KEY
- * Send to group:  { "group": "000000000000000001@g.us", "message": "..." }
+ * Send to group:  { "group": "000000000000000000@g.us", "message": "..." }
  * Send to phone:  { "phone": "+1234567890", "message": "..." }
  */
 
@@ -23,7 +23,7 @@ interface SendMessagePayload {
   message: string;
   /** Phone in E.164 format, e.g. "+1234567890". Required if group/channel are empty. */
   phone?: string;
-  /** Group WID, e.g. "000000000000000001@g.us". Required if phone/channel are empty. */
+  /** Group WID, e.g. "000000000000000000@g.us". Required if phone/channel are empty. */
   group?: string;
 }
 

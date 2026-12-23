@@ -3,6 +3,7 @@
  * Pantalla de administración de pedidos (ciclos de supermercado).
  * Permite ver todos los ciclos y hacer snooze/unsnooze de recordatorios.
  */
+import { APP_TIME_ZONE } from '../core/config/timezone';
 import { useEffect, useId, useRef, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -69,7 +70,7 @@ function formatDate(val: string | null): string {
   return new Date(val + (val.endsWith('Z') ? '' : 'Z')).toLocaleString('es-DO', {
     day: '2-digit', month: 'short', year: 'numeric',
     hour: '2-digit', minute: '2-digit', hour12: true,
-    timeZone: 'America/Santo_Domingo',
+    timeZone: APP_TIME_ZONE,
   });
 }
 
@@ -194,7 +195,7 @@ function SnoozeModal({ cycle, onClose, onSnoozed }: SnoozeModalProps) {
           <p className="text-xs text-center text-gray-500 mb-4">
             ⏰ Pausa hasta <strong>{new Date(Date.now() + totalMinutes * 60_000).toLocaleString('es-DO', {
               day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true,
-              timeZone: 'America/Santo_Domingo',
+              timeZone: APP_TIME_ZONE,
             })}</strong>
           </p>
         )}

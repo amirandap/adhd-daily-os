@@ -15,7 +15,6 @@ curl -H "X-API-Key: your-key-here" http://localhost:3001/api/tasks
 ### 2. **CORS Configuration**
 - Only allows requests from configured origins:
   - `http://localhost:4010` (development)
-  - `http://192.0.2.126:4010` (local network)
   - `https://app.example.com` (production)
 
 **Configure in backend/.env:**
@@ -143,60 +142,9 @@ Copy output to both:
 
 ---
 
-## 📋 Security Audit Results
-
-| Vulnerability | Status | Solution |
-|--------------|--------|----------|
-| Exposed tokens | ⚠️ **REGENERATE** | New HA tokens needed |
-| No API authentication | ✅ Fixed | API key required |
-| Open CORS | ✅ Fixed | Whitelisted origins |
-| No input validation | ✅ Fixed | Zod schemas |
-| No rate limiting | ✅ Fixed | express-rate-limit |
-| Missing security headers | ✅ Fixed | Helmet middleware |
-| HTTP only | ✅ Fixed | HTTPS enforcement |
-| Hardcoded passwords | ⚠️ To review | Check frontend auth |
-
----
-
-## 🛡️ Additional Recommendations
-
-### High Priority:
-1. **Regenerate exposed tokens immediately**
-2. **Set up automated security audits** (`npm audit`)
-3. **Implement logging and monitoring**
-4. **Add CAPTCHA for public endpoints** (if applicable)
-
-### Medium Priority:
-5. **Implement JWT for user sessions** (if multi-user)
-6. **Add request signing** for critical operations
-7. **Set up WAF** (Web Application Firewall)
-8. **Enable 2FA** for admin access
-
-### Low Priority:
-9. **Implement CSP reporting**
-10. **Add security.txt** file
-11. **Set up dependency scanning** (Snyk, Dependabot)
-
----
-
-## 📞 Support
-
-For security concerns, contact: [security contact here]
-
-**Never commit:**
-- `.env` files
-- API keys
-- Passwords
-- Tokens
-
-**Always use:**
-- `.env.example` for documentation
-- Environment variables for secrets
-- Strong, randomly generated keys
-
 ## Analítica y privacidad
 
-La app de Chichi no usa cookies de seguimiento ni envía datos personales. Si `VITE_UMAMI_WEBSITE_ID`
+La app no usa cookies de seguimiento ni envía datos personales. Si `VITE_UMAMI_WEBSITE_ID`
 está configurado (vacío = apagado) y el navegador no tiene Do Not Track, `trackEvent`
 (`src/utils/analytics.ts`) envía solo estos 5 eventos agregados, sin nombres, ids ni texto libre:
 

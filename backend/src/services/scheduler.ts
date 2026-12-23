@@ -153,7 +153,7 @@ function makeReminderId(): string {
   return `[R-${t.replace(':', '')}]`;
 }
 
-/** Format tag from E.164 phone to @number (e.g. "+15555550101" → "@15555550101") */
+/** Format tag from E.164 phone to @number (e.g. "+15555550100" → "@15555550100") */
 function phoneToTag(phoneTag: string): string {
   return '@' + phoneTag.replace(/^\+/, '');
 }

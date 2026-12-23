@@ -390,7 +390,7 @@ ON DUPLICATE KEY UPDATE email=email;
 
 -- Niño de prueba (desarrollo)
 INSERT INTO children (id, user_id, name, nickname, birthdate, avatar_emoji, active) VALUES
-(1, 1, 'Demo Child', 'Chichi', '2018-05-15', '👧', TRUE)
+(1, 1, 'Demo Child', 'Demo', '2018-01-01', '👧', TRUE)
 ON DUPLICATE KEY UPDATE name=name;
 
 -- ✅ Schema multi-tenant completado

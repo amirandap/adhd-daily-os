@@ -38,5 +38,5 @@ export function startDailyRouletteReset(): void {
     );
   }, { timezone: TZ });
 
-  logger.warn('[DailyRoulette] Daily reset job scheduled (00:00 America/Santo_Domingo).');
+  logger.warn(`[DailyRoulette] Daily reset job scheduled (00:00 ${TZ}).`);
 }

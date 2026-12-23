@@ -2,7 +2,7 @@
 -- Each state has a "notify" recipient (immediate on state change)
 -- and a "remind" recipient (for scheduled reminders)
 -- Recipient format: phone number in E.164 (e.g. +1234567890)
---                   or group WID (e.g. 000000000000000001@g.us)
+--                   or group WID (e.g. 000000000000000000@g.us)
 
 CREATE TABLE IF NOT EXISTS supermercado_notification_config (
   id              INT AUTO_INCREMENT PRIMARY KEY,
@@ -16,11 +16,4 @@ CREATE TABLE IF NOT EXISTS supermercado_notification_config (
   UNIQUE KEY uq_state_type_recipient (state, type, recipient)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Seed: notify on every state transition → group 000000000000000001@g.us
-INSERT IGNORE INTO supermercado_notification_config (state, type, recipient, message_template) VALUES
-  ('PENDING_ORDER', 'notify', '000000000000000001@g.us', '🛒 *Lista de compras lista*\nEl ciclo pasó a PENDING_ORDER. Hora de hacer el pedido.'),
-  ('RECEIVING',     'notify', '000000000000000001@g.us', '📦 *Pedido realizado*\nEl ciclo pasó a RECEIVING. Esperando mercancía.'),
-  ('CLOSED',        'notify', '000000000000000001@g.us', '✅ *Compras completadas*\nEl ciclo fue cerrado exitosamente.'),
-  -- Reminders (same group, can be updated to a different recipient later)
-  ('PENDING_ORDER', 'remind', '000000000000000001@g.us', '⏰ *Recordatorio*\nTodavía hay una lista pendiente de ordenar.'),
-  ('RECEIVING',     'remind', '000000000000000001@g.us', '⏰ *Recordatorio*\nHay mercancía pendiente de recibir.');
+-- Sin datos semilla: cada instalación configura sus destinatarios.

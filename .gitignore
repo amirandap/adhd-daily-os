@@ -21,6 +21,7 @@ dist-ssr
 !.env.example
 !**/.env.example
 !.env.docker.example
+!.env.dev-prod.example
 backend/.env
 backend/.env.local
 
@@ -87,3 +88,9 @@ dump*.sql
 *_dump.sql
 *.bak
 backend/uploads/
+
+# Documentos y datos privados: nunca publicar
+private_no_publicar/
+
+# Skills de terceros instalados localmente
+.claude/skills/ui-ux-pro-max/

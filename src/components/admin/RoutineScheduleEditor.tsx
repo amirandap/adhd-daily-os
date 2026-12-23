@@ -1,3 +1,4 @@
+import { APP_TIME_ZONE } from '../../core/config/timezone';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarConfig } from '../CalendarConfig';
 import { ICSCalendarProvider } from '../../context/ICSCalendarProvider';
@@ -20,7 +21,7 @@ function emptySchedule(): RoutineSchedule {
   return {
     enabled: false,
     name: 'Mi rutina',
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Santo_Domingo',
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || APP_TIME_ZONE,
     revision: 0,
     blocks: [],
   };

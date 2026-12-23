@@ -88,9 +88,7 @@ app.use(helmet({
 // 2. CORS - Configured origins only
 const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(',') || [
   'http://localhost:4010',
-  'http://localhost:4011',
-  'http://192.0.2.126:4010',
-  'http://192.0.2.126:4011'
+  'http://localhost:4011'
 ];
 
 app.use(cors({

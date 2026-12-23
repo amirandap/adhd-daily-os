@@ -1,3 +1,4 @@
+import { APP_TIME_ZONE } from '../../core/config/timezone';
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 export function fmtDate(val: string | null): string {
@@ -5,7 +6,7 @@ export function fmtDate(val: string | null): string {
   const d = new Date(val.includes('T') ? val : val + 'T12:00:00Z');
   return d.toLocaleDateString('es-DO', {
     day: '2-digit', month: 'short', year: 'numeric',
-    timeZone: 'America/Santo_Domingo',
+    timeZone: APP_TIME_ZONE,
   });
 }
 

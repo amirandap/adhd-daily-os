@@ -1,3 +1,4 @@
+import { APP_TIME_ZONE } from '../../core/config/timezone';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import FullCalendar from '@fullcalendar/react';
 import timeGridPlugin from '@fullcalendar/timegrid';
@@ -79,7 +80,7 @@ const formatTime = (date: Date) =>
 const emptySchedule = (): RoutineSchedule => ({
   enabled: false,
   name: 'Mi rutina',
-  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Santo_Domingo',
+  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || APP_TIME_ZONE,
   revision: 0,
   blocks: [],
 });

@@ -4,7 +4,7 @@
 
 SET @col_alias = (SELECT COUNT(*) 
                   FROM INFORMATION_SCHEMA.COLUMNS 
-                  WHERE TABLE_SCHEMA = 'chichirutinas' 
+                  WHERE TABLE_SCHEMA = DATABASE() 
                   AND TABLE_NAME = 'supermercado_products' 
                   AND COLUMN_NAME = 'alias');
 

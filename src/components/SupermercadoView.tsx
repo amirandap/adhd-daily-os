@@ -3,6 +3,7 @@
  * Módulo de lista de compras con flujo por estados.
  * Estados: DRAFT → PENDING_ORDER → RECEIVING → CLOSED (→ nuevo DRAFT)
  */
+import { APP_TIME_ZONE } from '../core/config/timezone';
 import { useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
@@ -45,7 +46,7 @@ function snoozedUntilLabel(cycle: Cycle): string {
     cycle.snoozedUntil.endsWith('Z') ? cycle.snoozedUntil : cycle.snoozedUntil + 'Z'
   );
   return until.toLocaleString('es-DO', {
-    timeZone: 'America/Santo_Domingo',
+    timeZone: APP_TIME_ZONE,
     weekday: 'short',
     day: '2-digit',
     month: 'short',

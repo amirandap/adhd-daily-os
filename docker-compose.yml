@@ -43,6 +43,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3001"
+      APP_TIMEZONE: ${APP_TIMEZONE:-America/Santo_Domingo}
       MYSQL_HOST: mariadb
       MYSQL_PORT: "3306"
       MYSQL_USER: ${MYSQL_USER:-chichirutinas}
@@ -74,6 +75,7 @@ services:
         # Baked into the JS bundle: it must equal the backend API_SECRET.
         VITE_API_KEY: ${API_SECRET}
         VITE_PUBLIC_URL: ${PUBLIC_URL:-}
+        VITE_TIMEZONE: ${APP_TIMEZONE:-America/Santo_Domingo}
     restart: unless-stopped
     depends_on:
       - backend

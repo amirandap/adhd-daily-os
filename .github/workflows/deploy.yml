@@ -20,13 +20,16 @@ concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/chichirutinas' }}
+
 jobs:
   # ── 1. Build frontend ────────────────────────────────────────────────────────
   build-frontend:
     name: 🎨 Build Frontend
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: github.repository == 'amirandap/chichirutinas' && github.event.inputs.skip_checks != 'true'
+    if: vars.DEPLOY_ENABLED == 'true' && github.event.inputs.skip_checks != 'true'
 
     steps:
       - uses: actions/checkout@v4
@@ -42,7 +45,7 @@ jobs:
       - name: 🔍 Lint + TypeCheck
         run: npm run lint && npm run type-check
 
-      # Única fuente de verdad para VITE_*: Doppler CHICHIRUTINAS_FRONTEND_ENV.
+      # Única fuente de verdad para VITE_*: Doppler CHICHIRUTINAS_FRONTEND_ENV (proyecto en vars.DOPPLER_PROJECT).
       # Antes vivían en secrets.VITE_API_KEY / secrets.VITE_API_URL de GitHub, un
       # segundo lugar que se desincronizó y quedó vacío -> bundle sin API key ->
       # sitio entero en 401 (incidentes 2026-07-16 y 2026-09-10). Vite solo lee
@@ -53,7 +56,7 @@ jobs:
       - name: 🔑 Write .env.production.local + guard
         run: |
           doppler secrets get CHICHIRUTINAS_FRONTEND_ENV --plain \
-            --project repos --config prd > .env.production.local
+            --project "$DOPPLER_PROJECT" --config prd > .env.production.local
           KEY=$(grep '^VITE_API_KEY=' .env.production.local | cut -d= -f2-)
           if [ "${#KEY}" -lt 10 ]; then
             echo "::error::VITE_API_KEY ausente o corta en Doppler CHICHIRUTINAS_FRONTEND_ENV — abortando"
@@ -61,6 +64,7 @@ jobs:
           fi
         env:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
+          DOPPLER_PROJECT: ${{ vars.DOPPLER_PROJECT }}
 
       - name: 🏗️ Build
         run: npm run build
@@ -90,7 +94,7 @@ jobs:
     name: 🔌 Build Backend
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: github.repository == 'amirandap/chichirutinas' && github.event.inputs.skip_checks != 'true'
+    if: vars.DEPLOY_ENABLED == 'true' && github.event.inputs.skip_checks != 'true'
 
     steps:
       - uses: actions/checkout@v4
@@ -131,7 +135,7 @@ jobs:
     needs: [build-frontend, build-backend]
     if: |
       always() &&
-      github.repository == 'amirandap/chichirutinas' &&
+      vars.DEPLOY_ENABLED == 'true' &&
       (needs.build-frontend.result == 'success' || needs.build-frontend.result == 'skipped') &&
       (needs.build-backend.result == 'success'  || needs.build-backend.result == 'skipped')
 
@@ -173,22 +177,22 @@ jobs:
         run: |
           rsync -az --delete -e "ssh -o StrictHostKeyChecking=yes" \
             ./artifacts/dist/ \
-            ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:/opt/chichirutinas/dist/
+            ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.DEPLOY_PATH }}/dist/
 
       - name: 📤 Deploy backend dist/ + ecosystem
         run: |
           rsync -az --delete -e "ssh -o StrictHostKeyChecking=yes" \
             ./artifacts/backend/dist/ \
-            ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:/opt/chichirutinas/backend/dist/
+            ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.DEPLOY_PATH }}/backend/dist/
 
           rsync -az -e "ssh -o StrictHostKeyChecking=yes" \
             ./artifacts/backend/package.json \
             ./artifacts/backend/package-lock.json \
-            ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:/opt/chichirutinas/backend/
+            ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.DEPLOY_PATH }}/backend/
 
           rsync -az -e "ssh -o StrictHostKeyChecking=yes" \
             ./ecosystem.config.cjs \
-            ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:/opt/chichirutinas/
+            ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.DEPLOY_PATH }}/
 
       - name: 🔄 Reload backend (PM2) + install prod deps if needed
         uses: appleboy/ssh-action@v1.0.3
@@ -200,10 +204,8 @@ jobs:
           script: |
             set -e
 
-            # Serializa deploys en el droplet compartido -- GitHub Actions' cancel-in-progress
-            # mata el job del runner pero no el proceso SSH remoto ya en marcha (appleboy/ssh-action
-            # no lo propaga). Ver incidente vivaldi_webai 2026-07-20. El lock espera hasta 10 min
-            # al deploy anterior en vez de competir con el.
+            # Serializa deploys: cancel-in-progress mata el job del runner pero no el proceso SSH
+            # remoto ya en marcha. El lock espera hasta 10 min al deploy anterior.
             LOCK_FILE="/tmp/chichirutinas-backend-deploy.lock"
             exec 200>"$LOCK_FILE"
             if ! flock -w 600 200; then
@@ -211,22 +213,17 @@ jobs:
               exit 1
             fi
 
-            cd /opt/chichirutinas/backend
+            cd "${{ env.DEPLOY_PATH }}/backend"
 
             # Refresh .env from Doppler (fuente de verdad viva)
-            export DOPPLER_TOKEN=$(cat /etc/doppler/repos.token)
-            doppler secrets get CHICHIRUTINAS_BACKEND_ENV --plain --project repos --config prd > .env.tmp 2>/dev/null && mv .env.tmp .env || echo "WARN: doppler fetch falló, usando .env existente"
+            export DOPPLER_TOKEN=$(cat "${{ vars.DOPPLER_TOKEN_FILE }}")
+            doppler secrets get CHICHIRUTINAS_BACKEND_ENV --plain --project "${{ vars.DOPPLER_PROJECT }}" --config prd > .env.tmp 2>/dev/null && mv .env.tmp .env || echo "WARN: doppler fetch falló, usando .env existente"
 
             # Install/update production deps only (no rebuild)
             npm ci --omit=dev
 
-            # chichirutinas-backend corre bajo el PM2 daemon de github-deploy en
-            # digitaloc-ubuntu25 (203.0.113.10) — droplet compartido, nginx como
-            # proxy (vhost /etc/nginx/sites-enabled/app.example.com) enrutando
-            # /api/ -> 127.0.0.1:3001 y sirviendo /opt/chichirutinas/dist estático.
-            # Esta sesión SSH ya ES github-deploy, así que `pm2` habla directo con
-            # el daemon dueño del puerto 3001 — sin sudo ni PM2_HOME juggling.
-            pm2 startOrRestart /opt/chichirutinas/ecosystem.config.cjs --update-env
+            # La sesión SSH debe ser del mismo usuario que corre el daemon de PM2.
+            pm2 startOrRestart "${{ env.DEPLOY_PATH }}/ecosystem.config.cjs" --update-env
             pm2 save
 
             # Health check

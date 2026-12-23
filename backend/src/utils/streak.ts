@@ -9,7 +9,7 @@ import { getRoutineDayWindow } from '../services/routine.js';
  * consecutivos. Motivo: una racha consecutiva se pierde entera al fallar un
  * día, así que su costo de fallar crece con lo bien que venía haciéndolo —
  * funciona como castigo creciente ("no rompas la cadena") en vez de refuerzo
- * positivo. En una niña con TEA/TDAH ese es un modo de falla conocido.
+ * positivo. Para niños con TEA/TDAH ese es un modo de falla conocido.
  *
  * Se sigue registrando porque `best_streak` es un dato histórico útil para el
  * panel de papá y el UPDATE es atómico y barato. Si alguien la va a mostrar,

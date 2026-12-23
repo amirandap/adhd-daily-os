@@ -11,9 +11,8 @@ Solo se mantiene la rama `main` (último código publicado). No hay versiones co
 
 ## Reportar una vulnerabilidad
 
-**No abras un issue público.** Escribe de forma privada a: **definir contacto**.
-(Si el repositorio tiene habilitados los "Security advisories" de GitHub, también puedes usar
-*Security → Report a vulnerability*.)
+**No abras un issue público.** Repórtalo de forma privada desde la pestaña
+*Security → Report a vulnerability* del repositorio (GitHub Security Advisories).
 
 Incluye, si es posible: descripción y alcance, pasos para reproducir, versión/commit, y el impacto que estimas.
 Se acusará recibo en un plazo razonable y se coordinará la divulgación una vez corregido el problema.
