@@ -61,58 +61,58 @@ const renderAt = (url: string) => {
 };
 
 beforeEach(() => {
-  mocks.apiFetch.mockReset().mockResolvedValue({ childId: 2, name: 'Chichi' });
+  mocks.apiFetch.mockReset().mockResolvedValue({ childId: 2, name: 'Sofia' });
   mocks.auth = PARENT;
 });
 
 describe('/:familia/:nino', () => {
   it('sesión de padre: abre la vista del niño y NO redirige a /admin', async () => {
-    renderAt('/miranda/chichi');
-    expect(await screen.findByTestId('mvp')).toHaveTextContent('MVP base=[/miranda/chichi]');
+    renderAt('/familia/sofia');
+    expect(await screen.findByTestId('mvp')).toHaveTextContent('MVP base=[/familia/sofia]');
     expect(screen.queryByText('ADMIN-PANEL')).not.toBeInTheDocument();
-    expect(mocks.apiFetch).toHaveBeenCalledWith('/api/child-screen/miranda/chichi', expect.anything());
+    expect(mocks.apiFetch).toHaveBeenCalledWith('/api/child-screen/familia/sofia', expect.anything());
   });
 
   it('sesión de niño (PIN): también abre la vista del niño', async () => {
     mocks.auth = CHILD;
-    renderAt('/miranda/chichi');
+    renderAt('/familia/sofia');
     expect(await screen.findByTestId('mvp')).toBeInTheDocument();
   });
 
   it('sub-rutas bajo el prefijo: tienda, horario, timeline e incentivos', async () => {
-    const { unmount } = renderAt('/miranda/chichi/tienda/premios');
-    expect(await screen.findByTestId('mvp')).toHaveTextContent('base=[/miranda/chichi]');
+    const { unmount } = renderAt('/familia/sofia/tienda/premios');
+    expect(await screen.findByTestId('mvp')).toHaveTextContent('base=[/familia/sofia]');
     unmount();
 
-    const horario = renderAt('/miranda/chichi/horario');
+    const horario = renderAt('/familia/sofia/horario');
     expect(await screen.findByTestId('mvp')).toHaveTextContent('routine');
     horario.unmount();
 
-    const timeline = renderAt('/miranda/chichi/timeline');
+    const timeline = renderAt('/familia/sofia/timeline');
     expect(await screen.findByText('TIMELINE')).toBeInTheDocument();
     timeline.unmount();
 
-    const incentivos = renderAt('/miranda/chichi/incentivos');
+    const incentivos = renderAt('/familia/sofia/incentivos');
     expect(await screen.findByText('TIMELINE-INCENTIVES')).toBeInTheDocument();
     incentivos.unmount();
 
-    renderAt('/miranda/chichi/timeline/tienda');
+    renderAt('/familia/sofia/timeline/tienda');
     expect(await screen.findByText('TIMELINE-SHOP')).toBeInTheDocument();
   });
 
   it('sin sesión: va a login conservando la URL y la familia; no consulta al servidor', async () => {
     mocks.auth = ANON;
-    renderAt('/miranda/chichi/tienda/premios?cat=a');
+    renderAt('/familia/sofia/tienda/premios?cat=a');
     const login = await screen.findByTestId('login');
     const params = new URLSearchParams(login.textContent!.replace('LOGIN ', ''));
-    expect(params.get('returnTo')).toBe('/miranda/chichi/tienda/premios?cat=a');
-    expect(params.get('familySlug')).toBe('miranda');
+    expect(params.get('returnTo')).toBe('/familia/sofia/tienda/premios?cat=a');
+    expect(params.get('familySlug')).toBe('familia');
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
 
   it('slug inexistente o ajeno (404 del servidor) → "no encontrado", sin pistas', async () => {
     mocks.apiFetch.mockRejectedValue(new ApiError('nope', { status: 404 }));
-    renderAt('/otra-familia/chichi');
+    renderAt('/otra-familia/sofia');
     expect(await screen.findByText('Esta página no existe')).toBeInTheDocument();
     expect(screen.queryByTestId('mvp')).not.toBeInTheDocument();
   });
@@ -124,7 +124,7 @@ describe('/:familia/:nino', () => {
   });
 
   it('sub-ruta desconocida bajo el prefijo → no encontrado', async () => {
-    renderAt('/miranda/chichi/algo-raro');
+    renderAt('/familia/sofia/algo-raro');
     expect(await screen.findByText('Esta página no existe')).toBeInTheDocument();
   });
 });

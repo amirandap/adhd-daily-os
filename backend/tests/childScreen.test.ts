@@ -14,14 +14,14 @@ const mkRes = () => {
   return res;
 };
 
-const ORG = 'org-miranda';
+const ORG = 'org-familia';
 const CHILDREN = [
-  { id: 2, name: 'Chichi', slug: null, avatar_emoji: '🌟' },
+  { id: 2, name: 'Sofia', slug: null, avatar_emoji: '🌟' },
   { id: 3, name: 'Luna Pérez', slug: 'luna', avatar_emoji: null },
 ];
 
 /** orgRow: lo que devuelve `organization WHERE id = ? AND slug = ?`. */
-function mockDb(orgRow: object | null = { id: ORG, slug: 'miranda' }, children = CHILDREN) {
+function mockDb(orgRow: object | null = { id: ORG, slug: 'familia' }, children = CHILDREN) {
   execute.mockImplementation(async (sql: string) =>
     sql.includes('FROM `organization`') ? [orgRow ? [orgRow] : [], []] : [children, []]
   );
@@ -38,58 +38,58 @@ beforeEach(() => {
 });
 
 describe('GET /api/child-screen/:familySlug/:childSlug', () => {
-  it('resuelve el niño por slug del nombre cuando children.slug es NULL (Chichi)', async () => {
-    const res = await call({ familySlug: 'miranda', childSlug: 'chichi' });
+  it('resuelve el niño por slug del nombre cuando children.slug es NULL (Sofia)', async () => {
+    const res = await call({ familySlug: 'familia', childSlug: 'sofia' });
     expect(res.statusCode).toBe(200);
-    expect(res.body).toMatchObject({ childId: 2, name: 'Chichi', familySlug: 'miranda' });
+    expect(res.body).toMatchObject({ childId: 2, name: 'Sofia', familySlug: 'familia' });
   });
 
   it('usa children.slug cuando existe y ignora mayúsculas', async () => {
-    const res = await call({ familySlug: 'Miranda', childSlug: 'LUNA' });
+    const res = await call({ familySlug: 'Familia', childSlug: 'LUNA' });
     expect(res.body).toMatchObject({ childId: 3 });
   });
 
   it('la familia se valida contra la organización de la SESIÓN (consulta con id + slug)', async () => {
-    await call({ familySlug: 'miranda', childSlug: 'chichi' });
+    await call({ familySlug: 'familia', childSlug: 'sofia' });
     const [sql, args] = execute.mock.calls[0];
     expect(sql).toContain('id = ? AND slug = ?');
-    expect(args).toEqual([ORG, 'miranda']);
+    expect(args).toEqual([ORG, 'familia']);
   });
 
   it('familia ajena o inexistente: mismo 404 que un niño inexistente (sin revelar nada)', async () => {
     mockDb(null);
-    const foreign = await call({ familySlug: 'otra-familia', childSlug: 'chichi' });
+    const foreign = await call({ familySlug: 'otra-familia', childSlug: 'sofia' });
     mockDb();
-    const missingChild = await call({ familySlug: 'miranda', childSlug: 'nadie' });
+    const missingChild = await call({ familySlug: 'familia', childSlug: 'nadie' });
     expect(foreign.statusCode).toBe(404);
     expect(missingChild.statusCode).toBe(404);
     expect(foreign.body).toEqual(missingChild.body);
   });
 
   it('un niño de otra familia no se resuelve aunque el slug exista allá', async () => {
-    mockDb({ id: ORG, slug: 'miranda' }, []); // la org de la sesión no tiene ese niño
-    expect((await call({ familySlug: 'miranda', childSlug: 'chichi' })).statusCode).toBe(404);
+    mockDb({ id: ORG, slug: 'familia' }, []); // la org de la sesión no tiene ese niño
+    expect((await call({ familySlug: 'familia', childSlug: 'sofia' })).statusCode).toBe(404);
   });
 
   it('sesión de niño: solo su propia pantalla', async () => {
-    const own = await call({ familySlug: 'miranda', childSlug: 'chichi' }, { organizationId: ORG, childId: 2 });
-    const sibling = await call({ familySlug: 'miranda', childSlug: 'luna' }, { organizationId: ORG, childId: 2 });
+    const own = await call({ familySlug: 'familia', childSlug: 'sofia' }, { organizationId: ORG, childId: 2 });
+    const sibling = await call({ familySlug: 'familia', childSlug: 'luna' }, { organizationId: ORG, childId: 2 });
     expect(own.statusCode).toBe(200);
     expect(sibling.statusCode).toBe(404);
   });
 
   it('slug ambiguo (dos niños con el mismo slug) → 404, nunca se adivina', async () => {
-    mockDb({ id: ORG, slug: 'miranda' }, [
-      { id: 2, name: 'Chichi', slug: null, avatar_emoji: null },
-      { id: 5, name: 'Chichi', slug: 'chichi', avatar_emoji: null },
+    mockDb({ id: ORG, slug: 'familia' }, [
+      { id: 2, name: 'Sofia', slug: null, avatar_emoji: null },
+      { id: 5, name: 'Sofia', slug: 'sofia', avatar_emoji: null },
     ]);
-    expect((await call({ familySlug: 'miranda', childSlug: 'chichi' })).statusCode).toBe(404);
+    expect((await call({ familySlug: 'familia', childSlug: 'sofia' })).statusCode).toBe(404);
   });
 
   it('rechaza slugs mal formados y sesión sin organización sin tocar la base', async () => {
-    expect((await call({ familySlug: 'mi randa', childSlug: 'chichi' })).statusCode).toBe(404);
-    expect((await call({ familySlug: 'miranda', childSlug: "x' OR 1=1" })).statusCode).toBe(404);
-    expect((await call({ familySlug: 'miranda', childSlug: 'chichi' }, {})).statusCode).toBe(404);
+    expect((await call({ familySlug: 'mi randa', childSlug: 'sofia' })).statusCode).toBe(404);
+    expect((await call({ familySlug: 'familia', childSlug: "x' OR 1=1" })).statusCode).toBe(404);
+    expect((await call({ familySlug: 'familia', childSlug: 'sofia' }, {})).statusCode).toBe(404);
     expect(execute).not.toHaveBeenCalled();
   });
 });

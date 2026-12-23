@@ -3,8 +3,8 @@ import { safeReturnTo, loginPathWithReturn } from '../src/utils/returnTo';
 
 describe('safeReturnTo', () => {
   it('acepta rutas internas con query y hash', () => {
-    expect(safeReturnTo('/miranda/chichi')).toBe('/miranda/chichi');
-    expect(safeReturnTo('/miranda/chichi/tienda/premios?cat=a#x')).toBe('/miranda/chichi/tienda/premios?cat=a#x');
+    expect(safeReturnTo('/familia/sofia')).toBe('/familia/sofia');
+    expect(safeReturnTo('/familia/sofia/tienda/premios?cat=a#x')).toBe('/familia/sofia/tienda/premios?cat=a#x');
     expect(safeReturnTo('/admin')).toBe('/admin');
   });
 
@@ -19,7 +19,7 @@ describe('safeReturnTo', () => {
     '/\n/evil.example',
     'javascript:alert(1)',
     'evil.example/x',
-    'miranda/chichi',
+    'familia/sofia',
     '',
   ])('rechaza %j (open-redirect)', raw => {
     expect(safeReturnTo(raw)).toBeNull();
@@ -44,14 +44,14 @@ describe('safeReturnTo', () => {
 
 describe('loginPathWithReturn', () => {
   it('codifica la URL pedida y agrega la familia', () => {
-    const path = loginPathWithReturn('/miranda/chichi?x=1', 'miranda');
+    const path = loginPathWithReturn('/familia/sofia?x=1', 'familia');
     const params = new URL(path, 'http://x').searchParams;
-    expect(params.get('returnTo')).toBe('/miranda/chichi?x=1');
-    expect(params.get('familySlug')).toBe('miranda');
+    expect(params.get('returnTo')).toBe('/familia/sofia?x=1');
+    expect(params.get('familySlug')).toBe('familia');
   });
 
   it('el valor que genera pasa por safeReturnTo', () => {
-    const params = new URL(loginPathWithReturn('/miranda/chichi'), 'http://x').searchParams;
-    expect(safeReturnTo(params.get('returnTo'))).toBe('/miranda/chichi');
+    const params = new URL(loginPathWithReturn('/familia/sofia'), 'http://x').searchParams;
+    expect(safeReturnTo(params.get('returnTo'))).toBe('/familia/sofia');
   });
 });

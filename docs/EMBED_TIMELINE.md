@@ -93,7 +93,7 @@ la tarea en la base (nunca del body).
   ```
 
   ```bash
-  ssh github-deploy@203.0.113.10 "pm2 logs chichirutinas-backend --nostream --lines 500 | grep embed-audit"
+  ssh deploy@server.example.com "pm2 logs chichirutinas-backend --nostream --lines 500 | grep embed-audit"
   ```
 
   Las peticiones fuera de la lista blanca quedan como `⚠️ [embed] petición fuera del allowlist del alcance … (MÉTODO ruta)` (también sin token).
@@ -113,7 +113,7 @@ Rota el token si alguien ajeno vio el dashboard.
 | El servidor guarda solo el **hash SHA-256** (`EMBED_TOKEN_SHA256`, en Doppler `CHICHIRUTINAS_BACKEND_ENV`) | Lo más simple: sin migración SQL (se aplican a mano), sin tabla. Una fuga del `.env` no revela el token. |
 | Comparación `crypto.timingSafeEqual` de hashes contra **todos** los configurados | Tiempo constante, sin pistas de cuál coincidió. |
 | Token en el **fragmento** `#t=` de la URL | El navegador no lo envía: no entra al access log de nginx ni al `Referer`. Al cargar se mueve a memoria (+ `sessionStorage`, para un reload dentro del iframe) y se quita de la URL con `history.replaceState`. |
-| Header `X-Embed-Token` en vez de cookie | HA (`http://10.0.0.x`) y chichi (`https`) son *cross-site*: las cookies de terceros se bloquean (SameSite/Secure no ayudan). Sin cookie no hay CSRF ni nada que robar del navegador. |
+| Header `X-Embed-Token` en vez de cookie | HA (`http://192.0.2.x`) y chichi (`https`) son *cross-site*: las cookies de terceros se bloquean (SameSite/Secure no ayudan). Sin cookie no hay CSRF ni nada que robar del navegador. |
 | Sin sesión intermedia | Revocar = quitar el hash; efecto inmediato en la siguiente petición (la página lo detecta en ≤5 min y muestra «Enlace revocado»). |
 | El alcance lo decide el servidor | El cliente no «elige» `interactive`: sale del hash que coincidió (`/api/embed/status`), y la API vuelve a validar método+ruta en cada petición. |
 | Rate limit | Ver «Rate limit y auditoría» arriba. |
@@ -135,14 +135,14 @@ Guardar el hash en Doppler (el secreto `CHICHIRUTINAS_BACKEND_ENV` es el `.env` 
 
 ```bash
 umask 077
-doppler secrets get CHICHIRUTINAS_BACKEND_ENV --plain --project repos --config prd > /tmp/chichi-be.env
+doppler secrets get CHICHIRUTINAS_BACKEND_ENV --plain --project <proyecto> --config prd > /tmp/chichi-be.env
 echo 'EMBED_INTERACTIVE_TOKEN_SHA256=<hash>' >> /tmp/chichi-be.env   # o EMBED_TOKEN_SHA256=<hash> para el de lectura
-doppler secrets set CHICHIRUTINAS_BACKEND_ENV="$(cat /tmp/chichi-be.env)" --project repos --config prd
+doppler secrets set CHICHIRUTINAS_BACKEND_ENV="$(cat /tmp/chichi-be.env)" --project <proyecto> --config prd
 rm /tmp/chichi-be.env
 ```
 
 Luego `git push origin main` (el deploy refresca el `.env` desde Doppler y reinicia) o, solo si ya está desplegado el código:
-`ssh github-deploy@203.0.113.10 "cd /opt/chichirutinas/backend && doppler secrets get CHICHIRUTINAS_BACKEND_ENV --plain --project repos --config prd > .env && pm2 restart chichirutinas-backend --update-env"`.
+`ssh deploy@server.example.com "cd /opt/chichirutinas/backend && doppler secrets get CHICHIRUTINAS_BACKEND_ENV --plain --project <proyecto> --config prd > .env && pm2 restart chichirutinas-backend --update-env"`.
 
 Verificar sin imprimir el token (devuelve el alcance):
 
@@ -165,7 +165,7 @@ deja la pantalla de lectura funcionando** (cámbiale la URL al token de lectura 
 
 ## nginx (aplicar a mano en el servidor)
 
-`nginx.conf` del repo es solo una plantilla. El vhost real es `/etc/nginx/sites-available/app.example.com` (como root, `ssh do-pm2`)
+`nginx.conf` del repo es solo una plantilla. El vhost real es `/etc/nginx/sites-available/app.example.com` (como root, `ssh root@server.example.com`)
 y **no lo despliega el CI**. Ese vhost manda `X-Frame-Options: SAMEORIGIN` a nivel `server` (hardening 2026-09-28), que bloquea cualquier iframe:
 por eso el bloque de `/embed/` lleva sus propios `add_header` (los de un `location` reemplazan a los del `server`, así que ahí NO hay `X-Frame-Options`)
 y fija `frame-ancestors`. Se añade antes de `location / {`:
@@ -173,7 +173,7 @@ y fija `frame-ancestors`. Se añade antes de `location / {`:
 ```nginx
     # Camino diario embebido en Home Assistant (token de lectura o interactivo). Único path enmarcable desde los HA locales.
     location /embed/ {
-        add_header Content-Security-Policy "frame-ancestors 'self' https://home.example.com http://192.0.2.235:8123 http://192.0.2.111:8123" always;
+        add_header Content-Security-Policy "frame-ancestors 'self' https://home.example.com http://192.0.2.10:8123 http://192.0.2.11:8123" always;
         add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "no-referrer" always;

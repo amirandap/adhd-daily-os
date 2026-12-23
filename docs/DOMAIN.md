@@ -6,8 +6,8 @@ Extraído del `CLAUDE.md` en el refactor slim (2026-09-10).
 
 | child_id | nombre | notas |
 |----------|--------|-------|
-| 1 | Demo Child | Solo 2 movimientos huérfanos (24 mayo 2026). `active=FALSE` (jul 2026) para que no compita como "hijo por defecto" del org de Chichi. Ignorar. |
-| 2 | **Chichi** | **Producción real.** Único hijo `active=TRUE` en el org de Chichi. |
+| 1 | Demo Child | Solo 2 movimientos huérfanos (24 mayo 2026). `active=FALSE` (jul 2026) para que no compita como "hijo por defecto" del org de Sofia. Ignorar. |
+| 2 | **Sofia** | **Producción real.** Único hijo `active=TRUE` en el org de Sofia. |
 
 `DEFAULT_CHILD_ID` (env var) ya no existe — el fallback fue eliminado de `mysql.ts` (jul 2026). `mysql.ts` ya no tiene helpers de registros ni caché: las rutas usan `pool.execute` con `child_id = ?` explícito. La
 resolución de child ahora es: JWT legacy → sesión better-auth resuelta contra el único hijo
@@ -83,25 +83,25 @@ GET  /health                                                    — health check
 | `/papa` | Vista de papá |
 | `/admin` (`/admin/:tab/…`) | AdminPanel (Tareas / Recompensas / Categorías / Config / **Historial**) |
 | `/embed/timeline` · `/embed/tienda` · `/embed/incentivos` | Iframe de Home Assistant con token (ver [EMBED_TIMELINE.md](EMBED_TIMELINE.md)) |
-| **`/:familia/:nino`** (p. ej. `/miranda/chichi`) | **Pantalla del niño por URL** — ver abajo |
+| **`/:familia/:nino`** (p. ej. `/familia/sofia`) | **Pantalla del niño por URL** — ver abajo |
 | `/:slug` | Tarjeta de la familia / login (`SlugView`) |
 
 ### Pantalla del niño por URL (`/:familia/:nino`)
 
-`familia` = `organization.slug`; `nino` = `children.slug` (si es NULL —hijos creados antes del onboarding—, el slug del nombre: `Chichi` → `chichi`). Enrutamiento en `src/routes/` (`AppRoutes.tsx` mapa general, `ChildScreen.tsx` esta pantalla, `lazyViews.ts`).
+`familia` = `organization.slug`; `nino` = `children.slug` (si es NULL —hijos creados antes del onboarding—, el slug del nombre: `Sofia` → `sofia`). Enrutamiento en `src/routes/` (`AppRoutes.tsx` mapa general, `ChildScreen.tsx` esta pantalla, `lazyViews.ts`).
 
 | URL | Vista |
 |-----|-------|
-| `/miranda/chichi` | MVPView (la vista de siempre del niño) |
-| `/miranda/chichi/tienda` · `/tienda/premios` | MVPView con la tienda abierta |
-| `/miranda/chichi/horario` | MVPView en modo rutina lineal |
-| `/miranda/chichi/timeline` · `/timeline/tienda` · `/timeline/incentivos` · `/incentivos` | Timeline, tienda e incentivos del timeline |
+| `/familia/sofia` | MVPView (la vista de siempre del niño) |
+| `/familia/sofia/tienda` · `/tienda/premios` | MVPView con la tienda abierta |
+| `/familia/sofia/horario` | MVPView en modo rutina lineal |
+| `/familia/sofia/timeline` · `/timeline/tienda` · `/timeline/incentivos` · `/incentivos` | Timeline, tienda e incentivos del timeline |
 
 - **Siempre es la vista del niño.** Con sesión de padre NUNCA redirige a `/admin` (eso solo lo hace `/`); la navegación interna (cerrar tienda, abrir timeline…) se queda bajo el prefijo (`ChildBaseContext` / `useChildBase`).
 - **Sesión de niño (PIN):** funciona, pero solo para SU niño. **Sin sesión:** `/login?returnTo=<url>&familySlug=<familia>`; al entrar vuelve a la misma URL.
 - **Autorización:** `GET /api/child-screen/:familySlug/:childSlug` (`backend/src/routes/child-screen.ts`, con `requireOrganization`) valida que el slug pertenezca a la organización de la **sesión**. Familia inexistente, ajena, niño inexistente/inactivo/ajeno/ambiguo → el mismo 404 → vista "Esta página no existe". No concede permisos nuevos: los datos siguen saliendo de las rutas del niño con `requireChild` como siempre.
 - Primer segmento reservado (`RESERVED_SLUGS`: `admin`, `tienda`, `embed`, `horario`…) → no encontrado sin consultar al servidor.
-- **Limitación:** un padre sin token de niño solo ve datos si la familia tiene **un** niño activo (`resolveChildIdFromSession`); con varios, abrir la pantalla de uno concreto requiere "ver como niño" (token de niño). Hoy producción tiene solo a Chichi (`child_id = 2`) activa.
+- **Limitación:** un padre sin token de niño solo ve datos si la familia tiene **un** niño activo (`resolveChildIdFromSession`); con varios, abrir la pantalla de uno concreto requiere "ver como niño" (token de niño). Hoy producción tiene solo a Sofia (`child_id = 2`) activa.
 - Las rutas de siempre (`/`, `/tienda/...`, `/timeline`, `/admin...`) no cambian.
 
 ### Login y `returnTo`

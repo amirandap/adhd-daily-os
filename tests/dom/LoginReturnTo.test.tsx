@@ -24,7 +24,7 @@ const renderLogin = (url: string) =>
       <Routes>
         <Route path="/login" element={<LoginView />} />
         <Route path="/" element={<div>HOME</div>} />
-        <Route path="/miranda/chichi" element={<div>PANTALLA-CHICHI</div>} />
+        <Route path="/familia/sofia" element={<div>PANTALLA-SOFIA</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -42,9 +42,9 @@ beforeEach(() => {
 
 describe('LoginView returnTo', () => {
   it('vuelve a la URL pedida tras iniciar sesión', async () => {
-    renderLogin('/login?returnTo=%2Fmiranda%2Fchichi');
+    renderLogin('/login?returnTo=%2Ffamilia%2Fsofia');
     submit();
-    expect(await screen.findByText('PANTALLA-CHICHI')).toBeInTheDocument();
+    expect(await screen.findByText('PANTALLA-SOFIA')).toBeInTheDocument();
   });
 
   it('sin returnTo el destino sigue siendo `/`', async () => {
@@ -65,7 +65,7 @@ describe('LoginView returnTo', () => {
   it('si la sesión nunca se refleja, avisa en vez de quedarse colgado', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     mocks.auth.isAuthenticated = false;
-    renderLogin('/login?returnTo=%2Fmiranda%2Fchichi');
+    renderLogin('/login?returnTo=%2Ffamilia%2Fsofia');
     submit();
     await act(async () => { await vi.advanceTimersByTimeAsync(100); }); // signIn + getSession resueltos; arranca la espera
     await act(async () => { await vi.advanceTimersByTimeAsync(5100); });

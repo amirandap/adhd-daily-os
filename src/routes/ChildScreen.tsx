@@ -18,7 +18,7 @@ const Spinner = () => (
 );
 
 /**
- * Pantalla del niño por URL: `/:familia/:nino` y sus sub-rutas (`/miranda/chichi/tienda/premios`…).
+ * Pantalla del niño por URL: `/:familia/:nino` y sus sub-rutas (`/familia/sofia/tienda/premios`…).
  *
  *  · Siempre es la vista del niño: aunque el navegador tenga una sesión de padre NUNCA redirige a /admin
  *    (eso solo lo hace `/`, ver `RootRoute`). Sirve igual con sesión de niño (PIN).

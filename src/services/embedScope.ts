@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react';
 /**
  * Alcance del token de embed, tal como lo informa `GET /api/embed/status`:
  *  - `read`        → solo ver (círculos, tienda e incentivos deshabilitados).
- *  - `interactive` → Chichi puede completar tareas, canjear premios y completar incentivos.
+ *  - `interactive` → Sofia puede completar tareas, canjear premios y completar incentivos.
  * `null` = no es una sesión embed (la app normal) o el alcance aún no se conoce.
  */
 export type EmbedScope = 'read' | 'interactive';
@@ -33,7 +33,7 @@ export interface TimelineRoutes {
 /**
  * Rutas del camino diario. En una sesión embed TODO vive bajo `/embed/`: es el único prefijo
  * enmarcable desde Home Assistant (nginx), así que tienda e incentivos no pueden sacar al iframe.
- * `base`: prefijo de la pantalla del niño (`/miranda/chichi`); vacío en las rutas de siempre.
+ * `base`: prefijo de la pantalla del niño (`/familia/sofia`); vacío en las rutas de siempre.
  */
 export const timelineRoutes = (inEmbedSession: boolean, base = ''): TimelineRoutes =>
   inEmbedSession

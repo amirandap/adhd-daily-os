@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 
 /**
  * Prefijo de las pantallas del niño. Vacío en las rutas de siempre (`/`, `/tienda/premios`, `/timeline`…);
- * `/:familia/:nino` (p. ej. `/miranda/chichi`) cuando la vista cuelga de la URL del perfil. Las vistas
+ * `/:familia/:nino` (p. ej. `/familia/sofia`) cuando la vista cuelga de la URL del perfil. Las vistas
  * compuestas con él navegan dentro de su prefijo en vez de caer en `/` (que, con sesión de padre, es /admin).
  */
 const ChildBaseContext = createContext('');
