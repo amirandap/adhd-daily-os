@@ -30,7 +30,7 @@ module.exports = {
       watch: false,
       autorestart: true,
       min_uptime: '10s',
-      max_memory_restart: '200M',
+      max_memory_restart: '300M',
       error_file: path.join(__dirname, 'logs', 'backend-error.log'),
       out_file: path.join(__dirname, 'logs', 'backend-output.log'),
       time: true
