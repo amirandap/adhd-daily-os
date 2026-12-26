@@ -10,6 +10,7 @@ variables de entorno o por la base de datos.
 | `DB_CLIENT`, `SQLITE_PATH` | infra | `DB_CLIENT=sqlite` usa un archivo SQLite (por defecto `data/chichirutinas.db`, relativo a `backend/`) en vez de MariaDB/MySQL. Requiere Node 24+ |
 | `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_SSL` | secreto / infra | Base de datos |
 | `API_SECRET`, `JWT_SECRET`, `BETTER_AUTH_SECRET` | secreto | Obligatorios |
+| `API_SECRET_PREVIOUS` | secreto | Opcional, solo al rotar `API_SECRET`: se sigue aceptando hasta que la borres |
 | `ALLOWED_ORIGINS`, `BETTER_AUTH_URL`, `PUBLIC_APP_URL` | infra | Dominios de la instalación |
 | `APP_TIMEZONE` | ajuste | Zona IANA. Por defecto `America/Santo_Domingo` |
 | `DEFAULT_FAMILY_SLUG` | ajuste | Familia que usa `/login` sin slug |

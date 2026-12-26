@@ -296,6 +296,13 @@ export const requireChild = async (req: Request, res: Response, next: NextFuncti
   next();
 };
 
+/** Comparación en tiempo constante (evita ataques de temporización). */
+const sameKey = (given: string, expected: string) => {
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+
 /**
  * Middleware de autenticación con API Key
  * Verifica que el request tenga el header X-API-Key correcto
@@ -321,12 +328,14 @@ export const apiKeyAuth = (req: Request, res: Response, next: NextFunction) => {
     return res.status(500).json({ error: 'Server misconfigured' });
   }
 
-  // Constant-time comparison prevents timing attacks
-  const apiKeyBuf = Buffer.from(apiKey);
-  const expectedKeyBuf = Buffer.from(expectedKey);
-  const keysMatch =
-    apiKeyBuf.length === expectedKeyBuf.length &&
-    crypto.timingSafeEqual(apiKeyBuf, expectedKeyBuf);
+  let keysMatch = sameKey(apiKey, expectedKey);
+
+  // Transición al rotar: apps ya abiertas siguen con la clave anterior hasta recargar.
+  const previousKey = process.env.API_SECRET_PREVIOUS;
+  if (!keysMatch && previousKey && sameKey(apiKey, previousKey)) {
+    logger.warn('⚠️ Cliente con API_SECRET_PREVIOUS (recargar la app):', req.ip);
+    keysMatch = true;
+  }
 
   if (!keysMatch) {
     logger.warn('⚠️ Invalid API key attempt from:', req.ip);
