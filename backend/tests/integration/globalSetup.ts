@@ -6,7 +6,7 @@
  * Las sentencias que fallan se ignoran A PROPÓSITO solo si pertenecen a tablas
  * fuera del alcance (recetas, supermercado… que no creamos); se loguea el resto.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
@@ -60,6 +60,12 @@ export function splitSql(script: string): string[] {
 }
 
 export default async function setup(): Promise<void> {
+  // SQLite: basta con borrar el archivo; el pool crea el esquema al abrirlo.
+  const sqlite = /^sqlite:(.+_test\.db)$/.exec(String(process.env.INTEGRATION_DB_URL));
+  if (sqlite) {
+    for (const suffix of ['', '-wal', '-shm']) rmSync(sqlite[1] + suffix, { force: true });
+    return;
+  }
   const url = new URL(String(process.env.INTEGRATION_DB_URL));
   const database = url.pathname.replace(/^\//, '');
   if (!database.endsWith('_test') || !['127.0.0.1', 'localhost', '::1'].includes(url.hostname)) {

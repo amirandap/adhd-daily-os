@@ -33,7 +33,7 @@ ejemplo opcional), su PIN y tu PIN de padre/madre. No hace falta cargar el seed 
 
 ## Desarrollo local sin Docker
 
-Requisitos: Node.js 20+ (ver `.nvmrc`) y MariaDB/MySQL 10.5+.
+Requisitos: Node.js 24+ (recomendado 26, ver `.nvmrc`) y MariaDB/MySQL 10.5+.
 
 ```bash
 npm install                                   # frontend + backend (postinstall instala backend/)
@@ -47,6 +47,23 @@ npm run dev                                   # frontend en http://localhost:401
 
 `VITE_API_KEY` (frontend) debe coincidir con `API_SECRET` (backend). Comprueba el backend con
 `curl localhost:3001/health`.
+
+## Sin MySQL: SQLite
+
+Con Node 24 o superior no hace falta instalar ninguna base de datos. En `backend/.env` pon `DB_CLIENT=sqlite`
+(además de `API_SECRET`, `JWT_SECRET` y `BETTER_AUTH_SECRET`) y arranca el backend como siempre: el archivo y las
+tablas se crean solos en `backend/data/chichirutinas.db`.
+
+```bash
+cd backend && npm run sqlite:demo   # opcional: copia la base de ejemplo (db/demo.sqlite)
+```
+
+Pensado para una sola familia en un solo proceso. Para respaldar, detén el backend y copia el archivo. No hay
+migración automática entre SQLite y MariaDB, ni actualización del esquema de un archivo ya creado: las tablas
+nuevas se crean solas, pero las columnas nuevas hay que añadirlas a mano. Docker Compose usa MariaDB.
+
+La base de ejemplo trae la familia de demostración: `demo@example.com` / `demo-password`, niño "Demo" con PIN `1234`.
+Son credenciales públicas: no la uses para datos reales.
 
 ## Arquitectura
 

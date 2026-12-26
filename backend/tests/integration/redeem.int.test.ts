@@ -47,23 +47,36 @@ describe.skipIf(!hasDb)('canje concurrente contra MariaDB real', () => {
     expect(await balance()).toBe(0);
   });
 
-  it('CONTROL: la misma carrera SIN `FOR UPDATE` sí sobregira (el test anterior discrimina)', async () => {
+  // En SQLite las transacciones van una a una: sin `FOR UPDATE` tampoco hay carrera.
+  it.skipIf(process.env.DB_CLIENT === 'sqlite')('CONTROL: la misma carrera SIN `FOR UPDATE` los 10 creen tener saldo (el test anterior discrimina)', async () => {
     await addLedger(30);
+    // Barrera: nadie escribe hasta que los 10 hayan leído. Con una espera fija, las
+    // conexiones que aún se estaban abriendo leían después del primer commit.
+    let pending = 10;
+    let approved = 0;
+    let open!: () => void;
+    const allRead = new Promise<void>(resolve => { open = resolve; });
     const unsafeDebit = async () => {
       const conn = await pool.getConnection();
       try {
         await conn.beginTransaction();
         const [rows] = await conn.execute('SELECT COALESCE(SUM(coins_change),0) AS b FROM activity_log WHERE child_id=?', [CHILD]);
+        if (--pending === 0) open();
+        await allRead;
         if (Number((rows as Array<{ b: number }>)[0].b) < 10) { await conn.rollback(); return false; }
-        await new Promise(r => setTimeout(r, 15));
+        approved += 1;
         await conn.execute(`INSERT INTO activity_log (child_id, type, action, coins_change) VALUES (?, 'reward', 'redeem', -10)`, [CHILD]);
         await conn.commit();
         return true;
       } finally { conn.release(); }
     };
-    const out = await Promise.all(Array.from({ length: 10 }, unsafeDebit));
-    expect(out.filter(Boolean).length).toBeGreaterThan(3);
-    expect(await balance()).toBeLessThan(0);
+    const out = await Promise.allSettled(Array.from({ length: 10 }, unsafeDebit));
+    expect(approved).toBe(10); // la comprobación en la app no protege nada
+    // Qué pasa al escribir depende del motor: hasta MariaDB 11.5 se cobran los 10;
+    // desde 11.6 (`innodb_snapshot_isolation`) aborta las escrituras en conflicto.
+    const rejected = out.flatMap(r => (r.status === 'rejected' ? [String(r.reason)] : []));
+    expect(rejected.filter(reason => !reason.includes('Record has changed'))).toEqual([]);
+    expect(await balance()).toBe(30 - 10 * (10 - rejected.length));
   });
 
   it('límite diario 1: 10 canjes simultáneos del mismo premio, solo 1 pasa', async () => {

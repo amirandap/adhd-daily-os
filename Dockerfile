@@ -3,7 +3,7 @@
 #   docker build -t chichirutinas-backend .
 
 # ---- build: install all deps and compile TypeScript -------------------------
-FROM node:20-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY backend/package.json backend/package-lock.json ./
 RUN npm ci
@@ -12,14 +12,17 @@ COPY backend/src ./src
 RUN npm run build
 
 # ---- runtime: production deps + compiled output, non-root -------------------
-FROM node:20-alpine AS runtime
+FROM node:26-alpine AS runtime
 ENV NODE_ENV=production PORT=3001
 WORKDIR /app
 COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
+# Solo lo usa DB_CLIENT=sqlite, que crea las tablas a partir de este esquema.
+COPY backend/db/schema.sql ./db/schema.sql
 # Avatars and invoice PDFs are written to /app/uploads: mount a volume there.
-RUN mkdir -p /app/uploads && chown -R node:node /app
+# With DB_CLIENT=sqlite the database lives in /app/data: mount a volume too.
+RUN mkdir -p /app/uploads /app/data && chown -R node:node /app
 USER node
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

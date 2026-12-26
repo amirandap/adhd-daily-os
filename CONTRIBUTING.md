@@ -4,7 +4,7 @@ Gracias por tu interés. Puedes escribir issues y PRs en español o en inglés.
 
 ## Preparar el entorno
 
-1. Node.js 20+ (ver `.nvmrc`) y MariaDB/MySQL, o Docker.
+1. Node.js 24+ (recomendado 26, ver `.nvmrc`) y MariaDB/MySQL, o Docker.
 2. `npm install` (instala frontend y backend).
 3. Base de datos: `mysql -u root -p < backend/db/schema.sql` y, opcional, `backend/db/seed-demo.sql` (solo DEMO).
    Con Docker: `cp .env.docker.example .env.docker && docker compose --env-file .env.docker up --build`.

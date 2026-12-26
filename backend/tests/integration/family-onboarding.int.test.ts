@@ -31,7 +31,8 @@ describe.skipIf(!hasDb)('onboarding de familia (MariaDB real)', () => {
   let app: Express;
   beforeAll(async () => {
     app = await buildOnboardingApp();
-    // Tablas fuera del alcance del globalSetup de monedas.
+    // Tablas fuera del alcance del globalSetup de monedas (SQLite ya crea el esquema completo).
+    if (process.env.DB_CLIENT === 'sqlite') return;
     await pool.query(`CREATE TABLE IF NOT EXISTS supermercado_stages (
       id int(11) NOT NULL AUTO_INCREMENT, organization_id varchar(36) DEFAULT NULL, name varchar(50) NOT NULL,
       display_name varchar(100) DEFAULT NULL, active tinyint(1) NOT NULL DEFAULT 1,

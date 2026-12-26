@@ -12,5 +12,7 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts', './tests/dom/setup.ts'],
     restoreMocks: true,
     clearMocks: true,
+    // Node 25+ trae un `localStorage` global que tapa el de jsdom.
+    poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } },
   },
 });

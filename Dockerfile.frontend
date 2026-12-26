@@ -5,7 +5,7 @@
 #     --build-arg VITE_API_KEY=<same value as the backend API_SECRET> .
 
 # ---- build ---------------------------------------------------------------------
-FROM node:20-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 # `postinstall` runs `cd backend && npm install`; the frontend build does not need it.

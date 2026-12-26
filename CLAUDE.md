@@ -8,7 +8,7 @@ Contexto privado de esta instalación (opcional, no versionado):
 
 ## Stack
 - Frontend: React 19 + TypeScript + Vite + Tailwind + React Query (`src/`)
-- Backend: Node 20 + Express + TypeScript (`backend/src/`); auth con better-auth + JWT legacy (login por PIN)
+- Backend: Node 26 (mínimo 24) + Express + TypeScript (`backend/src/`); auth con better-auth + JWT legacy (login por PIN)
 - DB: MariaDB/MySQL vía `mysql2`. MCP `db-chichirutinas` (Smithery, global) para queries directas
 - Deploy: GitHub Actions en push a `main` (`.github/workflows/deploy.yml`, se activa con la variable `DEPLOY_ENABLED`)
 

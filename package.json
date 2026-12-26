@@ -2,6 +2,9 @@
   "name": "chichirutinas",
   "private": true,
   "version": "0.0.0",
+  "engines": {
+    "node": ">=24"
+  },
   "type": "module",
   "scripts": {
     "dev:frontend": "vite",
@@ -51,7 +54,7 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",
-    "@types/node": "^20.19.43",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.1.10",
     "@types/react-dom": "^19.1.7",
     "@typescript-eslint/eslint-plugin": "^8.56.0",

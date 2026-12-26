@@ -7,6 +7,7 @@
  */
 import mysql from 'mysql2/promise';
 import { logger } from '../utils/logger.js';
+import { createSqlitePool } from './db/sqlitePool.js';
 
 // =====================================================
 // CONFIGURACIÓN DE CONEXIÓN Y MULTI-TENANT
@@ -14,7 +15,10 @@ import { logger } from '../utils/logger.js';
 
 const POOL_LIMIT = Math.max(1, parseInt(process.env.MYSQL_POOL_LIMIT || '10', 10) || 10);
 
-export const pool = mysql.createPool({
+/** `DB_CLIENT=sqlite` usa un archivo local en vez de MySQL/MariaDB (por defecto). */
+export const IS_SQLITE = process.env.DB_CLIENT?.trim().toLowerCase() === 'sqlite';
+
+const createMysqlPool = () => mysql.createPool({
   host: process.env.MYSQL_HOST || 'localhost',
   port: parseInt(process.env.MYSQL_PORT || '3306'),
   user: process.env.MYSQL_USER || 'root',
@@ -43,6 +47,11 @@ export const pool = mysql.createPool({
   charsetNumber: 224 // utf8mb4_unicode_ci charset number
 });
 
+export const pool: mysql.Pool = IS_SQLITE
+  // Implementa la parte de mysql2 que usa la app: ver services/db/sqlitePool.ts.
+  ? (createSqlitePool(process.env.SQLITE_PATH?.trim() || 'data/chichirutinas.db') as unknown as mysql.Pool)
+  : createMysqlPool();
+
 // Test connection on startup.
 // Se omite bajo NODE_ENV=test: los tests mockean el pool con `vi.mock`, pero
 // módulos que importan `pool` directamente (p. ej. middleware/auth.ts) cargan
@@ -53,7 +62,7 @@ if (process.env.NODE_ENV !== 'test') {
   (async () => {
     try {
       const connection = await pool.getConnection();
-      logger.info('✅ MySQL connection pool established with UTF-8 support');
+      logger.info(IS_SQLITE ? '✅ SQLite database ready' : '✅ MySQL connection pool established with UTF-8 support');
       connection.release();
     } catch (error) {
       logger.error('❌ MySQL connection failed:', error);

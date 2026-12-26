@@ -46,7 +46,7 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, 'tests/integration/**'],
     // El guard anti-producción vive acá y corre antes de cualquier import
     // de código de la app. Ver tests/setup.ts.
-    setupFiles: ['./tests/setup.ts'],
+    setupFiles: ['./tests/setup.ts', './tests/supertestLoopback.ts'],
     restoreMocks: true,
     clearMocks: true,
     coverage: {
