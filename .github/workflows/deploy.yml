@@ -229,8 +229,9 @@ jobs:
             npm ci --omit=dev
 
             # La sesión SSH debe ser del mismo usuario que corre el daemon de PM2.
-            pm2 startOrRestart "${{ env.DEPLOY_PATH }}/ecosystem.config.cjs" --update-env
-            pm2 save
+            # Sin la tabla de PM2: lista todas las apps del servidor y este log puede ser público.
+            pm2 startOrRestart "${{ env.DEPLOY_PATH }}/ecosystem.config.cjs" --update-env > /dev/null
+            pm2 save > /dev/null
 
             # Health check
             echo "⏳ Waiting for backend..."
@@ -246,7 +247,6 @@ jobs:
 
             echo ""
             echo "✅ Deploy completo — $(date)"
-            pm2 list
 
       - name: 🎉 Done
         run: echo "::notice::Deployed commit ${{ github.sha }}"
