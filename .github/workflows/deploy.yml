@@ -32,9 +32,9 @@ jobs:
     if: vars.DEPLOY_ENABLED == 'true' && github.event.inputs.skip_checks != 'true'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
@@ -83,7 +83,7 @@ jobs:
           echo "✓ key embebida en $ENTRY"
 
       - name: 📤 Upload dist artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: frontend-dist
           path: dist/
@@ -97,9 +97,9 @@ jobs:
     if: vars.DEPLOY_ENABLED == 'true' && github.event.inputs.skip_checks != 'true'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
@@ -118,7 +118,7 @@ jobs:
         run: npm run build
 
       - name: 📤 Upload backend artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-dist
           path: |
@@ -140,25 +140,25 @@ jobs:
       (needs.build-backend.result == 'success'  || needs.build-backend.result == 'skipped')
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             ecosystem.config.cjs
 
       - name: 📥 Download frontend artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: frontend-dist
           path: ./artifacts/dist
 
       - name: 📥 Download backend artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: backend-dist
           path: ./artifacts/backend
 
       - name: 🔑 Setup SSH
-        uses: webfactory/ssh-agent@v0.9.0
+        uses: webfactory/ssh-agent@v0.10.0
         with:
           ssh-private-key: ${{ secrets.SSH_KEY }}
 

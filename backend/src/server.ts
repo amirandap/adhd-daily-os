@@ -4,7 +4,7 @@ import { startSupermercadoScheduler } from './services/scheduler.js';
 import { startDynamicPricingScheduler } from './jobs/dailyPriceAdjustment.js';
 import cors from 'cors';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import cookieParser from 'cookie-parser';
 
 // Import security middleware
