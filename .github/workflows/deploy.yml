@@ -213,6 +213,12 @@ jobs:
               exit 1
             fi
 
+            # Instalar con el mismo Node que corre la app (ver ecosystem.config.cjs), no el del sistema:
+            # con otra versión npm ci falla a medias y deja node_modules vacío.
+            if [ -x "${{ env.DEPLOY_PATH }}/.node/bin/node" ]; then
+              export PATH="${{ env.DEPLOY_PATH }}/.node/bin:$PATH"
+            fi
+
             cd "${{ env.DEPLOY_PATH }}/backend"
 
             # Refresh .env from Doppler (fuente de verdad viva)
