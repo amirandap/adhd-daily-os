@@ -4,6 +4,7 @@ import { ApiClient, RewardRepository } from '../../core/services/api.service';
 import { formatClock12h } from '../../utils/timeHelpers';
 import { Logger } from '../../utils/logger';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
+import { useChildName } from '../../hooks/useChildName';
 
 // ─── Activity History Panel ───────────────────────────────────────────────────
 
@@ -28,6 +29,7 @@ interface HistoryResponse {
 }
 
 export function ActivityHistoryPanel() {
+  const childName = useChildName();
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [filter, setFilter] = useState<'all' | 'reward' | 'task'>('all');
   const [from, setFrom] = useState('');
@@ -71,7 +73,7 @@ export function ActivityHistoryPanel() {
   const handleUnclaim = async (item: HistoryItem) => {
     const ok = await confirm({
       title: `¿Devolver "${item.rewardName}"?`,
-      message: `Se reembolsan ${Math.abs(item.coinsChange)} monedas a Chichi y la recompensa se marca como devuelta.`,
+      message: `Se reembolsan ${Math.abs(item.coinsChange)} monedas a ${childName} y la recompensa se marca como devuelta.`,
       confirmLabel: 'Sí, devolver y reembolsar',
       destructive: true,
     });

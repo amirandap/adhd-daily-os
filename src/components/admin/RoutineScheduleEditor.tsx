@@ -13,6 +13,7 @@ import type { RoutineBlock, RoutineSchedule } from '../../types/routine';
 import type { ChichiCalendarEvent } from '../../types/icsCalendar';
 import { Button, IconButton } from '../ui';
 import { TimerSettings } from './TimerSettings';
+import { useChildName } from '../../hooks/useChildName';
 
 const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const FIELD = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100';
@@ -75,6 +76,7 @@ function validate(schedule: RoutineSchedule, taskIds: Set<string>, categoryIds: 
 }
 
 function RoutineScheduleForm() {
+  const childName = useChildName();
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const routine = useRoutine();
   const saveRoutine = useSaveRoutine();
@@ -188,7 +190,7 @@ function RoutineScheduleForm() {
       if (result.schedule) setDraft(structuredClone(result.schedule));
       setDirty(false);
       setShowErrors(false);
-      setFeedback(draft.enabled ? 'Horario guardado. La vista de Chichi sigue ahora esta rutina.' : 'Borrador guardado. Activa la rutina cuando esté lista.');
+      setFeedback(draft.enabled ? `Horario guardado. La vista de ${childName} sigue ahora esta rutina.` : 'Borrador guardado. Activa la rutina cuando esté lista.');
     } catch (error) {
       setSaveError(errorMessage(error));
       if (error instanceof ApiError && error.status === 409) void routine.refetch();
@@ -246,7 +248,7 @@ function RoutineScheduleForm() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold text-slate-900">Una rutina, paso a paso</h2>
-            <p className="mt-1 max-w-xl text-sm text-slate-600">Chichi verá el paso actual y lo que viene después. Intercala tareas con momentos de tienda y elige qué categorías abrir en cada uno.</p>
+            <p className="mt-1 max-w-xl text-sm text-slate-600">En la pantalla de {childName} aparecerán el paso actual y lo que viene después. Intercala tareas con momentos de tienda y elige qué categorías abrir en cada uno.</p>
           </div>
           <span className={`rounded-full px-3 py-1 text-xs font-semibold ${dirty ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-700'}`}>
             {dirty ? 'Cambios sin guardar' : `Revisión ${draft.revision}`}
@@ -328,7 +330,7 @@ function RoutineScheduleForm() {
                     </div>
                     {!options.length && <p className="text-sm text-amber-800">{isIncentive ? 'Crea primero una categoría de incentivos en Categorías.' : 'Crea primero una categoría de tienda en Categorías.'}</p>}
                     {block.categoryIds?.some(id => !options.some(category => category.id === id)) && <p className="mt-2 text-sm text-red-700">Este paso tiene categorías eliminadas. Vuelve a seleccionarlas.</p>}
-                    <p className="mt-2 text-xs text-slate-500">{isIncentive ? 'Chichi ve las tareas de incentivo de estas categorías y las completa ahí mismo para ganar monedas.' : 'Se abren los premios asociados a estas categorías; sus requisitos, saldo y límites siguen vigentes.'}</p>
+                    <p className="mt-2 text-xs text-slate-500">{isIncentive ? `Aquí ${childName} ve las tareas de incentivo de estas categorías y las completa para ganar monedas.` : 'Se abren los premios asociados a estas categorías; sus requisitos, saldo y límites siguen vigentes.'}</p>
                   </fieldset>;
                   })()}
                   <fieldset className="sm:col-span-2"><legend className="mb-2 text-sm font-medium text-slate-700">Días de la semana</legend><div className="flex flex-wrap gap-2">

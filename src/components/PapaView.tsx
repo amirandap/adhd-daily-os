@@ -15,6 +15,7 @@ import { ProfileSwitcherButton } from './profile-switcher';
 import { LoadingState, ErrorState, EmptyState, IconButton } from './ui';
 import { getTodayLocal } from '../utils/dateUtils';
 import type { NewTaskForm } from '../models/interfaces';
+import { useChildName } from '../hooks/useChildName';
 
 // ============================================
 // INTERFACES
@@ -43,6 +44,7 @@ export const PapaView: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState<string>(getTodayLocal());
   const [selectedDay, setSelectedDay] = useState<number>(new Date().getDay());
   const navigate = useNavigate();
+  const childName = useChildName();
   const [showCreateTaskModal, setShowCreateTaskModal] = useState<boolean>(false);
   const [showPriceHistoryModal, setShowPriceHistoryModal] = useState<boolean>(false);
   const [showPunishmentModal, setShowPunishmentModal] = useState<boolean>(false);
@@ -170,7 +172,7 @@ export const PapaView: React.FC = () => {
             </div>
             <div>
               <h1 className="text-slate-900 text-2xl font-bold tracking-tight">Horario</h1>
-              <p className="text-slate-600 text-sm">Línea de tiempo de Chichi</p>
+              <p className="text-slate-600 text-sm">Línea de tiempo de {childName}</p>
             </div>
           </div>
           

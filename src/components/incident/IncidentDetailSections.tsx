@@ -15,6 +15,7 @@ export type CheckboxField =
   | 'accionesSeguimiento';
 
 interface IncidentDetailSectionsProps {
+  childName: string;
   formData: IncidentFormData;
   onInputChange: (field: keyof IncidentFormData, value: string | number | string[]) => void;
   onCheckboxChange: (field: CheckboxField, value: string) => void;
@@ -22,6 +23,7 @@ interface IncidentDetailSectionsProps {
 
 /** Secciones adicionales del formulario (visibles solo al expandir "todos los detalles"). */
 export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
+  childName,
   formData,
   onInputChange: handleInputChange,
   onCheckboxChange: handleCheckboxChange
@@ -70,7 +72,7 @@ export const IncidentDetailSections: React.FC<IncidentDetailSectionsProps> = ({
 
             <div className="mb-4">
               <label id="inc-d-3" className="block text-sm font-semibold text-gray-700 mb-2">
-                Emociones observadas (según Chichi)
+                Emociones observadas (según {childName})
               </label>
               <div role="group" aria-labelledby="inc-d-3" className="flex flex-wrap gap-2">
                 {EMOCIONES.map(emocion => (

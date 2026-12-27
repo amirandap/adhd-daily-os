@@ -7,9 +7,11 @@ import { useConfirmDialog } from '../hooks/useConfirmDialog';
 
 import { INITIAL_FORM_DATA, LUGARES, PERSONAS, type IncidentFormData } from './incident/incidentFormData';
 import { IncidentDetailSections, type CheckboxField } from './incident/IncidentDetailSections';
+import { useChildName } from '../hooks/useChildName';
 
 export const IncidentReportForm: React.FC = () => {
   const navigate = useNavigate();
+  const childName = useChildName();
   const { confirm, dialog } = useConfirmDialog();
   const [formData, setFormData] = useState<IncidentFormData>(INITIAL_FORM_DATA);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -207,7 +209,7 @@ export const IncidentReportForm: React.FC = () => {
                 📋 Registro de Incidentes
               </h1>
               <p className="text-gray-600">
-                Formulario para documentar incidentes de comportamiento de Chichi
+                Formulario para documentar incidentes de comportamiento de {childName}
               </p>
             </div>
             <button
@@ -451,6 +453,7 @@ export const IncidentReportForm: React.FC = () => {
           {/* SECCIONES ADICIONALES - Solo si showFullForm es true */}
           {showFullForm && (
             <IncidentDetailSections
+              childName={childName}
               formData={formData}
               onInputChange={handleInputChange}
               onCheckboxChange={handleCheckboxChange}
