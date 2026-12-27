@@ -165,7 +165,7 @@ deja la pantalla de lectura funcionando** (cámbiale la URL al token de lectura 
 
 ## nginx (aplicar a mano en el servidor)
 
-`nginx.conf` del repo es solo una plantilla. El vhost real es `/etc/nginx/sites-available/app.example.com` (como root, `ssh root@server.example.com`)
+`docker/nginx.vhost.example.conf` del repo es solo una plantilla. El vhost real es `/etc/nginx/sites-available/app.example.com` (como root, `ssh root@server.example.com`)
 y **no lo despliega el CI**. Ese vhost manda `X-Frame-Options: SAMEORIGIN` a nivel `server` (hardening 2026-09-28), que bloquea cualquier iframe:
 por eso el bloque de `/embed/` lleva sus propios `add_header` (los de un `location` reemplazan a los del `server`, así que ahí NO hay `X-Frame-Options`)
 y fija `frame-ancestors`. Se añade antes de `location / {`:

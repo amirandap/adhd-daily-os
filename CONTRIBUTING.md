@@ -7,7 +7,7 @@ Gracias por tu interés. Puedes escribir issues y PRs en español o en inglés.
 1. Node.js 24+ (recomendado 26, ver `.nvmrc`) y MariaDB/MySQL, o Docker.
 2. `npm install` (instala frontend y backend).
 3. Base de datos: `mysql -u root -p < backend/db/schema.sql` y, opcional, `backend/db/seed-demo.sql` (solo DEMO).
-   Con Docker: `cp .env.docker.example .env.docker && docker compose --env-file .env.docker up --build`.
+   Con Docker: `cp .env.docker.example .env.docker && docker compose -f docker/docker-compose.yml --env-file .env.docker up --build`.
 4. `cp .env.example .env && cp backend/.env.example backend/.env` y ajusta los valores. **Nunca** apuntes un entorno
    de desarrollo a datos reales de una familia.
 5. Backend: `cd backend && npm run dev`. Frontend: `npm run dev` (puerto 4010).

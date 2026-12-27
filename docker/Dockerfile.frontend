@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # ChichiRutinas frontend: Vite build served by nginx (unprivileged), /api proxied
 # to the backend service. Build context: repository root.
-#   docker build -f Dockerfile.frontend -t chichirutinas-frontend \
+#   docker build -f docker/Dockerfile.frontend -t chichirutinas-frontend \
 #     --build-arg VITE_API_KEY=<same value as the backend API_SECRET> .
 
 # ---- build ---------------------------------------------------------------------

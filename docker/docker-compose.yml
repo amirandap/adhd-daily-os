@@ -1,12 +1,15 @@
 # ChichiRutinas - local / self-hosted stack: MariaDB + backend API + nginx frontend.
 #
 #   cp .env.docker.example .env.docker      # then replace the placeholders
-#   docker compose --env-file .env.docker up --build
+#   docker compose -f docker/docker-compose.yml --env-file .env.docker up --build
 #   open http://localhost:8080              # demo data: see README (DEMO ONLY credentials)
 #
 # On the FIRST start (empty volume) MariaDB loads backend/db/schema.sql and
 # backend/db/seed-demo.sql. To start without demo data, remove the seed-demo.sql
-# line below. To re-initialise: `docker compose down -v` (DELETES the database).
+# line below. To re-initialise: `docker compose -f docker/docker-compose.yml --env-file .env.docker down -v` (DELETES the database).
+
+# Fixed project name so volumes do not depend on the folder name.
+name: chichirutinas
 
 services:
   mariadb:
@@ -20,8 +23,8 @@ services:
       MARIADB_AUTO_UPGRADE: "1"
     volumes:
       - db_data:/var/lib/mysql
-      - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ./backend/db/seed-demo.sql:/docker-entrypoint-initdb.d/02-seed-demo.sql:ro
+      - ../backend/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../backend/db/seed-demo.sql:/docker-entrypoint-initdb.d/02-seed-demo.sql:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
@@ -34,8 +37,8 @@ services:
 
   backend:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: docker/Dockerfile
     restart: unless-stopped
     depends_on:
       mariadb:
@@ -69,8 +72,8 @@ services:
 
   frontend:
     build:
-      context: .
-      dockerfile: Dockerfile.frontend
+      context: ..
+      dockerfile: docker/Dockerfile.frontend
       args:
         # Baked into the JS bundle: it must equal the backend API_SECRET.
         VITE_API_KEY: ${API_SECRET}

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # ChichiRutinas backend (Express + TypeScript). Build context: repository root.
-#   docker build -t chichirutinas-backend .
+#   docker build -f docker/Dockerfile -t chichirutinas-backend .
 
 # ---- build: install all deps and compile TypeScript -------------------------
 FROM node:26-alpine AS build

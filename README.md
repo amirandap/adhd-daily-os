@@ -132,7 +132,7 @@ Requires Docker with Compose v2.
 
 ```bash
 cp .env.docker.example .env.docker      # replace ALL placeholders
-docker compose --env-file .env.docker up --build
+docker compose -f docker/docker-compose.yml --env-file .env.docker up --build
 ```
 
 Open <http://localhost:8080>.
@@ -146,7 +146,7 @@ Open <http://localhost:8080>.
 
 > [!WARNING]
 > These credentials are public. Before exposing an instance to a network, remove the demo data
-> (`seed-demo.sql` in `docker-compose.yml`, or do not run `sqlite:demo`) and serve it over HTTPS.
+> (`seed-demo.sql` in `docker/docker-compose.yml`, or do not run `sqlite:demo`) and serve it over HTTPS.
 
 To start from scratch instead, sign up at `/signup` and follow the onboarding wizard.
 
@@ -179,6 +179,7 @@ flowchart LR
 | `backend/db/` | Full schema for new installs and demo data |
 | `backend/migrations/` | Incremental SQL migrations for existing databases |
 | `tests/`, `backend/tests/` | Vitest suites |
+| `docker/` | Dockerfiles, Compose file and nginx configuration |
 | `docs/` | Technical documentation |
 
 The coin balance is derived from `activity_log`, which acts as the ledger.
