@@ -51,7 +51,7 @@ jobs:
       # sitio entero en 401 (incidentes 2026-07-16 y 2026-09-10). Vite solo lee
       # vars VITE_ desde archivos .env, nunca desde el entorno del shell.
       - name: 🔑 Fetch frontend env from Doppler
-        uses: dopplerhq/cli-action@v3
+        uses: dopplerhq/cli-action@v4
 
       - name: 🔑 Write .env.production.local + guard
         run: |
