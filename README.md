@@ -179,7 +179,6 @@ flowchart LR
 | `backend/db/` | Full schema for new installs and demo data |
 | `backend/migrations/` | Incremental SQL migrations for existing databases |
 | `tests/`, `backend/tests/` | Vitest suites |
-| `docker/` | nginx configuration for the frontend container |
 | `docs/` | Technical documentation |
 
 The coin balance is derived from `activity_log`, which acts as the ledger.
