@@ -178,7 +178,7 @@ export function ProductViewModal({
                       key={i}
                       className="flex items-center gap-3 bg-gray-50 rounded-2xl px-4 py-3"
                     >
-                      <span className="text-lg flex-shrink-0">
+                      <span className="text-lg shrink-0">
                         {received ? (partial ? '🟡' : '✅') : '❌'}
                       </span>
                       <div className="flex-1 min-w-0">
@@ -189,7 +189,7 @@ export function ProductViewModal({
                           Pedido: {entry.requestedQuantity} · Recibido: {entry.receivedQuantity}
                         </p>
                       </div>
-                      <div className="text-right flex-shrink-0">
+                      <div className="text-right shrink-0">
                         <p className="text-xs text-gray-500 font-medium">{formatDate(entry.closedAt)}</p>
                         <p className="text-[10px] text-gray-300">ciclo #{entry.cycleId}</p>
                       </div>

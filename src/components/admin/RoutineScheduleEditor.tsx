@@ -16,7 +16,7 @@ import { TimerSettings } from './TimerSettings';
 import { useChildName } from '../../hooks/useChildName';
 
 const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-const FIELD = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100';
+const FIELD = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-100';
 
 function emptySchedule(): RoutineSchedule {
   return {
@@ -302,7 +302,7 @@ function RoutineScheduleForm() {
                   <div className="flex gap-1">
                     <IconButton label={`Subir paso ${index + 1}`} disabled={index === 0} onClick={() => moveBlock(index, -1)}>↑</IconButton>
                     <IconButton label={`Bajar paso ${index + 1}`} disabled={index === draft.blocks.length - 1} onClick={() => moveBlock(index, 1)}>↓</IconButton>
-                    <Button variant="secondary" size="sm" className="!text-red-700" onClick={() => updateSchedule({ ...draft, blocks: draft.blocks.filter(item => item.id !== block.id) })} aria-label={`Eliminar paso ${index + 1}`}>Eliminar</Button>
+                    <Button variant="secondary" size="sm" className="text-red-700!" onClick={() => updateSchedule({ ...draft, blocks: draft.blocks.filter(item => item.id !== block.id) })} aria-label={`Eliminar paso ${index + 1}`}>Eliminar</Button>
                   </div>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">

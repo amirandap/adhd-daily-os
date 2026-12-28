@@ -47,7 +47,7 @@ export function ConfirmationModalKid({
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.8, opacity: 0 }}
             transition={{ type: "spring", damping: 20, stiffness: 300 }}
-            className="bg-gradient-to-br from-purple-500 to-pink-500 rounded-3xl p-4 sm:p-8 max-w-md w-full shadow-2xl border-4 sm:border-8 border-white relative max-h-[90dvh] overflow-y-auto"
+            className="bg-linear-to-br from-purple-500 to-pink-500 rounded-3xl p-4 sm:p-8 max-w-md w-full shadow-2xl border-4 sm:border-8 border-white relative max-h-[90dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Overlay de error — cubre el modal cuando el canje falla */}
@@ -99,7 +99,7 @@ export function ConfirmationModalKid({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.4 }}
-              className="text-xl sm:text-2xl font-bold text-center text-white mb-3 sm:mb-6 uppercase break-words"
+              className="text-xl sm:text-2xl font-bold text-center text-white mb-3 sm:mb-6 uppercase wrap-break-word"
             >
               {reward.name}
             </motion.p>

@@ -59,7 +59,7 @@ export const DoneBadge: FC<{ size?: number; className?: string }> = ({ size = 24
   <span
     aria-hidden="true"
     style={{ width: size, height: size, fontSize: size * 0.55 }}
-    className={`inline-flex shrink-0 items-center justify-center rounded-full bg-green-500 leading-none shadow ${className ?? ''}`}
+    className={`inline-flex shrink-0 items-center justify-center rounded-full bg-green-500 leading-none shadow-sm ${className ?? ''}`}
   >
     ✅
   </span>

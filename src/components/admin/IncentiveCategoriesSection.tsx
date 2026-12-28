@@ -46,7 +46,7 @@ const DraggableTask: FC<{ task: Task; variant: 'card' | 'icon' | 'large'; onRemo
         {...dragProps}
         role="group"
         aria-label={`${task.name}, ${task.coins} monedas`}
-        className={`flex cursor-grab flex-col items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-center shadow-sm active:cursor-grabbing ${isDragging ? 'opacity-30' : ''}`}
+        className={`flex cursor-grab flex-col items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-center shadow-xs active:cursor-grabbing ${isDragging ? 'opacity-30' : ''}`}
       >
         <IconDisplay icon={task.emoji} size={64} />
         <span className="text-base font-bold leading-tight text-gray-800">{task.name}</span>
@@ -78,7 +78,7 @@ const DraggableTask: FC<{ task: Task; variant: 'card' | 'icon' | 'large'; onRemo
         {...dragProps}
         title={`${task.name} · ${task.coins} monedas`}
         aria-label={`${task.name}, ${task.coins} monedas. Arrastra para moverla`}
-        className={`flex h-11 w-11 cursor-grab items-center justify-center rounded-full border border-amber-200 bg-amber-50 shadow-sm active:cursor-grabbing ${isDragging ? 'opacity-30' : 'hover:bg-amber-100'}`}
+        className={`flex h-11 w-11 cursor-grab items-center justify-center rounded-full border border-amber-200 bg-amber-50 shadow-xs active:cursor-grabbing ${isDragging ? 'opacity-30' : 'hover:bg-amber-100'}`}
       >
         <IconDisplay icon={task.emoji} size={26} />
       </button>
@@ -89,7 +89,7 @@ const DraggableTask: FC<{ task: Task; variant: 'card' | 'icon' | 'large'; onRemo
       type="button"
       {...dragProps}
       aria-label={`${task.name}, ${task.coins} monedas. Arrastra a una categoría`}
-      className={`flex w-full cursor-grab flex-col items-center gap-1 rounded-2xl border border-amber-200 bg-amber-50 p-2 text-center shadow-sm active:cursor-grabbing ${isDragging ? 'opacity-30' : 'hover:bg-amber-100'}`}
+      className={`flex w-full cursor-grab flex-col items-center gap-1 rounded-2xl border border-amber-200 bg-amber-50 p-2 text-center shadow-xs active:cursor-grabbing ${isDragging ? 'opacity-30' : 'hover:bg-amber-100'}`}
     >
       <IconDisplay icon={task.emoji} size={36} />
       <span className="line-clamp-2 text-xs font-bold leading-tight text-gray-800">{task.name}</span>

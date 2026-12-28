@@ -116,7 +116,7 @@ export function SupermercadoProductsView() {
   return (
     <div className="h-dvh overflow-y-auto bg-gray-50 font-body">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm">
+      <div className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-xs">
         <div className="max-w-2xl mx-auto flex items-center gap-3 px-4 py-3">
           <IconButton label="Volver" onClick={() => navigate('/supermercado/admin')}>
             <ArrowLeft size={20} aria-hidden="true" />
@@ -132,7 +132,7 @@ export function SupermercadoProductsView() {
           <IconButton label="Actualizar" onClick={() => load(true)}>
             <RefreshCw size={18} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
           </IconButton>
-          <Button size="sm" className="!bg-blue-500 hover:!bg-blue-600" onClick={() => setEditTarget('new')} leftIcon={<Plus size={16} aria-hidden="true" />}>
+          <Button size="sm" className="bg-blue-500! hover:bg-blue-600!" onClick={() => setEditTarget('new')} leftIcon={<Plus size={16} aria-hidden="true" />}>
             Nuevo
           </Button>
         </div>
@@ -147,7 +147,7 @@ export function SupermercadoProductsView() {
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Buscar por nombre o tienda..."
-              className="w-full border border-gray-200 rounded-xl pl-8 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+              className="w-full border border-gray-200 rounded-xl pl-8 pr-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-400"
             />
             {search && (
               <IconButton label="Borrar búsqueda" className="absolute right-0 top-1/2 -translate-y-1/2" onClick={() => setSearch('')}>
@@ -158,15 +158,15 @@ export function SupermercadoProductsView() {
 
           {/* Section filter + inactive toggle */}
           <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-hide">
-            <Button variant="toggle" size="sm" className="shrink-0 !rounded-full" aria-pressed={filterSection === 'all'} onClick={() => setFilterSection('all')}>
+            <Button variant="toggle" size="sm" className="shrink-0 rounded-full!" aria-pressed={filterSection === 'all'} onClick={() => setFilterSection('all')}>
               Todas
             </Button>
             {sections.map(s => (
-              <Button variant="toggle" size="sm" key={s.id} className="shrink-0 !rounded-full" aria-pressed={filterSection === s.id} onClick={() => setFilterSection(s.id)}>
+              <Button variant="toggle" size="sm" key={s.id} className="shrink-0 rounded-full!" aria-pressed={filterSection === s.id} onClick={() => setFilterSection(s.id)}>
                 {s.name}
               </Button>
             ))}
-            <Button variant="toggle" size="sm" className="ml-auto shrink-0 !rounded-full" aria-pressed={showInactive} onClick={() => setShowInactive(v => !v)}>
+            <Button variant="toggle" size="sm" className="ml-auto shrink-0 rounded-full!" aria-pressed={showInactive} onClick={() => setShowInactive(v => !v)}>
               {showInactive ? '👁 Mostrando inactivos' : 'Mostrar inactivos'}
             </Button>
           </div>
@@ -198,7 +198,7 @@ export function SupermercadoProductsView() {
         )}
 
         {!loading && !error && grouped.map(({ section, items }) => (
-          <div key={section.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+          <div key={section.id} className="bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden">
             {/* Section header */}
             <div className="flex items-center gap-2 px-4 py-2.5 bg-gray-50 border-b border-gray-100">
               <h2 className="text-xs font-bold text-gray-600 uppercase tracking-widest flex-1">

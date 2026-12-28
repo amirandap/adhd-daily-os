@@ -90,7 +90,7 @@ export function ProfileSwitcherOverlay({ onClose }: Props) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-modal-top flex items-center justify-center p-4 bg-gradient-to-br from-purple-900/95 via-indigo-900/95 to-slate-900/95 backdrop-blur-md font-display"
+      className="fixed inset-0 z-modal-top flex items-center justify-center p-4 bg-linear-to-br from-purple-900/95 via-indigo-900/95 to-slate-900/95 backdrop-blur-md font-display"
       onClick={onClose}
     >
       <button
@@ -112,7 +112,7 @@ export function ProfileSwitcherOverlay({ onClose }: Props) {
             className="w-full max-w-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-white text-2xl sm:text-3xl font-black text-center mb-8 drop-shadow">
+            <h2 className="text-white text-2xl sm:text-3xl font-black text-center mb-8 drop-shadow-sm">
               ¿Quién eres? 🌟
             </h2>
 
@@ -177,7 +177,7 @@ export function ProfileSwitcherOverlay({ onClose }: Props) {
                   onClick={() => { navigate(link.to); onClose(); }}
                   className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-white font-bold shadow-lg transition-colors ${link.color}`}
                 >
-                  <link.icon size={18} className="flex-shrink-0" />
+                  <link.icon size={18} className="shrink-0" />
                   <span>{link.label} {link.emoji}</span>
                 </motion.button>
               ))}

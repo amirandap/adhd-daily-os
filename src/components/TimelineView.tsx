@@ -60,7 +60,7 @@ const PathConnector: FC<{ fromLeft: boolean; done: boolean; embed?: boolean }> =
     <svg
       viewBox={`0 0 ${LANE_WIDTH} ${h}`}
       preserveAspectRatio="none"
-      className="mx-auto block w-full max-w-[25rem]"
+      className="mx-auto block w-full max-w-100"
       style={{ height: h }}
       aria-hidden="true"
     >
@@ -148,12 +148,12 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index, 6) * 0.04, duration: 0.3, ease: ENTER_EASE }}
       data-tl-card
-      className={`mx-auto flex w-full max-w-[25rem] items-center gap-4 ${
+      className={`mx-auto flex w-full max-w-100 items-center gap-4 ${
         position === 'right' ? 'flex-row-reverse' : 'flex-row'
       }`}
     >
       {/* Columna del personaje: hora de inicio arriba, círculo de 80px (su centro coincide con el conector) y hora de fin abajo */}
-      <div className="tl-col flex w-24 flex-shrink-0 flex-col items-center gap-1.5">
+      <div className="tl-col flex w-24 shrink-0 flex-col items-center gap-1.5">
         {task.startTime && (
           <span
             aria-label={`Empieza a las ${hhmm(task.startTime)}`}
@@ -180,7 +180,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
                 : `${name}. ${statusLabel}, ganas ${coins} monedas${task.startTime ? ` a partir de las ${hhmm(task.startTime)}` : ''}`
           }
           className={`
-            relative h-20 w-20 flex-shrink-0 rounded-full border-4 border-white
+            relative h-20 w-20 shrink-0 rounded-full border-4 border-white
             flex items-center justify-center shadow-xl no-select timeline-interactive tl-circle
             ${isCompleted ? 'tl-circle-done bg-green-100' : 'bg-white/90'}
             ${isNextTask && !isCompleted ? 'ring-4 ring-amber-300 task-available-pulse' : ''}
@@ -209,7 +209,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
 
       {/* Etiqueta: nombre, horario, estado y acción en una sola tarjeta */}
       <div
-        className={`tl-label flex min-h-[8.5rem] min-w-0 flex-1 flex-col justify-center gap-2 rounded-3xl border-2 p-3 shadow-md ${
+        className={`tl-label flex min-h-34 min-w-0 flex-1 flex-col justify-center gap-2 rounded-3xl border-2 p-3 shadow-md ${
           isCompleted ? 'tl-label-done' : isLocked ? 'tl-label-locked' : ''
         } ${
           isCompleted
@@ -220,7 +220,7 @@ const TimelineTaskCard: FC<TimelineTaskCardProps> = ({
         }`}
       >
         <div className="flex items-center gap-2.5">
-          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br shadow-md ${isCompleted ? 'from-gray-200 to-gray-300' : colors.bg} ${isLocked ? 'grayscale opacity-70' : ''}`}>
+          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-white bg-linear-to-br shadow-md ${isCompleted ? 'from-gray-200 to-gray-300' : colors.bg} ${isLocked ? 'grayscale opacity-70' : ''}`}>
             <IconDisplay icon={task.emoji || colors.emoji} size={28} />
           </span>
           <p className={`tl-title min-w-0 text-lg font-extrabold leading-snug ${isCompleted ? 'tl-title-done text-gray-500 line-through decoration-2' : 'text-gray-800'}`}>
@@ -508,7 +508,7 @@ export const TimelineView: FC = () => {
 
   if (taskState.loading) {
     return (
-      <div className={`timeline-root ${isEmbed ? 'timeline-embed' : ''} h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center`}>
+      <div className={`timeline-root ${isEmbed ? 'timeline-embed' : ''} h-dvh bg-linear-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center`}>
         <div className="tl-empty text-center" role="status" aria-live="polite">
           <div className="text-6xl mb-4" aria-hidden="true">⏳</div>
           <div className="text-xl text-gray-600">Cargando rutinas...</div>
@@ -518,7 +518,7 @@ export const TimelineView: FC = () => {
   }
 
   const timelineRoot = (
-    <div ref={rootRef} style={rootStyle} className={`timeline-root ${isEmbed ? 'timeline-embed' : ''} bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden`}>
+    <div ref={rootRef} style={rootStyle} className={`timeline-root ${isEmbed ? 'timeline-embed' : ''} bg-linear-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden`}>
       {/* Embed: el balance va en su propia fila fija sobre el scroll, así nunca tapa la ruta */}
       {isEmbed && (
         <div ref={barRef} className="tl-balance-row mx-auto flex w-full shrink-0 justify-end pb-2 pt-3" style={{ maxWidth: laneWidth, ...sidePaddingStyle }}>
@@ -537,9 +537,9 @@ export const TimelineView: FC = () => {
           WebkitOverflowScrolling: 'touch'
         }}
       >
-        {/* Balance (vista normal): chip pegado arriba a la derecha del carril (mismo ancho que las tarjetas: max-w-[25rem] + px-4), flota sobre el scroll sin ocupar una fila */}
+        {/* Balance (vista normal): chip pegado arriba a la derecha del carril (mismo ancho que las tarjetas: max-w-100 + px-4), flota sobre el scroll sin ocupar una fila */}
         {!isEmbed && (
-          <div className="pointer-events-none sticky top-0 z-10 mx-auto flex h-0 max-w-[27rem] justify-end px-4">
+          <div className="pointer-events-none sticky top-0 z-10 mx-auto flex h-0 max-w-108 justify-end px-4">
             <div
               className="tl-balance pointer-events-auto mt-3 flex items-center gap-1.5 rounded-full px-3.5 py-1.5 shadow-md"
               role="status"

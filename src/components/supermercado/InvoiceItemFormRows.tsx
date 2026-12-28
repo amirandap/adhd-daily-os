@@ -25,7 +25,7 @@ export function InvoiceItemNewProductRow({ item, idx, edit }: RowProps) {
           </p>
           <input
             autoFocus
-            className="w-full text-xs border border-orange-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-orange-400 bg-white"
+            className="w-full text-xs border border-orange-300 rounded-lg px-2 py-1.5 focus:outline-hidden focus:ring-1 focus:ring-orange-400 bg-white"
             placeholder="Nombre básico del producto (ej: Arroz La Garza)"
             value={newProductName}
             onChange={e => setNewProductName(e.target.value)}
@@ -63,20 +63,20 @@ export function InvoiceItemEditRow({ item, idx, edit }: RowProps) {
           <input
             autoFocus
             list="invoice-product-names"
-            className="w-full text-xs border border-blue-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-400 bg-white"
+            className="w-full text-xs border border-blue-200 rounded-lg px-2 py-1.5 focus:outline-hidden focus:ring-1 focus:ring-blue-400 bg-white"
             placeholder="Nombre del producto"
             value={editDraft.matchedName}
             onChange={e => setEditDraft(d => ({ ...d, matchedName: e.target.value }))}
           />
           <div className="grid grid-cols-2 gap-1.5">
             <input
-              className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-400 bg-white"
+              className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-hidden focus:ring-1 focus:ring-blue-400 bg-white"
               placeholder="Cant."
               value={editDraft.quantity}
               onChange={e => setEditDraft(d => ({ ...d, quantity: e.target.value }))}
             />
             <input
-              className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-400 bg-white"
+              className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-hidden focus:ring-1 focus:ring-blue-400 bg-white"
               placeholder="P.Unit"
               value={editDraft.unitPrice}
               onChange={e => setEditDraft(d => ({ ...d, unitPrice: e.target.value }))}

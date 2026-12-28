@@ -32,9 +32,9 @@ export function RewardsHeaderKid({
           onClick={onShopClick}
           whileTap={{ scale: 0.95 }}
           className={`
-            relative flex flex-col items-center justify-center flex-shrink-0
-            w-16 h-20 sm:w-[4.5rem] sm:h-[5.5rem] rounded-2xl p-1.5
-            bg-gradient-to-br from-purple-500 to-pink-500
+            relative flex flex-col items-center justify-center shrink-0
+            w-16 h-20 sm:w-18 sm:h-22 rounded-2xl p-1.5
+            bg-linear-to-br from-purple-500 to-pink-500
             border-2 border-white
             transition-all duration-300 cursor-pointer
             shadow-lg font-display
@@ -57,12 +57,12 @@ export function RewardsHeaderKid({
 
       {/* Separador vertical */}
       {onShopClick && (
-        <div className="h-16 sm:h-[4.5rem] w-0.5 bg-white/40 rounded-full flex-shrink-0"></div>
+        <div className="h-16 sm:h-18 w-0.5 bg-white/40 rounded-full shrink-0"></div>
       )}
 
       {/* Carousel de premios via RewardCarousel */}
       <div className="relative flex-1 min-w-0">
-        <div className="bg-white/20 backdrop-blur-sm rounded-2xl p-1.5 sm:p-2 shadow-inner">
+        <div className="bg-white/20 backdrop-blur-xs rounded-2xl p-1.5 sm:p-2 shadow-inner">
           <RewardCarousel
             rewards={allRewards}
             balance={totalCoins}

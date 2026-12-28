@@ -48,7 +48,7 @@ export function ProfileSwitcherButton({ className = '' }: Props) {
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.9 }}
         onClick={() => setOpen(true)}
-        className={`relative w-11 h-11 rounded-full overflow-hidden border-2 border-white shadow-lg flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-indigo-400 to-purple-500 ${className}`}
+        className={`relative w-11 h-11 rounded-full overflow-hidden border-2 border-white shadow-lg flex items-center justify-center shrink-0 bg-linear-to-br from-indigo-400 to-purple-500 ${className}`}
         title={`Cambiar perfil (${label})`}
         aria-label="Cambiar perfil"
       >
@@ -59,7 +59,7 @@ export function ProfileSwitcherButton({ className = '' }: Props) {
         ) : (
           <span className="text-sm font-black text-white">{initial}</span>
         )}
-        <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-white rounded-full flex items-center justify-center shadow">
+        <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-white rounded-full flex items-center justify-center shadow-sm">
           <Users size={9} className="text-gray-600" />
         </span>
       </motion.button>

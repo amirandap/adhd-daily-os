@@ -33,7 +33,7 @@ const MIN_COINS = 1;
 const MAX_COINS = 50;
 
 const INPUT_CLASS =
-  'w-full min-h-11 rounded-lg border border-gray-300 px-3 py-2 text-base focus:border-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500';
+  'w-full min-h-11 rounded-lg border border-gray-300 px-3 py-2 text-base focus:border-transparent focus:outline-hidden focus:ring-2 focus:ring-indigo-500';
 
 /** Pantalla de edición de una tarea: breadcrumbs, vista previa en vivo y barra de acciones fija. */
 export function TaskEditForm({ task, categories, form, isSaving, onChange, onSave, onCancel }: TaskEditFormProps) {
@@ -57,12 +57,12 @@ export function TaskEditForm({ task, categories, form, isSaving, onChange, onSav
       <nav aria-label="Breadcrumb">
         <ol className="flex flex-wrap items-center gap-1 text-sm text-gray-600">
           <li>
-            <Button variant="ghost" size="sm" className="!px-1 text-indigo-600 hover:underline" onClick={onCancel}>
+            <Button variant="ghost" size="sm" className="px-1! text-indigo-600 hover:underline" onClick={onCancel}>
               Tareas
             </Button>
           </li>
           <ChevronRight size={14} aria-hidden="true" className="text-gray-400" />
-          <li className="max-w-[10rem] truncate sm:max-w-xs">{task.name}</li>
+          <li className="max-w-40 truncate sm:max-w-xs">{task.name}</li>
           <ChevronRight size={14} aria-hidden="true" className="text-gray-400" />
           <li aria-current="page" className="font-semibold text-gray-800">Editar</li>
         </ol>
@@ -72,7 +72,7 @@ export function TaskEditForm({ task, categories, form, isSaving, onChange, onSav
         <div className="flex items-end gap-3">
           <div className="group relative shrink-0">
             <div
-              className="flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-blue-700 bg-gradient-to-br from-blue-400 to-blue-600 shadow-sm"
+              className="flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-blue-700 bg-linear-to-br from-blue-400 to-blue-600 shadow-xs"
               aria-hidden="true"
             >
               <IconDisplay icon={form.emoji ?? task.emoji} size={40} entityType="task" />
@@ -85,7 +85,7 @@ export function TaskEditForm({ task, categories, form, isSaving, onChange, onSav
               title="Cambiar emoji"
               maxLength={2}
               className="absolute inset-0 h-full w-full cursor-pointer rounded-2xl bg-white/90 text-center text-4xl opacity-0
-                transition-opacity duration-150 focus:cursor-text focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-indigo-500
+                transition-opacity duration-150 focus:cursor-text focus:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-indigo-500
                 [@media(hover:hover)]:group-hover:opacity-100"
             />
             <Pencil size={12} aria-hidden="true" className="pointer-events-none absolute -right-1 -top-1 rounded-full bg-indigo-600 p-1 text-white box-content" />
@@ -200,7 +200,7 @@ export function TaskEditForm({ task, categories, form, isSaving, onChange, onSav
         )}
       </section>
 
-      <div className="fixed inset-x-0 bottom-0 z-sticky border-t border-gray-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-sticky border-t border-gray-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm">
         <div className="mx-auto flex max-w-7xl justify-end gap-2">
           <Button variant="ghost" leftIcon={<X size={16} aria-hidden="true" />} onClick={onCancel}>
             Cancelar

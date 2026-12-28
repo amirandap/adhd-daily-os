@@ -49,7 +49,7 @@ export function PromptCard({ store, items }: { store: string; items: CycleItem[]
         <span className="text-lg">🤖</span>
         <span className="flex-1 text-left text-sm font-bold text-indigo-800 truncate">{store}</span>
         <span className="text-xs text-indigo-500 font-medium mr-1">{items.length} producto{items.length !== 1 ? 's' : ''}</span>
-        {expanded ? <ChevronUp size={16} className="text-indigo-500 flex-shrink-0" /> : <ChevronDown size={16} className="text-indigo-500 flex-shrink-0" />}
+        {expanded ? <ChevronUp size={16} className="text-indigo-500 shrink-0" /> : <ChevronDown size={16} className="text-indigo-500 shrink-0" />}
       </button>
 
       {/* Prompt body */}
@@ -68,7 +68,7 @@ export function PromptCard({ store, items }: { store: string; items: CycleItem[]
                 value={prompt}
                 rows={Math.min(12, prompt.split('\n').length + 1)}
                 className="w-full text-xs font-mono bg-white border border-indigo-200 rounded-xl p-3
-                           text-gray-700 resize-none leading-relaxed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 select-all"
+                           text-gray-700 resize-none leading-relaxed focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400 select-all"
                 onClick={e => (e.target as HTMLTextAreaElement).select()}
               />
               <Button

@@ -28,7 +28,7 @@ export function StepTimeCue({ blockId, start, end, isCurrent, nextTitle }: StepT
         {message && (
           <p className="mx-auto mt-5 flex max-w-lg items-start gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-left text-base font-semibold text-amber-900">
             <span className="flex-1">{message}</span>
-            <button type="button" onClick={dismiss} aria-label="Cerrar aviso" className="-my-1 min-h-11 min-w-11 rounded-xl text-amber-800 hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700">✕</button>
+            <button type="button" onClick={dismiss} aria-label="Cerrar aviso" className="-my-1 min-h-11 min-w-11 rounded-xl text-amber-800 hover:bg-amber-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-amber-700">✕</button>
           </p>
         )}
       </div>

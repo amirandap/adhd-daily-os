@@ -76,7 +76,7 @@ export function CastigosTab() {
 
       {/* List */}
       {punishments.map(p => (
-        <div key={p.id} className="flex items-center gap-3 bg-white border border-gray-100 rounded-2xl p-4 shadow-sm">
+        <div key={p.id} className="flex items-center gap-3 bg-white border border-gray-100 rounded-2xl p-4 shadow-xs">
           <span className="text-2xl" aria-hidden="true">{p.emoji}</span>
           <div className="flex-1 min-w-0">
             <div className="font-semibold text-gray-800 text-sm">{p.name}</div>

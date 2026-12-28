@@ -29,7 +29,7 @@ export function ProductRow({
       {/* Active toggle */}
       <IconButton
         label={`${product.active ? 'Desactivar' : 'Activar'} ${product.name}`}
-        className={`shrink-0 ${product.active ? '!text-green-600' : ''}`}
+        className={`shrink-0 ${product.active ? 'text-green-600!' : ''}`}
         aria-pressed={!!product.active}
         onClick={onToggleActive}
       >
@@ -75,7 +75,7 @@ export function ProductRow({
       </button>
 
       {/* Actions */}
-      <div className="flex items-center gap-1 flex-shrink-0">
+      <div className="flex items-center gap-1 shrink-0">
         <IconButton label={`Ver detalle de ${product.name}`} onClick={onView}>
           <Eye size={15} aria-hidden="true" />
         </IconButton>

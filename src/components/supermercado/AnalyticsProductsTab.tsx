@@ -43,24 +43,24 @@ export function AnalyticsProductsTab({ data }: { data: AnalyticsData }) {
       <div className="flex flex-wrap gap-2 items-center mb-3">
         {/* Section chips */}
         <div className="flex gap-1.5 overflow-x-auto pb-1 flex-1">
-          <Button variant="toggle" size="sm" className="shrink-0 !rounded-full" aria-pressed={filterSection === 'all'} onClick={() => setFilterSection('all')}>
+          <Button variant="toggle" size="sm" className="shrink-0 rounded-full!" aria-pressed={filterSection === 'all'} onClick={() => setFilterSection('all')}>
             Todas
           </Button>
           {sections.map(s => (
-            <Button variant="toggle" size="sm" key={s} className="shrink-0 !rounded-full" aria-pressed={filterSection === s} onClick={() => setFilterSection(s)}>
+            <Button variant="toggle" size="sm" key={s} className="shrink-0 rounded-full!" aria-pressed={filterSection === s} onClick={() => setFilterSection(s)}>
               {s}
             </Button>
           ))}
         </div>
 
-        <Button variant="toggle" size="sm" className="shrink-0 !rounded-full" aria-pressed={showOnlyOrdered} onClick={() => setShowOnlyOrdered(v => !v)} leftIcon={<Layers size={11} aria-hidden="true" />}>
+        <Button variant="toggle" size="sm" className="shrink-0 rounded-full!" aria-pressed={showOnlyOrdered} onClick={() => setShowOnlyOrdered(v => !v)} leftIcon={<Layers size={11} aria-hidden="true" />}>
           Solo con historial
         </Button>
       </div>
 
       {/* Sort bar */}
       <div className="flex gap-4 px-4 py-2 bg-white border border-gray-100 rounded-2xl mb-2 overflow-x-auto">
-        <span className="text-[11px] text-gray-400 uppercase tracking-wide font-semibold flex-shrink-0 self-center">Ordenar:</span>
+        <span className="text-[11px] text-gray-400 uppercase tracking-wide font-semibold shrink-0 self-center">Ordenar:</span>
         {([
           ['demand', 'Mayor demanda'],
           ['urgency', 'Urgencia'],
@@ -80,7 +80,7 @@ export function AnalyticsProductsTab({ data }: { data: AnalyticsData }) {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>

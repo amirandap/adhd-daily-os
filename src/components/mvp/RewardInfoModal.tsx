@@ -132,7 +132,7 @@ export function RewardInfoModal({
                 )}
               </AnimatePresence>
               {/* Header con gradiente */}
-              <div className={`px-6 pt-6 pb-4 text-center ${canAffordSelected ? 'bg-gradient-to-b from-green-50 to-white' : 'bg-gradient-to-b from-amber-50 to-white'}`}>
+              <div className={`px-6 pt-6 pb-4 text-center ${canAffordSelected ? 'bg-linear-to-b from-green-50 to-white' : 'bg-linear-to-b from-amber-50 to-white'}`}>
                 <motion.div
                   aria-hidden="true"
                   animate={canAffordSelected ? { scale: [1, 1.1, 1] } : { rotate: [0, -5, 5, 0] }}
@@ -181,15 +181,15 @@ export function RewardInfoModal({
                         key={task.id}
                         initial={{ opacity: 0, x: -10 }}
                         animate={{ opacity: 1, x: 0 }}
-                        className="flex items-center gap-3 bg-gradient-to-r from-purple-50 to-blue-50 rounded-2xl px-3 py-2 border-2 border-purple-100"
+                        className="flex items-center gap-3 bg-linear-to-r from-purple-50 to-blue-50 rounded-2xl px-3 py-2 border-2 border-purple-100"
                       >
-                        <span className="text-2xl flex-shrink-0">
+                        <span className="text-2xl shrink-0">
                           <IconDisplay icon={task.emoji} size={32} entityType="task" />
                         </span>
                         <span className="flex-1 text-sm font-bold text-gray-700 leading-tight">
                           {task.name}
                         </span>
-                        <div className="flex items-center gap-0.5 bg-yellow-300 rounded-xl px-2 py-0.5 flex-shrink-0">
+                        <div className="flex items-center gap-0.5 bg-yellow-300 rounded-xl px-2 py-0.5 shrink-0">
                           <span className="text-xs">🪙</span>
                           <span className="text-xs font-black text-yellow-900">{task.coins}</span>
                         </div>

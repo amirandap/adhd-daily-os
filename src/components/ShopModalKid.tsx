@@ -190,7 +190,7 @@ export function ShopModalKid({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-modal flex items-center justify-center bg-gradient-to-br from-blue-900 to-purple-900"
+        className="fixed inset-0 z-modal flex items-center justify-center bg-linear-to-br from-blue-900 to-purple-900"
         data-section="shop-modal-kid"
         onClick={() => !closing && onClose()}
         role="dialog"
@@ -235,20 +235,20 @@ export function ShopModalKid({
             </div>
 
             {/* Saldo en cápsula brillante */}
-            <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full px-3 py-1.5 sm:px-6 sm:py-3 border-2 sm:border-4 border-yellow-600 shadow-lg shrink-0">
+            <div className="flex items-center gap-2 bg-linear-to-r from-yellow-400 to-amber-500 rounded-full px-3 py-1.5 sm:px-6 sm:py-3 border-2 sm:border-4 border-yellow-600 shadow-lg shrink-0">
               <span aria-hidden="true" className="text-2xl sm:text-4xl">🪙</span>
               <span className="text-2xl sm:text-4xl font-black text-amber-950 tabular-nums">
                 {balance}
               </span>
             </div>
 
-            {/* Botón cerrar - flex-shrink-0 garantiza visibilidad en móvil */}
+            {/* Botón cerrar - shrink-0 garantiza visibilidad en móvil */}
             <motion.button
               ref={closeButtonRef}
               onClick={onClose}
               disabled={closing}
               whileTap={{ scale: 0.9 }}
-              className="flex-shrink-0 w-11 h-11 sm:w-14 sm:h-14 flex items-center justify-center rounded-full bg-red-500 border-4 border-red-700 shadow-lg text-white text-2xl sm:text-3xl hover:bg-red-400 transition-colors"
+              className="shrink-0 w-11 h-11 sm:w-14 sm:h-14 flex items-center justify-center rounded-full bg-red-500 border-4 border-red-700 shadow-lg text-white text-2xl sm:text-3xl hover:bg-red-400 transition-colors"
               aria-label={closeLabel || 'Cerrar tienda'}
             >
               ✕
@@ -273,7 +273,7 @@ export function ShopModalKid({
                   flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-3 rounded-2xl font-black text-lg sm:text-xl
                   border-4 transition-all whitespace-nowrap
                   ${effectiveCategory === null
-                    ? 'bg-gradient-to-r from-purple-500 to-pink-500 border-purple-700 text-white shadow-lg'
+                    ? 'bg-linear-to-r from-purple-500 to-pink-500 border-purple-700 text-white shadow-lg'
                     : 'bg-white/20 border-white/30 text-white hover:bg-white/30'
                   }
                 `}
@@ -295,7 +295,7 @@ export function ShopModalKid({
                     relative flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-3 rounded-2xl font-black text-lg sm:text-xl
                     border-4 transition-all whitespace-nowrap
                     ${effectiveCategory === category.id
-                      ? 'bg-gradient-to-r from-blue-500 to-cyan-500 border-blue-700 text-white shadow-lg'
+                      ? 'bg-linear-to-r from-blue-500 to-cyan-500 border-blue-700 text-white shadow-lg'
                       : 'bg-white/20 border-white/30 text-white hover:bg-white/30'
                     }
                   `}
@@ -338,7 +338,7 @@ export function ShopModalKid({
             )}
           </div>
           {closeLabel && <div className="shrink-0 px-4 py-3 sm:px-8">
-            <button type="button" onClick={onClose} disabled={closing} className="min-h-12 w-full rounded-2xl border-2 border-white/40 bg-white/20 px-5 py-3 text-lg font-bold text-white hover:bg-white/30 focus-visible:outline focus-visible:outline-4 focus-visible:outline-white disabled:opacity-50">{closing ? 'Un momento…' : closeLabel}</button>
+            <button type="button" onClick={onClose} disabled={closing} className="min-h-12 w-full rounded-2xl border-2 border-white/40 bg-white/20 px-5 py-3 text-lg font-bold text-white hover:bg-white/30 focus-visible:outline-solid focus-visible:outline-4 focus-visible:outline-white disabled:opacity-50">{closing ? 'Un momento…' : closeLabel}</button>
           </div>}
         </motion.div>
       </motion.div>

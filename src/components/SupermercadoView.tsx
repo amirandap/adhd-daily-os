@@ -286,7 +286,7 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
         screen = (
           <>
             <div className="mx-4 mt-4 rounded-2xl bg-indigo-50 border border-indigo-200 px-4 py-3 flex items-start gap-3">
-              <span className="text-xl flex-shrink-0">😴</span>
+              <span className="text-xl shrink-0">😴</span>
               <div>
                 <p className="text-sm font-bold text-indigo-800">Pedido pausado</p>
                 <p className="text-xs text-indigo-600 mt-0.5">
@@ -399,7 +399,7 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
       {confirmDialog}
       {/* Header */}
       <div className="bg-green-700 text-white px-3 sm:px-4 py-3 flex items-center gap-2 sm:gap-3 shadow-md sticky top-0 z-10">
-        <IconButton label="Volver" className="!bg-green-800 !text-white hover:!bg-green-900" onClick={() => navigate(backPath)}>
+        <IconButton label="Volver" className="bg-green-800! text-white! hover:bg-green-900!" onClick={() => navigate(backPath)}>
           <ArrowLeft size={22} aria-hidden="true" />
         </IconButton>
         <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -407,12 +407,12 @@ export function SupermercadoView({ mode = 'nana' }: { mode?: ViewMode }) {
           <span className="truncate text-xl font-bold">{headerTitle}</span>
         </div>
         {(status === 'PENDING_ORDER' || status === 'RECEIVING') && (
-          <IconButton label="Resetear pedido" className="!bg-green-800 !text-white hover:!bg-green-900" onClick={handleResetOrder} disabled={saving}>
+          <IconButton label="Resetear pedido" className="bg-green-800! text-white! hover:bg-green-900!" onClick={handleResetOrder} disabled={saving}>
             <RotateCcw size={18} aria-hidden="true" />
           </IconButton>
         )}
         <span
-          className={`flex flex-shrink-0 items-center gap-1 px-2 sm:px-3 py-1 rounded-full border text-xs sm:text-sm font-semibold ${statusInfo.color}`}
+          className={`flex shrink-0 items-center gap-1 px-2 sm:px-3 py-1 rounded-full border text-xs sm:text-sm font-semibold ${statusInfo.color}`}
         >
           {statusInfo.icon}
           {statusInfo.label}

@@ -199,7 +199,7 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
         <Button
           variant="toggle"
           size="sm"
-          className="!rounded-full"
+          className="rounded-full!"
           aria-pressed={taskTypeFilter === 'all'}
           onClick={() => setTaskTypeFilter('all')}
         >
@@ -208,7 +208,7 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
         <Button
           variant="toggle"
           size="sm"
-          className="!rounded-full"
+          className="rounded-full!"
           aria-pressed={taskTypeFilter === 'rutinas'}
           onClick={() => setTaskTypeFilter('rutinas')}
         >
@@ -217,7 +217,7 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
         <Button
           variant="toggle"
           size="sm"
-          className="!rounded-full"
+          className="rounded-full!"
           aria-pressed={taskTypeFilter === 'incentivos'}
           onClick={() => setTaskTypeFilter('incentivos')}
         >
@@ -230,7 +230,7 @@ export function TasksAdminSection({ view, onViewChange }: TasksAdminSectionProps
         <Button
           variant="toggle"
           size="sm"
-          className="!rounded-full"
+          className="rounded-full!"
           aria-pressed={taskSkillFilter === 'all'}
           onClick={() => setTaskSkillFilter('all')}
         >

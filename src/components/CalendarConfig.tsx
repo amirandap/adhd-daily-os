@@ -62,7 +62,7 @@ export function CalendarConfig({ isOpen, onClose }: CalendarConfigProps) {
       <input id="calendar-feed-url" type="text" autoComplete="off" spellCheck={false}
         value={inputUrl} onChange={event => setInputUrl(event.target.value)} disabled={saving}
         placeholder="https://… o webcal://…"
-        className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none" />
+        className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-hidden" />
       <p className="text-xs text-gray-500 mt-2">La dirección se guarda en el servidor y no se muestra de nuevo. Una dirección secreta da acceso a todo el calendario: compártela solo con personas de confianza.</p>
       <Button fullWidth className="mt-4" onClick={handleSave} disabled={saving} leftIcon={<Save size={18} aria-hidden="true" />}>
         {saving ? 'Cargando…' : 'Conectar URL'}
@@ -75,7 +75,7 @@ export function CalendarConfig({ isOpen, onClose }: CalendarConfigProps) {
         Importar archivo .ics
       </Button>
       {isConfigured && !success && <p className="mt-4 text-sm text-gray-600">Fuente actual: {sourceMode === 'file' ? 'archivo importado' : 'URL conectada en el servidor'}. Se conserva si una nueva conexión falla.</p>}
-      {sourceMode === 'server' && <Button variant="secondary" fullWidth className="mt-3 !text-red-700" onClick={() => void connect(disconnectCalendar, 'Calendario desconectado.')} disabled={saving}>Desconectar calendario</Button>}
+      {sourceMode === 'server' && <Button variant="secondary" fullWidth className="mt-3 text-red-700!" onClick={() => void connect(disconnectCalendar, 'Calendario desconectado.')} disabled={saving}>Desconectar calendario</Button>}
       {error && <div role="alert" className="mt-4 flex items-start gap-2 p-3 bg-red-50 text-red-800 rounded-xl text-sm"><AlertCircle size={18} className="shrink-0" />{error}</div>}
       {success && <div role="status" className="mt-4 flex items-start gap-2 p-3 bg-green-50 text-green-800 rounded-xl text-sm"><CheckCircle size={18} className="shrink-0" />{success}</div>}
       <Button variant="ghost" fullWidth className="mt-5" onClick={onClose} disabled={saving}>Listo</Button>

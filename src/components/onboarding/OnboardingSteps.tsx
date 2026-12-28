@@ -7,7 +7,7 @@ import type { OnboardingTemplate } from '../../hooks/queries/useOnboarding';
 
 export const INPUT_CLASS =
   'w-full min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 text-base text-slate-900 ' +
-  'focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
+  'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500';
 
 interface NavProps {
   busy: boolean;
@@ -72,7 +72,7 @@ export function TemplateStep({ templates, initial, onSubmit, onBack, busy }: Nav
           {templates.map(t => (
             <label
               key={t.id}
-              className="flex min-h-14 cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500"
+              className="flex min-h-14 cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 has-checked:border-indigo-600 has-checked:bg-indigo-50 has-focus-visible:ring-2 has-focus-visible:ring-indigo-500"
             >
               <input
                 type="radio" name="template" value={t.id} checked={value === t.id}

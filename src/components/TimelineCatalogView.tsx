@@ -263,9 +263,9 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
   return (
     <div
       style={{ height, maxHeight: '100dvh' }}
-      className={`timeline-root ${isEmbed ? 'timeline-embed' : ''} bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden`}
+      className={`timeline-root ${isEmbed ? 'timeline-embed' : ''} bg-linear-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden`}
     >
-      <header className="mx-auto flex w-full max-w-[26rem] items-center justify-between gap-2 px-3 pb-1 pt-3">
+      <header className="mx-auto flex w-full max-w-104 items-center justify-between gap-2 px-3 pb-1 pt-3">
         <button type="button" onClick={back} className="tl-balance flex items-center gap-1.5 rounded-full px-3 py-1.5 shadow-md" aria-label={copy.back}>
           <ArrowLeft size={20} aria-hidden="true" />
           <span className="text-base font-extrabold">Ruta</span>
@@ -278,17 +278,17 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
       </header>
 
       {/* Selector de categoría: cada una es «una tienda» (o un grupo de incentivos) distinta */}
-      <nav aria-label="Categorías" className="mx-auto flex w-full max-w-[26rem] gap-1.5 overflow-x-auto px-3 pb-1.5 pt-0.5">
+      <nav aria-label="Categorías" className="mx-auto flex w-full max-w-104 gap-1.5 overflow-x-auto px-3 pb-1.5 pt-0.5">
         {openNowCategories.length > 0 && (
-          <button type="button" onClick={() => setScope(null)} aria-pressed={activeChip === 'now'} className={`tl-balance shrink-0 rounded-full px-3 py-1 text-sm font-bold shadow-sm ${activeChip === 'now' ? 'ring-2 ring-amber-400' : ''}`}>
+          <button type="button" onClick={() => setScope(null)} aria-pressed={activeChip === 'now'} className={`tl-balance shrink-0 rounded-full px-3 py-1 text-sm font-bold shadow-xs ${activeChip === 'now' ? 'ring-2 ring-amber-400' : ''}`}>
             Ahora
           </button>
         )}
-        <button type="button" onClick={() => setScope(ALL)} aria-pressed={activeChip === ALL} className={`tl-balance shrink-0 rounded-full px-3 py-1 text-sm font-bold shadow-sm ${activeChip === ALL ? 'ring-2 ring-amber-400' : ''}`}>
+        <button type="button" onClick={() => setScope(ALL)} aria-pressed={activeChip === ALL} className={`tl-balance shrink-0 rounded-full px-3 py-1 text-sm font-bold shadow-xs ${activeChip === ALL ? 'ring-2 ring-amber-400' : ''}`}>
           Todas
         </button>
         {chips.map(category => (
-          <button key={category.id} type="button" onClick={() => setScope(category.id)} aria-pressed={activeChip === category.id} className={`tl-balance shrink-0 rounded-full px-3 py-1 text-sm font-bold shadow-sm ${activeChip === category.id ? 'ring-2 ring-amber-400' : ''}`}>
+          <button key={category.id} type="button" onClick={() => setScope(category.id)} aria-pressed={activeChip === category.id} className={`tl-balance shrink-0 rounded-full px-3 py-1 text-sm font-bold shadow-xs ${activeChip === category.id ? 'ring-2 ring-amber-400' : ''}`}>
             {category.emoji} {category.name}
           </button>
         ))}
@@ -304,9 +304,9 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
           return (
             <section key={group.id} aria-label={group.label} className="mb-2">
               {groups.length > 1 && (
-                <h2 className="tl-meta mx-auto mb-1.5 mt-1 w-full max-w-[25rem] text-xs font-bold uppercase tracking-wide text-gray-500">{group.label}</h2>
+                <h2 className="tl-meta mx-auto mb-1.5 mt-1 w-full max-w-100 text-xs font-bold uppercase tracking-wide text-gray-500">{group.label}</h2>
               )}
-              <ul className="mx-auto grid w-full max-w-[25rem] auto-rows-[7.25rem] grid-cols-[repeat(auto-fill,minmax(5.75rem,1fr))] content-start gap-2">
+              <ul className="mx-auto grid w-full max-w-100 auto-rows-29 grid-cols-[repeat(auto-fill,minmax(5.75rem,1fr))] content-start gap-2">
                 {group.items.map((item, itemIndex) => {
                   const index = offset + itemIndex;
                   const canSelect = item.canSelect && busyId === null;
@@ -331,7 +331,7 @@ const TimelineCatalogView: FC<{ mode: CatalogMode }> = ({ mode }) => {
                       onSelect={canSelect ? () => setConfirmId(item.id) : undefined}
                     />
                     {(confirming || rowMessage || missingTasks.length > 0) && (
-                      <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-gray-900/85 p-2 text-center backdrop-blur-sm">
+                      <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-gray-900/85 p-2 text-center backdrop-blur-xs">
                         {confirming ? (
                           <>
                             <p className="text-xs font-bold leading-tight text-white">{item.confirmText}</p>

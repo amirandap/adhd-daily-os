@@ -44,10 +44,10 @@ export function ProfileTile({
           className={`relative w-24 h-24 sm:w-28 sm:h-28 rounded-3xl overflow-hidden shadow-lg flex items-center justify-center
             ${isCurrent ? 'ring-4 ring-yellow-400' : 'ring-2 ring-white/60 hover:ring-white'}
             ${kind === 'parent'
-              ? 'bg-gradient-to-br from-indigo-400 to-purple-500'
+              ? 'bg-linear-to-br from-indigo-400 to-purple-500'
               : kind === 'special'
-              ? 'bg-gradient-to-br from-emerald-400 to-green-500'
-              : 'bg-gradient-to-br from-pink-400 to-rose-500'}
+              ? 'bg-linear-to-br from-emerald-400 to-green-500'
+              : 'bg-linear-to-br from-pink-400 to-rose-500'}
             transition-all disabled:opacity-60`}
           aria-label={`Entrar como ${name}`}
         >
@@ -67,7 +67,7 @@ export function ProfileTile({
         </motion.button>
 
         {isCurrent && (
-          <span className="absolute -top-2 -right-2 bg-yellow-400 text-yellow-900 text-xs font-black px-2 py-0.5 rounded-full shadow">
+          <span className="absolute -top-2 -right-2 bg-yellow-400 text-yellow-900 text-xs font-black px-2 py-0.5 rounded-full shadow-sm">
             TÚ
           </span>
         )}
@@ -85,7 +85,7 @@ export function ProfileTile({
         )}
       </div>
 
-      <span className="text-sm font-semibold text-white/90 truncate w-full text-center drop-shadow">
+      <span className="text-sm font-semibold text-white/90 truncate w-full text-center drop-shadow-sm">
         {name}
       </span>
     </div>

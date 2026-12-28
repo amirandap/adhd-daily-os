@@ -23,7 +23,7 @@ export function PendingOrderScreen({
         Lista agrupada por supermercado
       </p>
       {storeGroups.map(({ store, items: sItems }) => (
-        <div key={store} className="bg-white rounded-3xl border border-blue-100 shadow-sm overflow-hidden">
+        <div key={store} className="bg-white rounded-3xl border border-blue-100 shadow-xs overflow-hidden">
           {/* Store header */}
           <div className="flex items-center gap-2 px-4 py-3 bg-blue-50 border-b border-blue-100">
             <span className="text-xl">🏪</span>
@@ -47,14 +47,14 @@ export function PendingOrderScreen({
                     <span className="text-xs text-green-600 font-medium">máx. ${Number(item.maxPrice).toFixed(2)}</span>
                   )}
                 </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  <IconButton label={`Quitar una unidad de ${item.productName}`} className="!bg-blue-100 !text-blue-700 text-xl font-bold" onClick={() => onQuantityChange(item.productId, Math.max(1, item.requestedQuantity - 1))}>
+                <div className="flex items-center gap-2 shrink-0">
+                  <IconButton label={`Quitar una unidad de ${item.productName}`} className="bg-blue-100! text-blue-700! text-xl font-bold" onClick={() => onQuantityChange(item.productId, Math.max(1, item.requestedQuantity - 1))}>
                     −
                   </IconButton>
                   <span className="w-8 text-center font-bold text-lg text-gray-800">
                     {item.requestedQuantity}
                   </span>
-                  <IconButton label={`Agregar una unidad de ${item.productName}`} className="!bg-blue-100 !text-blue-700 text-xl font-bold" onClick={() => onQuantityChange(item.productId, item.requestedQuantity + 1)}>
+                  <IconButton label={`Agregar una unidad de ${item.productName}`} className="bg-blue-100! text-blue-700! text-xl font-bold" onClick={() => onQuantityChange(item.productId, item.requestedQuantity + 1)}>
                     +
                   </IconButton>
                 </div>

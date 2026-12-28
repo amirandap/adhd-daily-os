@@ -88,7 +88,7 @@ export function ScheduleBlockDialog({ block, isNew, categories, saving, error, o
                 key={category.id}
                 variant="toggle"
                 size="sm"
-                className="!rounded-full"
+                className="rounded-full!"
                 aria-pressed={categoryIds.includes(category.id)}
                 onClick={() => setCategoryIds(toggle(categoryIds, category.id))}
               >
@@ -106,7 +106,7 @@ export function ScheduleBlockDialog({ block, isNew, categories, saving, error, o
                 key={iso}
                 variant="toggle"
                 size="sm"
-                className="!h-11 !w-11 !rounded-full !px-0"
+                className="h-11! w-11! rounded-full! px-0!"
                 aria-pressed={days.includes(iso)}
                 onClick={() => setDays(toggle(days, iso))}
               >

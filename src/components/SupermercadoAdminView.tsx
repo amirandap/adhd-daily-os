@@ -170,7 +170,7 @@ function SnoozeModal({ cycle, onClose, onSnoozed }: SnoozeModalProps) {
                 value={val}
                 onChange={e => set(Math.max(0, Math.min(max, parseInt(e.target.value) || 0)))}
                 className="w-full text-center text-2xl font-bold border-2 border-gray-200 rounded-xl py-2
-                           focus:border-indigo-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                           focus:border-indigo-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400"
               />
             </div>
           ))}
@@ -185,7 +185,7 @@ function SnoozeModal({ cycle, onClose, onSnoozed }: SnoozeModalProps) {
             { label: '1 día', d: 1, h: 0, m: 0 },
             { label: '3 días', d: 3, h: 0, m: 0 },
           ].map(({ label, d, h, m }) => (
-            <Button variant="secondary" size="sm" className="!min-h-0 !rounded-full !py-1 text-xs" onClick={() => { setDays(d); setHours(h); setMinutes(m); }}>
+            <Button variant="secondary" size="sm" className="min-h-0! rounded-full! py-1! text-xs" onClick={() => { setDays(d); setHours(h); setMinutes(m); }}>
               {label}
             </Button>
           ))}
@@ -203,7 +203,7 @@ function SnoozeModal({ cycle, onClose, onSnoozed }: SnoozeModalProps) {
         {error && <p className="text-sm text-red-600 text-center mb-3">{error}</p>}
 
         <div className="flex gap-2">
-          <Button variant="secondary" className="flex-1 !text-gray-600" onClick={onClose}>
+          <Button variant="secondary" className="flex-1 text-gray-600!" onClick={onClose}>
             Cancelar
           </Button>
           <Button
@@ -260,7 +260,7 @@ function CycleCard({ cycle, onSnooze, onUnsnooze: _onUnsnooze, onUpdate }: Cycle
       {/* Header row */}
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="flex items-center gap-2">
-          <span className={`${info.color} flex-shrink-0`}>{info.icon}</span>
+          <span className={`${info.color} shrink-0`}>{info.icon}</span>
           <div>
             <span className={`text-sm font-bold ${info.color}`}>{info.label}</span>
             <span className="ml-2 text-xs text-gray-400">#{cycle.id}</span>
@@ -320,7 +320,7 @@ function CycleCard({ cycle, onSnooze, onUnsnooze: _onUnsnooze, onUpdate }: Cycle
             <Button
               variant="secondary"
               size="sm"
-              className="!border-green-300 !text-green-700 hover:!bg-green-50"
+              className="border-green-300! text-green-700! hover:bg-green-50!"
               onClick={handleUnsnooze}
               disabled={unsnoozing}
               leftIcon={unsnoozing ? <RefreshCw size={12} className="animate-spin" /> : <Bell size={12} />}
@@ -393,7 +393,7 @@ export function SupermercadoAdminView() {
   return (
     <div className="min-h-dvh bg-gray-100">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm">
+      <div className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-xs">
         <div className="max-w-2xl mx-auto flex items-center gap-3 px-4 py-3">
           <IconButton label="Volver" onClick={() => navigate(-1)}>
             <ArrowLeft size={20} aria-hidden="true" />
@@ -413,7 +413,7 @@ export function SupermercadoAdminView() {
           <Button
             variant="ghost"
             size="sm"
-            className="shrink-0 !bg-green-50 !text-green-700 hover:!bg-green-100"
+            className="shrink-0 bg-green-50! text-green-700! hover:bg-green-100!"
             onClick={() => navigate('/supermercado')}
           >
             🛒 Nana
@@ -421,7 +421,7 @@ export function SupermercadoAdminView() {
           <Button
             variant="ghost"
             size="sm"
-            className="shrink-0 !bg-blue-50 !text-blue-700 hover:!bg-blue-100"
+            className="shrink-0 bg-blue-50! text-blue-700! hover:bg-blue-100!"
             onClick={() => navigate('/asistente')}
           >
             📋 Asistente
@@ -429,7 +429,7 @@ export function SupermercadoAdminView() {
           <Button
             variant="ghost"
             size="sm"
-            className="shrink-0 !bg-indigo-50 !text-indigo-600 hover:!bg-indigo-100"
+            className="shrink-0 bg-indigo-50! text-indigo-600! hover:bg-indigo-100!"
             onClick={() => navigate('/supermercado/products')}
             leftIcon={<Package size={14} aria-hidden="true" />}
           >
@@ -438,7 +438,7 @@ export function SupermercadoAdminView() {
           <Button
             variant="ghost"
             size="sm"
-            className="shrink-0 !bg-violet-50 !text-violet-700 hover:!bg-violet-100"
+            className="shrink-0 bg-violet-50! text-violet-700! hover:bg-violet-100!"
             onClick={() => navigate('/supermercado/analytics')}
           >
             📊 Análisis
@@ -446,7 +446,7 @@ export function SupermercadoAdminView() {
           <Button
             variant="ghost"
             size="sm"
-            className="shrink-0 !bg-teal-50 !text-teal-700 hover:!bg-teal-100"
+            className="shrink-0 bg-teal-50! text-teal-700! hover:bg-teal-100!"
             onClick={() => navigate('/supermercado/invoices')}
           >
             🧾 Facturas

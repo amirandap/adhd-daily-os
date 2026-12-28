@@ -1,6 +1,117 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@theme {
+  --breakpoint-*: initial;
+  --breakpoint-xs: 475px;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+
+  --font-display:
+    Fredoka, Nunito, ui-rounded, system-ui, -apple-system, Segoe UI, Roboto,
+    sans-serif;
+  --font-body: Nunito, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+
+  --z-index-dropdown: 10;
+  --z-index-sticky: 20;
+  --z-index-overlay: 30;
+  --z-index-modal: 40;
+  --z-index-modal-top: 45;
+  --z-index-toast: 50;
+
+  --animate-bounce-slow: bounce 2s infinite;
+  --animate-pulse-slow: pulse 3s infinite;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+@utility animate-float {
+  /* Animaciones perpetuas solo en nivel festivo; la pista de la ruleta se
+     calla en calmo / movimiento reducido. */
+  html:not(.sensory-loops) & {
+    animation: none;
+  }
+  animation: float 3s ease-in-out infinite;
+}
+
+@utility animate-wiggle {
+  html:not(.sensory-loops) & {
+    animation: none;
+  }
+  animation: wiggle 1s ease-in-out infinite;
+}
+
+@utility sensory-wiggle {
+  html.sensory-quiet & {
+    animation: none;
+  }
+}
+
+@utility pt-safe {
+  /* Safe-area (notch / barra de gestos) para barras fijas */
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@utility pl-safe {
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+@utility pr-safe {
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+@utility fixed-viewport {
+  /* Altura fija para viewport en todos los dispositivos */
+  height: 100vh;
+  height: 100dvh; /* Dynamic viewport height para móviles */
+}
+
+@utility smooth-scroll {
+  /* Scroll suave para contenido que excede la altura */
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+@utility scrollbar-hide {
+  /* Ocultar scrollbar pero mantener funcionalidad */
+  -ms-overflow-style: none; /* IE and Edge */
+  scrollbar-width: none; /* Firefox */
+
+  &::-webkit-scrollbar {
+    display: none; /* Chrome, Safari and Opera */
+  }
+}
+
+/* v4 dejó el cursor por defecto en los botones; se conserva el de v3. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 @layer base {
   body {
@@ -27,51 +138,6 @@
   html { --sensory-font-scale: 100%; --sensory-line-height: normal; font-size: var(--sensory-font-scale); }
   html.sensory-large-text { --sensory-font-scale: 118%; --sensory-line-height: 1.6; }
   html.sensory-large-text body { line-height: var(--sensory-line-height); }
-}
-
-@layer utilities {
-  /* Animaciones perpetuas solo en nivel festivo; la pista de la ruleta se
-     calla en calmo / movimiento reducido. */
-  html:not(.sensory-loops) .animate-float,
-  html:not(.sensory-loops) .animate-wiggle { animation: none; }
-  html.sensory-quiet .sensory-wiggle { animation: none; }
-
-  .animate-float {
-    animation: float 3s ease-in-out infinite;
-  }
-  
-  .animate-wiggle {
-    animation: wiggle 1s ease-in-out infinite;
-  }
-  
-  /* Safe-area (notch / barra de gestos) para barras fijas */
-  .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
-  .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
-  .pl-safe { padding-left: env(safe-area-inset-left, 0px); }
-  .pr-safe { padding-right: env(safe-area-inset-right, 0px); }
-
-  /* Altura fija para viewport en todos los dispositivos */
-  .fixed-viewport {
-    height: 100vh;
-    height: 100dvh; /* Dynamic viewport height para móviles */
-  }
-  
-  /* Scroll suave para contenido que excede la altura */
-  .smooth-scroll {
-    scroll-behavior: smooth;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
-  }
-
-  /* Ocultar scrollbar pero mantener funcionalidad */
-  .scrollbar-hide {
-    -ms-overflow-style: none;  /* IE and Edge */
-    scrollbar-width: none;  /* Firefox */
-  }
-  
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;  /* Chrome, Safari and Opera */
-  }
 }
 
 @keyframes float {

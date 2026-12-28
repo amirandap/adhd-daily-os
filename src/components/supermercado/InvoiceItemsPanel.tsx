@@ -18,9 +18,9 @@ export function InvoiceItemsPanel({ invoice, edit }: InvoiceItemsPanelProps) {
   } = edit;
 
   return (
-    <div className="flex flex-col bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden h-full">
+    <div className="flex flex-col bg-white rounded-xl border border-gray-200 shadow-xs overflow-hidden h-full">
       {/* Header */}
-      <div className="flex-shrink-0 px-4 py-2.5 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
+      <div className="shrink-0 px-4 py-2.5 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-gray-700">
           Ítems parseados
           <span className="ml-2 text-xs font-normal text-gray-400">({items.length})</span>
@@ -33,9 +33,9 @@ export function InvoiceItemsPanel({ invoice, edit }: InvoiceItemsPanelProps) {
       </div>
 
       {/* Legend */}
-      <div className="flex-shrink-0 px-4 py-1.5 border-b border-gray-100 flex flex-wrap gap-1.5">
+      <div className="shrink-0 px-4 py-1.5 border-b border-gray-100 flex flex-wrap gap-1.5">
         {Object.entries(MATCH_CFG).map(([status, cfg]) => (
-          <span key={status} className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs ${cfg.bg} ${cfg.text}`}>
+          <span key={status} className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-xs ${cfg.bg} ${cfg.text}`}>
             {cfg.icon}{cfg.label}
           </span>
         ))}
@@ -79,7 +79,7 @@ export function InvoiceItemsPanel({ invoice, edit }: InvoiceItemsPanelProps) {
 
       {/* Footer: totals */}
       {items.length > 0 && (
-        <div className="flex-shrink-0 border-t border-gray-200 px-4 py-2.5 bg-gray-50 flex items-center justify-between">
+        <div className="shrink-0 border-t border-gray-200 px-4 py-2.5 bg-gray-50 flex items-center justify-between">
           <span className="text-xs text-gray-500">
             {matchedItems.length} matcheados · {unmatchedItems.length} sin match · {skippedItems.length} omitidos
           </span>

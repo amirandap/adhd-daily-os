@@ -26,10 +26,10 @@ export function InvoiceCard({
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`bg-white rounded-xl border ${isImported ? 'border-green-200' : 'border-gray-200'} shadow-sm p-4 flex items-center gap-4 hover:shadow-md transition-shadow`}
+      className={`bg-white rounded-xl border ${isImported ? 'border-green-200' : 'border-gray-200'} shadow-xs p-4 flex items-center gap-4 hover:shadow-md transition-shadow`}
     >
       {/* Icon */}
-      <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${isImported ? 'bg-green-50' : 'bg-blue-50'}`}>
+      <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${isImported ? 'bg-green-50' : 'bg-blue-50'}`}>
         {isImported
           ? <CheckCircle size={20} className="text-green-600" />
           : <FileText size={20} className="text-blue-600" />}
@@ -62,7 +62,7 @@ export function InvoiceCard({
       </div>
 
       {/* Actions */}
-      <div className="flex items-center gap-2 flex-shrink-0">
+      <div className="flex items-center gap-2 shrink-0">
         <Button variant="secondary" size="sm" onClick={onOpen} leftIcon={<ChevronRight size={14} aria-hidden="true" />}>
           Ver
         </Button>

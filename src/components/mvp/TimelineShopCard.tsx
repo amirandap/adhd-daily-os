@@ -60,9 +60,9 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
       transition={{ delay: Math.min(index, 6) * 0.04, duration: 0.3, ease: ENTER_EASE }}
       aria-label="Tienda de premios"
       data-tl-card
-      className={`mx-auto flex w-full max-w-[25rem] items-center gap-4 ${position === 'right' ? 'flex-row-reverse' : 'flex-row'}`}
+      className={`mx-auto flex w-full max-w-100 items-center gap-4 ${position === 'right' ? 'flex-row-reverse' : 'flex-row'}`}
     >
-      <div className="tl-col flex w-24 flex-shrink-0 flex-col items-center gap-1.5">
+      <div className="tl-col flex w-24 shrink-0 flex-col items-center gap-1.5">
         <span
           aria-label={generic ? 'Tiempo libre' : `Empieza a las ${formatTime12h(from)}`}
           className="tl-time-badge flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-indigo-700 shadow-md ring-1 ring-black/5"
@@ -76,7 +76,7 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
           disabled={readOnly}
           onClick={readOnly ? undefined : openShop}
           aria-label="Abrir la tienda de premios"
-          className={`tl-circle tl-circle-shop no-select timeline-interactive flex h-20 w-20 flex-shrink-0 ${readOnly ? 'cursor-default' : 'cursor-pointer'} items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-amber-200 to-amber-100 shadow-xl`}
+          className={`tl-circle tl-circle-shop no-select timeline-interactive flex h-20 w-20 shrink-0 ${readOnly ? 'cursor-default' : 'cursor-pointer'} items-center justify-center rounded-full border-4 border-white bg-linear-to-br from-amber-200 to-amber-100 shadow-xl`}
         >
           <span aria-hidden="true" className="text-4xl leading-none">🏪</span>
         </motion.button>
@@ -90,7 +90,7 @@ export const TimelineShopCard: FC<TimelineShopCardProps> = ({ categoryIds, from,
         )}
       </div>
 
-      <div className="tl-label flex min-h-[8.5rem] min-w-0 flex-1 flex-col justify-center rounded-3xl border-2 border-white bg-white p-2 shadow-md">
+      <div className="tl-label flex min-h-34 min-w-0 flex-1 flex-col justify-center rounded-3xl border-2 border-white bg-white p-2 shadow-md">
         <ul className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1" aria-label="Premios (desliza para ver más)">
           {isLoading
             ? Array.from({ length: SHOP_PREVIEW_COUNT }).map((_, i) => (

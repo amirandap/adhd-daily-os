@@ -272,12 +272,12 @@ export const Celebration: FC<CelebrationProps> = ({ isVisible, onComplete, custo
                   <>
                     {/* Motivational phrase text with background */}
                     <motion.div
-                      className="px-4 py-3 sm:px-8 sm:py-4 bg-gradient-to-r from-yellow-300 via-amber-300 to-orange-300 rounded-2xl border-4 border-white shadow-2xl mb-4"
+                      className="px-4 py-3 sm:px-8 sm:py-4 bg-linear-to-r from-yellow-300 via-amber-300 to-orange-300 rounded-2xl border-4 border-white shadow-2xl mb-4"
                       initial={{ opacity: 0, y: 20, scale: 0.5 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       transition={{ delay: 1.5, duration: 0.8, type: "spring", bounce: 0.4 }}
                     >
-                      <div className="font-black text-amber-950 text-center break-words" style={{ fontSize: 'clamp(1.75rem, 9vw, 3.75rem)' }}>
+                      <div className="font-black text-amber-950 text-center wrap-break-word" style={{ fontSize: 'clamp(1.75rem, 9vw, 3.75rem)' }}>
                         {motivationalPhrase.text}
                       </div>
                     </motion.div>

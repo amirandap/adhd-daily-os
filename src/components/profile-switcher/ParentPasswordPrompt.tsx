@@ -55,7 +55,7 @@ export function ParentPasswordPrompt({ parent, onBack }: Props) {
       onClick={(e) => e.stopPropagation()}
     >
       <div className="flex flex-col items-center gap-2 mb-4">
-        <div className="w-20 h-20 rounded-3xl overflow-hidden bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center shadow-lg">
+        <div className="w-20 h-20 rounded-3xl overflow-hidden bg-linear-to-br from-indigo-400 to-purple-500 flex items-center justify-center shadow-lg">
           {parent.image ? (
             <img src={parent.image} alt={parent.name} className="w-full h-full object-cover" />
           ) : (
@@ -79,7 +79,7 @@ export function ParentPasswordPrompt({ parent, onBack }: Props) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Contraseña"
-          className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+          className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-hidden focus:ring-2 focus:ring-purple-400"
         />
         <div className="flex gap-2">
           <button

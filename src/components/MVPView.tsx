@@ -325,7 +325,7 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
 
   if (loading || routineQuery.isPending) {
     return (
-      <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-4 flex items-center justify-center">
+      <div className="h-dvh bg-linear-to-br from-blue-50 via-purple-50 to-pink-50 p-4 flex items-center justify-center">
         <div className="text-center">
           <div className="text-6xl mb-4">⏳</div>
           <div className="text-xl text-gray-600">Cargando rutinas...</div>
@@ -352,7 +352,7 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
   };
 
   return (
-    <div data-section="mvp-root" className="fixed-viewport bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-2 sm:p-3 flex flex-col overflow-hidden pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+    <div data-section="mvp-root" className="fixed-viewport bg-linear-to-br from-blue-50 via-purple-50 to-pink-50 p-2 sm:p-3 flex flex-col overflow-hidden pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       {routineEnabled && routineSchedule && routineQuery.data ? <>
         <header className="mx-auto mb-3 flex w-full max-w-3xl shrink-0 items-center justify-between gap-4 px-2 py-2 sm:py-3">
           <div className="flex items-center gap-3 rounded-2xl bg-amber-100 px-4 py-3 text-amber-900" aria-label={`${totalCoins} monedas disponibles`}>
@@ -379,11 +379,11 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
         data-section="mvp-header"
         initial={{ opacity: 0, y: -30 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-gradient-to-r from-yellow-400 to-amber-500 rounded-2xl p-2 sm:p-3 text-amber-950 shadow-xl mb-2 flex-shrink-0"
+        className="bg-linear-to-r from-yellow-400 to-amber-500 rounded-2xl p-2 sm:p-3 text-amber-950 shadow-xl mb-2 shrink-0"
       >
         <div className="flex items-center justify-between gap-2 sm:gap-4">
           {/* Balance stacked vertically: coin emoji + amount — 50% bigger */}
-          <div data-section="header-identity" className="flex-shrink-0 flex flex-col items-center gap-1">
+          <div data-section="header-identity" className="shrink-0 flex flex-col items-center gap-1">
             <motion.div
               className="flex flex-col items-center justify-center gap-0 cursor-pointer select-none w-14 sm:w-18"
               onTapStart={handleSparklesLongPressStart}
@@ -407,7 +407,7 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
           </div>
 
           {/* Avatar / acciones del header */}
-          <div data-section="header-actions" className="flex-shrink-0 flex flex-col items-center gap-1">
+          <div data-section="header-actions" className="shrink-0 flex flex-col items-center gap-1">
             {/* Profile switcher — abre el selector de perfiles. Ver Ruta,
                 Calendario e Incidentes viven ahora como botones dentro de ese
                 selector (ProfileSwitcherOverlay), no en un menú aparte aquí. */}
@@ -439,7 +439,7 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
                 window.history.back();
               }}
                             whileTap={{ scale: 0.9 }}
-              className="flex items-center justify-center w-11 h-11 rounded-xl bg-white/25 hover:bg-white/40 backdrop-blur-sm border border-white/40 shadow-md flex-shrink-0"
+              className="flex items-center justify-center w-11 h-11 rounded-xl bg-white/25 hover:bg-white/40 backdrop-blur-xs border border-white/40 shadow-md shrink-0"
               title="Volver a Home Assistant"
               aria-label="Volver a Home Assistant"
             >
@@ -486,12 +486,12 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
                       type="button"
                       onClick={() => setShowRouletteModal(true)}
                                             whileTap={{ scale: 0.97 }}
-                      className="rounded-2xl shadow-lg border-4 border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 hover:shadow-xl transition-all duration-200 p-1.5 cursor-pointer sensory-wiggle motion-safe:animate-[wiggle_0.8s_ease-in-out_3] font-display"
+                      className="rounded-2xl shadow-lg border-4 border-yellow-400 bg-linear-to-br from-yellow-50 to-orange-50 hover:shadow-xl transition-all duration-200 p-1.5 cursor-pointer sensory-wiggle motion-safe:animate-[wiggle_0.8s_ease-in-out_3] font-display"
                     >
                       <div className="grid gap-0.5" style={{ gridTemplateColumns: '1fr 1fr', gridTemplateRows: 'auto auto' }}>
                         <div className="flex items-center justify-center" style={{ fontSize: '36px' }}>🎡</div>
                         <div className="flex items-center justify-center">
-                          <span className="text-sm font-extrabold bg-gradient-to-r from-yellow-300 to-amber-400 text-amber-950 px-2 py-0.5 rounded-full shadow">3× 🪙</span>
+                          <span className="text-sm font-extrabold bg-linear-to-r from-yellow-300 to-amber-400 text-amber-950 px-2 py-0.5 rounded-full shadow-sm">3× 🪙</span>
                         </div>
                         <div className="col-span-2 text-center font-extrabold text-orange-700" style={{ fontSize: 'clamp(0.875rem, 2vw, 1rem)' }}>
                           ¡Ruleta del Día!
@@ -537,12 +537,12 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
                     type="button"
                     onClick={() => setShowRouletteModal(true)}
                                         whileTap={{ scale: 0.97 }}
-                    className="rounded-2xl shadow-lg border-4 border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 hover:shadow-xl transition-all duration-200 p-1.5 cursor-pointer font-display"
+                    className="rounded-2xl shadow-lg border-4 border-yellow-400 bg-linear-to-br from-yellow-50 to-orange-50 hover:shadow-xl transition-all duration-200 p-1.5 cursor-pointer font-display"
                   >
                     <div className="grid gap-0.5" style={{ gridTemplateColumns: '1fr 1fr', gridTemplateRows: 'auto auto' }}>
                       <div className="flex items-center justify-center" style={{ fontSize: '36px' }}>🎡</div>
                       <div className="flex items-center justify-center">
-                        <span className="text-sm font-extrabold bg-gradient-to-r from-yellow-300 to-amber-400 text-amber-950 px-2 py-0.5 rounded-full shadow">3× 🪙</span>
+                        <span className="text-sm font-extrabold bg-linear-to-r from-yellow-300 to-amber-400 text-amber-950 px-2 py-0.5 rounded-full shadow-sm">3× 🪙</span>
                       </div>
                       <div className="col-span-2 text-center font-extrabold text-orange-700" style={{ fontSize: 'clamp(0.875rem, 2vw, 1rem)' }}>
                         ¡Ruleta del Día!
@@ -611,9 +611,9 @@ export const MVPView: FC<MVPViewProps> = ({ routineMode = false }) => {
       {hasMoreBelow && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-14 rounded-b-2xl bg-gradient-to-t from-purple-100 via-purple-50/80 to-transparent flex items-end justify-center pb-1"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-14 rounded-b-2xl bg-linear-to-t from-purple-100 via-purple-50/80 to-transparent flex items-end justify-center pb-1"
         >
-          <span className="text-2xl drop-shadow">⬇️</span>
+          <span className="text-2xl drop-shadow-sm">⬇️</span>
         </div>
       )}
       </div>

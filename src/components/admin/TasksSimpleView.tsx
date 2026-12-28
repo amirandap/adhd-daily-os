@@ -48,7 +48,7 @@ function TaskOrderCard({ order, task, overlapsPrevious, onTimeChange, onEdit }: 
 
   return (
     <li className="bg-white rounded-lg border border-gray-200 p-3 flex items-center gap-3">
-      <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">
         {order}
       </span>
       <button type="button" onClick={() => onEdit(task)} className="min-w-0 flex-1 text-left">
@@ -59,14 +59,14 @@ function TaskOrderCard({ order, task, overlapsPrevious, onTimeChange, onEdit }: 
         {overlapsPrevious && <span className="block text-xs font-medium text-amber-600">Se solapa con la anterior</span>}
         {error && <span role="alert" className="block text-xs font-medium text-red-600">{error}</span>}
       </button>
-      <div className="flex flex-shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         <input
           type="time"
           aria-label={`Inicio de ${task.name}`}
           value={start}
           onChange={event => setStart(event.target.value)}
           onBlur={() => commit(start, end)}
-          className="rounded border border-gray-300 px-2 py-1 text-sm"
+          className="rounded-sm border border-gray-300 px-2 py-1 text-sm"
         />
         <span aria-hidden="true" className="text-gray-400">→</span>
         <input
@@ -75,7 +75,7 @@ function TaskOrderCard({ order, task, overlapsPrevious, onTimeChange, onEdit }: 
           value={end}
           onChange={event => setEnd(event.target.value)}
           onBlur={() => commit(start, end)}
-          className="rounded border border-gray-300 px-2 py-1 text-sm"
+          className="rounded-sm border border-gray-300 px-2 py-1 text-sm"
         />
       </div>
     </li>

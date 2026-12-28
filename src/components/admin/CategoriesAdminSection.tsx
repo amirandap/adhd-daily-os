@@ -175,7 +175,7 @@ export function CategoriesAdminSection() {
                   {categoryRewards.map((reward) => (
                     <div
                       key={reward.id}
-                      className="flex items-center justify-between bg-white p-3 rounded border border-gray-200"
+                      className="flex items-center justify-between bg-white p-3 rounded-sm border border-gray-200"
                     >
                       <div className="flex items-center gap-3">
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center" aria-hidden="true"><IconDisplay icon={reward.emoji} size={32} entityType="reward" /></span>

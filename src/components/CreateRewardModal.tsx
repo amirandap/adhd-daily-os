@@ -126,7 +126,7 @@ const CreateRewardModal: React.FC<CreateRewardModalProps> = ({ isOpen, onClose, 
         {/* Content */}
         <div className="p-6 space-y-4">
           {error && (
-            <div role="alert" className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded">
+            <div role="alert" className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-sm">
               {error}
             </div>
           )}
@@ -145,7 +145,7 @@ const CreateRewardModal: React.FC<CreateRewardModalProps> = ({ isOpen, onClose, 
                   className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-2xl text-center focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                   placeholder="🎁 o /icons/youtube.svg"
                 />
-                <div className="w-12 h-12 border-2 border-purple-200 rounded-lg flex items-center justify-center bg-purple-50 flex-shrink-0">
+                <div className="w-12 h-12 border-2 border-purple-200 rounded-lg flex items-center justify-center bg-purple-50 shrink-0">
                   <IconDisplay icon={formData.emoji || '🎁'} size={36} />
                 </div>
               </div>

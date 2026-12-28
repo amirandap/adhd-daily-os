@@ -18,7 +18,7 @@ export function InvoiceInfoStrip({ invoice, edit, onDelete }: InvoiceInfoStripPr
   const { items, matchedItems, unmatchedItems, activeItems, importing, handleImport, isImported } = edit;
 
   return (
-    <div className="flex-shrink-0 bg-white rounded-xl border border-gray-200 shadow-sm px-4 py-3 flex flex-wrap items-center gap-4">
+    <div className="shrink-0 bg-white rounded-xl border border-gray-200 shadow-xs px-4 py-3 flex flex-wrap items-center gap-4">
       {/* Status */}
       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
         isImported ? 'bg-green-100 text-green-800'

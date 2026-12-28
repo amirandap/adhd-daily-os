@@ -82,11 +82,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, tab, onTabChange, task
   return (
     <div className="h-dvh bg-slate-50 flex flex-col overflow-hidden">
       {/* Tabs: son la cabecera del panel; perfil y Volver van a la derecha */}
-      <div className="bg-white shadow-sm border-b border-gray-200 flex-shrink-0">
+      <div className="bg-white shadow-xs border-b border-gray-200 shrink-0">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 flex items-center justify-between gap-4">
           <div className="relative min-w-0 flex-1">
             <div
-              className="flex gap-1 overflow-x-auto whitespace-nowrap [mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-24px),transparent)]"
+              className="flex gap-1 overflow-x-auto whitespace-nowrap mask-[linear-gradient(to_right,transparent,black_12px,black_calc(100%-24px),transparent)]"
               role="tablist"
               aria-label="Panel de administración"
               onKeyDown={handleTabKeyDown}
@@ -115,7 +115,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, tab, onTabChange, task
               })}
             </div>
           </div>
-          <div className="flex items-center gap-3 flex-shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
             <ProfileSwitcherButton />
             {onClose && (
               <Button onClick={onClose}>Volver</Button>

@@ -131,7 +131,7 @@ export function ProductModal({
               value={draft.name}
               onChange={e => set('name', e.target.value)}
               placeholder="ej. Leche sin lactosa"
-              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-400"
               autoFocus
             />
           </div>
@@ -146,7 +146,7 @@ export function ProductModal({
               value={draft.alias ?? ''}
               onChange={e => set('alias', e.target.value || null)}
               placeholder="ej. Leche entera, La Serenísima"
-              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-400"
             />
             <p className="text-[11px] text-gray-400 mt-0.5">Nombre con el que el proveedor lo conoce</p>
           </div>
@@ -159,7 +159,7 @@ export function ProductModal({
             <select id={`${uid}-section`}
               value={draft.sectionId}
               onChange={e => set('sectionId', parseInt(e.target.value, 10))}
-              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white"
+              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-400 bg-white"
             >
               {sections.map(s => (
                 <option key={s.id} value={s.id}>{s.name}</option>
@@ -179,7 +179,7 @@ export function ProductModal({
                 value={draft.preferredStore ?? ''}
                 onChange={e => set('preferredStore', e.target.value || null)}
                 placeholder="ej. Costco"
-                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-400"
               />
               <datalist id="store-datalist">
                 {storeOptions.map(s => (
@@ -198,7 +198,7 @@ export function ProductModal({
                 value={draft.maxPrice ?? ''}
                 onChange={e => set('maxPrice', e.target.value === '' ? null : parseFloat(e.target.value))}
                 placeholder="0.00"
-                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-400"
               />
             </div>
           </div>
@@ -214,7 +214,7 @@ export function ProductModal({
                 min={1}
                 value={draft.defaultQuantity}
                 onChange={e => set('defaultQuantity', parseInt(e.target.value, 10) || 1)}
-                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-400"
               />
             </div>
             <div>
@@ -227,7 +227,7 @@ export function ProductModal({
                 value={draft.frequencyDays ?? ''}
                 onChange={e => set('frequencyDays', e.target.value === '' ? null : parseInt(e.target.value, 10))}
                 placeholder="7"
-                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-400"
               />
             </div>
             <div>
@@ -238,7 +238,7 @@ export function ProductModal({
                 type="number"
                 value={draft.sortOrder}
                 onChange={e => set('sortOrder', parseInt(e.target.value, 10) || 0)}
-                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-400"
               />
             </div>
           </div>
@@ -275,7 +275,7 @@ export function ProductModal({
                 onChange={e => setBcCode(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && addBarcode()}
                 placeholder="Código (ej. 7501234567890)"
-                className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 font-mono"
+                className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-400 font-mono"
               />
               <input
                 aria-label="Marca (opcional)"
@@ -284,9 +284,9 @@ export function ProductModal({
                 onChange={e => setBcBrand(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && addBarcode()}
                 placeholder="Marca (opc.)"
-                className="w-28 shrink-0 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-28 shrink-0 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-400"
               />
-              <IconButton label="Agregar código" className="!rounded-xl !bg-indigo-600 !text-white hover:!bg-indigo-700" onClick={addBarcode} disabled={!bcCode.trim()}>
+              <IconButton label="Agregar código" className="rounded-xl! bg-indigo-600! text-white! hover:bg-indigo-700!" onClick={addBarcode} disabled={!bcCode.trim()}>
                 <PlusCircle size={18} aria-hidden="true" />
               </IconButton>
             </div>

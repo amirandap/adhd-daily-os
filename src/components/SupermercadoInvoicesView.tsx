@@ -193,9 +193,9 @@ export function SupermercadoInvoicesView() {
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                className="flex-shrink-0 bg-green-50 border border-green-200 rounded-xl p-3 flex items-center gap-3"
+                className="shrink-0 bg-green-50 border border-green-200 rounded-xl p-3 flex items-center gap-3"
               >
-                <CheckCircle size={20} className="text-green-600 flex-shrink-0" />
+                <CheckCircle size={20} className="text-green-600 shrink-0" />
                 <div className="flex-1">
                   <p className="text-sm font-semibold text-green-800">¡Factura importada correctamente!</p>
                   <p className="text-xs text-green-600">
@@ -222,7 +222,7 @@ export function SupermercadoInvoicesView() {
 
             {/* ─── RESIZE HANDLE ─── */}
             <Separator className="w-2 flex items-center justify-center group mx-0.5">
-              <div className="w-0.5 h-10 rounded-full bg-gray-200 group-hover:bg-blue-400 group-data-[resize-handle-active]:bg-blue-500 transition-colors" />
+              <div className="w-0.5 h-10 rounded-full bg-gray-200 group-hover:bg-blue-400 group-data-resize-handle-active:bg-blue-500 transition-colors" />
             </Separator>
 
             {/* ─── RIGHT: Items table ─── */}

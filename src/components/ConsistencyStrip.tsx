@@ -104,11 +104,11 @@ export function ConsistencyStrip({ days, taskName, size = 'md', hideUnscheduled 
         const dot = enLlamas ? (
           <span className="relative isolate flex items-center justify-center">
             <span aria-hidden="true" className="absolute -top-3.5 left-1/2 -z-10 -translate-x-1/2 text-2xl leading-none animate-pulse">🔥</span>
-            <span aria-hidden="true" className="absolute -left-2 top-0 -z-10 -rotate-[35deg] text-lg leading-none">🔥</span>
-            <span aria-hidden="true" className="absolute -right-2 top-0 -z-10 rotate-[35deg] text-lg leading-none">🔥</span>
+            <span aria-hidden="true" className="absolute -left-2 top-0 -z-10 rotate-[-35deg] text-lg leading-none">🔥</span>
+            <span aria-hidden="true" className="absolute -right-2 top-0 -z-10 rotate-35 text-lg leading-none">🔥</span>
             <span
               aria-hidden="true"
-              className={`${dotSize} ${dotText} flex items-center justify-center rounded-full border-2 border-orange-600 bg-gradient-to-b from-amber-300 to-orange-500 font-black tabular-nums text-white shadow-[0_0_14px_rgba(251,146,60,0.85)]`}
+              className={`${dotSize} ${dotText} flex items-center justify-center rounded-full border-2 border-orange-600 bg-linear-to-b from-amber-300 to-orange-500 font-black tabular-nums text-white shadow-[0_0_14px_rgba(251,146,60,0.85)]`}
             >
               +{todayBonus}
             </span>
