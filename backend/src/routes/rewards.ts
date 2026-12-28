@@ -54,7 +54,7 @@ router.get('/price-history', async (req: Request, res: Response) => {
 router.get('/:id/price-history', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
-    const { id } = req.params;
+    const { id } = req.params as Record<string, string>;
     const limit = Math.min(parseInt(String(req.query.limit ?? '30'), 10) || 30, 200);
     const [rows] = await pool.execute<PriceHistoryRow[]>(
       `SELECT * FROM reward_price_history
@@ -114,7 +114,7 @@ router.get('/', async (req: Request, res: Response) => {
 router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
-    const { id } = req.params;
+    const { id } = req.params as Record<string, string>;
 
     const record = await findReward(id, childId);
 
@@ -183,7 +183,7 @@ router.post('/', validateBody(schemas.rewardData), async (req: Request, res: Res
 router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardData), async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
-    const { id } = req.params;
+    const { id } = req.params as Record<string, string>;
     const body: RewardInput = req.body;
     const { name, type, cost, emoji, categoryId, haAction, dailyRedeemLimit, weeklyRedeemLimit, globalRedeemLimit, unlockWindows } = body;
 
@@ -232,7 +232,7 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.rewardD
 router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
-    const { id } = req.params;
+    const { id } = req.params as Record<string, string>;
 
     const [result] = await pool.execute<ResultSetHeader>(
       'DELETE FROM rewards WHERE id = ? AND child_id = ?',

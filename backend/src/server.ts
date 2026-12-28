@@ -12,6 +12,7 @@ import { apiKeyAuth } from './middleware/auth.js';
 import { rateLimitKey, strictLimiter } from './middleware/rateLimiters.js';
 // @ts-expect-error - no bundled types
 import hpp from 'hpp';
+import { express5Compat } from './middleware/express5Compat.js';
 
 // Import database routes
 import tasksRouter from './routes/tasks.js';
@@ -132,6 +133,7 @@ app.use(limiter);
 // 5. Body parser and cookie parser
 app.use(express.json({ limit: '1mb' })); // Limit payload size
 app.use(cookieParser());
+app.use(express5Compat);
 
 // 5b. HTTP Parameter Pollution protection
 // Note: no HTML/XSS sanitization happens server-side; request bodies are validated
@@ -153,7 +155,7 @@ if (NODE_ENV === 'production') {
 // Better Auth handler (public — no API key required)
 // Handles: /api/auth/sign-up/email, /api/auth/sign-in/email, /api/auth/sign-out,
 //          /api/auth/get-session, /api/auth/organization/*, /api/auth/admin/*, etc.
-app.all('/api/auth/*', toNodeHandler(auth));
+app.all('/api/auth/*splat', toNodeHandler(auth));
 
 // Uploaded avatar photos — served publicly (no API key) so plain <img src>
 // tags work: browsers can't attach the X-API-Key header to an image request.

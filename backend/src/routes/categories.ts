@@ -114,7 +114,7 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
 
 // GET /api/categories/type/:type - Get categories by type
 router.get('/type/:type', asyncHandler(async (req: Request, res: Response) => {
-  const { type } = req.params;
+  const { type } = req.params as Record<string, string>;
 
   if (!VALID_CATEGORY_TYPES.includes(type)) {
     apiError(res, 400, ERROR_CODES.INVALID_CATEGORY_TYPE, 'Ese tipo de categoría no es válido.', { field: 'type', allowed: VALID_CATEGORY_TYPES });
@@ -127,7 +127,7 @@ router.get('/type/:type', asyncHandler(async (req: Request, res: Response) => {
 
 // GET /api/categories/:id - Get category by ID
 router.get('/:id', validateParams(schemas.idParam), asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = req.params as Record<string, string>;
   const row = await findCategoryById(id);
 
   if (!row) {
@@ -185,7 +185,7 @@ router.post('/', requireChild, asyncHandler(async (req: Request, res: Response) 
 // whatever fields are present in the body get updated, which is PATCH
 // semantics, not full-resource-replacement PUT semantics)
 router.patch('/:id', validateParams(schemas.idParam), requireChild, asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = req.params as Record<string, string>;
 
   const existing = await findCategoryById(id);
 
@@ -220,7 +220,7 @@ router.patch('/:id', validateParams(schemas.idParam), requireChild, asyncHandler
 
 // DELETE /api/categories/:id - Delete category
 router.delete('/:id', validateParams(schemas.idParam), requireChild, asyncHandler(async (req: Request, res: Response) => {
-  const { id } = req.params;
+  const { id } = req.params as Record<string, string>;
 
   const [result] = await pool.execute<ResultSetHeader>('DELETE FROM categories WHERE id = ?', [id]);
 

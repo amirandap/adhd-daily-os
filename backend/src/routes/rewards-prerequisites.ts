@@ -31,7 +31,7 @@ export function registerPrerequisiteRoutes(router: Router): void {
   router.get('/:id/prerequisites', validateParams(schemas.idParam), async (req: Request, res: Response) => {
     try {
       const childId = req.childId!;
-      const rewardId = req.params.id;
+      const rewardId = req.params.id as string;
       const [rows] = await pool.execute<IdRow[]>(
         'SELECT id FROM rewards WHERE id=? AND child_id=? LIMIT 1',
         [rewardId, childId]
@@ -48,7 +48,7 @@ export function registerPrerequisiteRoutes(router: Router): void {
   router.get('/:id/prerequisites/config', requireParentOrg, validateParams(schemas.idParam),
     async (req: Request, res: Response) => {
       try {
-        if (!(await parentOwnsReward(req, req.params.id))) {
+        if (!(await parentOwnsReward(req, (req.params.id as string)))) {
           return apiError(res, 404, ERROR_CODES.REWARD_NOT_FOUND, 'Ese premio no existe.');
         }
         const [rows] = await pool.execute<PrerequisiteConfigRow[]>(
@@ -69,7 +69,7 @@ export function registerPrerequisiteRoutes(router: Router): void {
   router.put('/:id/prerequisites', requireParentOrg, validateParams(schemas.idParam),
     async (req: Request, res: Response) => {
       try {
-        if (!(await parentOwnsReward(req, req.params.id))) {
+        if (!(await parentOwnsReward(req, (req.params.id as string)))) {
           return apiError(res, 404, ERROR_CODES.REWARD_NOT_FOUND, 'Ese premio no existe.');
         }
         const { taskId, daysOfWeek, enabled }: PrerequisiteBody = req.body ?? {};
@@ -97,7 +97,7 @@ export function registerPrerequisiteRoutes(router: Router): void {
                                     enabled=VALUES(enabled)`,
           [req.childId!, req.params.id, taskId, days.join(','), enabled ? 1 : 0]
         );
-        res.json({ ok: true, status: await getRewardPrerequisiteStatus(req.childId!, req.params.id) });
+        res.json({ ok: true, status: await getRewardPrerequisiteStatus(req.childId!, (req.params.id as string)) });
       } catch (error) {
         internalError(res, 'Error saving reward prerequisite', error);
       }
@@ -107,7 +107,7 @@ export function registerPrerequisiteRoutes(router: Router): void {
   router.delete('/:id/prerequisites/:taskId', requireParentOrg,
     async (req: Request, res: Response) => {
       try {
-        if (!(await parentOwnsReward(req, req.params.id))) {
+        if (!(await parentOwnsReward(req, (req.params.id as string)))) {
           return apiError(res, 404, ERROR_CODES.REWARD_NOT_FOUND, 'Ese premio no existe.');
         }
         await pool.execute(

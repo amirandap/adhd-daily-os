@@ -127,7 +127,7 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
 // GET /api/tasks/:id - Get task by ID (OPTIMIZED)
 router.get('/:id', validateParams(schemas.idParam), asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;
-  const { id } = req.params;
+  const { id } = req.params as Record<string, string>;
 
   const record = await findTask(id, childId);
 
@@ -146,7 +146,7 @@ router.get('/:id', validateParams(schemas.idParam), asyncHandler(async (req: Req
 // GET /api/tasks/:id/price-history - History of price changes for a single task
 router.get('/:id/price-history', validateParams(schemas.idParam), asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;
-  const { id } = req.params;
+  const { id } = req.params as Record<string, string>;
   const limit = Math.min(parseInt(String(req.query.limit ?? '30'), 10) || 30, 200);
   const [rows] = await pool.execute(
     `SELECT * FROM task_price_history
@@ -206,7 +206,7 @@ router.post('/', validateBody(schemas.taskData), asyncHandler(async (req: Reques
 // semantics — not a partial update, so PUT is the correct verb here)
 router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.taskData), asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;
-  const { id } = req.params;
+  const { id } = req.params as Record<string, string>;
   const { name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime, timeSlotId } = req.body;
 
   // `skill` es opcional: hay tareas sin habilidad (skill_id NULL) y no deben quedar bloqueadas al editarlas
@@ -277,7 +277,7 @@ router.patch('/reorder', asyncHandler(async (req: Request, res: Response) => {
 // PATCH /api/tasks/:id - Partial task update
 router.patch('/:id', validateParams(schemas.idParam), validateBody(schemas.taskPatch), asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;
-  const { id } = req.params;
+  const { id } = req.params as Record<string, string>;
   const { name, description, skill, coins, emoji, categoryId, startTime, endTime, bonusTime, daysOfWeek, timeSlotId } = req.body;
 
   if (!(await findTask(id, childId))) {
@@ -306,7 +306,7 @@ router.patch('/:id', validateParams(schemas.idParam), validateBody(schemas.taskP
 // DELETE /api/tasks/:id - Delete task
 router.delete('/:id', validateParams(schemas.idParam), asyncHandler(async (req: Request, res: Response) => {
   const childId = req.childId!;
-  const { id } = req.params;
+  const { id } = req.params as Record<string, string>;
 
   const [result] = await pool.execute<ResultSetHeader>(
     'DELETE FROM tasks WHERE id = ? AND child_id = ?',
