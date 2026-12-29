@@ -143,11 +143,11 @@ export function RewardsAdminSection() {
       </div>
 
       {/* Pills de Filtro */}
-      <div className="flex gap-2 overflow-x-auto pb-2 mb-2 [scrollbar-width:none]" role="group" aria-label="Filtrar por categoría">
+      <div className="flex gap-2 overflow-x-auto pb-2 mb-2 scrollbar-none" role="group" aria-label="Filtrar por categoría">
         <Button
           variant="toggle"
           size="sm"
-          className="shrink-0 whitespace-nowrap !rounded-full"
+          className="shrink-0 whitespace-nowrap rounded-full!"
           aria-pressed={rewardCategoryFilter === 'all'}
           onClick={() => setRewardCategoryFilter('all')}
         >
@@ -160,7 +160,7 @@ export function RewardsAdminSection() {
               key={category.id}
               variant="toggle"
               size="sm"
-              className="shrink-0 whitespace-nowrap !rounded-full"
+              className="shrink-0 whitespace-nowrap rounded-full!"
               aria-pressed={rewardCategoryFilter === category.id}
               onClick={() => setRewardCategoryFilter(category.id)}
             >

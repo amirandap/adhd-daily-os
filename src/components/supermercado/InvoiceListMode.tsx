@@ -34,7 +34,7 @@ export function InvoiceListMode({
             exit={{ opacity: 0 }}
             className="flex items-start gap-3 bg-red-50 border border-red-200 rounded-xl p-4"
           >
-            <AlertCircle size={18} className="text-red-500 flex-shrink-0 mt-0.5" />
+            <AlertCircle size={18} className="text-red-500 shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-medium text-red-800">Error al procesar PDF</p>
               <p className="text-xs text-red-600 mt-0.5">{uploadError}</p>

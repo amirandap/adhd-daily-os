@@ -167,7 +167,7 @@ export const PapaView: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           {/* Avatar + Título */}
           <div className="flex items-center gap-3">
-            <div className="w-14 h-14 bg-yellow-400 rounded-full flex items-center justify-center text-3xl shadow-sm">
+            <div className="w-14 h-14 bg-yellow-400 rounded-full flex items-center justify-center text-3xl shadow-xs">
               👾
             </div>
             <div>
@@ -179,7 +179,7 @@ export const PapaView: React.FC = () => {
           {/* Coins Badge + Iconos */}
           <div className="flex items-center gap-2">
             <ProfileSwitcherButton />
-            <div className="bg-white border border-slate-200 rounded-full px-4 min-h-11 flex items-center gap-2 shadow-sm">
+            <div className="bg-white border border-slate-200 rounded-full px-4 min-h-11 flex items-center gap-2 shadow-xs">
               <span className="text-xl" aria-hidden="true">🪙</span>
               <span className="sr-only">Monedas:</span>
               <span className="text-slate-900 font-bold text-lg">{totalUserCoins}</span>
@@ -187,14 +187,14 @@ export const PapaView: React.FC = () => {
             <IconButton
               label="Volver a tarjetas"
               onClick={() => { window.location.href = '/'; }}
-              className="bg-white border border-slate-200 shadow-sm"
+              className="bg-white border border-slate-200 shadow-xs"
             >
               <Grid3x3 className="w-5 h-5" aria-hidden="true" />
             </IconButton>
             <IconButton
               label="Precios dinámicos"
               onClick={() => setShowPriceHistoryModal(true)}
-              className="bg-white border border-slate-200 shadow-sm"
+              className="bg-white border border-slate-200 shadow-xs"
             >
               <TrendingUp className="w-5 h-5" aria-hidden="true" />
             </IconButton>
@@ -208,7 +208,7 @@ export const PapaView: React.FC = () => {
             <IconButton
               label="Administración"
               onClick={() => navigate('/admin')}
-              className="bg-white border border-slate-200 shadow-sm"
+              className="bg-white border border-slate-200 shadow-xs"
             >
               <Settings className="w-5 h-5" aria-hidden="true" />
             </IconButton>
@@ -229,7 +229,7 @@ export const PapaView: React.FC = () => {
                 aria-pressed={isSelected}
                 onClick={() => selectDay(day.index)}
                 className={`
-                  flex-shrink-0 min-h-11 px-5 py-3 rounded-full font-semibold text-sm transition-colors min-w-[70px]
+                  shrink-0 min-h-11 px-5 py-3 rounded-full font-semibold text-sm transition-colors min-w-[70px]
                   ${isSelected 
                     ? 'bg-indigo-600 text-white shadow-md' 
                     : hasActivity
@@ -258,19 +258,19 @@ export const PapaView: React.FC = () => {
         {/* ============================================ */}
         {timelineEvents.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-            <div className="bg-white rounded-2xl p-4 text-center shadow-sm border border-slate-200">
+            <div className="bg-white rounded-2xl p-4 text-center shadow-xs border border-slate-200">
               <div className="text-3xl font-bold text-slate-900">{summary.taskCompletions}</div>
               <div className="text-xs text-slate-600 font-medium mt-1">✅ Tareas</div>
             </div>
-            <div className="bg-white rounded-2xl p-4 text-center shadow-sm border border-slate-200">
+            <div className="bg-white rounded-2xl p-4 text-center shadow-xs border border-slate-200">
               <div className="text-3xl font-bold text-slate-900">{summary.rewardRedemptions}</div>
               <div className="text-xs text-slate-600 font-medium mt-1">🎁 Premios</div>
             </div>
-            <div className="bg-white rounded-2xl p-4 text-center shadow-sm border border-slate-200">
+            <div className="bg-white rounded-2xl p-4 text-center shadow-xs border border-slate-200">
               <div className="text-3xl font-bold text-slate-900">+{summary.totalCoinsEarned}</div>
               <div className="text-xs text-slate-600 font-medium mt-1">💰 Ganadas</div>
             </div>
-            <div className="bg-white rounded-2xl p-4 text-center shadow-sm border border-slate-200">
+            <div className="bg-white rounded-2xl p-4 text-center shadow-xs border border-slate-200">
               <div className="text-3xl font-bold text-slate-900">-{summary.totalCoinsSpent}</div>
               <div className="text-xs text-slate-600 font-medium mt-1">💸 Gastadas</div>
             </div>
@@ -292,7 +292,7 @@ export const PapaView: React.FC = () => {
                   ? '¡Las tareas completadas aparecerán aquí!'
                   : 'No hay registros para esta fecha.'
               }
-              className="bg-white rounded-3xl border border-slate-200 shadow-sm"
+              className="bg-white rounded-3xl border border-slate-200 shadow-xs"
             />
           ) : (
             timelineEvents.map((event) => {
@@ -324,7 +324,7 @@ export const PapaView: React.FC = () => {
                     {/* Icono de Acción (Difficulty Emoji o Thumbs) */}
                     {!isReward && (
                       <div className={`
-                        w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0
+                        w-12 h-12 rounded-2xl flex items-center justify-center shrink-0
                         ${isComplete ? 'bg-green-100' : 'bg-red-100'}
                       `}>
                         {isComplete ? (
@@ -336,7 +336,7 @@ export const PapaView: React.FC = () => {
                     )}
                     
                     {/* Emoji del Task (grande) */}
-                    <div className="flex-shrink-0">
+                    <div className="shrink-0">
                       <IconDisplay icon={event.emoji} size={48} />
                     </div>
 
@@ -348,7 +348,7 @@ export const PapaView: React.FC = () => {
                     </div>
 
                     {/* Hora y Monedas a la Derecha */}
-                    <div className="text-right flex-shrink-0">
+                    <div className="text-right shrink-0">
                       <div className="text-gray-500 text-sm font-medium mb-1">
                         {event.hour}
                       </div>

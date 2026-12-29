@@ -78,7 +78,7 @@ const buildApp = async () => {
     res.json({ childId: req.childId, scope: req.embedScope, orgId: req.organizationId ?? null });
   const stub = () => {
     const r = Router();
-    r.all('*', echo);
+    r.all('/{*splat}', echo);
     return r;
   };
 

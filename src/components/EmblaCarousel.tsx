@@ -115,7 +115,7 @@ export function EmblaCarousel({
           className={`
             absolute top-1/2 -translate-y-1/2 z-20
             ${arrowStyle === 'overlay'
-              ? 'left-0 bg-gradient-to-r from-black/30 to-transparent hover:from-black/50 h-full rounded-l-xl'
+              ? 'left-0 bg-linear-to-r from-black/30 to-transparent hover:from-black/50 h-full rounded-l-xl'
               : '-left-3'
             }
             flex items-center justify-center ${arrow.btn}
@@ -134,7 +134,7 @@ export function EmblaCarousel({
           className={`
             absolute top-1/2 -translate-y-1/2 z-20
             ${arrowStyle === 'overlay'
-              ? 'right-0 bg-gradient-to-l from-black/30 to-transparent hover:from-black/50 h-full rounded-r-xl'
+              ? 'right-0 bg-linear-to-l from-black/30 to-transparent hover:from-black/50 h-full rounded-r-xl'
               : '-right-3'
             }
             flex items-center justify-center ${arrow.btn}

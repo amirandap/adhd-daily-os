@@ -35,14 +35,14 @@ export function RewardWindowsEditor({ windows, onChange }: RewardWindowsEditorPr
       </p>
       <div className="space-y-2">
         {windows.map((w, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-2 bg-white rounded p-2 border border-blue-100">
+          <div key={i} className="flex flex-wrap items-center gap-2 bg-white rounded-sm p-2 border border-blue-100">
             <div className="flex flex-wrap gap-1" role="group" aria-label="Días que aplica la regla">
               {DAY_LABELS.map(({ value, label }) => (
                 <Button
                   key={value}
                   variant="toggle"
                   size="sm"
-                  className="!h-11 !w-11 !rounded-full !px-0"
+                  className="h-11! w-11! rounded-full! px-0!"
                   aria-pressed={w.days?.includes(value) ?? false}
                   onClick={() => toggleDay(i, value)}
                 >
@@ -56,7 +56,7 @@ export function RewardWindowsEditor({ windows, onChange }: RewardWindowsEditorPr
                 type="time"
                 value={w.from ?? ''}
                 onChange={(e) => update(i, { from: e.target.value || undefined })}
-                className="border border-gray-300 rounded px-2 min-h-11 text-sm"
+                className="border border-gray-300 rounded-sm px-2 min-h-11 text-sm"
               />
             </label>
             <label className="text-xs text-gray-600 flex items-center gap-1">
@@ -65,7 +65,7 @@ export function RewardWindowsEditor({ windows, onChange }: RewardWindowsEditorPr
                 type="time"
                 value={w.until ?? ''}
                 onChange={(e) => update(i, { until: e.target.value || undefined })}
-                className="border border-gray-300 rounded px-2 min-h-11 text-sm"
+                className="border border-gray-300 rounded-sm px-2 min-h-11 text-sm"
               />
             </label>
             <IconButton label="Quitar regla" tone="danger" className="ml-auto" onClick={() => onChange(windows.filter((_, j) => j !== i))}>

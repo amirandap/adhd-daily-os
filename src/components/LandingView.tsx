@@ -17,7 +17,7 @@ const clay = {
     primary: 'bg-[#C2410C] text-white rounded-2xl border-[3px] border-orange-700/30 shadow-[3px_3px_0px_rgba(0,0,0,0.2)] hover:shadow-[1px_1px_0px_rgba(0,0,0,0.2)] hover:translate-y-[2px] transition-all duration-150 font-bold motion-reduce:transition-none motion-reduce:hover:translate-y-0',
     secondary: 'bg-white text-[#4F46E5] rounded-2xl border-[3px] border-indigo-200 shadow-[3px_3px_0px_rgba(79,70,229,0.2)] hover:shadow-[1px_1px_0px_rgba(79,70,229,0.2)] hover:translate-y-[2px] transition-all duration-150 font-bold motion-reduce:transition-none motion-reduce:hover:translate-y-0',
   },
-  badge: 'bg-white rounded-2xl border-[2px] border-indigo-100 shadow-[2px_2px_0px_rgba(79,70,229,0.15)] px-4 py-1.5',
+  badge: 'bg-white rounded-2xl border-2 border-indigo-100 shadow-[2px_2px_0px_rgba(79,70,229,0.15)] px-4 py-1.5',
 };
 
 interface Pillar {
@@ -193,7 +193,7 @@ export function LandingView() {
       </div>
 
       {/* ── Nav ── */}
-      <nav className="sticky top-0 z-sticky backdrop-blur-md bg-white/70 border-b-[2px] border-indigo-100">
+      <nav className="sticky top-0 z-sticky backdrop-blur-md bg-white/70 border-b-2 border-indigo-100">
         <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span aria-hidden="true" className="text-3xl">🦁</span>
@@ -522,7 +522,7 @@ export function LandingView() {
       </main>
 
       {/* Footer */}
-      <footer className="py-8 px-5 text-center border-t-[2px] border-indigo-100">
+      <footer className="py-8 px-5 text-center border-t-2 border-indigo-100">
         <div aria-hidden="true" className="text-2xl mb-2">🦁</div>
         <p className="text-indigo-800 font-semibold text-sm">
           Chichirutinas — Hecha por un papá que ya no quería ser el despertador. Gratis hasta que el servidor se queje.

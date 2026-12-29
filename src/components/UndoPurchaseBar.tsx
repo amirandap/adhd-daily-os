@@ -110,7 +110,7 @@ export function UndoPurchaseBar({ undo, onDone }: UndoPurchaseBarProps) {
               onClick={handleUndo}
               disabled={mutation.isPending || !isOpen}
               className="min-h-[48px] w-full rounded-xl border-2 border-gray-900 bg-gray-100 px-4 py-2 text-lg font-bold
-                         hover:bg-gray-200 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2
+                         hover:bg-gray-200 focus-visible:outline-solid focus-visible:outline-4 focus-visible:outline-offset-2
                          focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {mutation.isPending ? 'Deshaciendo…' : `↩️ ${undoButtonLabel(secondsLeft)}`}

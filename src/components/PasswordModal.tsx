@@ -69,7 +69,7 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
                   type="password"
                   value={password}
                   onChange={(e) => onPasswordChange(e.target.value)}
-                  className={`w-full px-4 py-3 text-center text-2xl font-bold tracking-widest rounded-xl border-2 focus:outline-none focus:ring-2 transition-colors ${
+                  className={`w-full px-4 py-3 text-center text-2xl font-bold tracking-widest rounded-xl border-2 focus:outline-hidden focus:ring-2 transition-colors ${
                     passwordError
                       ? "border-red-400 bg-red-50 focus:ring-red-400"
                       : "border-gray-300 bg-gray-50 focus:ring-blue-400 focus:border-blue-400"

@@ -199,7 +199,7 @@ export const IncidentReportForm: React.FC = () => {
   };
 
   return (
-    <div className="w-full min-h-dvh bg-gradient-to-br from-purple-50 via-blue-50 to-pink-50 p-4 md:p-8">
+    <div className="w-full min-h-dvh bg-linear-to-br from-purple-50 via-blue-50 to-pink-50 p-4 md:p-8">
       <div className="max-w-4xl mx-auto pb-20">
         {/* Header con navegación */}
         <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
@@ -318,7 +318,7 @@ export const IncidentReportForm: React.FC = () => {
                   value={formData.fecha}
                   onChange={(e) => handleInputChange('fecha', e.target.value)}
                   required
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400"
                 />
               </div>
 
@@ -331,7 +331,7 @@ export const IncidentReportForm: React.FC = () => {
                   value={formData.horaInicio}
                   onChange={(e) => handleInputChange('horaInicio', e.target.value)}
                   required
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400"
                 />
               </div>
 
@@ -345,7 +345,7 @@ export const IncidentReportForm: React.FC = () => {
                   onChange={(e) => handleInputChange('duracion', e.target.value ? parseInt(e.target.value) : '')}
                   min="0"
                   placeholder="0"
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400"
                 />
               </div>
 
@@ -357,7 +357,7 @@ export const IncidentReportForm: React.FC = () => {
                   value={formData.lugar}
                   onChange={(e) => handleInputChange('lugar', e.target.value)}
                   required
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400"
                 >
                   <option value="">Seleccionar...</option>
                   {LUGARES.map(lugar => (
@@ -376,7 +376,7 @@ export const IncidentReportForm: React.FC = () => {
                   onChange={(e) => handleInputChange('responsable', e.target.value)}
                   required
                   placeholder="Tu nombre"
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400"
                 />
               </div>
             </div>
@@ -418,7 +418,7 @@ export const IncidentReportForm: React.FC = () => {
                   required
                   rows={4}
                   placeholder="Qué hizo: gritos, golpes, tirar objetos, cierres, correr, etc."
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 resize-none"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400 resize-none"
                 />
               </div>
 
@@ -433,7 +433,7 @@ export const IncidentReportForm: React.FC = () => {
                   min="1"
                   max="10"
                   placeholder="1-10"
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-blue-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400"
                 />
               </div>
             </div>
@@ -443,7 +443,7 @@ export const IncidentReportForm: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowFullForm(!showFullForm)}
-                className="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-500 text-white rounded-xl font-semibold hover:from-blue-600 hover:to-purple-600 transition-all shadow-lg flex items-center gap-2 mx-auto"
+                className="px-6 py-3 bg-linear-to-r from-blue-500 to-purple-500 text-white rounded-xl font-semibold hover:from-blue-600 hover:to-purple-600 transition-all shadow-lg flex items-center gap-2 mx-auto"
               >
                 {showFullForm ? '📝 Ocultar detalles adicionales' : '📋 Completar todos los detalles'}
               </button>
@@ -475,7 +475,7 @@ export const IncidentReportForm: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex-1 px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg"
+              className="flex-1 px-6 py-3 bg-linear-to-r from-purple-600 to-pink-600 text-white rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg"
             >
               {isSubmitting ? (
                 <>

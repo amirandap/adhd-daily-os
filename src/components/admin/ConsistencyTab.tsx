@@ -79,7 +79,7 @@ function ConsistencyRow({ task, destacada = false }: { task: TaskConsistency; de
   return (
     <div
       className={
-        'flex items-center gap-3 rounded-2xl p-4 shadow-sm border ' +
+        'flex items-center gap-3 rounded-2xl p-4 shadow-xs border ' +
         (destacada ? 'bg-amber-50 border-amber-200' : 'bg-white border-gray-100')
       }
     >

@@ -134,7 +134,7 @@ export function LoginView() {
             aria-pressed={mode === 'parent'}
             onClick={() => { setMode('parent'); setError(''); }}
             className={`flex-1 py-2 rounded-xl text-sm font-semibold transition-all ${
-              mode === 'parent' ? 'bg-white shadow text-indigo-700' : 'text-gray-500'
+              mode === 'parent' ? 'bg-white shadow-sm text-indigo-700' : 'text-gray-500'
             }`}
           >
             👑 Padre/Madre
@@ -144,7 +144,7 @@ export function LoginView() {
             aria-pressed={mode === 'child'}
             onClick={() => { setMode('child'); setError(''); }}
             className={`flex-1 py-2 rounded-xl text-sm font-semibold transition-all ${
-              mode === 'child' ? 'bg-white shadow text-indigo-700' : 'text-gray-500'
+              mode === 'child' ? 'bg-white shadow-sm text-indigo-700' : 'text-gray-500'
             }`}
           >
             🌟 Niño
@@ -169,7 +169,7 @@ export function LoginView() {
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 placeholder="tu@email.com"
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
               />
             </div>
             <div>
@@ -182,7 +182,7 @@ export function LoginView() {
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 placeholder="Tu contraseña"
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
               />
             </div>
             <Button type="submit" size="lg" fullWidth loading={isLoading}>

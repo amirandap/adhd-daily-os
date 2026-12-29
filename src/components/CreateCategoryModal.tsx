@@ -116,7 +116,7 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
         {/* Content */}
         <div className="p-6 space-y-4">
           {error && (
-            <div role="alert" className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded">
+            <div role="alert" className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-sm">
               {error}
             </div>
           )}
@@ -148,7 +148,7 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
                     type="text"
                     value={formData.emoji}
                     onChange={(e) => setFormData({ ...formData, emoji: e.target.value })}
-                    className="ml-2 w-20 border border-gray-300 rounded px-2 py-1 text-center text-2xl"
+                    className="ml-2 w-20 border border-gray-300 rounded-sm px-2 py-1 text-center text-2xl"
                     maxLength={2}
                   />
                 </p>
@@ -167,7 +167,7 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
                           key={emoji}
                           type="button"
                           onClick={() => selectEmoji(emoji)}
-                          className="text-3xl min-h-11 hover:bg-white rounded p-1 transition-colors"
+                          className="text-3xl min-h-11 hover:bg-white rounded-sm p-1 transition-colors"
                           aria-label={`Elegir emoji ${emoji}`}
                         >
                           {emoji}
@@ -193,7 +193,7 @@ const CreateCategoryModal: React.FC<CreateCategoryModalProps> = ({ isOpen, onClo
               placeholder="Ej: Entretenimiento, Comidas especiales, Actividades al aire libre"
             />
             <p className="text-xs text-gray-500 mt-1">
-              ID generado: <code className="bg-gray-100 px-2 py-1 rounded">{generateId() || '(pendiente)'}</code>
+              ID generado: <code className="bg-gray-100 px-2 py-1 rounded-sm">{generateId() || '(pendiente)'}</code>
             </p>
           </div>
 

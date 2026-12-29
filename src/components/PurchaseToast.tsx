@@ -159,7 +159,7 @@ export function PurchaseToast({
                 damping: 15,
                 duration: 0.6
               }}
-              className="bg-gradient-to-br from-yellow-400 via-amber-500 to-orange-500 
+              className="bg-linear-to-br from-yellow-400 via-amber-500 to-orange-500 
                          rounded-3xl p-4 sm:p-8 max-w-2xl w-full shadow-2xl 
                          border-4 sm:border-8 border-yellow-600 max-h-[90dvh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
@@ -187,7 +187,7 @@ export function PurchaseToast({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.3 }}
                 id={titleId}
-                className="font-black text-center text-amber-950 mb-2 sm:mb-4 uppercase break-words"
+                className="font-black text-center text-amber-950 mb-2 sm:mb-4 uppercase wrap-break-word"
                 style={{ fontSize: 'clamp(1.75rem, 8vw, 3.75rem)' }}
               >
                 ¡GANASTE!
@@ -198,7 +198,7 @@ export function PurchaseToast({
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: 0.5 }}
-                className="font-bold text-center text-amber-950 mb-3 sm:mb-6 uppercase break-words"
+                className="font-bold text-center text-amber-950 mb-3 sm:mb-6 uppercase wrap-break-word"
                 style={{ fontSize: 'clamp(1.25rem, 5vw, 2.25rem)' }}
               >
                 {reward.name}

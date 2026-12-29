@@ -131,7 +131,7 @@ export function HAConfigPanel() {
 
   return (
     <div className="max-w-xl mx-auto space-y-6">
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs">
         <div className="flex items-center gap-3 mb-6">
           <Home size={24} className="text-indigo-600" />
           <div>
@@ -188,10 +188,10 @@ export function HAConfigPanel() {
             value={config.url}
             onChange={e => updateConfig({ url: e.target.value })}
             placeholder={suggestedUrl || 'https://homeassistant.example.com'}
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none font-mono"
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden font-mono"
           />
           <p className="text-xs text-gray-600 mt-1">
-            El <strong>navegador</strong> llama a esta URL — debe ser accesible desde la red local (ej: <code className="bg-gray-100 px-0.5 rounded">https://homeassistant.example.com</code>)
+            El <strong>navegador</strong> llama a esta URL — debe ser accesible desde la red local (ej: <code className="bg-gray-100 px-0.5 rounded-sm">https://homeassistant.example.com</code>)
           </p>
         </div>
 
@@ -206,7 +206,7 @@ export function HAConfigPanel() {
             onChange={e => updateConfig({ token: e.target.value })}
             placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
             rows={3}
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none font-mono resize-none"
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden font-mono resize-none"
           />
           <p className="text-xs text-gray-400 mt-1">
             Perfil HA → Long-Lived Access Tokens → Crear token
@@ -238,7 +238,7 @@ export function HAConfigPanel() {
       </div>
 
       {/* Server-side HA network mode */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs">
         <div className="flex items-center gap-3 mb-4">
           <span className="text-xl">🌐</span>
           <div>
@@ -279,14 +279,14 @@ export function HAConfigPanel() {
         </div>
 
         <p className="text-xs text-gray-400 mt-3">
-          Configura las URLs en <code className="bg-gray-100 px-1 rounded">backend/.env</code>:
-          {' '}<code className="bg-gray-100 px-1 rounded">HA_URL_EXTERNAL</code> y{' '}
-          <code className="bg-gray-100 px-1 rounded">HA_URL_INTERNAL</code>
+          Configura las URLs en <code className="bg-gray-100 px-1 rounded-sm">backend/.env</code>:
+          {' '}<code className="bg-gray-100 px-1 rounded-sm">HA_URL_EXTERNAL</code> y{' '}
+          <code className="bg-gray-100 px-1 rounded-sm">HA_URL_INTERNAL</code>
         </p>
       </div>
 
       {/* Task Deadline Enforcement Toggle */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs">
         <div className="flex items-center gap-3 mb-4">
           <Clock size={24} className="text-indigo-600" />
           <div>
@@ -327,7 +327,7 @@ export function HAConfigPanel() {
       </div>
 
       {/* Re-scroll del timeline */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs">
         <div className="flex items-center gap-3 mb-4">
           <Clock size={24} className="text-indigo-600" />
           <div>
@@ -373,7 +373,7 @@ export function HAConfigPanel() {
       </div>
 
       {/* WhatsApp Scheduler Toggle */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs">
         <div className="flex items-center gap-3 mb-4">
           <span className="text-2xl">💬</span>
           <div>
@@ -422,11 +422,11 @@ export function HAConfigPanel() {
       {/* Info box */}
       <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-800 space-y-2">
         <p className="font-semibold">¿Cómo configurar un premio con acción HA?</p>
-        <p>Los premios con campo <code className="bg-blue-100 px-1 rounded">homeAssistantAction</code> en la base de datos se ejecutan automáticamente al canjearse.</p>
+        <p>Los premios con campo <code className="bg-blue-100 px-1 rounded-sm">homeAssistantAction</code> en la base de datos se ejecutan automáticamente al canjearse.</p>
         <p className="font-medium mt-2">Ejemplo para "30 min TV Bonus":</p>
-        <pre className="bg-white rounded p-2 text-xs overflow-x-auto border border-blue-200">{`{"type":"increment_sensor","entity_id":"sensor.tv_current_balance","value":30}`}</pre>
+        <pre className="bg-white rounded-sm p-2 text-xs overflow-x-auto border border-blue-200">{`{"type":"increment_sensor","entity_id":"sensor.tv_current_balance","value":30}`}</pre>
         <p className="font-medium mt-2">Ejemplo para "YouTube + 30 min TV":</p>
-        <pre className="bg-white rounded p-2 text-xs overflow-x-auto border border-blue-200">{`{"type":"composite","entity_id":"","actions":[{"type":"increment_sensor","entity_id":"sensor.tv_current_balance","value":30},{"type":"call_service","entity_id":"switch.youtube_lock","service":"switch.turn_off"}]}`}</pre>
+        <pre className="bg-white rounded-sm p-2 text-xs overflow-x-auto border border-blue-200">{`{"type":"composite","entity_id":"","actions":[{"type":"increment_sensor","entity_id":"sensor.tv_current_balance","value":30},{"type":"call_service","entity_id":"switch.youtube_lock","service":"switch.turn_off"}]}`}</pre>
         <p className="text-xs text-blue-600 mt-2">
           Edita el campo <code>ha_action</code> directamente en MySQL o pide al admin que lo configure.
         </p>

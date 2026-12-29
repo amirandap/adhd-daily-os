@@ -150,7 +150,7 @@ export function AccessTab() {
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setPhotoChild(child)}
-                  className="w-12 h-12 rounded-2xl overflow-hidden bg-gray-100 flex items-center justify-center flex-shrink-0 hover:ring-2 hover:ring-indigo-300 transition-all"
+                  className="w-12 h-12 rounded-2xl overflow-hidden bg-gray-100 flex items-center justify-center shrink-0 hover:ring-2 hover:ring-indigo-300 transition-all"
                   title="Cambiar foto"
                   aria-label={`Cambiar foto de ${child.name}`}
                 >
@@ -190,7 +190,7 @@ export function AccessTab() {
                     onChange={e => setNewPin(e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH))}
                     placeholder="4 dígitos"
                     aria-label={`Nuevo PIN de ${child.name}, 4 dígitos`}
-                    className="w-32 border border-gray-200 rounded-xl px-4 py-2 text-lg tracking-widest text-center focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                    className="w-32 border border-gray-200 rounded-xl px-4 py-2 text-lg tracking-widest text-center focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
                   />
                   <div className="flex gap-2">
                     <Button
@@ -262,7 +262,7 @@ export function AccessTab() {
       <AnimatePresence>
         {photoChild && (
           <div
-            className="fixed inset-0 z-modal flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+            className="fixed inset-0 z-modal flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
             onClick={() => setPhotoChild(null)}
           >
             <AvatarUploadModal

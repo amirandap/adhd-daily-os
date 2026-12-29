@@ -97,11 +97,11 @@ const CalendarEventCard: FC<CalendarEventCardProps> = ({
         whileHover={!event.isCompleted ? { scale: 1.15, rotate: 8 } : {}}
         whileTap={!event.isCompleted ? { scale: 0.92 } : {}}
         className={`
-          relative flex-shrink-0
+          relative shrink-0
           w-40 h-40 rounded-full 
           flex items-center justify-center
           shadow-2xl cursor-pointer
-          bg-gradient-to-br ${event.isCompleted ? 'from-gray-200 to-gray-300 completed-character' : colors.bg}
+          bg-linear-to-br ${event.isCompleted ? 'from-gray-200 to-gray-300 completed-character' : colors.bg}
           border-8 ${isNextEvent ? 'border-yellow-400' : 'border-white'}
           ${!event.isCompleted ? colors.shadow : ''}
           ${isNextEvent ? 'ring-4 ring-yellow-300 ring-opacity-75' : ''}
@@ -122,7 +122,7 @@ const CalendarEventCard: FC<CalendarEventCardProps> = ({
           <motion.div 
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
-            className="absolute -top-3 -right-3 w-14 h-14 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center text-white shadow-xl border-4 border-white"
+            className="absolute -top-3 -right-3 w-14 h-14 bg-linear-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center text-white shadow-xl border-4 border-white"
           >
             <span className="text-3xl">✓</span>
           </motion.div>
@@ -134,7 +134,7 @@ const CalendarEventCard: FC<CalendarEventCardProps> = ({
             initial={{ scale: 0, rotate: -20 }}
             animate={{ scale: 1, rotate: 0 }}
             transition={{ delay: 0.3 }}
-            className="absolute -top-2 -left-2 px-3 py-1 bg-gradient-to-r from-yellow-400 to-orange-500 rounded-full text-white text-xs font-bold shadow-xl border-2 border-white"
+            className="absolute -top-2 -left-2 px-3 py-1 bg-linear-to-r from-yellow-400 to-orange-500 rounded-full text-white text-xs font-bold shadow-xl border-2 border-white"
           >
             ⏰ PRÓXIMA
           </motion.div>
@@ -150,7 +150,7 @@ const CalendarEventCard: FC<CalendarEventCardProps> = ({
             rounded-3xl px-8 py-4 shadow-lg
             ${event.isCompleted 
               ? 'bg-gray-200 border-4 border-gray-400' 
-              : `bg-gradient-to-br ${colors.bg} border-2 border-white`
+              : `bg-linear-to-br ${colors.bg} border-2 border-white`
             }
           `}
         >
@@ -317,7 +317,7 @@ export const CalendarTimelineView: FC = () => {
   // Si no está configurado, mostrar mensaje
   if (!isConfigured) {
     return (
-      <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center p-4">
+      <div className="h-dvh bg-linear-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center p-4">
         <div className="text-center max-w-md">
           <div className="text-6xl mb-4">📅</div>
           <h2 className="text-2xl font-bold text-gray-900 mb-4">
@@ -347,7 +347,7 @@ export const CalendarTimelineView: FC = () => {
 
   if (loading || calendarState.loading) {
     return (
-      <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center">
+      <div className="h-dvh bg-linear-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center">
         <div className="text-center">
           <div className="text-6xl mb-4">📅</div>
           <div className="text-xl text-gray-600">Cargando actividades...</div>
@@ -358,7 +358,7 @@ export const CalendarTimelineView: FC = () => {
 
   if (error) {
     return (
-      <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center p-4">
+      <div className="h-dvh bg-linear-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center p-4">
         <div className="text-center max-w-md">
           <div className="text-6xl mb-4">⚠️</div>
           <h2 className="text-xl font-bold text-gray-900 mb-4">Error al cargar calendario</h2>
@@ -392,16 +392,16 @@ export const CalendarTimelineView: FC = () => {
   }
 
   return (
-    <div className="h-dvh bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden">
+    <div className="h-dvh bg-linear-to-br from-blue-50 via-purple-50 to-pink-50 flex flex-col overflow-hidden">
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: -30 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-white rounded-b-3xl shadow-xl p-4 mb-4 flex-shrink-0"
+        className="bg-white rounded-b-3xl shadow-xl p-4 mb-4 shrink-0"
       >
         <div className="flex items-center justify-between max-w-md mx-auto">
           {/* Avatar */}
-          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-purple-300 to-pink-300 border-4 border-white shadow-lg overflow-hidden">
+          <div className="w-16 h-16 rounded-full bg-linear-to-br from-purple-300 to-pink-300 border-4 border-white shadow-lg overflow-hidden">
             <div className="w-full h-full flex items-center justify-center text-3xl">
               👤
             </div>
@@ -409,7 +409,7 @@ export const CalendarTimelineView: FC = () => {
 
           {/* Monedas */}
           <motion.div 
-            className="flex items-center gap-2 bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full px-6 py-3 shadow-lg"
+            className="flex items-center gap-2 bg-linear-to-r from-yellow-400 to-amber-500 rounded-full px-6 py-3 shadow-lg"
             whileHover={{ scale: 1.05 }}
           >
             <div className="text-3xl font-black text-white">

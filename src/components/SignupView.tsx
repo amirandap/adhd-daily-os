@@ -153,7 +153,7 @@ export function SignupView() {
                 value={form.name}
                 onChange={handleChange('name')}
                 placeholder="Tu nombre"
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
               />
             </div>
             <div>
@@ -163,7 +163,7 @@ export function SignupView() {
                 value={form.email}
                 onChange={handleChange('email')}
                 placeholder="tu@email.com"
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
               />
             </div>
             <div>
@@ -173,7 +173,7 @@ export function SignupView() {
                 value={form.password}
                 onChange={handleChange('password')}
                 placeholder="Mínimo 8 caracteres"
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
               />
             </div>
             <Button type="submit" size="lg" fullWidth>
@@ -189,7 +189,7 @@ export function SignupView() {
                 value={form.familyName}
                 onChange={handleFamilyNameChange}
                 placeholder="Familia García"
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
               />
             </div>
             <div>
@@ -203,7 +203,7 @@ export function SignupView() {
                   onBlur={handleSlugBlur}
                   placeholder="mi-familia"
                   pattern="[a-z0-9-]+"
-                  className="flex-1 min-w-0 px-3 py-3 text-sm focus:outline-none"
+                  className="flex-1 min-w-0 px-3 py-3 text-sm focus:outline-hidden"
                 />
                 {checkingSlug && <span className="px-3 text-gray-600 text-xs">...</span>}
                 {!checkingSlug && slugAvailable === true && <span className="px-3 text-green-700 text-sm" aria-label="Disponible">✓</span>}

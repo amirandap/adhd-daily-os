@@ -43,7 +43,7 @@ export function RewardAdminCard({ reward, onEdit, onDelete }: RewardAdminCardPro
 
   return (
     <div
-      className={`relative rounded-2xl border-2 bg-gradient-to-br ${colors.bg} ${colors.border} shadow-sm
+      className={`relative rounded-2xl border-2 bg-linear-to-br ${colors.bg} ${colors.border} shadow-xs
         transition-transform duration-150 ease-out motion-reduce:transition-none
         active:scale-[0.97] [@media(hover:hover)]:hover:-translate-y-0.5`}
     >
@@ -51,8 +51,8 @@ export function RewardAdminCard({ reward, onEdit, onDelete }: RewardAdminCardPro
         type="button"
         onClick={onEdit}
         aria-label={`Editar recompensa ${reward.name}`}
-        className="flex w-full min-h-[8.5rem] flex-col items-center gap-1.5 rounded-2xl p-3 pt-4 text-center
-          focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70"
+        className="flex w-full min-h-34 flex-col items-center gap-1.5 rounded-2xl p-3 pt-4 text-center
+          focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-white/70"
       >
         <IconDisplay icon={reward.emoji} category={reward.rewardTypeId} size={36} entityType="reward" />
         <span className="line-clamp-2 text-xs font-black uppercase leading-tight text-white drop-shadow-md sm:text-sm">
@@ -80,7 +80,7 @@ export function RewardAdminCard({ reward, onEdit, onDelete }: RewardAdminCardPro
       <IconButton
         label={`Eliminar recompensa ${reward.name}`}
         onClick={onDelete}
-        className="absolute right-1 top-1 !bg-black/25 !text-white hover:!bg-red-600"
+        className="absolute right-1 top-1 bg-black/25! text-white! hover:bg-red-600!"
       >
         <Trash2 size={16} aria-hidden="true" />
       </IconButton>

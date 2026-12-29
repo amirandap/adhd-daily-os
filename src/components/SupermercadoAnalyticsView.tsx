@@ -29,7 +29,7 @@ export function SupermercadoAnalyticsView() {
     <div className="h-dvh overflow-y-auto bg-gray-50 font-body">
 
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm">
+      <div className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-xs">
         <div className="max-w-5xl mx-auto flex items-center gap-3 px-4 py-3">
           <IconButton label="Volver" onClick={() => navigate('/supermercado/admin')}>
             <ArrowLeft size={20} aria-hidden="true" />

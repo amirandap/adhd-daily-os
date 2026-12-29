@@ -81,7 +81,7 @@ router.get('/', async (req: Request, res: Response) => {
 router.get('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
-    const rec = await findPunishment(req.params.id, childId);
+    const rec = await findPunishment((req.params.id as string), childId);
     if (!rec) return apiError(res, 404, ERROR_CODES.PUNISHMENT_NOT_FOUND, 'Ese castigo no existe.');
     res.json(convertToPunishment(rec));
   } catch (err) {
@@ -127,7 +127,7 @@ router.post('/', validateBody(schemas.punishmentData), async (req: Request, res:
 router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.punishmentData), async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
-    const { id } = req.params;
+    const { id } = req.params as Record<string, string>;
     const { name, emoji, cost, description, active, displayOrder } = req.body;
 
     const rec = await findPunishment(id, childId);
@@ -151,7 +151,7 @@ router.put('/:id', validateParams(schemas.idParam), validateBody(schemas.punishm
 router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
-    const { id } = req.params;
+    const { id } = req.params as Record<string, string>;
     const [result] = await pool.execute<ResultSetHeader>(
       'DELETE FROM punishments WHERE id = ? AND child_id = ?',
       [id, childId]
@@ -167,7 +167,7 @@ router.delete('/:id', validateParams(schemas.idParam), async (req: Request, res:
 router.post('/:id/apply', strictLimiter, validateParams(schemas.idParam), async (req: Request, res: Response) => {
   try {
     const childId = req.childId!;
-    const { id: punishmentId } = req.params;
+    const { id: punishmentId } = req.params as Record<string, string>;
 
     const rec = await findPunishment(punishmentId, childId);
     if (!rec) return apiError(res, 404, ERROR_CODES.PUNISHMENT_NOT_FOUND, 'Ese castigo no existe.');

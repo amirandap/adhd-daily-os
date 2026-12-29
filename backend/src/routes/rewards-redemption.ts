@@ -63,7 +63,7 @@ export function registerRedemptionRoutes(router: Router): void {
   router.post('/:id/redeem', strictLimiter, validateParams(schemas.idParam), async (req: Request, res: Response) => {
     try {
       const childId = req.childId!;
-      const { id: rewardId } = req.params;
+      const { id: rewardId } = req.params as Record<string, string>;
 
       // Deja rastro de cada canje rechazado (ventana horaria, límites, cooldown, saldo…):
       // sin esto un 4xx no aparece en ningún log y no hay forma de saber por qué falló.

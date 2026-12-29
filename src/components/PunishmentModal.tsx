@@ -84,7 +84,7 @@ export function PunishmentModal({ onClose }: PunishmentModalProps) {
                     <div className="text-xs text-gray-500 truncate">{punishment.description}</div>
                   )}
                 </div>
-                <div className="text-right flex-shrink-0">
+                <div className="text-right shrink-0">
                   <div className="text-red-600 font-bold text-sm">-{punishment.cost} 🪙</div>
                   <Button variant="danger" size="sm" className="mt-1" onClick={() => setConfirming(punishment)}>
                     Aplicar

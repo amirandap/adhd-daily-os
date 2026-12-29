@@ -116,7 +116,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ isOpen, onClose, onSa
         {/* Content */}
         <div className="p-6 space-y-4">
           {error && (
-            <div role="alert" className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded">
+            <div role="alert" className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-sm">
               {error}
             </div>
           )}

@@ -52,7 +52,7 @@ export function LinearRoutine({
           </div>
         </div>
 
-        <section aria-live="polite" aria-atomic="true" className="rounded-[2rem] border-2 border-white bg-white p-6 text-center shadow-xl shadow-purple-100/70 sm:p-10">
+        <section aria-live="polite" aria-atomic="true" className="rounded-4xl border-2 border-white bg-white p-6 text-center shadow-xl shadow-purple-100/70 sm:p-10">
           {active ? (
             <>
               <p className={`mb-4 text-sm font-bold uppercase tracking-widest ${isCurrent ? 'text-teal-700' : 'text-slate-500'}`}>
@@ -81,11 +81,11 @@ export function LinearRoutine({
                   else if (isShop) onOpenShop(active.block);
                   else if (task) onTaskClick(task.id);
                 }}
-                className="mt-7 min-h-16 w-full rounded-2xl bg-teal-600 px-6 py-4 text-xl font-bold text-white shadow-lg shadow-teal-100 transition hover:bg-teal-700 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-teal-600 disabled:cursor-default disabled:bg-slate-100 disabled:text-slate-500 disabled:shadow-none sm:text-2xl"
+                className="mt-7 min-h-16 w-full rounded-2xl bg-teal-600 px-6 py-4 text-xl font-bold text-white shadow-lg shadow-teal-100 transition hover:bg-teal-700 focus-visible:outline-solid focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-teal-600 disabled:cursor-default disabled:bg-slate-100 disabled:text-slate-500 disabled:shadow-none sm:text-2xl"
               >
                 {busy ? 'Un momento…' : !isCurrent ? `A las ${time(active.start)}` : isShop ? shopHasPurchase ? 'Seguir mi rutina' : 'Abrir mi tienda' : '¡Ya lo hice!'}
               </button>
-              {isCurrent && isShop && shopAllowed && <button type="button" disabled={busy} onClick={() => shopHasPurchase ? onOpenShop(active.block) : onSkipShop(active.block.id)} className="mt-3 min-h-12 rounded-xl px-5 py-3 text-base font-semibold text-slate-600 underline decoration-slate-300 underline-offset-4 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600 disabled:opacity-50">{shopHasPurchase ? 'Volver a la tienda' : 'Seguir sin premio'}</button>}
+              {isCurrent && isShop && shopAllowed && <button type="button" disabled={busy} onClick={() => shopHasPurchase ? onOpenShop(active.block) : onSkipShop(active.block.id)} className="mt-3 min-h-12 rounded-xl px-5 py-3 text-base font-semibold text-slate-600 underline decoration-slate-300 underline-offset-4 hover:bg-slate-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-teal-600 disabled:opacity-50">{shopHasPurchase ? 'Volver a la tienda' : 'Seguir sin premio'}</button>}
             </>
           ) : (
             <>

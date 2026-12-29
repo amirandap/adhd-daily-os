@@ -40,7 +40,7 @@ router.post('/import', async (req: Request, res: Response) => {
       return res.status(400).json({
         error: 'Validation failed',
         message: 'El archivo no es una configuración válida.',
-        details: parsed.error.errors.slice(0, 20).map((e: z.ZodIssue) => ({ field: e.path.join('.'), message: e.message })),
+        details: parsed.error.issues.slice(0, 20).map((e: z.ZodIssue) => ({ field: e.path.join('.'), message: e.message })),
       });
     }
     const dryRun = req.query.dryRun === '1' || req.query.dryRun === 'true';

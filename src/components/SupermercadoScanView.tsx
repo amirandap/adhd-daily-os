@@ -312,7 +312,7 @@ export function SupermercadoScanView() {
                 </div>
                 <button
                   onClick={() => navigator.clipboard?.writeText(result.text)}
-                  className="shrink-0 text-xs text-green-400 hover:text-white bg-green-900 hover:bg-green-800 px-2 py-1 rounded transition-colors"
+                  className="shrink-0 text-xs text-green-400 hover:text-white bg-green-900 hover:bg-green-800 px-2 py-1 rounded-sm transition-colors"
                 >
                   Copiar
                 </button>
@@ -379,7 +379,7 @@ export function SupermercadoScanView() {
                         value={pickerBrand}
                         onChange={e => setPickerBrand(e.target.value)}
                         placeholder="Marca de esta versión (opcional, ej: Maseca)"
-                        className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
                       />
                     </div>
 
@@ -392,7 +392,7 @@ export function SupermercadoScanView() {
                         onChange={e => setPickerSearch(e.target.value)}
                         placeholder="Buscar producto..."
                         autoFocus
-                        className="flex-1 bg-transparent text-sm text-white placeholder-gray-600 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                        className="flex-1 bg-transparent text-sm text-white placeholder-gray-600 py-1.5 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400"
                       />
                     </div>
 

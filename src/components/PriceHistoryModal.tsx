@@ -190,7 +190,7 @@ export const PriceHistoryModal: FC<PriceHistoryModalProps> = ({ isOpen, onClose 
                     type="text"
                     value={config.cronExpression}
                     onChange={e => handleConfigChange('cronExpression', e.target.value)}
-                    className="px-2 py-1 border rounded font-mono text-xs"
+                    className="px-2 py-1 border rounded-sm font-mono text-xs"
                     placeholder="0 0 * * *"
                   />
                   <span className="text-[10px] text-gray-500 mt-1">Ej: <code>0 0 * * *</code> = medianoche</span>
@@ -202,7 +202,7 @@ export const PriceHistoryModal: FC<PriceHistoryModalProps> = ({ isOpen, onClose 
                     type="text"
                     value={config.cronTimezone}
                     onChange={e => handleConfigChange('cronTimezone', e.target.value)}
-                    className="px-2 py-1 border rounded font-mono text-xs"
+                    className="px-2 py-1 border rounded-sm font-mono text-xs"
                     placeholder="America/Santo_Domingo"
                   />
                 </label>
@@ -227,13 +227,13 @@ export const PriceHistoryModal: FC<PriceHistoryModalProps> = ({ isOpen, onClose 
               <div className="flex gap-1 bg-gray-100 rounded-full p-1">
                 <button
                   onClick={() => setActiveTab('tasks')}
-                  className={`px-3 py-1 text-xs font-bold rounded-full ${activeTab === 'tasks' ? 'bg-white shadow' : 'text-gray-500'}`}
+                  className={`px-3 py-1 text-xs font-bold rounded-full ${activeTab === 'tasks' ? 'bg-white shadow-sm' : 'text-gray-500'}`}
                 >
                   📋 Tareas ({history.length})
                 </button>
                 <button
                   onClick={() => setActiveTab('rewards')}
-                  className={`px-3 py-1 text-xs font-bold rounded-full ${activeTab === 'rewards' ? 'bg-white shadow' : 'text-gray-500'}`}
+                  className={`px-3 py-1 text-xs font-bold rounded-full ${activeTab === 'rewards' ? 'bg-white shadow-sm' : 'text-gray-500'}`}
                 >
                   🎁 Rewards ({rewardHistory.length})
                 </button>
@@ -365,7 +365,7 @@ const Field: FC<FieldProps> = ({ label, value, onChange, step, min, max }) => (
       step={step}
       min={min}
       max={max}
-      className="px-2 py-1 border rounded font-mono text-sm"
+      className="px-2 py-1 border rounded-sm font-mono text-sm"
     />
   </label>
 );

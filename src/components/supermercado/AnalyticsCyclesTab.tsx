@@ -48,7 +48,7 @@ function CycleRow({ c }: { c: CycleStat }) {
 export function AnalyticsCyclesTab({ cycles }: { cycles: CycleStat[] }) {
   return (
     <>
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
@@ -77,7 +77,7 @@ export function AnalyticsCyclesTab({ cycles }: { cycles: CycleStat[] }) {
 
       {/* Trend mini chart (text-based) */}
       {cycles.length >= 2 && (
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-xs p-4">
           <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3 flex items-center gap-1">
             <TrendingUp size={12} /> Tendencia de cumplimiento (más antiguo → izq, más reciente → der)
           </p>

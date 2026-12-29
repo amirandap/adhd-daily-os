@@ -4,7 +4,7 @@ interface VisualTimerProps {
   start: Date;
   end: Date;
   now: Date;
-  /** 'ring' para tarjetas compactas. */
+  /** 'ring-3' para tarjetas compactas. */
   size?: 'md' | 'sm';
   /** Oculta el texto visible (el rol timer conserva la alternativa de texto). */
   hideLabel?: boolean;
@@ -32,7 +32,7 @@ export function VisualTimer({ start, end, now, size = 'md', hideLabel }: VisualT
         <circle cx="50" cy="50" r={RADIUS} fill="none" strokeWidth="10" className="stroke-slate-100" />
         <circle
           cx="50" cy="50" r={RADIUS} fill="none" strokeWidth="10" strokeLinecap="round"
-          className={`${stroke} motion-safe:transition-[stroke-dashoffset] motion-safe:duration-[3000ms] motion-safe:ease-linear`}
+          className={`${stroke} motion-safe:transition-[stroke-dashoffset] motion-safe:duration-3000 motion-safe:ease-linear`}
           strokeDasharray={CIRCUMFERENCE}
           strokeDashoffset={CIRCUMFERENCE * (1 - fraction)}
         />

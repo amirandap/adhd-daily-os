@@ -47,7 +47,7 @@ const ALLOWED_FIELDS = new Set([
 
 router.put('/:name', async (req: Request, res: Response) => {
   const organizationId = req.organizationId!;
-  const name = req.params.name.toUpperCase();
+  const name = (req.params.name as string).toUpperCase();
   const body = req.body as Record<string, unknown>;
 
   // Filter to only allowed fields

@@ -14,7 +14,7 @@ function KpiCard({ icon, label, value, sub, color }: {
 }) {
   return (
     <div className={`rounded-2xl p-4 flex gap-3 items-start ${color}`}>
-      <div className="flex-shrink-0 mt-0.5">{icon}</div>
+      <div className="shrink-0 mt-0.5">{icon}</div>
       <div className="min-w-0">
         <p className="text-[11px] font-bold uppercase tracking-wide opacity-70 mb-0.5">{label}</p>
         <p className="text-2xl font-extrabold leading-none">{value}</p>

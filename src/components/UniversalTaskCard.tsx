@@ -243,7 +243,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
   // Estilo base de la tarjeta según estado
   const getCardStyle = () => {
     if (task.completed) {
-      return `bg-gradient-to-br from-gray-100 to-gray-200 border-gray-400 border-4 opacity-80`; // Completado: gris/plateado con borde grueso
+      return `bg-linear-to-br from-gray-100 to-gray-200 border-gray-400 border-4 opacity-80`; // Completado: gris/plateado con borde grueso
     }
     if (isPostWindow && !override.isOverridden) {
       return `bg-slate-50 border-slate-300 border-2 opacity-75`; // Fuera de ventana: gris suave
@@ -256,14 +256,14 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
     }
     if (isRouletteActive) {
       // Bonus de la ruleta: borde dorado estático para destacar la misión del día
-      return `bg-gradient-to-br from-yellow-50 to-orange-50 border-yellow-400 border-4 hover:shadow-xl transition-all duration-200`;
+      return `bg-linear-to-br from-yellow-50 to-orange-50 border-yellow-400 border-4 hover:shadow-xl transition-all duration-200`;
     }
     // Fondo tintado según tendencia de precio dinámico (más valor = cálido/positivo, menos = suave)
     if (priceTrend === 'up') {
-      return `bg-gradient-to-br from-emerald-50 to-amber-50 border-emerald-400 border-2 hover:shadow-lg transition-all duration-200`;
+      return `bg-linear-to-br from-emerald-50 to-amber-50 border-emerald-400 border-2 hover:shadow-lg transition-all duration-200`;
     }
     if (priceTrend === 'down') {
-      return `bg-gradient-to-br from-slate-50 to-blue-50 border-slate-300 border-2 hover:shadow-lg transition-all duration-200`;
+      return `bg-linear-to-br from-slate-50 to-blue-50 border-slate-300 border-2 hover:shadow-lg transition-all duration-200`;
     }
     return `bg-white ${categoryColor} border-2 hover:shadow-lg transition-all duration-200`; // Disponible: color de categoría
   };
@@ -363,7 +363,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
 
       {consistencyExtra > 0 && !isRouletteActive && (
         <div
-          className="absolute bottom-1 left-1 z-20 rounded-full border border-amber-700 bg-gradient-to-r from-amber-400 to-yellow-300 px-1.5 py-0.5 text-xs font-black text-amber-950 shadow-md pointer-events-none"
+          className="absolute bottom-1 left-1 z-20 rounded-full border border-amber-700 bg-linear-to-r from-amber-400 to-yellow-300 px-1.5 py-0.5 text-xs font-black text-amber-950 shadow-md pointer-events-none"
           aria-label={`Si completas esta tarea, puedes obtener ${consistencyExtra} monedas extra por constancia`}
           title={`Constancia: +${consistencyExtra} monedas adicionales`}
         >
@@ -377,7 +377,7 @@ export const UniversalTaskCard: FC<UniversalTaskCardProps> = memo(({
           initial={{ scale: 0, rotate: -20 }}
           animate={{ scale: [1, 1.15, 1], rotate: 0 }}
           transition={{ scale: { repeat: 2, duration: 1.6 }, rotate: { duration: 0.4 } }}
-          className="absolute bottom-1 left-1 z-20 bg-gradient-to-r from-yellow-300 to-amber-400 text-amber-950 px-1.5 py-0.5 rounded-full shadow-lg pointer-events-none"
+          className="absolute bottom-1 left-1 z-20 bg-linear-to-r from-yellow-300 to-amber-400 text-amber-950 px-1.5 py-0.5 rounded-full shadow-lg pointer-events-none"
           aria-label={`Bonus ${rouletteMultiplier}x de la ruleta`}
         >
           <span className="text-xs font-extrabold whitespace-nowrap">

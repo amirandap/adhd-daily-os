@@ -113,7 +113,7 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, 
           initial={{ scale: 0.85, opacity: 0, y: 30 }}
           animate={{ scale: 1, opacity: 1, y: 0 }}
           exit={{ scale: 0.85, opacity: 0, y: 30 }}
-          className="bg-gradient-to-br from-yellow-50 via-white to-orange-50 rounded-3xl shadow-2xl w-full max-w-md p-4 sm:p-6 text-center relative max-h-[90dvh] overflow-y-auto font-display"
+          className="bg-linear-to-br from-yellow-50 via-white to-orange-50 rounded-3xl shadow-2xl w-full max-w-md p-4 sm:p-6 text-center relative max-h-[90dvh] overflow-y-auto font-display"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Decorative ring */}
@@ -149,8 +149,8 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, 
             style={{ height: visibleHeight, width: '100%' }}
           >
             {/* Top / bottom fade */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-3 bg-gradient-to-b from-white to-transparent z-10" />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3 bg-gradient-to-t from-white to-transparent z-10" />
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-3 bg-linear-to-b from-white to-transparent z-10" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3 bg-linear-to-t from-white to-transparent z-10" />
             {/* Selection indicator */}
             <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-[2px] bg-yellow-500/40 z-10" />
 
@@ -172,7 +172,7 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, 
                   size={48}
                   entityType="task"
                 />
-                <div className="min-w-0 flex-1 text-left text-base font-bold leading-tight text-gray-800 line-clamp-2 break-words">
+                <div className="min-w-0 flex-1 text-left text-base font-bold leading-tight text-gray-800 line-clamp-2 wrap-break-word">
                   {winner.name}
                 </div>
                 <div className="shrink-0 text-amber-800 font-extrabold whitespace-nowrap">
@@ -206,7 +206,7 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, 
                       size={48}
                       entityType="task"
                     />
-                    <div className="min-w-0 flex-1 text-left text-base font-bold leading-tight text-gray-800 line-clamp-2 break-words">
+                    <div className="min-w-0 flex-1 text-left text-base font-bold leading-tight text-gray-800 line-clamp-2 wrap-break-word">
                       {task.name}
                     </div>
                     <div className="shrink-0 text-amber-800 font-extrabold whitespace-nowrap">
@@ -223,7 +223,7 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, 
               initial={{ scale: 0.6, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ type: 'spring', stiffness: 180, damping: 12 }}
-              className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-yellow-300 to-amber-400 text-amber-950 font-extrabold text-base sm:text-lg shadow-lg"
+              className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-linear-to-r from-yellow-300 to-amber-400 text-amber-950 font-extrabold text-base sm:text-lg shadow-lg"
             >
               🎡 BONUS 3× — gana {winner.coins * 3} 🪙
             </motion.div>
@@ -239,7 +239,7 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, 
                 type="button"
                 onClick={handleSpin}
                 disabled={tasks.length === 0}
-                className="px-6 py-3 rounded-2xl text-white font-extrabold text-lg bg-gradient-to-r from-orange-500 to-pink-500 shadow-lg active:scale-95 transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-6 py-3 rounded-2xl text-white font-extrabold text-lg bg-linear-to-r from-orange-500 to-pink-500 shadow-lg active:scale-95 transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 🎡 ¡Gira la ruleta!
               </button>
@@ -253,7 +253,7 @@ export const RouletteModal: FC<RouletteModalProps> = ({ tasks, onSpin, onClose, 
               <button
                 type="button"
                 onClick={onClose}
-                className="px-6 py-3 rounded-2xl text-white font-extrabold text-lg bg-gradient-to-r from-green-500 to-emerald-500 shadow-lg active:scale-95 transition-transform"
+                className="px-6 py-3 rounded-2xl text-white font-extrabold text-lg bg-linear-to-r from-green-500 to-emerald-500 shadow-lg active:scale-95 transition-transform"
               >
                 ¡Genial! ✨
               </button>

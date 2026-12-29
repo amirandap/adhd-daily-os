@@ -86,7 +86,7 @@ export function OnboardingWizard() {
         {step !== 'done' && (
           <p className="mb-2 text-sm font-semibold text-indigo-700">Paso {current} de {total}</p>
         )}
-        <h1 ref={heading} tabIndex={-1} className="mb-4 text-2xl font-bold text-slate-900 focus:outline-none">
+        <h1 ref={heading} tabIndex={-1} className="mb-4 text-2xl font-bold text-slate-900 focus:outline-hidden">
           {TITLES[step]}
         </h1>
         <div aria-live="polite" className="sr-only">{busy ? 'Guardando...' : ''}</div>

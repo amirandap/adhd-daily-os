@@ -15,7 +15,7 @@ export function SectionCard({
   const selected = items.filter(i => i.toBuy).length;
   return (
     <div
-      className={`bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden ${
+      className={`bg-white rounded-3xl border border-gray-100 shadow-xs overflow-hidden ${
         fullWidth ? 'col-span-full' : ''
       }`}
     >

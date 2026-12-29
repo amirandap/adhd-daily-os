@@ -78,24 +78,24 @@ export function ReceivingScreen({
                   {/* Controls */}
                   <div className="flex items-center gap-2">
                     {/* Quick actions */}
-                    <Button variant="danger" size="sm" className="flex-1 !bg-red-100 !text-red-700 hover:!bg-red-200" onClick={() => onReceived(item.productId, 0)}>
+                    <Button variant="danger" size="sm" className="flex-1 bg-red-100! text-red-700! hover:bg-red-200!" onClick={() => onReceived(item.productId, 0)}>
                       ❌ Nada
                     </Button>
 
                     {/* Quantity adjuster */}
                     <div className="flex items-center gap-1 bg-orange-50 rounded-xl border border-orange-200 px-2">
-                      <IconButton label={`Quitar una unidad de ${item.productName}`} className="!bg-orange-100 !text-orange-700 text-lg font-bold" onClick={() => onReceived(item.productId, Math.max(0, received - 1))} disabled={received === 0}>
+                      <IconButton label={`Quitar una unidad de ${item.productName}`} className="bg-orange-100! text-orange-700! text-lg font-bold" onClick={() => onReceived(item.productId, Math.max(0, received - 1))} disabled={received === 0}>
                         −
                       </IconButton>
                       <span className="w-10 text-center font-bold text-base text-gray-800">
                         {received}
                       </span>
-                      <IconButton label={`Agregar una unidad de ${item.productName}`} className="!bg-orange-100 !text-orange-700 text-lg font-bold" onClick={() => onReceived(item.productId, received + 1)}>
+                      <IconButton label={`Agregar una unidad de ${item.productName}`} className="bg-orange-100! text-orange-700! text-lg font-bold" onClick={() => onReceived(item.productId, received + 1)}>
                         +
                       </IconButton>
                     </div>
 
-                    <Button variant="ghost" size="sm" className="flex-1 !bg-green-100 !text-green-700 hover:!bg-green-200" onClick={() => onReceived(item.productId, requested)}>
+                    <Button variant="ghost" size="sm" className="flex-1 bg-green-100! text-green-700! hover:bg-green-200!" onClick={() => onReceived(item.productId, requested)}>
                       ✅ Todo
                     </Button>
                   </div>

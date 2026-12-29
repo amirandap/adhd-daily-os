@@ -122,7 +122,7 @@ export function ActivityHistoryPanel() {
             key={f}
             variant="toggle"
             size="sm"
-            className="!rounded-full"
+            className="rounded-full!"
             aria-pressed={filter === f}
             onClick={() => { setFilter(f); setPage(0); }}
           >
@@ -138,7 +138,7 @@ export function ActivityHistoryPanel() {
               value={from}
               max={to || undefined}
               onChange={e => { setFrom(e.target.value); setPage(0); }}
-              className="px-2 py-1 rounded border border-gray-200 text-gray-700"
+              className="px-2 py-1 rounded-sm border border-gray-200 text-gray-700"
             />
           </label>
           <label className="flex items-center gap-1">
@@ -148,7 +148,7 @@ export function ActivityHistoryPanel() {
               value={to}
               min={from || undefined}
               onChange={e => { setTo(e.target.value); setPage(0); }}
-              className="px-2 py-1 rounded border border-gray-200 text-gray-700"
+              className="px-2 py-1 rounded-sm border border-gray-200 text-gray-700"
             />
           </label>
           {(from || to) && (

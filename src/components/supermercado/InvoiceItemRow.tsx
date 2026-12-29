@@ -65,7 +65,7 @@ export function InvoiceItemRow({ item, idx, edit }: InvoiceItemRowProps) {
               <input
                 autoFocus
                 list="invoice-product-names"
-                className="flex-1 text-xs border border-blue-300 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-400 bg-white"
+                className="flex-1 text-xs border border-blue-300 rounded-sm px-2 py-1 focus:outline-hidden focus:ring-1 focus:ring-blue-400 bg-white"
                 placeholder="Buscar producto…"
                 value={quickMatchValue}
                 onChange={e => setQuickMatchValue(e.target.value)}
@@ -86,7 +86,7 @@ export function InvoiceItemRow({ item, idx, edit }: InvoiceItemRowProps) {
       </td>
       <td className="px-2 py-1">
         <input
-          className="w-16 text-right text-xs text-gray-700 font-mono bg-transparent border border-transparent rounded hover:border-gray-200 focus:border-blue-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus:bg-white px-1 py-0.5 transition-colors"
+          className="w-16 text-right text-xs text-gray-700 font-mono bg-transparent border border-transparent rounded-sm hover:border-gray-200 focus:border-blue-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400 focus:bg-white px-1 py-0.5 transition-colors"
           value={inlineDraft[item.id]?.quantity ?? fmtNum(item.quantity)}
           onChange={e => setInlineField(item.id, 'quantity', e.target.value)}
           onFocus={e => { initInlineDraft(item); e.target.select(); }}
@@ -97,7 +97,7 @@ export function InvoiceItemRow({ item, idx, edit }: InvoiceItemRowProps) {
       <td className="px-2 py-1">
         <div className="flex items-center gap-0.5 justify-center">
           <input
-            className="w-10 text-right text-xs text-gray-600 font-mono bg-transparent border border-transparent rounded hover:border-gray-200 focus:border-blue-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus:bg-white px-1 py-0.5 transition-colors"
+            className="w-10 text-right text-xs text-gray-600 font-mono bg-transparent border border-transparent rounded-sm hover:border-gray-200 focus:border-blue-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400 focus:bg-white px-1 py-0.5 transition-colors"
             value={inlineDraft[item.id]?.packSize ?? fmtNum(item.packSize)}
             placeholder="—"
             onChange={e => setInlineField(item.id, 'packSize', e.target.value)}
@@ -107,7 +107,7 @@ export function InvoiceItemRow({ item, idx, edit }: InvoiceItemRowProps) {
           />
           <input
             list="pack-size-unit-options"
-            className="w-9 text-left text-xs text-gray-500 bg-transparent border border-transparent rounded hover:border-gray-200 focus:border-blue-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus:bg-white px-1 py-0.5 transition-colors"
+            className="w-9 text-left text-xs text-gray-500 bg-transparent border border-transparent rounded-sm hover:border-gray-200 focus:border-blue-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400 focus:bg-white px-1 py-0.5 transition-colors"
             value={inlineDraft[item.id]?.packSizeUnit ?? (item.packSizeUnit ?? '')}
             placeholder="gr"
             onChange={e => setInlineField(item.id, 'packSizeUnit', e.target.value)}
@@ -119,7 +119,7 @@ export function InvoiceItemRow({ item, idx, edit }: InvoiceItemRowProps) {
       </td>
       <td className="px-2 py-1">
         <input
-          className="w-20 text-right text-xs text-gray-700 font-mono bg-transparent border border-transparent rounded hover:border-gray-200 focus:border-blue-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus:bg-white px-1 py-0.5 transition-colors"
+          className="w-20 text-right text-xs text-gray-700 font-mono bg-transparent border border-transparent rounded-sm hover:border-gray-200 focus:border-blue-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400 focus:bg-white px-1 py-0.5 transition-colors"
           value={inlineDraft[item.id]?.unitPrice ?? fmtNum(item.unitPrice)}
           onChange={e => setInlineField(item.id, 'unitPrice', e.target.value)}
           onFocus={e => { initInlineDraft(item); e.target.select(); }}
@@ -163,7 +163,7 @@ export function InvoiceItemRow({ item, idx, edit }: InvoiceItemRowProps) {
             {(isUnmatched || isNew) && (
               <IconButton
                 label={isNew ? 'Desmarcar nuevo' : 'Crear como producto nuevo'}
-                className={isNew ? '!bg-orange-100 !text-orange-600' : ''}
+                className={isNew ? 'bg-orange-100! text-orange-600!' : ''}
                 onClick={() => startNewProduct(item)}
               >
                 <Plus size={12} aria-hidden="true" />
@@ -172,7 +172,7 @@ export function InvoiceItemRow({ item, idx, edit }: InvoiceItemRowProps) {
             {/* Skip */}
             <IconButton
               label={isSkipped ? 'Incluir ítem' : 'Omitir ítem'}
-              className={isSkipped ? '!bg-blue-100 !text-blue-600' : ''}
+              className={isSkipped ? 'bg-blue-100! text-blue-600!' : ''}
               onClick={() => toggleSkip(item)}
             >
               <SkipForward size={12} aria-hidden="true" />
