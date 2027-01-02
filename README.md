@@ -28,9 +28,7 @@ Visual step-by-step tasks, a coin economy, a reward shop and a parent dashboard.
 - [Screenshots](#screenshots)
 - [Quick start](#quick-start)
 - [Configuration](#configuration)
-- [Architecture](#architecture)
 - [Security](#security)
-- [Development](#development)
 - [Documentation](#documentation)
 - [Contributing](#contributing)
 - [License](#license)
@@ -163,26 +161,6 @@ Optional integrations are off by default:
 | Home Assistant | Rewards that control devices | `HA_URL`, `HA_TOKEN` |
 | Umami | Landing page analytics | `VITE_UMAMI_SRC`, `VITE_UMAMI_WEBSITE_ID` |
 
-## Architecture
-
-```mermaid
-flowchart LR
-    B[Browser<br/>React 19 + Vite] -->|/api| S[Express + TypeScript]
-    S --> DB[(MariaDB / MySQL<br/>or SQLite)]
-    S -.optional.-> X[Home Assistant<br/>WhatsApp]
-```
-
-| Path | Contents |
-|---|---|
-| `src/` | React frontend: components, hooks, context, services |
-| `backend/src/` | Express API: routes, services, middleware, jobs, schemas |
-| `backend/db/` | Full schema for new installs and demo data |
-| `backend/migrations/` | Incremental SQL migrations for existing databases |
-| `tests/`, `backend/tests/` | Vitest suites |
-| `docker/` | Dockerfiles, Compose file and nginx configuration |
-| `docs/` | Technical documentation |
-
-The coin balance is derived from `activity_log`, which acts as the ledger.
 
 ## Security
 
@@ -194,26 +172,12 @@ The coin balance is derived from `activity_log`, which acts as the ledger.
 
 Please report vulnerabilities as described in [SECURITY.md](./SECURITY.md), not in public issues.
 
-## Development
-
-```bash
-npm run test:all        # frontend and backend tests
-npm run validate:all    # lint, type-check and build for both packages
-```
-
-Integration tests run against a real MariaDB database whose name ends in `_test`:
-
-```bash
-cd backend && INTEGRATION_DB_URL='mysql://user:password@127.0.0.1:3306/app_test' npm run test:integration
-```
-
-The workflow in `.github/workflows/deploy.yml` deploys the author's own instance. It only runs when the repository
-variable `DEPLOY_ENABLED` is set, and you do not need it to run the project.
 
 ## Documentation
 
 Most technical documents are written in Spanish.
 
+- [Architecture and development](./docs/DEVELOPMENT.md)
 - [Domain model](./docs/DOMAIN.md)
 - [Module map](./docs/MODULE_MAP.md)
 - [Linear schedule and iCalendar](./docs/HORARIO_ICALENDAR.md)
